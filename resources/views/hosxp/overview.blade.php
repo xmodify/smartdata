@@ -192,11 +192,11 @@
         </div>
 
         <div class="card-body p-0">
-            <div class="table-responsive">
+            <div class="table-responsive heatmap-scroll-box">
                 <table class="table align-middle mb-0 heatmap-table">
                     <thead>
                         <tr>
-                            <th class="sticky-col bg-light text-dark fw-bold" style="min-width: 195px;">ห้องตรวจ / จุดบริการ OPD</th>
+                            <th class="sticky-col text-dark fw-bold" style="min-width: 195px;">ห้องตรวจ / จุดบริการ OPD</th>
                             @foreach($hours as $h)
                                 <th class="text-center hour-col {{ $currentHour === $h ? 'current-hour-th' : '' }}">
                                     <div>{{ sprintf('%02d', $h) }}</div>
@@ -205,7 +205,7 @@
                                     @endif
                                 </th>
                             @endforeach
-                            <th class="text-center bg-light fw-bold" style="min-width: 66px;">รวม</th>
+                            <th class="text-center fw-bold" style="min-width: 66px;">รวม</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -505,19 +505,63 @@
     }
 
     /* ─── Monochrome Red Crowding Heatmap Table ───────── */
+    .heatmap-scroll-box {
+        height: 440px;
+        overflow-y: auto;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 0 0 1rem 1rem;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 #f8fafc;
+        position: relative;
+    }
+
+    .heatmap-scroll-box::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    .heatmap-scroll-box::-webkit-scrollbar-track {
+        background: #f8fafc;
+    }
+
+    .heatmap-scroll-box::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 99px;
+    }
+
+    .heatmap-scroll-box::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+
     .heatmap-table {
         font-size: 0.78rem;
         border-collapse: separate;
         border-spacing: 0;
+        width: 100%;
     }
 
     .heatmap-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 6;
         font-weight: 700;
         padding: 0.55rem 0.3rem;
         white-space: nowrap;
-        background: #f1f5f9;
+        background: #f1f5f9 !important;
         color: #475569;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid #cbd5e1;
+        box-shadow: 0 2px 4px rgba(15, 23, 42, 0.05);
+    }
+
+    .heatmap-table thead th.sticky-col {
+        z-index: 9;
+        left: 0;
+        background: #f1f5f9 !important;
+    }
+
+    .heatmap-table thead th.current-hour-th {
+        z-index: 7;
     }
 
     .heatmap-table tbody td {
@@ -528,10 +572,28 @@
     .heatmap-table .sticky-col {
         position: sticky;
         left: 0;
-        z-index: 2;
+        z-index: 3;
         padding-left: 1rem !important;
         padding-right: 0.75rem !important;
         box-shadow: 2px 0 6px rgba(15, 23, 42, 0.04);
+    }
+
+    @media (max-width: 767.98px) {
+        .heatmap-scroll-box {
+            height: min(400px, 56dvh);
+        }
+
+        .heatmap-table thead th.sticky-col,
+        .heatmap-table tbody td.sticky-col {
+            min-width: 145px !important;
+            max-width: 155px;
+            padding-left: 0.65rem !important;
+            padding-right: 0.5rem !important;
+        }
+
+        .heatmap-table tbody td.sticky-col .text-truncate {
+            max-width: 132px !important;
+        }
     }
 
     .heatmap-table .hour-col {

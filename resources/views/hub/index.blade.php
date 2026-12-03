@@ -296,20 +296,32 @@
         word-break: keep-all;
     }
 
-    /* Tablet */
-    @media (max-width: 991.98px) {
+    /* Tablet / iPad */
+    @media (max-width: 1024px) {
+        .launcher-stage {
+            max-width: 720px;
+        }
         .app-launcher-grid {
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 1.35rem 0.9rem;
+            gap: 1.4rem 0.9rem;
         }
     }
 
     /* Smartphone: Native 3-column home screen */
     @media (max-width: 575.98px) {
+        .launcher-search-input {
+            height: 44px;
+            font-size: 16px; /* Prevent iOS Safari zoom on input focus */
+        }
+
         .app-launcher-grid {
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 1.15rem 0.5rem;
+            gap: 1rem 0.45rem;
             padding: 0.5rem 0;
+        }
+
+        .app-tile {
+            padding: 0.5rem 0.25rem;
         }
 
         .app-squircle {
@@ -317,7 +329,7 @@
             height: 64px;
             border-radius: 18px;
             font-size: 1.6rem;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.48rem;
         }
 
         .app-name {

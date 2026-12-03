@@ -36,3 +36,10 @@ Production upgrade button (`POST /admin/upgrade-structure` in `app/Http/Controll
 - Date pickers must use SmartData's Thai Buddhist Era Flatpickr standard (`database/docs/date_picker_standard.md`).
 - DataTables must follow `database/docs/datatables_standard.md`.
 - After route, view, config, or module changes, run `php artisan optimize:clear` and verify with `php artisan test tests/Feature/ModulePermissionTest.php`.
+
+## 3. Mobile / Tablet / iPad App-Like UI Standard
+- **Use shared app layouts:** Always extend `layouts.module` (or `layouts.app`) so pages inherit PWA manifest (`public/manifest.webmanifest`), `viewport-fit=cover` safe-area support, mobile Bottom Navigation Bar (`< 992px`), iPad Floating Dock (`768px–991.98px`), and App Switcher / Account Bottom Sheets (`layouts/partials/_mobile_bottom_nav.blade.php`).
+- **Prevent horizontal overflow on touch devices:** Never use `flex-nowrap` on filter forms, `white-space: nowrap` on page titles or multi-metric summary badges, or hardcoded `width`/`min-width >= 250px` without responsive overrides (`width: 100%` / `max-width: calc(100vw - 24px)` on mobile). Always wrap data tables in `.table-responsive`.
+- **Keep dropdowns & sticky headers unclipped:** Use `overflow-x: clip` (not `overflow-x: hidden`) on page shells so sticky headers work properly, and never set `overflow: hidden` on containers holding Bootstrap dropdown menus (such as `.sd-topbar-left`).
+- **Respect Bottom Nav & Safe-Area (`< 992px`):** Full-height views (e.g., chat or fixed-height cards) must use `dvh` and account for the bottom navigation bar + `env(safe-area-inset-bottom)`. Do not place floating bottom-right buttons on `< 992px` where they overlap cards (route mobile quick actions through the bottom nav bar).
+- **Touch-friendly patterns:** Keep form inputs/textareas `>= 16px` on mobile to prevent iOS Safari auto-zoom, and style multi-item tabs or filter chips as smooth horizontal swipe strips (`overflow-x: auto`, hidden scrollbars) on small screens.

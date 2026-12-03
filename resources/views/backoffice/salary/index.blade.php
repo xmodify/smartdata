@@ -121,8 +121,18 @@
 
         .month-nav-scroll {
             overflow-x: auto;
-            scrollbar-width: thin;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             -webkit-overflow-scrolling: touch;
+            scroll-snap-type: x proximity;
+        }
+
+        .month-nav-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .month-nav-scroll .month-subtab-btn {
+            scroll-snap-align: center;
         }
 
         /* KPI Cards */
@@ -296,6 +306,55 @@
             font-size: 0.72rem;
             font-weight: bold;
         }
+
+        @media (max-width: 767.98px) {
+            #filterForm {
+                width: 100%;
+                display: grid !important;
+                grid-template-columns: 112px minmax(0, 1fr);
+                gap: 0.5rem !important;
+                align-items: end !important;
+            }
+
+            #filterForm > .salary-filter-year {
+                flex-direction: column;
+                align-items: stretch !important;
+                gap: 0.2rem !important;
+            }
+
+            #filterForm > .salary-filter-year select {
+                width: 100% !important;
+                min-height: 38px;
+            }
+
+            #filterForm > .salary-filter-dept {
+                min-width: 0;
+            }
+
+            #filterForm .dropdown-toggle-dept {
+                width: 100% !important;
+                min-width: 0 !important;
+                min-height: 38px;
+            }
+
+            #filterForm .dropdown-toggle-dept .dropdown-label {
+                max-width: 100% !important;
+            }
+
+            #filterForm > .salary-filter-actions {
+                grid-column: 1 / -1;
+                display: flex;
+                gap: 0.5rem;
+            }
+
+            #filterForm > .salary-filter-actions > * {
+                flex: 1 1 0;
+                min-height: 38px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+        }
     </style>
 @endpush
 
@@ -326,7 +385,7 @@
                 <input type="hidden" name="month_id" value="{{ $month_id }}">
 
                 <!-- Fiscal Year Selector -->
-                <div class="d-flex align-items-center gap-1">
+                <div class="d-flex align-items-center gap-1 salary-filter-year">
                     <label class="text-muted small fw-bold text-nowrap mb-0">ปีงบประมาณ:</label>
                     <select name="year_id" id="year_id" class="form-select form-select-sm fw-bold shadow-sm" style="width: 110px; border-radius: 8px;" onchange="document.getElementById('filterForm').submit()">
                         @foreach($availableYears as $y)
@@ -336,7 +395,7 @@
                 </div>
 
                 <!-- Department Multi-select -->
-                <div class="dropdown">
+                <div class="dropdown salary-filter-dept">
                     <button class="btn btn-sm btn-white dropdown-toggle dropdown-toggle-dept shadow-sm" type="button" 
                         id="deptDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="dropdown-label text-truncate" style="max-width: 180px;">
@@ -377,15 +436,17 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-success btn-sm px-3 shadow-sm" style="border-radius: 8px;">
-                    <i class="fas fa-search me-1"></i> ค้นหา
-                </button>
+                <div class="salary-filter-actions d-flex align-items-center gap-2">
+                    <button type="submit" class="btn btn-success btn-sm px-3 shadow-sm" style="border-radius: 8px;">
+                        <i class="fas fa-search me-1"></i> ค้นหา
+                    </button>
 
-                @if(!empty($dept_ids) || $month_id !== 'all' || $compen_type !== 'all')
-                    <a href="{{ route('backoffice.salary.index', ['tab' => $tab, 'year_id' => $year_id, 'month_id' => 'all', 'compen_type' => 'all']) }}" class="btn btn-light btn-sm text-muted shadow-sm" style="border-radius: 8px;" title="รีเซ็ตตัวกรอง">
-                        <i class="fas fa-rotate-left"></i> รีเซ็ต
-                    </a>
-                @endif
+                    @if(!empty($dept_ids) || $month_id !== 'all' || $compen_type !== 'all')
+                        <a href="{{ route('backoffice.salary.index', ['tab' => $tab, 'year_id' => $year_id, 'month_id' => 'all', 'compen_type' => 'all']) }}" class="btn btn-light btn-sm text-muted shadow-sm" style="border-radius: 8px;" title="รีเซ็ตตัวกรอง">
+                            <i class="fas fa-rotate-left me-1"></i> รีเซ็ต
+                        </a>
+                    @endif
+                </div>
             </form>
         </div>
     </div>
@@ -1428,5 +1489,11 @@
                 printWindow.close();
             }, 400);
         }
+
+        // Auto-center active tabs and month chips on mobile & tablet
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelector('.nav-tabs-custom .nav-link.active')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+            document.querySelector('.month-nav-scroll .month-subtab-btn[class*="active-tab-"]')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+        });
     </script>
 @endpush

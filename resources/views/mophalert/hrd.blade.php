@@ -93,25 +93,8 @@
 
 
 
-    <!-- Tab Navigation -->
-    <ul class="nav nav-pills mb-3" id="alertTab" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active rounded-pill px-4 shadow-sm" id="staff-tab" data-bs-toggle="tab" data-bs-target="#staff-content" type="button" role="tab" aria-controls="staff-content" aria-selected="true">
-                <i class="fas fa-users me-1"></i> รายชื่อเจ้าหน้าที่
-            </button>
-        </li>
-        <li class="nav-item ms-2" role="presentation">
-            <button class="nav-link rounded-pill px-4 shadow-sm" id="history-tab" data-bs-toggle="tab" data-bs-target="#history-content" type="button" role="tab" aria-controls="history-content" aria-selected="false">
-                <i class="fas fa-history me-1"></i> ประวัติการส่งแจ้งเตือน
-            </button>
-        </li>
-    </ul>
-
-    <div class="tab-content" id="alertTabContent">
-        <!-- Tab 1: Staff list -->
-        <div class="tab-pane fade show active" id="staff-content" role="tabpanel" aria-labelledby="staff-tab">
-            <!-- Filter Card -->
-            <div class="card border-0 shadow-sm rounded-lg p-3 mb-3 bg-white">
+    <!-- Filter Card -->
+    <div class="card border-0 shadow-sm rounded-lg p-3 mb-3 bg-white">
                 <form method="GET" action="{{ route('mophalert.hrd.index') }}" id="filterForm">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -150,8 +133,6 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
-
                         </div>
                     </div>
                 </form>
@@ -227,70 +208,6 @@
                     </table>
                 </div>
             </div>
-        </div>
-
-        <!-- Tab 2: History log -->
-        <div class="tab-pane fade" id="history-content" role="tabpanel" aria-labelledby="history-tab">
-            <div class="card border-0 shadow-sm rounded-lg p-4 bg-white">
-                <h5 class="fw-bold text-dark mb-3"><i class="fas fa-history text-primary me-2"></i>ประวัติการส่งแจ้งเตือน Moph Alert</h5>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle w-100 mb-0" id="tableHistoryLog">
-                        <thead class="bg-light">
-                            <tr>
-                                <th width="60" class="text-center">#</th>
-                                <th width="150">วันที่ทำรายการ</th>
-                                <th width="150">ผู้ทำรายการ</th>
-                                <th>หัวข้อ (Title)</th>
-                                <th>รายละเอียดข้อความ</th>
-                                <th width="100" class="text-center">ผู้รับ (คน)</th>
-                                <th width="100" class="text-center">สถานะ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @php $hIdx = 1; @endphp
-                            @foreach($history as $item)
-                            <tr>
-                                <td class="text-center">{{ $hIdx++ }}</td>
-                                <td>
-                                    <span class="small text-muted">{{ $item->created_at->format('d/m/Y H:i') }} น.</span>
-                                </td>
-                                <td>
-                                    <span class="fw-bold text-dark">{{ $item->user ? $item->user->name : 'ไม่ระบุผู้ส่ง' }}</span>
-                                </td>
-                                <td>
-                                    <span class="small text-dark">{{ $item->title }}</span>
-                                </td>
-                                <td>
-                                    <div class="d-flex align-items-center justify-content-between gap-2">
-                                        <div class="xsmall text-muted text-truncate" style="max-width: 250px;">
-                                            {{ strip_tags($item->message_text) }}
-                                        </div>
-                                        <button class="btn btn-outline-secondary btn-xs px-1 py-0 btn-view-message" 
-                                            data-title="{{ $item->title }}"
-                                            data-message="{{ $item->message_text }}"
-                                            title="ดูข้อความเต็ม">
-                                            <i class="fas fa-eye small"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge bg-light text-dark border">{{ $item->recipient_count }}</span>
-                                </td>
-                                <td class="text-center">
-                                    @if($item->status === 'success')
-                                        <span class="badge bg-success-subtle text-success rounded-pill px-2">สำเร็จ</span>
-                                    @else
-                                        <span class="badge bg-danger-subtle text-danger rounded-pill px-2" title="{{ $item->response_message }}">ล้มเหลว</span>
-                                    @endif
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- Send Alert Modal -->
@@ -330,31 +247,6 @@
                     </button>
                 </div>
             </form>
-        </div>
-    </div>
-</div>
-
-<!-- View Message Modal -->
-<div class="modal fade" id="viewMessageModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-gradient-primary-custom text-white border-0">
-                <h5 class="modal-title fw-bold" id="viewMessageModalLabel"><i class="fas fa-eye me-2"></i>รายละเอียดข้อความทั้งหมด</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-4">
-                <div class="mb-3">
-                    <label class="form-label fw-bold small text-muted">หัวข้อ (Title):</label>
-                    <div class="fw-bold text-dark fs-6" id="viewMessageTitle"></div>
-                </div>
-                <div class="mb-0">
-                    <label class="form-label fw-bold small text-muted">ข้อความแจ้งเตือนเต็ม:</label>
-                    <div class="p-3 bg-light rounded border text-dark fs-6" id="viewMessageContent" style="white-space: pre-wrap; font-family: 'Sarabun', sans-serif; line-height: 1.6;"></div>
-                </div>
-            </div>
-            <div class="modal-footer border-0 p-4 pt-0">
-                <button type="button" class="btn btn-secondary px-4 shadow-sm rounded-pill" data-bs-dismiss="modal">ปิดหน้าต่าง</button>
-            </div>
         </div>
     </div>
 </div>
@@ -421,28 +313,6 @@
                 updateBatchCount();
             });
 
-            $('#tableHistoryLog').DataTable({
-                language: {
-                    search: "ค้นหาประวัติ:",
-                    lengthMenu: "แสดง _MENU_ รายการ",
-                    info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
-                    infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
-                    zeroRecords: "ไม่พบข้อมูลประวัติการส่ง",
-                    paginate: {
-                        previous: "ก่อนหน้า",
-                        next: "ถัดไป"
-                    }
-                },
-                pageLength: 10,
-                order: [[1, 'desc']], // Order by date descending
-                responsive: true
-            });
-
-            // Adjust columns on tab change to prevent header layout issues
-            $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
-                $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
-            });
-
             // Department Search filter inside multiselect
             $('#deptSearchInput').on('input', function() {
                 const query = this.value.toLowerCase();
@@ -454,15 +324,6 @@
                         $(this).hide();
                     }
                 });
-            });
-
-            // View full message modal handler
-            $(document).on('click', '.btn-view-message', function() {
-                const title = $(this).data('title');
-                const message = $(this).data('message');
-                $('#viewMessageTitle').text(title);
-                $('#viewMessageContent').text(message);
-                $('#viewMessageModal').modal('show');
             });
 
             // Auto submit filter form when department dropdown is closed

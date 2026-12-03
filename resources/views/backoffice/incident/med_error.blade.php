@@ -64,16 +64,16 @@
                 </div>
             </div>
 
-            <div>
-                <form action="" method="GET" class="m-0 header-form-controls d-flex gap-2">
+            <div class="w-100 w-lg-auto">
+                <form action="" method="GET" class="m-0 header-form-controls d-flex flex-wrap gap-2">
                     <span class="align-self-center fw-bold text-muted small">ช่วงวันที่:</span>
-                    <div class="input-group input-group-sm shadow-sm" style="width: 150px; border-radius: 8px; overflow: hidden;">
+                    <div class="input-group input-group-sm shadow-sm input-group-date" style="width: 150px; border-radius: 8px; overflow: hidden;">
                         <input type="text" name="start_date" id="start_date" class="form-control" value="{{ $start_date }}">
                     </div>
-                    <div class="input-group input-group-sm shadow-sm" style="width: 150px; border-radius: 8px; overflow: hidden;">
+                    <div class="input-group input-group-sm shadow-sm input-group-date" style="width: 150px; border-radius: 8px; overflow: hidden;">
                         <input type="text" name="end_date" id="end_date" class="form-control" value="{{ $end_date }}">
                     </div>
-                    <div class="input-group input-group-sm shadow-sm" style="width: 220px; border-radius: 8px; overflow: hidden;">
+                    <div class="input-group input-group-sm shadow-sm input-group-budget" style="width: 220px; border-radius: 8px; overflow: hidden;">
                         <select class="form-select" name="budget_year">
                             @foreach ($budget_year_select as $row)
                                 <option value="{{ $row->LEAVE_YEAR_ID }}" {{ (int) $budget_year === (int) $row->LEAVE_YEAR_ID ? 'selected' : '' }}>

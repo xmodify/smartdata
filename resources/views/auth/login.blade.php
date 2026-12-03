@@ -2,7 +2,13 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SmartData">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="icon" href="{{ asset('images/favicon.ico') }}" type="image/x-icon">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('images/favicon-16x16.png') }}">
@@ -26,17 +32,28 @@
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        html,
+        body {
+            overflow-x: clip;
+            max-width: 100%;
+            -webkit-text-size-adjust: 100%;
+        }
+
         body {
             background: radial-gradient(circle at 50% 50%, #f8fafc 0%, #e2e8f0 100%);
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: flex-start;
             font-family: 'Plus Jakarta Sans', 'Prompt', sans-serif;
             margin: 0;
-            padding-top: 50px; /* ระยะห่างจากด้านบน 50px เท่ากับหน้า register */
-            padding-bottom: 30px;
+            padding-top: calc(36px + env(safe-area-inset-top));
+            padding-bottom: calc(30px + env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            -webkit-tap-highlight-color: transparent;
         }
 
         .login-card-rims {
@@ -68,11 +85,17 @@
         }
 
         @media (max-width: 767.98px) {
+            body {
+                padding-top: calc(16px + env(safe-area-inset-top));
+            }
             .logo-col-wrapper {
                 padding: 1.5rem 1.5rem 0.5rem 1.5rem;
             }
             .form-col-wrapper {
-                padding: 1.2rem 1.5rem 1rem 1.5rem;
+                padding: 1.2rem 1.35rem 1rem 1.35rem;
+            }
+            .form-input-custom {
+                font-size: 16px !important; /* Prevent iOS Safari zoom on input focus */
             }
         }
 

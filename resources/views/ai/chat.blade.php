@@ -6,7 +6,7 @@
 @php
     $donkeyImgUrl = file_exists(public_path('images/donkey.jpg')) ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg')) : asset('images/logo.png');
 @endphp
-<div class="container-fluid px-3 px-md-4 py-3" style="height: calc(100vh - 85px);">
+<div class="container-fluid px-1 px-md-3 py-1 py-md-3 ai-chat-shell">
     <div class="row h-100 g-3">
         <!-- Sidebar: Chat History -->
         <div class="col-md-3 col-lg-2 d-none d-md-flex flex-column h-100">
@@ -50,12 +50,21 @@
         <div class="col-md-9 col-lg-10 h-100 d-flex flex-column">
             <div class="card border-0 shadow-sm rounded-4 h-100 d-flex flex-column overflow-hidden bg-white">
                 <!-- Chat Header Toolbar -->
-                <div class="px-4 py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center bg-white gap-2">
-                    <div class="d-flex align-items-center">
-                        <img src="{{ $donkeyImgUrl }}" class="rounded-circle me-3 shadow-sm bg-white p-1 border" style="width: 42px; height: 42px; object-fit: cover;" alt="ดองกี้">
+                <div class="px-3 px-md-4 py-2 py-md-3 border-bottom d-flex flex-wrap justify-content-between align-items-center bg-white gap-2 ai-chat-header">
+                    <div class="d-flex align-items-center gap-2 gap-md-3">
+                        <button type="button"
+                                class="btn btn-light btn-sm rounded-circle border d-md-none d-inline-flex align-items-center justify-content-center"
+                                style="width: 36px; height: 36px;"
+                                data-bs-toggle="offcanvas"
+                                data-bs-target="#mobileSessionsOffcanvas"
+                                aria-controls="mobileSessionsOffcanvas"
+                                title="ประวัติการสนทนา">
+                            <i class="fas fa-clock-rotate-left text-primary"></i>
+                        </button>
+                        <img src="{{ $donkeyImgUrl }}" class="rounded-circle shadow-sm bg-white p-1 border flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover;" alt="ดองกี้">
                         <div>
-                            <h5 class="fw-bold mb-0 text-dark">ดองกี้</h5>
-                            <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0 small">
+                            <h5 class="fw-bold mb-0 text-dark" style="font-size: 1rem;">ดองกี้</h5>
+                            <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0" style="font-size: 0.68rem;">
                                 <i class="fas fa-circle fa-2xs me-1"></i> Online พร้อมใช้งาน
                             </span>
                         </div>
@@ -63,14 +72,21 @@
 
                     <!-- Header Actions -->
                     <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button"
+                                class="btn btn-primary btn-sm rounded-pill px-2 px-sm-3 shadow-xs d-md-none"
+                                onclick="createNewSession()"
+                                title="เริ่มการสนทนาใหม่">
+                            <i class="fas fa-plus"></i><span class="d-none d-sm-inline ms-1">แชทใหม่</span>
+                        </button>
+
                         <!-- Hospital Knowledge Library Direct Link -->
-                        <a href="{{ route('ai.knowledge.index') }}" class="btn btn-outline-info btn-sm rounded-pill px-3 shadow-xs text-dark" title="เปิดห้องสมุดคลังความรู้ CPG & ระเบียบปฏิบัติ">
-                            <i class="fas fa-book-medical me-1 text-info"></i> คลังความรู้
+                        <a href="{{ route('ai.knowledge.index') }}" class="btn btn-outline-info btn-sm rounded-pill px-2 px-md-3 shadow-xs text-dark" title="เปิดห้องสมุดคลังความรู้ CPG & ระเบียบปฏิบัติ">
+                            <i class="fas fa-book-medical text-info"></i><span class="d-none d-sm-inline ms-1">คลังความรู้</span>
                         </a>
 
                         <!-- Target Database Selector Dropdown -->
                         <div class="dropdown">
-                            <button class="btn btn-light btn-sm rounded-pill px-3 text-secondary border shadow-xs dropdown-toggle" type="button" id="targetDbDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <button class="btn btn-light btn-sm rounded-pill px-2 px-md-3 text-secondary border shadow-xs dropdown-toggle" type="button" id="targetDbDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="fas fa-database me-1 text-primary"></i> <span id="currentDbLabel">ฐานข้อมูล: ตรวจหาอัตโนมัติ</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end p-2 shadow-lg border-0 rounded-4" id="targetDbDropdownMenu" style="min-width: 250px; font-size: 0.85rem;" aria-labelledby="targetDbDropdown">
@@ -87,7 +103,7 @@
                 </div>
 
                 <!-- Messages Container -->
-                <div class="flex-grow-1 overflow-auto p-4" id="chatContainer" style="background: #f8fafc;">
+                <div class="flex-grow-1 overflow-auto p-3 p-md-4" id="chatContainer" style="background: #f8fafc;">
                     @if(!$currentSession || $currentSession->messages->isEmpty())
                     <!-- Welcome Hero -->
                     <div id="welcomeHero" class="text-center py-5 my-auto">
@@ -207,16 +223,16 @@
                 </div>
 
                 <!-- Input Footer -->
-                <div class="p-3 border-top bg-white">
+                <div class="p-2 p-md-3 border-top bg-white ai-chat-footer">
                     <form id="chatForm" onsubmit="handleChatSubmit(event); return false;" action="javascript:void(0);">
                         <div class="input-group shadow-sm rounded-4 overflow-hidden border">
-                            <textarea id="messageInput" class="form-control border-0 py-3 px-4 bg-light" rows="1" placeholder="พิมพ์คำถามภาษาไทย เช่น ขอยอดผู้ป่วยนอกวันนี้, รายชื่อเจ้าหน้าที่, หรือแนวทาง CPG... (กด Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" style="resize: none;"></textarea>
-                            <button type="button" id="sendBtn" class="btn btn-primary px-4 border-0 d-flex align-items-center justify-content-center" onclick="handleChatSubmit(event)">
+                            <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-3 px-md-4 bg-light" rows="1" placeholder="พิมพ์คำถามภาษาไทย เช่น ขอยอดผู้ป่วยนอกวันนี้, รายชื่อเจ้าหน้าที่, หรือแนวทาง CPG..." style="resize: none;"></textarea>
+                            <button type="button" id="sendBtn" class="btn btn-primary px-3 px-md-4 border-0 d-flex align-items-center justify-content-center" onclick="handleChatSubmit(event)">
                                 <i class="fas fa-paper-plane fa-lg"></i>
                             </button>
                         </div>
                     </form>
-                    <div class="d-flex justify-content-between align-items-center mt-2 px-2 text-muted" style="font-size: 0.75rem;">
+                    <div class="d-none d-sm-flex justify-content-between align-items-center mt-2 px-2 text-muted" style="font-size: 0.75rem;">
                         <span><i class="fas fa-shield-alt text-success me-1"></i> ปลอดภัย 100%: รันเฉพาะ SELECT และจำกัด 100 รายการเสมอ</span>
                         <span>SmartData Copilot AI Hospital Assistant</span>
                     </div>
@@ -226,9 +242,88 @@
     </div>
 </div>
 
+<!-- Mobile Chat History Offcanvas Drawer (< 768px) -->
+<div class="offcanvas offcanvas-start d-md-none" tabindex="-1" id="mobileSessionsOffcanvas" aria-labelledby="mobileSessionsOffcanvasLabel" style="width: min(84vw, 310px);">
+    <div class="offcanvas-header border-bottom py-3">
+        <h6 class="offcanvas-title fw-bold text-dark" id="mobileSessionsOffcanvasLabel">
+            <i class="fas fa-clock-rotate-left text-primary me-2"></i>ประวัติการสนทนา
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="ปิด"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-0">
+        <div class="p-3 border-bottom">
+            <button type="button" class="btn btn-primary rounded-pill w-100 py-2 shadow-sm fw-bold" data-bs-dismiss="offcanvas" onclick="createNewSession()">
+                <i class="fas fa-plus me-1"></i> การสนทนาใหม่
+            </button>
+        </div>
+        <div class="flex-grow-1 overflow-auto p-2">
+            @forelse($sessions as $s)
+                <div class="session-item p-2 rounded-3 mb-1 d-flex align-items-center justify-content-between cursor-pointer {{ ($currentSession && $currentSession->session_uuid === $s->session_uuid) ? 'bg-primary-subtle text-primary fw-bold' : 'text-dark hover-bg-light' }}"
+                     data-uuid="{{ $s->session_uuid }}"
+                     data-bs-dismiss="offcanvas"
+                     onclick="switchSession('{{ $s->session_uuid }}')">
+                    <div class="text-truncate flex-grow-1 me-2 small" title="{{ $s->title }}">
+                        <i class="far fa-comment-dots me-1 text-secondary"></i> {{ $s->title }}
+                    </div>
+                    <button type="button" class="btn btn-link btn-sm text-muted p-1 delete-session-btn hover-danger" onclick="event.stopPropagation(); deleteSession('{{ $s->session_uuid }}')" title="ลบการสนทนานี้">
+                        <i class="fas fa-trash-alt fa-xs"></i>
+                    </button>
+                </div>
+            @empty
+                <div class="text-center py-4 text-muted small">
+                    ยังไม่มีประวัติการสนทนา
+                </div>
+            @endforelse
+        </div>
+        <div class="p-3 border-top bg-light-subtle">
+            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill w-100 py-2" data-bs-dismiss="offcanvas" onclick="clearAllSessions()">
+                <i class="fas fa-trash-alt me-2"></i> ล้างประวัติสนทนาทั้งหมด
+            </button>
+        </div>
+    </div>
+</div>
+
 @push('styles')
 <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 <style>
+.ai-chat-shell {
+    height: calc(100vh - 96px);
+    height: calc(100dvh - 96px);
+}
+
+@media (max-width: 991.98px) {
+    .ai-chat-shell {
+        height: calc(100dvh - 144px - env(safe-area-inset-bottom));
+        min-height: 440px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .ai-chat-shell {
+        height: calc(100dvh - 134px - env(safe-area-inset-bottom));
+    }
+
+    .ai-chat-shell .user-bubble,
+    .ai-chat-shell .assistant-bubble {
+        max-width: 92% !important;
+        padding: 0.65rem 0.85rem !important;
+        font-size: 0.88rem;
+    }
+
+    #welcomeHero {
+        padding-top: 1.5rem !important;
+        padding-bottom: 1.5rem !important;
+    }
+
+    #welcomeHero h3 {
+        font-size: 1.25rem;
+    }
+
+    #messageInput {
+        font-size: 16px !important;
+    }
+}
+
 .hover-bg-light:hover {
     background-color: #f1f5f9;
 }

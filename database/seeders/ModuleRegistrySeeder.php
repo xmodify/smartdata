@@ -222,7 +222,8 @@ class ModuleRegistrySeeder extends Seeder
                 'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบแจ้งเตือนบุคลากร MOPH Alert ช่วยร่างข้อความประกาศที่เป็นทางการ กระชับ และชัดเจนสำหรับส่งแจ้งเตือนบุคลากรโรงพยาบาล',
                 'sort_order' => 70,
                 'sub_modules' => [
-                    ['code' => 'moph_alert.hrd', 'group_label' => 'การส่งแจ้งเตือน', 'name' => 'ส่งแจ้งเตือนบุคลากรแยกแผนก', 'icon' => 'fas fa-paper-plane', 'route_name' => 'mophalert.hrd.index', 'active_pattern' => 'mophalert.*', 'has_crud' => true, 'sort_order' => 1],
+                    ['code' => 'moph_alert.hrd', 'group_label' => 'การส่งแจ้งเตือน', 'name' => 'ส่งแจ้งเตือนบุคลากรแยกแผนก', 'icon' => 'fas fa-paper-plane', 'route_name' => 'mophalert.hrd.index', 'active_pattern' => 'mophalert.hrd.*', 'has_crud' => true, 'sort_order' => 1],
+                    ['code' => 'moph_alert.history', 'group_label' => 'การส่งแจ้งเตือน', 'name' => 'ประวัติการส่งแจ้งเตือน', 'icon' => 'fas fa-history', 'route_name' => 'mophalert.history', 'active_pattern' => 'mophalert.history*', 'has_crud' => false, 'sort_order' => 2],
                 ],
             ],
             [

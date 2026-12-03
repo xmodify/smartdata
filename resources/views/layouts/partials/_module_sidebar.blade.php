@@ -61,7 +61,8 @@
         'lend.settings'   => '#6366f1',
         'complain.index'  => '#0d9488',
         'complain.qrcode' => '#2563eb',
-        'moph_alert.hrd'  => '#16a34a',
+        'moph_alert.hrd'     => '#16a34a',
+        'moph_alert.history' => '#2563eb',
         'mra.opd'         => '#3b82f6',
         'mra.ipd'         => '#e11d48',
 

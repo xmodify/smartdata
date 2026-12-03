@@ -16,8 +16,8 @@
         </button>
 
         @auth
-            <!-- App Switcher (9-dot grid) -->
-            <div class="dropdown">
+            <!-- App Switcher (9-dot grid - Desktop / iPad Landscape) -->
+            <div class="dropdown d-none d-lg-block">
                 <button type="button"
                         class="sd-icon-btn sd-switcher-btn"
                         id="appSwitcherDropdown"
@@ -47,11 +47,15 @@
             </div>
         @endauth
 
-        <!-- Active Module Pill -->
+        <!-- Active Module Title (Visible on Mobile, Tablet & Desktop) -->
         @if($currentModule)
-            <div class="sd-current-module-pill d-none d-md-inline-flex align-items-center">
-                <i class="{{ $moduleIcon }} me-2"></i>
-                <span>{{ $moduleShortName }}</span>
+            <div class="sd-current-module-pill d-inline-flex align-items-center">
+                <i class="{{ $moduleIcon }} me-2 flex-shrink-0"></i>
+                <span class="text-truncate">{{ $moduleShortName }}</span>
+            </div>
+        @else
+            <div class="sd-current-module-pill d-inline-flex d-lg-none align-items-center">
+                <span class="text-truncate">SmartData</span>
             </div>
         @endif
 
@@ -65,23 +69,31 @@
 
     <div class="sd-topbar-right">
         @auth
+            <!-- Mobile / Tablet Quick Hub Button -->
+            <a href="{{ route('dashboard') }}"
+               class="sd-icon-btn d-lg-none"
+               title="หน้าหลักเลือกโมดูล (Hub)"
+               aria-label="หน้าหลักเลือกโมดูล">
+                <i class="fas fa-house"></i>
+            </a>
+
             @if(\App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot())
                 <a href="{{ route('ai.chat', ['module' => $moduleCode]) }}"
-                   class="sd-ai-btn {{ request()->routeIs('ai.chat*') ? 'active' : '' }}"
+                   class="sd-ai-btn d-none d-lg-inline-flex {{ request()->routeIs('ai.chat*') ? 'active' : '' }}"
                    title="เปิด ดองกี้ AI Copilot ประจำโมดูล {{ $moduleShortName }}">
                     <img src="{{ file_exists(public_path('images/donkey.jpg')) ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg')) : asset('images/logo.png') }}"
                          class="sd-ai-avatar" alt="ดองกี้">
-                    <span class="d-none d-sm-inline fw-bold">ดองกี้</span>
+                    <span class="fw-bold">ดองกี้</span>
                     <span class="badge rounded-pill bg-danger px-1 py-0" style="font-size: 0.6rem; font-weight: 800;">AI</span>
                 </a>
             @endif
 
-            <div class="dropdown">
+            <div class="dropdown d-none d-lg-block">
                 <a class="sd-user-btn dropdown-toggle" href="#" id="sdUserDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                     <span class="sd-user-avatar">
                         <i class="fas fa-user"></i>
                     </span>
-                    <span class="d-none d-md-inline sd-user-name">{{ Auth::user()->name }}</span>
+                    <span class="sd-user-name">{{ Auth::user()->name }}</span>
                 </a>
                 <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 sd-user-menu" aria-labelledby="sdUserDropdown">
                     <li class="px-3 py-2 border-bottom">
@@ -113,10 +125,10 @@
                         </a>
                     </li>
                 </ul>
-                <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
-                    @csrf
-                </form>
             </div>
+            <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
+                @csrf
+            </form>
         @endauth
     </div>
 </header>

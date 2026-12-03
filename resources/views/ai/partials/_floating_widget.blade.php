@@ -4,9 +4,9 @@
     $aiModuleCode = $aiModuleCode ?? 'global';
     $aiModuleName = $aiModuleName ?? 'ภาพรวมระบบ';
 @endphp
-<div id="smartdata-copilot-widget" style="position: fixed; bottom: 25px; right: 25px; z-index: 9999; font-family: inherit;">
-    <!-- Floating Trigger Button with AI Badge -->
-    <div class="position-relative d-inline-block">
+<div id="smartdata-copilot-widget" style="position: fixed; bottom: 25px; right: 25px; z-index: 1060; font-family: inherit;">
+    <!-- Floating Trigger Button with AI Badge (Desktop >= 992px; Mobile/Tablet uses Bottom Nav Bar) -->
+    <div class="position-relative d-none d-lg-inline-block sd-copilot-trigger-wrap">
         <button id="copilot-trigger-btn" type="button" class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center p-0" style="width: 60px; height: 60px; background: #ffffff; border: 3px solid #ffffff; box-shadow: 0 6px 24px rgba(9, 74, 136, 0.4); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); overflow: hidden; cursor: pointer;" onclick="toggleCopilotWidget()" title="ดองกี้ AI">
             <img src="{{ $donkeyImgUrl }}" id="copilot-btn-img" alt="ดองกี้ AI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; pointer-events: none;">
             <i class="fas fa-times fa-2x text-white d-none" id="copilot-btn-close" style="pointer-events: none;"></i>
@@ -129,19 +129,37 @@
 .hover-white:hover {
     color: #ffffff !important;
 }
-@media (max-width: 576px) {
+@media (max-width: 991.98px) {
     #smartdata-copilot-widget {
-        bottom: 15px !important;
-        right: 15px !important;
+        bottom: 0 !important;
+        right: 0 !important;
+        left: 0 !important;
+        pointer-events: none;
     }
     #copilot-chat-window {
+        pointer-events: auto;
         position: fixed !important;
-        bottom: 85px !important;
-        right: 15px !important;
-        left: 15px !important;
-        width: auto !important;
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        right: 16px !important;
+        left: auto !important;
+        width: min(420px, calc(100vw - 24px)) !important;
         max-width: none !important;
-        height: calc(100vh - 110px) !important;
+        height: min(600px, calc(100dvh - 148px - env(safe-area-inset-bottom))) !important;
+        max-height: none !important;
+        border-radius: 22px !important;
+    }
+}
+@media (max-width: 575.98px) {
+    #copilot-chat-window {
+        bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+        right: 10px !important;
+        left: 10px !important;
+        width: auto !important;
+        height: calc(100dvh - 138px - env(safe-area-inset-bottom)) !important;
+        border-radius: 20px !important;
+    }
+    #widgetMessageInput {
+        font-size: 16px !important;
     }
 }
 </style>
@@ -158,26 +176,37 @@ function toggleCopilotWidget() {
     const btnImg = document.getElementById('copilot-btn-img');
     const btnClose = document.getElementById('copilot-btn-close');
     const triggerBtn = document.getElementById('copilot-trigger-btn');
+    const bottomAiBtn = document.getElementById('sdBottomAiBtn');
     if (!chatWindow) return;
 
     window.isWidgetOpen = !window.isWidgetOpen;
 
     if (window.isWidgetOpen) {
+        // Close any open mobile bottom sheets cleanly
+        document.querySelectorAll('.sd-bottom-sheet.open').forEach(el => {
+            el.classList.remove('open');
+            el.setAttribute('aria-hidden', 'true');
+        });
+        document.getElementById('sd-sheet-backdrop')?.classList.remove('show');
+        document.querySelectorAll('.sd-bnav-item[data-sd-sheet]').forEach(btn => btn.classList.remove('active'));
+
         chatWindow.style.display = 'flex';
         if (btnImg) btnImg.classList.add('d-none');
         if (btnClose) btnClose.classList.remove('d-none');
+        if (bottomAiBtn) bottomAiBtn.classList.add('active');
         if (triggerBtn) {
             triggerBtn.style.background = '#094a88';
             triggerBtn.style.border = '3px solid #ffffff';
         }
         setTimeout(() => {
             const input = document.getElementById('widgetMessageInput');
-            if (input) input.focus();
+            if (input && window.innerWidth >= 992) input.focus();
         }, 150);
     } else {
         chatWindow.style.display = 'none';
         if (btnImg) btnImg.classList.remove('d-none');
         if (btnClose) btnClose.classList.add('d-none');
+        if (bottomAiBtn) bottomAiBtn.classList.remove('active');
         if (triggerBtn) {
             triggerBtn.style.background = '#ffffff';
             triggerBtn.style.border = '3px solid #ffffff';

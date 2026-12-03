@@ -17,8 +17,8 @@
     <div class="container-fluid px-2 px-md-4">
         <!-- Header Box -->
         <div class="page-header-container bg-white rounded-3 shadow-sm border p-4 mb-4 mt-3">
-            <div class="row align-items-center">
-                <div class="col-lg-6">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-5">
                     <h5 class="text-dark mb-0 fw-bold">
                         <i class="fas fa-file-invoice text-primary me-2"></i>
                         ข้อมูล Dataset รายเดือน ส่ง NRLS
@@ -27,10 +27,10 @@
                         <i class="fas fa-calendar-alt me-1"></i> ช่วงวันที่: {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }}
                     </div>
                 </div>
-                <div class="col-lg-6 d-flex justify-content-end align-items-center gap-2">
-                    <form action="" method="GET" class="m-0 d-flex gap-2 align-items-center">
-                        <input type="text" name="start_date" id="start_date" class="form-control form-control-sm" value="{{ $start_date }}" style="width: 140px;">
-                        <input type="text" name="end_date" id="end_date" class="form-control form-control-sm" value="{{ $end_date }}" style="width: 140px;">
+                <div class="col-lg-7 d-flex flex-wrap justify-content-lg-end align-items-center gap-2">
+                    <form action="" method="GET" class="m-0 d-flex flex-wrap gap-2 align-items-center flex-grow-1 flex-lg-grow-0">
+                        <input type="text" name="start_date" id="start_date" class="form-control form-control-sm flex-grow-1" value="{{ $start_date }}" style="min-width: 130px; max-width: 165px;">
+                        <input type="text" name="end_date" id="end_date" class="form-control form-control-sm flex-grow-1" value="{{ $end_date }}" style="min-width: 130px; max-width: 165px;">
                         <button type="submit" class="btn btn-primary btn-sm px-3"><i class="fas fa-search me-1"></i>ค้นหา</button>
                     </form>
                     <a href="{{ route('backoffice.incident.nrls_dataset_export') }}" class="btn btn-success btn-sm px-3 shadow-sm"><i class="fas fa-file-export me-1"></i>ส่งออกข้อมูล (.txt)</a>
@@ -44,6 +44,7 @@
                 <h6 class="fw-bold mb-0">รายการรหัสโครงสร้างตัวชี้วัด (Dataset)</h6>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table table-striped table-hover align-middle mb-0" style="font-size: 0.9rem;">
                     <thead class="table-light">
                         <tr>
@@ -125,6 +126,7 @@
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>

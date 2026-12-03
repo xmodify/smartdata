@@ -74,12 +74,150 @@ class HrdAlertController extends Controller
             }
         }
 
-        // Fetch send history logs
-        $history = MophAlertDetail::with('user')
-            ->orderBy('created_at', 'desc')
-            ->get();
+        return view('mophalert.hrd', compact('mophAlert', 'staffList', 'depts', 'dept_ids', 'selected_dept_names'));
+    }
 
-        return view('mophalert.hrd', compact('mophAlert', 'staffList', 'depts', 'dept_ids', 'selected_dept_names', 'history'));
+    public function history(Request $request)
+    {
+        if (!auth()->user()->canModule('moph_alert.history', 'view')) {
+            abort(403);
+        }
+
+        $dates = $this->resolveDateRange($request);
+        $start_date = $dates['start_date'];
+        $end_date = $dates['end_date'];
+        $budget_year = $dates['budget_year'];
+        $budget_year_select = $dates['budget_year_select'];
+
+        $mophAlert = MophAlert::where('name', 'SmartData')->first()
+            ?: MophAlert::where('active', 'Y')->first()
+            ?: MophAlert::find(1);
+
+        $baseQuery = MophAlertDetail::query()
+            ->whereBetween('created_at', [
+                $start_date . ' 00:00:00',
+                $end_date . ' 23:59:59',
+            ]);
+
+        $totalSent       = (clone $baseQuery)->count();
+        $successCount    = (clone $baseQuery)->where('status', 'success')->count();
+        $failedCount     = (clone $baseQuery)->where('status', '!=', 'success')->count();
+        $totalRecipients = (int) (clone $baseQuery)->sum('recipient_count');
+
+        $statusFilter = in_array($request->status, ['success', 'failed']) ? $request->status : '';
+
+        $query = (clone $baseQuery)->with('user')->orderBy('created_at', 'desc');
+        if ($statusFilter === 'success') {
+            $query->where('status', 'success');
+        } elseif ($statusFilter === 'failed') {
+            $query->where('status', '!=', 'success');
+        }
+
+        $history = $query->get();
+
+        return view('mophalert.history', compact(
+            'mophAlert',
+            'history',
+            'start_date',
+            'end_date',
+            'budget_year',
+            'budget_year_select',
+            'totalSent',
+            'successCount',
+            'failedCount',
+            'totalRecipients',
+            'statusFilter'
+        ));
+    }
+
+    private function resolveDateRange(Request $request): array
+    {
+        $curMonth = (int) date('m');
+        $curYear = (int) date('Y');
+        $calculatedYearNow = $curMonth >= 10 ? ($curYear + 544) : ($curYear + 543);
+
+        try {
+            $budget_year_select = DB::table('budget_year')
+                ->select('LEAVE_YEAR_ID', 'LEAVE_YEAR_NAME')
+                ->orderByDesc('LEAVE_YEAR_ID')
+                ->limit(7)
+                ->get();
+
+            $budget_year_now = DB::table('budget_year')
+                ->whereDate('DATE_END', '>=', date('Y-m-d'))
+                ->whereDate('DATE_BEGIN', '<=', date('Y-m-d'))
+                ->value('LEAVE_YEAR_ID') ?: $calculatedYearNow;
+        } catch (\Throwable $e) {
+            $budget_year_select = collect();
+            $budget_year_now = $calculatedYearNow;
+        }
+
+        if ($budget_year_select->isEmpty()) {
+            for ($i = 0; $i < 5; $i++) {
+                $y = $calculatedYearNow - $i;
+                $budget_year_select->push((object) [
+                    'LEAVE_YEAR_ID' => (string) $y,
+                    'LEAVE_YEAR_NAME' => 'ปีงบประมาณ ' . $y,
+                ]);
+            }
+        }
+
+        $budget_year = $request->budget_year ?: $budget_year_now;
+
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $start_date = $request->start_date;
+            $end_date = $request->end_date;
+
+            try {
+                $matched_year = DB::table('budget_year')
+                    ->where('DATE_BEGIN', '<=', $start_date)
+                    ->where('DATE_END', '>=', $start_date)
+                    ->value('LEAVE_YEAR_ID');
+            } catch (\Throwable $e) {
+                $matched_year = null;
+            }
+
+            if ($matched_year) {
+                $budget_year = $matched_year;
+            } else {
+                $ts = strtotime($start_date);
+                if ($ts) {
+                    $sm = (int) date('m', $ts);
+                    $sy = (int) date('Y', $ts);
+                    $budget_year = $sm >= 10 ? ($sy + 544) : ($sy + 543);
+                }
+            }
+        } else {
+            try {
+                $year_data = DB::table('budget_year')
+                    ->where('LEAVE_YEAR_ID', $budget_year)
+                    ->first();
+            } catch (\Throwable $e) {
+                $year_data = null;
+            }
+
+            if ($year_data) {
+                $start_date = $year_data->DATE_BEGIN;
+                $end_date = $year_data->DATE_END;
+            } else {
+                $start_date = ((int) $budget_year - 544) . '-10-01';
+                $end_date = ((int) $budget_year - 543) . '-09-30';
+            }
+        }
+
+        if ($budget_year && $budget_year_select->where('LEAVE_YEAR_ID', (string) $budget_year)->isEmpty()) {
+            $budget_year_select->prepend((object) [
+                'LEAVE_YEAR_ID' => (string) $budget_year,
+                'LEAVE_YEAR_NAME' => 'ปีงบประมาณ ' . $budget_year,
+            ]);
+        }
+
+        return [
+            'start_date' => $start_date,
+            'end_date' => $end_date,
+            'budget_year' => $budget_year,
+            'budget_year_select' => $budget_year_select,
+        ];
     }
 
     public function send(Request $request)

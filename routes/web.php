@@ -346,6 +346,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/mophalert/hrd/send', [App\Http\Controllers\MophAlert\HrdAlertController::class, 'send'])
         ->middleware('module.access:moph_alert.hrd,create')
         ->name('mophalert.hrd.send');
+    Route::get('/mophalert/history', [App\Http\Controllers\MophAlert\HrdAlertController::class, 'history'])
+        ->middleware('module.access:moph_alert.history,view')
+        ->name('mophalert.history');
 
     // ─── Module 8: ระบบ Audit เวชระเบียน (MRA) ────────────────────────
     Route::get('/mra/opd', [App\Http\Controllers\HubController::class, 'mraPage'])

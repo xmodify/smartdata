@@ -99,15 +99,27 @@
             box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
         }
 
-        /* 6 Main Warehouse Tabs */
+        /* 6 Main Warehouse Tabs (Swipeable App Tabs) */
         .wh-nav-tabs {
             border-bottom: 2px solid #e2e8f0;
-            gap: 0.5rem;
+            gap: 0.45rem;
             display: flex;
             flex-wrap: nowrap;
             overflow-x: auto;
-            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
+            scroll-snap-type: x proximity;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             padding-bottom: 2px;
+        }
+
+        .wh-nav-tabs::-webkit-scrollbar {
+            display: none;
+        }
+
+        .wh-nav-tabs .nav-item {
+            scroll-snap-align: start;
+            flex-shrink: 0;
         }
 
         .wh-nav-tabs .nav-link {
@@ -115,12 +127,12 @@
             border-radius: 12px 12px 0 0;
             color: #64748b;
             font-weight: 600;
-            font-size: 0.92rem;
-            padding: 0.75rem 1.2rem;
-            transition: all 0.25s ease;
+            font-size: 0.9rem;
+            padding: 0.7rem 1.15rem;
+            transition: all 0.22s ease;
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.45rem;
             white-space: nowrap;
             background: transparent;
             position: relative;
@@ -538,40 +550,297 @@
             border-color: #107c41 !important;
             color: #ffffff !important;
         }
+
+        /* ─── App-Like Mobile & Tablet/iPad Responsive Rules ─ */
+        .wh-page-title {
+            font-size: 1.18rem;
+            line-height: 1.3;
+        }
+
+        .wh-filter-form {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0;
+        }
+
+        .wh-filter-year select {
+            width: 95px;
+            border-radius: 10px;
+        }
+
+        .wh-filter-sub select {
+            width: 210px;
+            border-radius: 10px;
+        }
+
+        .wh-filter-search {
+            width: 185px;
+        }
+
+        .wh-hospital-summary-strip {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            padding: 0.45rem 0.95rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.45rem 0.75rem;
+            font-size: 0.8rem;
+            max-width: 100%;
+        }
+
+        .wh-summary-divider {
+            color: #cbd5e1;
+        }
+
+        .wh-summary-metric {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .wh-summary-metric-val {
+            font-weight: 700;
+        }
+
+        .wh-month-scroll {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 1199.98px) {
+            .wh-filter-form {
+                width: 100%;
+            }
+
+            .wh-filter-sub {
+                flex: 1 1 200px;
+                min-width: 0;
+            }
+
+            .wh-filter-sub select {
+                width: 100%;
+            }
+
+            .wh-filter-search {
+                flex: 1 1 180px;
+                width: auto;
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .wh-nav-tabs {
+                border-bottom: none;
+                padding: 4px 2px 8px;
+                gap: 0.4rem;
+            }
+
+            .wh-nav-tabs .nav-link {
+                border-radius: 999px;
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                padding: 0.5rem 0.95rem;
+                font-size: 0.84rem;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            }
+
+            .wh-nav-tabs .nav-link.active {
+                border-color: transparent;
+            }
+
+            #uploadMophF5Modal .modal-dialog {
+                max-width: 96vw !important;
+                width: 96vw !important;
+                height: 92dvh !important;
+                margin: 2dvh auto !important;
+            }
+
+            #uploadMophF5Modal .modal-content {
+                max-height: 92dvh !important;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            .wh-page-title {
+                font-size: 1.02rem;
+            }
+
+            .wh-filter-form {
+                display: grid;
+                grid-template-columns: 116px minmax(0, 1fr);
+                gap: 0.5rem;
+                width: 100%;
+            }
+
+            .wh-filter-year,
+            .wh-filter-sub {
+                flex-direction: column;
+                align-items: stretch !important;
+                gap: 0.2rem !important;
+                min-width: 0;
+            }
+
+            .wh-filter-year label,
+            .wh-filter-sub label {
+                font-size: 0.72rem;
+            }
+
+            .wh-filter-year select,
+            .wh-filter-sub select {
+                width: 100%;
+                min-height: 38px;
+                font-size: 0.85rem;
+            }
+
+            .wh-filter-search-row {
+                grid-column: 1 / -1;
+                display: flex;
+                align-items: center;
+                gap: 0.45rem;
+                width: 100%;
+            }
+
+            .wh-filter-search {
+                flex: 1 1 auto;
+                width: 100%;
+            }
+
+            .wh-filter-search .form-control {
+                min-height: 38px;
+                border-radius: 10px 0 0 10px;
+            }
+
+            .wh-filter-search .btn {
+                min-height: 38px;
+                border-radius: 0 10px 10px 0;
+                padding-left: 0.85rem;
+                padding-right: 0.85rem;
+            }
+
+            /* Month chips become a sleek horizontal swipeable strip on phone */
+            .month-subtabs-box {
+                padding: 0.55rem 0.75rem;
+                gap: 0.45rem !important;
+                flex-direction: column;
+                align-items: stretch !important;
+            }
+
+            .wh-month-scroll {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scroll-snap-type: x proximity;
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+                padding-bottom: 2px;
+            }
+
+            .wh-month-scroll::-webkit-scrollbar {
+                display: none;
+            }
+
+            .wh-month-scroll .month-chip {
+                scroll-snap-align: center;
+                flex-shrink: 0;
+                padding: 0.36rem 0.82rem;
+                font-size: 0.8rem;
+            }
+
+            /* Hospital total summary becomes a crisp 3-metric app card on phone */
+            .wh-hospital-summary-strip {
+                width: 100%;
+                border-radius: 16px;
+                padding: 0.65rem 0.75rem;
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.45rem;
+            }
+
+            .wh-summary-title {
+                grid-column: 1 / -1;
+                font-size: 0.74rem;
+                font-weight: 700;
+                color: #475569;
+                padding-bottom: 0.25rem;
+                border-bottom: 1px dashed #e2e8f0;
+            }
+
+            .wh-summary-divider {
+                display: none;
+            }
+
+            .wh-summary-metric {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.1rem;
+                background: #f8fafc;
+                border-radius: 10px;
+                padding: 0.4rem 0.45rem;
+                min-width: 0;
+            }
+
+            .wh-summary-metric-label {
+                font-size: 0.68rem;
+                font-weight: 600;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .wh-summary-metric-val {
+                font-size: 0.78rem;
+                font-weight: 800;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+        }
     </style>
 @endpush
 
 @section('content')
-<div class="container-fluid px-3 px-md-4 py-3">
+<div class="container-fluid px-2 px-md-3 px-xl-4 py-2 py-md-3">
 
     <!-- Header & Filter Bar -->
     <div class="page-header-box">
-        <div class="d-flex flex-wrap flex-xl-nowrap justify-content-between align-items-center gap-3">
-            <!-- Left: Title & Fiscal Year Badge in One Line -->
-            <div class="d-flex align-items-center gap-2">
-                <div class="d-flex align-items-center justify-content-center rounded-3 shadow-xs" 
-                     style="width: 38px; height: 38px; font-size: 1.15rem; background-color: #fef3c7; color: #b45309; flex-shrink: 0;">
+        <div class="d-flex flex-wrap flex-xl-nowrap justify-content-between align-items-center gap-2 gap-md-3">
+            <!-- Left: Title & Fiscal Year Badge -->
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="d-flex align-items-center justify-content-center rounded-3 shadow-xs flex-shrink-0" 
+                     style="width: 38px; height: 38px; font-size: 1.15rem; background-color: #fef3c7; color: #b45309;">
                     <i class="fas fa-boxes-stacked"></i>
                 </div>
-                <h4 class="fw-bold text-dark m-0" style="font-size: 1.2rem; white-space: nowrap;">
-                    ระบบบริหารและติดตามคลังพัสดุ - เวชภัณฑ์
-                </h4>
-                <span class="badge rounded-pill px-2.5 py-1 ms-1 d-none d-sm-inline-block" 
-                      style="background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 0.78rem; font-weight: 600;">
-                    <i class="fas fa-calendar-check me-1"></i>ปีงบ {{ $year_id }}
-                </span>
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center flex-wrap gap-1 gap-sm-2">
+                        <h4 class="fw-bold text-dark m-0 wh-page-title">
+                            ระบบบริหารและติดตามคลังพัสดุ - เวชภัณฑ์
+                        </h4>
+                        <span class="badge rounded-pill px-2 py-1" 
+                              style="background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 0.74rem; font-weight: 600;">
+                            <i class="fas fa-calendar-check me-1"></i>ปีงบ {{ $year_id }}
+                        </span>
+                    </div>
+                </div>
             </div>
 
-            <!-- Right: Filter Form in One Line -->
-            <form action="{{ route('backoffice.warehouse.index') }}" method="GET" id="warehouseFilterForm" class="d-flex align-items-center gap-2 flex-nowrap mb-0 ms-auto">
+            <!-- Right: Responsive Filter Form (1-line on XL, 2-col App Grid on Mobile) -->
+            <form action="{{ route('backoffice.warehouse.index') }}" method="GET" id="warehouseFilterForm" class="wh-filter-form ms-xl-auto">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 <input type="hidden" name="month_id" value="{{ $month_id }}">
                 <input type="hidden" name="view_mode" value="{{ $view_mode }}">
 
                 <!-- Fiscal Year Selector -->
-                <div class="d-flex align-items-center gap-1">
+                <div class="d-flex align-items-center gap-1 wh-filter-year">
                     <label class="text-muted small fw-bold text-nowrap mb-0">ปีงบประมาณ:</label>
-                    <select name="year_id" id="year_id" class="form-select form-select-sm fw-bold shadow-sm" style="width: 95px; border-radius: 8px;" onchange="this.form.submit()">
+                    <select name="year_id" id="year_id" class="form-select form-select-sm fw-bold shadow-sm" onchange="this.form.submit()">
                         @foreach($availableYears as $y)
                             <option value="{{ $y }}" {{ $y == $year_id ? 'selected' : '' }}>{{ $y }}</option>
                         @endforeach
@@ -580,9 +849,9 @@
 
                 @if($tab === 'rpst')
                     <!-- รพ.สต. Network Node Selector Filter -->
-                    <div class="d-flex align-items-center gap-1">
+                    <div class="d-flex align-items-center gap-1 wh-filter-sub">
                         <label class="text-muted small fw-bold text-nowrap mb-0"><i class="fas fa-hospital-user text-info me-1"></i>รพ.สต.:</label>
-                        <select name="rpst_id" id="rpst_id" class="form-select form-select-sm shadow-sm" style="width: 220px; border-radius: 8px;" onchange="this.form.submit()">
+                        <select name="rpst_id" id="rpst_id" class="form-select form-select-sm shadow-sm" onchange="this.form.submit()">
                             <option value="all">-- ทุก รพ.สต. (เครือข่าย 13 แห่ง) --</option>
                             @foreach($smallhosList as $sh)
                                 <option value="{{ $sh->id }}" {{ (string)$sh->id === (string)$rpst_id ? 'selected' : '' }}>
@@ -593,9 +862,9 @@
                     </div>
                 @else
                     <!-- Sub-Warehouse Filter -->
-                    <div class="d-flex align-items-center gap-1">
+                    <div class="d-flex align-items-center gap-1 wh-filter-sub">
                         <label class="text-muted small fw-bold text-nowrap mb-0">คลังย่อย:</label>
-                        <select name="sub_warehouse_id" id="sub_warehouse_id" class="form-select form-select-sm shadow-sm" style="width: 200px; border-radius: 8px;" onchange="this.form.submit()">
+                        <select name="sub_warehouse_id" id="sub_warehouse_id" class="form-select form-select-sm shadow-sm" onchange="this.form.submit()">
                             <option value="all">-- ทุกคลังย่อย (ทุกหน่วยงาน) --</option>
                             @foreach($subWarehouses as $sw)
                                 <option value="{{ $sw->id }}" {{ (string)$sw->id === (string)$sub_warehouse_id ? 'selected' : '' }}>
@@ -606,17 +875,19 @@
                     </div>
                 @endif
 
-                <!-- Search Input -->
-                <div class="input-group input-group-sm" style="width: 170px;">
-                    <input type="text" name="search" class="form-control" placeholder="ค้นหาใบเบิก/พัสดุ..." value="{{ $search }}">
-                    <button class="btn btn-outline-secondary" type="submit"><i class="fas fa-search"></i></button>
-                </div>
+                <!-- Search Input + Reset -->
+                <div class="wh-filter-search-row d-flex align-items-center gap-1">
+                    <div class="input-group input-group-sm wh-filter-search">
+                        <input type="text" name="search" class="form-control" placeholder="ค้นหาใบเบิก/พัสดุ..." value="{{ $search }}">
+                        <button class="btn btn-outline-secondary" type="submit" aria-label="ค้นหา"><i class="fas fa-search"></i></button>
+                    </div>
 
-                @if($month_id !== 'all' || ($tab !== 'rpst' && $sub_warehouse_id !== 'all') || ($tab === 'rpst' && $rpst_id !== 'all') || !empty($search))
-                    <a href="{{ route('backoffice.warehouse.index', ['tab' => $tab, 'year_id' => $year_id]) }}" class="btn btn-light btn-sm text-muted border shadow-xs" title="รีเซ็ตตัวกรอง">
-                        <i class="fas fa-rotate-left"></i>
-                    </a>
-                @endif
+                    @if($month_id !== 'all' || ($tab !== 'rpst' && $sub_warehouse_id !== 'all') || ($tab === 'rpst' && $rpst_id !== 'all') || !empty($search))
+                        <a href="{{ route('backoffice.warehouse.index', ['tab' => $tab, 'year_id' => $year_id]) }}" class="btn btn-light btn-sm text-muted border shadow-xs flex-shrink-0" title="รีเซ็ตตัวกรอง">
+                            <i class="fas fa-rotate-left"></i>
+                        </a>
+                    @endif
+                </div>
             </form>
         </div>
     </div>
@@ -655,10 +926,10 @@
 
     <!-- Month Sub-tabs Navigation Bar -->
     <div class="month-subtabs-box d-flex align-items-center gap-2 flex-wrap">
-        <span class="small fw-bold text-muted d-flex align-items-center gap-1">
+        <span class="small fw-bold text-muted d-flex align-items-center gap-1 flex-shrink-0">
             <i class="fas fa-calendar-alt text-warning"></i> งวดเบิกจ่าย:
         </span>
-        <div class="d-flex align-items-center gap-1 flex-wrap">
+        <div class="wh-month-scroll">
             <!-- รวมทั้งปี -->
             <a href="{{ route('backoffice.warehouse.index', array_merge(request()->except('month_id'), ['month_id' => 'all'])) }}"
                class="month-chip {{ $month_id === 'all' ? 'active' : '' }}">
@@ -706,14 +977,23 @@
                     @endif
                 </div>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge bg-white text-secondary border shadow-xs px-3 py-2 rounded-pill fw-normal" style="font-size: 0.8rem;">
-                    รวมทั้ง รพ. ({{ ($isMonthlyView ?? false) ? $selectedMonthName : 'ทั้งปี ' . $year_id }}): 
-                    <span class="ms-1 text-primary fw-bold"><i class="fas fa-file-arrow-down me-1"></i>รับเข้า {{ number_format($totalHospitalReceive, 2) }} ฿</span>
-                    <span class="mx-2 text-muted">|</span>
-                    <span class="text-warning fw-bold"><i class="fas fa-file-arrow-up me-1"></i>เบิกจ่าย {{ number_format($totalHospitalDisbursement, 2) }} ฿</span>
-                    <span class="mx-2 text-muted">|</span>
-                    <span class="text-success fw-bold" title="คงคลัง"><i class="fas fa-boxes-stacked me-1"></i>คงคลัง{{ ($isMonthlyView ?? false) ? ' (ณ สิ้นเดือน' . $selectedMonthName . ')' : ' (ณ วันที่ล่าสุด)' }} {{ number_format($totalHospitalStock, 2) }} ฿</span>
+            <div class="wh-hospital-summary-strip">
+                <span class="wh-summary-title text-secondary">
+                    รวมทั้ง รพ. ({{ ($isMonthlyView ?? false) ? $selectedMonthName : 'ทั้งปี ' . $year_id }}):
+                </span>
+                <span class="wh-summary-metric text-primary">
+                    <span class="wh-summary-metric-label"><i class="fas fa-file-arrow-down me-1"></i>รับเข้า</span>
+                    <span class="wh-summary-metric-val">{{ number_format($totalHospitalReceive, 2) }} ฿</span>
+                </span>
+                <span class="wh-summary-divider">|</span>
+                <span class="wh-summary-metric text-warning">
+                    <span class="wh-summary-metric-label"><i class="fas fa-file-arrow-up me-1"></i>เบิกจ่าย</span>
+                    <span class="wh-summary-metric-val">{{ number_format($totalHospitalDisbursement, 2) }} ฿</span>
+                </span>
+                <span class="wh-summary-divider">|</span>
+                <span class="wh-summary-metric text-success" title="คงคลัง{{ ($isMonthlyView ?? false) ? ' (ณ สิ้นเดือน' . $selectedMonthName . ')' : ' (ณ วันที่ล่าสุด)' }}">
+                    <span class="wh-summary-metric-label"><i class="fas fa-boxes-stacked me-1"></i>คงคลัง</span>
+                    <span class="wh-summary-metric-val">{{ number_format($totalHospitalStock, 2) }} ฿</span>
                 </span>
             </div>
         </div>
@@ -5248,6 +5528,12 @@
             };
 
             xhr.send(formData);
+        });
+
+        // Auto-center active horizontal swipe tabs/chips on mobile & tablet
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelector('.wh-nav-tabs .nav-link.active')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+            document.querySelector('.wh-month-scroll .month-chip.active')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
         });
     </script>
 @endpush

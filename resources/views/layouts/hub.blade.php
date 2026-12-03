@@ -3,7 +3,13 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0268c7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SmartData">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <title>@yield('title', 'SmartData | เลือกแอปพลิเคชัน')</title>
     <link rel="icon" href="{{ asset('images/favicon.ico') }}" type="image/x-icon">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32x32.png') }}">
@@ -22,6 +28,13 @@
             --module-gradient: linear-gradient(135deg, #003d80 0%, #0268c7 55%, #0ea5e9 100%);
         }
 
+        html,
+        body {
+            overflow-x: clip;
+            max-width: 100%;
+            -webkit-text-size-adjust: 100%;
+        }
+
         body {
             font-family: 'Sarabun', 'Prompt', 'Nunito', system-ui, -apple-system, sans-serif;
             background:
@@ -30,9 +43,15 @@
                 radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.09) 0%, transparent 45%),
                 #f4f7fb;
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
             color: #0f172a;
+            padding-top: env(safe-area-inset-top);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
         }
 
         .hub-main {
@@ -40,10 +59,12 @@
             display: flex;
             flex-direction: column;
             justify-content: center;
+            width: 100%;
+            min-width: 0;
         }
 
         .hub-footer {
-            padding: 0.75rem 0 1rem;
+            padding: 0.75rem 0 calc(1rem + env(safe-area-inset-bottom));
             font-size: 0.74rem;
             color: #94a3b8;
         }

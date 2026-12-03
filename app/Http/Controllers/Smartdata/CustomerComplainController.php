@@ -17,12 +17,136 @@ class CustomerComplainController extends Controller
      */
     public function index(Request $request)
     {
-        $query = CustomerComplain::latest();
-        if ($request->filled('type') && in_array($request->type, ['คำชมเชย', 'ข้อเสนอแนะ', 'ข้อร้องเรียน'])) {
-            $query->where('type', $request->type);
+        $dates = $this->resolveDateRange($request);
+        $start_date = $dates['start_date'];
+        $end_date = $dates['end_date'];
+        $budget_year = $dates['budget_year'];
+        $budget_year_select = $dates['budget_year_select'];
+
+        $baseQuery = CustomerComplain::query()
+            ->whereBetween('created_at', [
+                $start_date . ' 00:00:00',
+                $end_date . ' 23:59:59',
+            ]);
+
+        $total    = (clone $baseQuery)->count();
+        $praise   = (clone $baseQuery)->where('type', 'คำชมเชย')->count();
+        $suggest  = (clone $baseQuery)->where('type', 'ข้อเสนอแนะ')->count();
+        $complain = (clone $baseQuery)->where('type', 'ข้อร้องเรียน')->count();
+
+        $selectedType = $request->filled('type') && in_array($request->type, ['คำชมเชย', 'ข้อเสนอแนะ', 'ข้อร้องเรียน'])
+            ? $request->type
+            : '';
+
+        $query = (clone $baseQuery)->latest();
+        if ($selectedType !== '') {
+            $query->where('type', $selectedType);
         }
-        $complains = $query->paginate(20)->withQueryString();
-        return view('smartdata.customer_complain.index', compact('complains'));
+
+        $complains = $query->get();
+
+        return view('smartdata.customer_complain.index', compact(
+            'complains',
+            'start_date',
+            'end_date',
+            'budget_year',
+            'budget_year_select',
+            'total',
+            'praise',
+            'suggest',
+            'complain',
+            'selectedType'
+        ));
+    }
+
+    private function resolveDateRange(Request $request): array
+    {
+        $curMonth = (int) date('m');
+        $curYear = (int) date('Y');
+        $calculatedYearNow = $curMonth >= 10 ? ($curYear + 544) : ($curYear + 543);
+
+        try {
+            $budget_year_select = DB::table('budget_year')
+                ->select('LEAVE_YEAR_ID', 'LEAVE_YEAR_NAME')
+                ->orderByDesc('LEAVE_YEAR_ID')
+                ->limit(7)
+                ->get();
+
+            $budget_year_now = DB::table('budget_year')
+                ->whereDate('DATE_END', '>=', date('Y-m-d'))
+                ->whereDate('DATE_BEGIN', '<=', date('Y-m-d'))
+                ->value('LEAVE_YEAR_ID') ?: $calculatedYearNow;
+        } catch (\Throwable $e) {
+            $budget_year_select = collect();
+            $budget_year_now = $calculatedYearNow;
+        }
+
+        if ($budget_year_select->isEmpty()) {
+            for ($i = 0; $i < 5; $i++) {
+                $y = $calculatedYearNow - $i;
+                $budget_year_select->push((object) [
+                    'LEAVE_YEAR_ID' => (string) $y,
+                    'LEAVE_YEAR_NAME' => 'ปีงบประมาณ ' . $y,
+                ]);
+            }
+        }
+
+        $budget_year = $request->budget_year ?: $budget_year_now;
+
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $start_date = $request->start_date;
+            $end_date = $request->end_date;
+
+            try {
+                $matched_year = DB::table('budget_year')
+                    ->where('DATE_BEGIN', '<=', $start_date)
+                    ->where('DATE_END', '>=', $start_date)
+                    ->value('LEAVE_YEAR_ID');
+            } catch (\Throwable $e) {
+                $matched_year = null;
+            }
+
+            if ($matched_year) {
+                $budget_year = $matched_year;
+            } else {
+                $ts = strtotime($start_date);
+                if ($ts) {
+                    $sm = (int) date('m', $ts);
+                    $sy = (int) date('Y', $ts);
+                    $budget_year = $sm >= 10 ? ($sy + 544) : ($sy + 543);
+                }
+            }
+        } else {
+            try {
+                $year_data = DB::table('budget_year')
+                    ->where('LEAVE_YEAR_ID', $budget_year)
+                    ->first();
+            } catch (\Throwable $e) {
+                $year_data = null;
+            }
+
+            if ($year_data) {
+                $start_date = $year_data->DATE_BEGIN;
+                $end_date = $year_data->DATE_END;
+            } else {
+                $start_date = ((int) $budget_year - 544) . '-10-01';
+                $end_date = ((int) $budget_year - 543) . '-09-30';
+            }
+        }
+
+        if ($budget_year && $budget_year_select->where('LEAVE_YEAR_ID', (string) $budget_year)->isEmpty()) {
+            $budget_year_select->prepend((object) [
+                'LEAVE_YEAR_ID' => (string) $budget_year,
+                'LEAVE_YEAR_NAME' => 'ปีงบประมาณ ' . $budget_year,
+            ]);
+        }
+
+        return [
+            'start_date' => $start_date,
+            'end_date' => $end_date,
+            'budget_year' => $budget_year,
+            'budget_year_select' => $budget_year_select,
+        ];
     }
 
     /**

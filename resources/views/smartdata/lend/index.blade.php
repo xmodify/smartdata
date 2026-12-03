@@ -3,9 +3,24 @@
 @section('title', 'ศูนย์ยืม-คืน')
 
 @push('styles')
+<link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
 <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
 <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
 <style>
+    .page-header-container {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 0.95rem 1.25rem;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        border: 1px solid #edf2f7;
+        margin-bottom: 1rem;
+    }
+    .header-form-controls {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
     .stat-card {
         border-radius: 16px;
         border: none;
@@ -105,7 +120,64 @@
 @endsection
 
 @section('content')
-<div class="container-fluid px-3">
+<div class="container-fluid px-2 px-md-3">
+
+    {{-- Page Header + Thai Buddhist Era Calendar & Budget Year Picker --}}
+    <div class="page-header-container d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="min-w-0">
+            <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                <i class="fas fa-hand-holding-medical text-primary"></i>
+                <span>ศูนย์ยืม-คืนวัสดุและครุภัณฑ์</span>
+            </h5>
+            <div class="text-muted small mt-1 d-flex flex-wrap align-items-center gap-2">
+                <span>ช่วงวันที่ยืม:</span>
+                <span class="text-primary fw-semibold">
+                    <i class="fas fa-calendar-check me-1"></i>{{ DateThai($start_date) }} – {{ DateThai($end_date) }}
+                </span>
+            </div>
+        </div>
+
+        <form action="{{ route('lend.index') }}" method="GET" class="m-0 header-form-controls">
+            @if($status_filter && $status_filter !== 'all')
+                <input type="hidden" name="status" value="{{ $status_filter }}">
+            @endif
+
+            <span class="me-1 fw-bold text-muted small">ช่วงวันที่:</span>
+
+            <!-- วันที่เริ่มต้น -->
+            <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden; width: 158px;">
+                <span class="input-group-text bg-white border-end-0 text-primary">
+                    <i class="fas fa-calendar-alt"></i>
+                </span>
+                <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0 bg-white"
+                       value="{{ $start_date }}" placeholder="วันที่เริ่ม" style="font-size: 0.8rem;" readonly>
+            </div>
+
+            <!-- วันที่สิ้นสุด -->
+            <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden; width: 158px;">
+                <span class="input-group-text bg-white border-end-0 text-primary">
+                    <i class="fas fa-calendar-alt"></i>
+                </span>
+                <input type="text" name="end_date" id="end_date" class="form-control border-start-0 ps-0 bg-white"
+                       value="{{ $end_date }}" placeholder="วันที่สิ้นสุด" style="font-size: 0.8rem;" readonly>
+            </div>
+
+            <!-- เลือกปีงบประมาณ + ปุ่มค้นหา -->
+            <div class="input-group input-group-sm shadow-sm input-group-budget" style="border-radius: 8px; overflow: hidden; width: 245px;">
+                <select class="form-select border-end-0" name="budget_year" style="font-size: 0.8rem;">
+                    @foreach ($budget_year_select as $row)
+                        <option value="{{ $row->LEAVE_YEAR_ID }}"
+                            {{ (int) $budget_year === (int) $row->LEAVE_YEAR_ID ? 'selected' : '' }}>
+                            {{ $row->LEAVE_YEAR_NAME }}
+                        </option>
+                    @endforeach
+                </select>
+                <button type="submit" class="btn btn-primary px-3 fw-semibold" style="font-size: 0.8rem;">
+                    <i class="fas fa-search me-1"></i> ค้นหา
+                </button>
+            </div>
+        </form>
+    </div>
 
     {{-- Summary Cards --}}
     <div class="row g-3 mb-4">
@@ -195,9 +267,14 @@
                     'returned'  => ['label'=>'คืนแล้ว',    'color'=>'#10b981', 'bg'=>'#d1fae5'],
                     'cancelled' => ['label'=>'ยกเลิก',     'color'=>'#94a3b8', 'bg'=>'#f1f5f9'],
                 ];
+                $dateParams = [
+                    'start_date' => $start_date,
+                    'end_date' => $end_date,
+                    'budget_year' => $budget_year,
+                ];
             @endphp
             @foreach($chips as $val => $chip)
-                <a href="{{ route('lend.index', ['status'=>$val]) }}"
+                <a href="{{ route('lend.index', array_merge($dateParams, ['status' => $val])) }}"
                    class="filter-chip {{ $status_filter === $val ? 'active' : '' }}"
                    style="color:{{ $chip['color'] }};background:{{ $chip['bg'] }};{{ $status_filter===$val ? 'border-color:'.$chip['color'].';' : '' }}">
                     {{ $chip['label'] }}
@@ -761,7 +838,6 @@
 @endsection
 
 @push('scripts')
-<link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
 <script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
@@ -770,18 +846,47 @@
 <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
 <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
 <script>
+let filterStartPicker, filterEndPicker;
 let returnPicker;
 let createBorrowPicker, createDuePicker;
 let editBorrowPicker, editDuePicker;
 
 const yearOffset = 543;
+const syncThaiDisplay = (instance) => {
+    if (instance.currentYearElement) {
+        instance.currentYearElement.value = instance.currentYear + yearOffset;
+    }
+    if (instance.altInput) {
+        const date = instance.selectedDates[0] || (instance.input.value ? new Date(instance.input.value) : null);
+        if (date && !isNaN(date.getTime())) {
+            const day = date.getDate();
+            const month = instance.l10n.months.shorthand[date.getMonth()];
+            const year = date.getFullYear() + yearOffset;
+            instance.altInput.value = `${day} ${month} ${year}`;
+        }
+    }
+};
+
 const commonConfig = {
     locale: "th",
     dateFormat: "Y-m-d",
     altInput: true,
     altFormat: "j M Y",
     allowInput: false,
+    disableMobile: true,
     onReady: function(selectedDates, dateStr, instance) {
+        syncThaiDisplay(instance);
+
+        if (instance.currentYearElement) {
+            instance.currentYearElement.addEventListener('change', function() {
+                const typed = parseInt(this.value, 10);
+                if (!isNaN(typed) && typed > 2400) {
+                    instance.changeYear(typed - yearOffset);
+                    syncThaiDisplay(instance);
+                }
+            });
+        }
+
         const container = instance.calendarContainer;
         if (container && !container.querySelector('.flatpickr-today-button')) {
             const btn = document.createElement("div");
@@ -791,35 +896,24 @@ const commonConfig = {
             btn.addEventListener("mousedown", function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                instance.setDate(new Date());
+                instance.setDate(new Date(), true);
+                syncThaiDisplay(instance);
                 instance.close();
             });
             container.appendChild(btn);
         }
-
-        if (instance.altInput) {
-            const originalValue = instance.altInput.value;
-            if (originalValue) {
-                const date = instance.selectedDates[0] || new Date(instance.input.value);
-                if (date && !isNaN(date.getTime())) {
-                    const day = date.getDate();
-                    const month = instance.l10n.months.shorthand[date.getMonth()];
-                    const year = date.getFullYear() + yearOffset;
-                    instance.altInput.value = `${day} ${month} ${year}`;
-                }
-            }
-        }
+    },
+    onOpen: function(selectedDates, dateStr, instance) {
+        setTimeout(() => syncThaiDisplay(instance), 0);
+    },
+    onMonthChange: function(selectedDates, dateStr, instance) {
+        setTimeout(() => syncThaiDisplay(instance), 0);
+    },
+    onYearChange: function(selectedDates, dateStr, instance) {
+        setTimeout(() => syncThaiDisplay(instance), 0);
     },
     onChange: function(selectedDates, dateStr, instance) {
-        if (instance.altInput && selectedDates.length > 0) {
-            const date = selectedDates[0];
-            setTimeout(() => {
-                const day = date.getDate();
-                const month = instance.l10n.months.shorthand[date.getMonth()];
-                const year = date.getFullYear() + yearOffset;
-                instance.altInput.value = `${day} ${month} ${year}`;
-            }, 10);
-        }
+        setTimeout(() => syncThaiDisplay(instance), 10);
     }
 };
 
@@ -995,17 +1089,21 @@ function openCancelModal(id, name) {
 $(document).ready(function() {
     // Initialize DataTables with premium style
     $('#tableLend').DataTable({
-        dom: '<"d-flex justify-content-between align-items-center mb-3"<"d-flex align-items-center"l><"d-flex align-items-center gap-3"fB>>rt<"d-flex justify-content-between align-items-center mt-3"ip>',
+        dom: '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-2"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>',
         buttons: [{
             extend: 'excelHtml5',
             text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
             className: 'btn btn-success',
-            title: 'รายงานการยืม-คืนอุปกรณ์',
+            title: 'รายงานการยืม-คืนอุปกรณ์_ปีงบ_{{ $budget_year }}',
+            messageTop: 'ช่วงวันที่: {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }}'
         }],
         language: {
             search: "ค้นหา:",
             lengthMenu: "แสดง _MENU_ รายการ",
             info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
+            infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
+            zeroRecords: "ไม่พบข้อมูลที่ตรงกับการค้นหา",
+            emptyTable: "ยังไม่มีรายการยืม-คืนในช่วงวันที่ที่เลือก",
             paginate: {
                 previous: "ก่อนหน้า",
                 next: "ถัดไป"
@@ -1019,13 +1117,35 @@ $(document).ready(function() {
     initPatientSearch('edit');
 
     if (typeof flatpickr !== 'undefined') {
+        filterStartPicker = flatpickr("#start_date", commonConfig);
+        filterEndPicker = flatpickr("#end_date", commonConfig);
+
         createBorrowPicker = flatpickr("#create_borrow_date", commonConfig);
         createDuePicker = flatpickr("#create_due_date", commonConfig);
-        
+
         editBorrowPicker = flatpickr("#edit_borrow_date", commonConfig);
         editDuePicker = flatpickr("#edit_due_date", commonConfig);
-        
+
         returnPicker = flatpickr("#returnDate", commonConfig);
+
+        // Auto-sync date range when changing budget year
+        $('select[name="budget_year"]').on('change', function() {
+            const selectedYear = parseInt($(this).val(), 10);
+            if (!isNaN(selectedYear)) {
+                const startYear = selectedYear - 544;
+                const endYear = selectedYear - 543;
+                setTimeout(() => {
+                    if (filterStartPicker) {
+                        filterStartPicker.setDate(startYear + "-10-01", true);
+                        syncThaiDisplay(filterStartPicker);
+                    }
+                    if (filterEndPicker) {
+                        filterEndPicker.setDate(endYear + "-09-30", true);
+                        syncThaiDisplay(filterEndPicker);
+                    }
+                }, 30);
+            }
+        });
     }
 });
 </script>
