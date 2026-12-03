@@ -828,14 +828,18 @@
                         <label class="form-label fw-bold small text-muted">กำลังทดสอบผ่านบริการ:</label>
                         <div class="fw-bold fs-6 text-primary" id="test_alert_name_label"></div>
                     </div>
+                    <div class="mb-3 position-relative">
+                        <label class="form-label fw-bold small">ค้นหาเจ้าหน้าที่ รพ.</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="fas fa-search text-success"></i></span>
+                            <input type="text" id="test_alert_staff_search" class="form-control shadow-none" placeholder="คลิกหรือพิมพ์ชื่อ-สกุล / เลขบัตร / กลุ่มงาน..." autocomplete="off">
+                            <button type="button" class="btn btn-outline-secondary" id="test_alert_staff_clear" style="display:none;" title="ล้างคำค้นหา"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div id="test_alert_staff_results" class="list-group sd-staff-search-results" style="display:none;"></div>
+                    </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold small">เลือกเจ้าหน้าที่โรงพยาบาล (ดึงจาก Backoffice)</label>
-                        <input type="text" name="cid" id="test_alert_cid" class="form-control shadow-none" placeholder="พิมพ์ชื่อเพื่อค้นหา หรือระบุเลข CID 13 หลัก" list="staffDatalist" required>
-                        <datalist id="staffDatalist">
-                            @foreach($staffList as $staff)
-                                <option value="{{ $staff->cid }}">{{ $staff->prefix }}{{ $staff->fname }} {{ $staff->lname }}</option>
-                            @endforeach
-                        </datalist>
+                        <label class="form-label fw-bold small">เลขบัตรประชาชนผู้รับ (CID 13 หลัก)</label>
+                        <input type="text" name="cid" id="test_alert_cid" class="form-control shadow-none" placeholder="เลือกจากช่องค้นหาด้านบน หรือระบุเลข CID 13 หลัก" maxlength="20" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold small">หัวข้อแจ้งเตือน (Title)</label>
@@ -1676,6 +1680,20 @@
             position: 'top-end'
         });
     }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof initSmartDataStaffSearch === 'function') {
+            initSmartDataStaffSearch({
+                inputId: 'test_alert_staff_search',
+                resultsId: 'test_alert_staff_results',
+                clearBtnId: 'test_alert_staff_clear',
+                onSelect: (item) => {
+                    document.getElementById('test_alert_cid').value = item.cid || '';
+                }
+            });
+        }
+    });
 </script>
+@include('layouts.partials._staff_search')
 @endpush
 @endsection

@@ -43,3 +43,12 @@ Production upgrade button (`POST /admin/upgrade-structure` in `app/Http/Controll
 - **Keep dropdowns & sticky headers unclipped:** Use `overflow-x: clip` (not `overflow-x: hidden`) on page shells so sticky headers work properly, and never set `overflow: hidden` on containers holding Bootstrap dropdown menus (such as `.sd-topbar-left`).
 - **Respect Bottom Nav & Safe-Area (`< 992px`):** Full-height views (e.g., chat or fixed-height cards) must use `dvh` and account for the bottom navigation bar + `env(safe-area-inset-bottom)`. Do not place floating bottom-right buttons on `< 992px` where they overlap cards (route mobile quick actions through the bottom nav bar).
 - **Touch-friendly patterns:** Keep form inputs/textareas `>= 16px` on mobile to prevent iOS Safari auto-zoom, and style multi-item tabs or filter chips as smooth horizontal swipe strips (`overflow-x: auto`, hidden scrollbars) on small screens.
+
+## 4. Hospital Staff Search Standard (Mandatory)
+Whenever any module or modal needs to search or select hospital staff (เจ้าหน้าที่ รพ.):
+- **Use the shared backend service & endpoint:** Use `App\Services\StaffSearchService::search($q, $limit)` via route `GET /staff/search` (named `staff.search`, middleware `auth`). It searches active staff in `backoffice.hrd_person` (matching first name, last name, full name with/without prefix, CID, position, and department) and supplements from SmartData `users` (deduplicated by CID), returning `{ cid, user_id, name, position, department, phone, source }`.
+- **Use the shared frontend partial:** Include `@include('layouts.partials._staff_search')` and initialize with `initSmartDataStaffSearch({ inputId/inputEl, resultsId/resultsEl, clearBtnId, onSelect })`. Do **not** dump full `<select>` or `<datalist>` staff lists into Blade HTML.
+- **UX requirements:**
+  - Clicking/focusing the search box shows initial suggestions immediately (no minimum 2-character wall); typing filters live with debounce + `AbortController`, loading spinner, clear button, and empty-state hint.
+  - Keep UI labels plain Thai (e.g., `ค้นหาเจ้าหน้าที่ รพ.`) — **never** include technical jargon like `(AJAX)` in user-facing labels.
+  - Selecting a staff member auto-fills name, CID, position, department, and phone (while still allowing manual entry when needed).

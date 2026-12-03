@@ -1603,124 +1603,37 @@
             const resultsDiv = row.querySelector('.person-search-results');
             const posInput = row.querySelector('.team-person-position');
             const deptInput = row.querySelector('.team-person-department');
-            let timeout = null;
 
-            if (!searchInput || !resultsDiv) return;
+            if (!searchInput || !resultsDiv || typeof initSmartDataStaffSearch !== 'function') return;
 
-            searchInput.addEventListener('input', function() {
-                clearTimeout(timeout);
-                const q = this.value.trim();
-                if (q.length < 1) {
-                    resultsDiv.style.display = 'none';
-                    resultsDiv.innerHTML = '';
-                    return;
+            initSmartDataStaffSearch({
+                inputEl: searchInput,
+                resultsEl: resultsDiv,
+                onSelect: (p) => {
+                    searchInput.value = p.name || '';
+                    if (posInput) posInput.value = p.position || '';
+                    if (deptInput) deptInput.value = p.department || '';
                 }
-
-                timeout = setTimeout(() => {
-                    fetch(`{{ route('backoffice.incident.rca.search_person') }}?q=${encodeURIComponent(q)}`)
-                        .then(res => res.json())
-                        .then(res => {
-                            if (res.success && res.data && res.data.length > 0) {
-                                resultsDiv.innerHTML = '';
-                                res.data.forEach(p => {
-                                    const btn = document.createElement('button');
-                                    btn.type = 'button';
-                                    btn.className = 'list-group-item list-group-item-action text-start py-2';
-                                    btn.style.fontSize = '0.85rem';
-                                    btn.innerHTML = `
-                                        <div class="fw-bold text-dark d-flex align-items-center justify-content-between">
-                                            <span><i class="fas fa-user text-primary me-2"></i>${p.fullname}</span>
-                                            <span class="badge bg-light text-secondary border">${p.department ? p.department : 'บุคลากร'}</span>
-                                        </div>
-                                        <div class="text-muted small mt-1" style="font-size: 0.78rem;">
-                                            <i class="fas fa-briefcase me-1 text-muted"></i>${p.position ? p.position : 'ไม่ระบุตำแหน่ง'}
-                                        </div>
-                                    `;
-                                    btn.addEventListener('click', function(e) {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        searchInput.value = p.fullname;
-                                        if (posInput) posInput.value = p.position || '';
-                                        if (deptInput) deptInput.value = p.department || '';
-
-                                        resultsDiv.style.display = 'none';
-                                        resultsDiv.innerHTML = '';
-                                    });
-                                    resultsDiv.appendChild(btn);
-                                });
-                                resultsDiv.style.display = 'block';
-                            } else {
-                                resultsDiv.style.display = 'none';
-                                resultsDiv.innerHTML = '';
-                            }
-                        })
-                        .catch(err => console.error(err));
-                }, 250);
             });
         }
 
-        // AJAX search handler for Recorder Name (Section 9)
+        // Standard staff search handler for Recorder Name (Section 9)
         function initRecorderPersonSearch() {
             const searchInput = document.getElementById('recorder_name');
             const resultsDiv = document.getElementById('recorder_person_results');
             const posInput = document.getElementById('recorder_position');
-            let timeout = null;
 
-            if (!searchInput || !resultsDiv) return;
+            if (!searchInput || !resultsDiv || typeof initSmartDataStaffSearch !== 'function') return;
 
-            searchInput.addEventListener('input', function() {
-                clearTimeout(timeout);
-                const q = this.value.trim();
-                if (q.length < 1) {
-                    resultsDiv.style.display = 'none';
-                    resultsDiv.innerHTML = '';
-                    return;
+            initSmartDataStaffSearch({
+                inputEl: searchInput,
+                resultsEl: resultsDiv,
+                onSelect: (p) => {
+                    searchInput.value = p.name || '';
+                    if (posInput) posInput.value = p.position || '';
                 }
-
-                timeout = setTimeout(() => {
-                    fetch(`{{ route('backoffice.incident.rca.search_person') }}?q=${encodeURIComponent(q)}`)
-                        .then(res => res.json())
-                        .then(res => {
-                            if (res.success && res.data && res.data.length > 0) {
-                                resultsDiv.innerHTML = '';
-                                res.data.forEach(p => {
-                                    const btn = document.createElement('button');
-                                    btn.type = 'button';
-                                    btn.className = 'list-group-item list-group-item-action text-start py-2';
-                                    btn.style.fontSize = '0.85rem';
-                                    btn.innerHTML = `
-                                        <div class="fw-bold text-dark"><i class="fas fa-user-edit text-primary me-1"></i>${p.fullname}</div>
-                                        <small class="text-muted">${p.position ? p.position : 'ไม่ระบุตำแหน่ง'}${p.department ? ' | ' + p.department : ''}</small>
-                                    `;
-                                    btn.addEventListener('click', function(e) {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        searchInput.value = p.fullname;
-                                        if (posInput) posInput.value = p.position || '';
-
-                                        resultsDiv.style.display = 'none';
-                                        resultsDiv.innerHTML = '';
-                                    });
-                                    resultsDiv.appendChild(btn);
-                                });
-                                resultsDiv.style.display = 'block';
-                            } else {
-                                resultsDiv.style.display = 'none';
-                                resultsDiv.innerHTML = '';
-                            }
-                        })
-                        .catch(err => console.error(err));
-                }, 250);
             });
         }
-
-        // Close search results on outside click
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.position-relative')) {
-                document.querySelectorAll('.person-search-results, #recorder_person_results').forEach(el => {
-                    el.style.display = 'none';
-                });
-            }
-        });
     </script>
+    @include('layouts.partials._staff_search')
 @endpush

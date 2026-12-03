@@ -1375,37 +1375,21 @@ class IncidentController extends Controller
      */
     public function search_person(Request $request)
     {
-        $q = trim($request->input('q', ''));
-        if (mb_strlen($q) < 1) {
-            return response()->json(['success' => true, 'data' => []]);
-        }
+        $q = trim((string) $request->input('q', ''));
+        $rows = \App\Services\StaffSearchService::search($q, 20);
 
-        $searchTerm = '%' . $q . '%';
-
-        $persons = DB::connection('backoffice')->select('
-            SELECT 
-                hr.ID as id,
-                TRIM(CONCAT(COALESCE(hrp.HR_PREFIX_NAME, ""), hr.HR_FNAME, " ", hr.HR_LNAME)) as fullname,
-                COALESCE(hr.POSITION_IN_WORK, "") as position,
-                COALESCE(hrds.HR_DEPARTMENT_SUB_SUB_NAME, hrd.HR_DEPARTMENT_NAME, "") as department
-            FROM hrd_person hr
-            LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID = hr.HR_PREFIX_ID
-            LEFT JOIN hrd_department hrd ON hrd.HR_DEPARTMENT_ID = hr.HR_DEPARTMENT_ID
-            LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
-            WHERE hr.HR_STATUS_ID = 1
-            AND (
-                hr.HR_FNAME LIKE ? 
-                OR hr.HR_LNAME LIKE ? 
-                OR CONCAT(COALESCE(hrp.HR_PREFIX_NAME, ""), hr.HR_FNAME, " ", hr.HR_LNAME) LIKE ?
-                OR hr.POSITION_IN_WORK LIKE ?
-            )
-            ORDER BY hr.HR_FNAME ASC
-            LIMIT 20
-        ', [$searchTerm, $searchTerm, $searchTerm, $searchTerm]);
+        $persons = array_map(fn (array $row) => [
+            'id'         => $row['user_id'],
+            'cid'        => $row['cid'],
+            'fullname'   => $row['name'],
+            'position'   => $row['position'],
+            'department' => $row['department'],
+            'phone'      => $row['phone'],
+        ], $rows);
 
         return response()->json([
             'success' => true,
-            'data' => $persons
+            'data'    => $persons,
         ]);
     }
 }

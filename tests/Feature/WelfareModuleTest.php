@@ -516,7 +516,10 @@ class WelfareModuleTest extends TestCase
         $this->assertEquals(30000.00, $generalAcc->fresh()->current_balance);
         $this->assertEquals(2000.00, $cashAcc->fresh()->current_balance);
 
-        // AJAX staff search works with both empty query and partial Thai name
+        // Standard shared staff search works with both empty query and partial Thai name
+        $this->actingAs($officer)->getJson('/staff/search?q=เหรัญญิก')
+            ->assertStatus(200)
+            ->assertJsonFragment(['name' => 'เหรัญญิกเงินสด']);
         $this->actingAs($officer)->getJson('/welfare/loans/search-staff?q=เหรัญญิก')
             ->assertStatus(200)
             ->assertJsonFragment(['name' => 'เหรัญญิกเงินสด']);

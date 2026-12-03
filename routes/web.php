@@ -340,6 +340,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{id}/print', [App\Http\Controllers\Smartdata\LendController::class, 'printForm'])->middleware('module.access:lend.index,view')->name('lend.print');
     });
 
+    // ─── Shared Hospital Staff Search (Standard across all modules) ────
+    Route::get('/staff/search', [App\Http\Controllers\StaffSearchController::class, 'search'])
+        ->name('staff.search');
+
     // ─── Module 5.5: ระบบสวัสดิการโรงพยาบาล (Welfare Fund — 2 Systems) ───
     Route::prefix('welfare')->group(function () {
         // ─── ระบบที่ 1: สมุดบัญชีรับ-จ่าย และเบิกเงินสวัสดิการ ───

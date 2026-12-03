@@ -401,7 +401,7 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12 position-relative">
-                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ. (AJAX)</label>
+                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ.</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-white"><i class="fas fa-search" style="color:#0f766e;"></i></span>
                                 <input type="text" id="staffSearchInput" class="form-control" placeholder="คลิกหรือพิมพ์ชื่อ-สกุล / เลขบัตร / กลุ่มงาน..." autocomplete="off">
