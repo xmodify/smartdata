@@ -350,10 +350,10 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('module.access:welfare.index,create')
             ->name('welfare.transactions.store');
         Route::put('/transactions/{id}', [App\Http\Controllers\Smartdata\WelfareController::class, 'updateTransaction'])
-            ->middleware('module.access:welfare.index,edit')
+            ->middleware('module.access:welfare,view')
             ->name('welfare.transactions.update');
         Route::delete('/transactions/{id}', [App\Http\Controllers\Smartdata\WelfareController::class, 'destroyTransaction'])
-            ->middleware('module.access:welfare.index,delete')
+            ->middleware('module.access:welfare,view')
             ->name('welfare.transactions.destroy');
 
         // จัดการคำขอเบิกสวัสดิการทั้งหมด (ผู้รับผิดชอบเงินสวัสดิการ)

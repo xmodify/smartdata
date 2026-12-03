@@ -104,47 +104,69 @@ class WelfareLoanController extends Controller
     }
 
     /**
-     * ค้นหารายชื่อเจ้าหน้าที่ รพ. (จาก backoffice.hrd_person + users)
+     * ค้นหารายชื่อเจ้าหน้าที่ รพ. แบบ AJAX (จาก backoffice.hrd_person + users)
      */
     public function searchStaff(Request $request)
     {
-        $q = trim((string) $request->q);
-        if (mb_strlen($q) < 2) {
-            return response()->json([]);
-        }
-
+        $q = trim((string) $request->input('q', ''));
         $results = [];
         $seenCids = [];
 
-        // 1. ค้นหาจาก backoffice.hrd_person
+        // 1. ค้นหาจาก backoffice.hrd_person (รองรับค้นตั้งแต่ 1 ตัวอักษร หรือแสดงรายการแรกเมื่อยังไม่พิมพ์)
         try {
-            $like = "%{$q}%";
-            $rows = DB::connection('backoffice')->select("
-                SELECT hr.HR_CID as cid,
-                       CONCAT(COALESCE(hrp.HR_PREFIX_NAME, ''), hr.HR_FNAME, ' ', hr.HR_LNAME) as full_name,
-                       hr.POSITION_IN_WORK as position,
-                       hrds.HR_DEPARTMENT_SUB_SUB_NAME as department,
-                       hr.HR_PHONE as phone
-                FROM hrd_person hr
-                LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID = hr.HR_PREFIX_ID
-                LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
-                WHERE hr.HR_STATUS_ID = 1
-                  AND (
-                      hr.HR_FNAME LIKE ?
-                      OR hr.HR_LNAME LIKE ?
-                      OR hr.HR_CID LIKE ?
-                      OR hrds.HR_DEPARTMENT_SUB_SUB_NAME LIKE ?
-                  )
-                ORDER BY hr.HR_FNAME, hr.HR_LNAME
-                LIMIT 15
-            ", [$like, $like, $like, $like]);
+            if ($q === '') {
+                $rows = DB::connection('backoffice')->select("
+                    SELECT hr.HR_CID as cid,
+                           TRIM(CONCAT(COALESCE(hrp.HR_PREFIX_NAME, ''), COALESCE(hr.HR_FNAME, ''), ' ', COALESCE(hr.HR_LNAME, ''))) as full_name,
+                           COALESCE(hr.POSITION_IN_WORK, '') as position,
+                           COALESCE(hrds.HR_DEPARTMENT_SUB_SUB_NAME, hrd.HR_DEPARTMENT_NAME, '') as department,
+                           COALESCE(hr.HR_PHONE, '') as phone
+                    FROM hrd_person hr
+                    LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID = hr.HR_PREFIX_ID
+                    LEFT JOIN hrd_department hrd ON hrd.HR_DEPARTMENT_ID = hr.HR_DEPARTMENT_ID
+                    LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
+                    WHERE hr.HR_STATUS_ID = 1
+                    ORDER BY hr.HR_FNAME, hr.HR_LNAME
+                    LIMIT 20
+                ");
+            } else {
+                $like = "%{$q}%";
+                $rows = DB::connection('backoffice')->select("
+                    SELECT hr.HR_CID as cid,
+                           TRIM(CONCAT(COALESCE(hrp.HR_PREFIX_NAME, ''), COALESCE(hr.HR_FNAME, ''), ' ', COALESCE(hr.HR_LNAME, ''))) as full_name,
+                           COALESCE(hr.POSITION_IN_WORK, '') as position,
+                           COALESCE(hrds.HR_DEPARTMENT_SUB_SUB_NAME, hrd.HR_DEPARTMENT_NAME, '') as department,
+                           COALESCE(hr.HR_PHONE, '') as phone
+                    FROM hrd_person hr
+                    LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID = hr.HR_PREFIX_ID
+                    LEFT JOIN hrd_department hrd ON hrd.HR_DEPARTMENT_ID = hr.HR_DEPARTMENT_ID
+                    LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
+                    WHERE hr.HR_STATUS_ID = 1
+                      AND (
+                          hr.HR_FNAME LIKE ?
+                          OR hr.HR_LNAME LIKE ?
+                          OR CONCAT(COALESCE(hrp.HR_PREFIX_NAME, ''), COALESCE(hr.HR_FNAME, ''), ' ', COALESCE(hr.HR_LNAME, '')) LIKE ?
+                          OR CONCAT(COALESCE(hr.HR_FNAME, ''), ' ', COALESCE(hr.HR_LNAME, '')) LIKE ?
+                          OR hr.HR_CID LIKE ?
+                          OR hr.POSITION_IN_WORK LIKE ?
+                          OR hrds.HR_DEPARTMENT_SUB_SUB_NAME LIKE ?
+                          OR hrd.HR_DEPARTMENT_NAME LIKE ?
+                      )
+                    ORDER BY hr.HR_FNAME, hr.HR_LNAME
+                    LIMIT 20
+                ", [$like, $like, $like, $like, $like, $like, $like, $like]);
+            }
+
+            $cidsToLookup = array_values(array_filter(array_map(fn ($r) => trim((string) ($r->cid ?? '')), $rows)));
+            $userMap = !empty($cidsToLookup)
+                ? User::whereIn('username', $cidsToLookup)->pluck('id', 'username')->toArray()
+                : [];
 
             foreach ($rows as $r) {
                 $cid = trim((string) ($r->cid ?? ''));
-                $userId = $cid !== '' ? User::where('username', $cid)->value('id') : null;
                 $results[] = [
                     'cid'        => $cid,
-                    'user_id'    => $userId,
+                    'user_id'    => ($cid !== '' && isset($userMap[$cid])) ? (int) $userMap[$cid] : null,
                     'name'       => trim((string) ($r->full_name ?? '')),
                     'position'   => trim((string) ($r->position ?? '')),
                     'department' => trim((string) ($r->department ?? '')),
@@ -160,13 +182,14 @@ class WelfareLoanController extends Controller
         }
 
         // 2. เสริมจากตาราง users ใน SmartData
-        $users = User::where('active', 'Y')
-            ->where(function ($query) use ($q) {
+        $userQuery = User::where('active', 'Y');
+        if ($q !== '') {
+            $userQuery->where(function ($query) use ($q) {
                 $query->where('name', 'like', "%{$q}%")
                     ->orWhere('username', 'like', "%{$q}%");
-            })
-            ->limit(10)
-            ->get();
+            });
+        }
+        $users = $userQuery->orderBy('name')->limit(15)->get();
 
         foreach ($users as $u) {
             $cid = trim((string) $u->username);
@@ -184,7 +207,7 @@ class WelfareLoanController extends Controller
             ];
         }
 
-        return response()->json($results);
+        return response()->json(array_slice($results, 0, 20));
     }
 
     /**

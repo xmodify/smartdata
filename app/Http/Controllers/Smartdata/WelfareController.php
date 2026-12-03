@@ -345,7 +345,16 @@ class WelfareController extends Controller
      */
     public function updateTransaction(Request $request, int $id)
     {
-        $tx = WelfareTransaction::findOrFail($id);
+        $tx = WelfareTransaction::with('account')->findOrFail($id);
+
+        $scopeSub = match ($tx->account?->account_scope) {
+            WelfareAccount::SCOPE_LOAN => 'welfare.loan_book',
+            WelfareAccount::SCOPE_CASH => 'welfare.cash_book',
+            default                    => 'welfare.index',
+        };
+        if (!auth()->user()->canModule($scopeSub, 'edit')) {
+            abort(403);
+        }
 
         if ($tx->loan_id !== null || $tx->claim_id !== null || $tx->transfer_group !== null) {
             return back()->with('error', 'รายการนี้เชื่อมโยงกับใบยืม ใบเบิก หรือรายการโอนระหว่างบัญชี กรุณาจัดการผ่านเมนูที่เกี่ยวข้อง');
@@ -383,7 +392,16 @@ class WelfareController extends Controller
      */
     public function destroyTransaction(int $id)
     {
-        $tx = WelfareTransaction::findOrFail($id);
+        $tx = WelfareTransaction::with('account')->findOrFail($id);
+
+        $scopeSub = match ($tx->account?->account_scope) {
+            WelfareAccount::SCOPE_LOAN => 'welfare.loan_book',
+            WelfareAccount::SCOPE_CASH => 'welfare.cash_book',
+            default                    => 'welfare.index',
+        };
+        if (!auth()->user()->canModule($scopeSub, 'delete')) {
+            abort(403);
+        }
 
         if ($tx->loan_id !== null || $tx->claim_id !== null || $tx->transfer_group !== null) {
             return back()->with('error', 'ไม่สามารถลบรายการที่เชื่อมกับใบยืม ใบเบิก หรือรายการโอนได้โดยตรง');

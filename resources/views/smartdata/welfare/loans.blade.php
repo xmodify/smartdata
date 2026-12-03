@@ -401,10 +401,11 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12 position-relative">
-                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ. (ชื่อ-สกุล / เลขบัตร / กลุ่มงาน)</label>
+                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ. (AJAX)</label>
                             <div class="input-group">
-                                <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
-                                <input type="text" id="staffSearchInput" class="form-control" placeholder="พิมพ์อย่างน้อย 2 ตัวอักษรเพื่อค้นหาจาก HRD / ผู้ใช้ในระบบ..." autocomplete="off">
+                                <span class="input-group-text bg-white"><i class="fas fa-search" style="color:#0f766e;"></i></span>
+                                <input type="text" id="staffSearchInput" class="form-control" placeholder="คลิกหรือพิมพ์ชื่อ-สกุล / เลขบัตร / กลุ่มงาน..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" id="staffSearchClear" style="display:none;" title="ล้างคำค้นหา"><i class="fas fa-times"></i></button>
                             </div>
                             <div id="staffSearchResults" class="list-group staff-search-results" style="display:none;"></div>
                             <input type="hidden" name="borrower_user_id" id="create_borrower_user_id">
@@ -906,6 +907,7 @@
 <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
 @include('smartdata.welfare.partials._flatpickr_thai')
+@include('smartdata.welfare.partials._staff_search_js')
 <script>
 const DEFAULT_INT = {
     enabled: {{ $defaultHasInterest ? 'true' : 'false' }},
@@ -1132,59 +1134,19 @@ $(document).ready(function() {
         }
     });
 
-    // Staff autocomplete search
-    const searchInput = document.getElementById('staffSearchInput');
-    const resultsBox = document.getElementById('staffSearchResults');
-    let searchTimer = null;
-
-    if (searchInput && resultsBox) {
-        searchInput.addEventListener('input', function() {
-            clearTimeout(searchTimer);
-            const q = this.value.trim();
-            if (q.length < 2) {
-                resultsBox.style.display = 'none';
-                resultsBox.innerHTML = '';
-                return;
-            }
-            searchTimer = setTimeout(() => {
-                fetch(`{{ route('welfare.loans.search_staff') }}?q=${encodeURIComponent(q)}`)
-                    .then(r => r.json())
-                    .then(rows => {
-                        resultsBox.innerHTML = '';
-                        if (!rows.length) {
-                            resultsBox.style.display = 'none';
-                            return;
-                        }
-                        rows.forEach(item => {
-                            const btn = document.createElement('button');
-                            btn.type = 'button';
-                            btn.className = 'list-group-item list-group-item-action text-start';
-                            btn.innerHTML = `<div class="fw-semibold">${item.name} <span class="badge bg-light text-muted border">${item.source}</span></div>`
-                                + `<div class="text-muted small">${item.position || '-'} ${item.department ? '· ' + item.department : ''} ${item.cid ? '· CID: ' + item.cid : ''}</div>`;
-                            btn.onclick = () => {
-                                document.getElementById('create_borrower_user_id').value = item.user_id || '';
-                                document.getElementById('create_borrower_name').value = item.name || '';
-                                document.getElementById('create_borrower_cid').value = item.cid || '';
-                                document.getElementById('create_borrower_position').value = item.position || '';
-                                document.getElementById('create_borrower_department').value = item.department || '';
-                                document.getElementById('create_borrower_phone').value = item.phone || '';
-                                searchInput.value = item.name || '';
-                                resultsBox.style.display = 'none';
-                            };
-                            resultsBox.appendChild(btn);
-                        });
-                        resultsBox.style.display = 'block';
-                    })
-                    .catch(() => { resultsBox.style.display = 'none'; });
-            }, 250);
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!searchInput.contains(e.target) && !resultsBox.contains(e.target)) {
-                resultsBox.style.display = 'none';
-            }
-        });
-    }
+    initWelfareStaffSearch({
+        inputId: 'staffSearchInput',
+        resultsId: 'staffSearchResults',
+        clearBtnId: 'staffSearchClear',
+        onSelect: (item) => {
+            document.getElementById('create_borrower_user_id').value = item.user_id || '';
+            document.getElementById('create_borrower_name').value = item.name || '';
+            document.getElementById('create_borrower_cid').value = item.cid || '';
+            document.getElementById('create_borrower_position').value = item.position || '';
+            document.getElementById('create_borrower_department').value = item.department || '';
+            document.getElementById('create_borrower_phone').value = item.phone || '';
+        }
+    });
 
     $('#tableWelfareLoans').DataTable({
         dom: '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-2"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>',

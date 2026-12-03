@@ -374,16 +374,15 @@
                 @csrf
                 <div class="modal-body">
                     <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label small fw-semibold">เลือกจากผู้ใช้งานในระบบ (ดึงชื่อและ CID อัตโนมัติ)</label>
-                            <select name="user_id" id="officer_user_select" class="form-select" onchange="fillOfficerFromUser()">
-                                <option value="">-- เลือกผู้ใช้ในระบบ หรือพิมพ์กรอกเองด้านล่าง --</option>
-                                @foreach($systemUsers as $u)
-                                    <option value="{{ $u->id }}" data-name="{{ $u->name }}" data-cid="{{ $u->username }}">
-                                        {{ $u->name }} ({{ $u->username }})
-                                    </option>
-                                @endforeach
-                            </select>
+                        <div class="col-12 position-relative">
+                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ. (AJAX — ดึงชื่อ ตำแหน่ง เบอร์โทร และ CID อัตโนมัติ)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="fas fa-search" style="color:#0f766e;"></i></span>
+                                <input type="text" id="officerStaffSearchInput" class="form-control" placeholder="คลิกหรือพิมพ์ชื่อ-สกุล / เลขบัตร / กลุ่มงาน..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" id="officerStaffSearchClear" style="display:none;" title="ล้างคำค้นหา"><i class="fas fa-times"></i></button>
+                            </div>
+                            <div id="officerStaffSearchResults" class="list-group staff-search-results" style="display:none;"></div>
+                            <input type="hidden" name="user_id" id="officer_user_id">
                         </div>
                         <div class="col-12 col-sm-6">
                             <label class="form-label small fw-semibold">ชื่อ-สกุล <span class="text-danger">*</span></label>
@@ -395,11 +394,11 @@
                         </div>
                         <div class="col-12 col-sm-6">
                             <label class="form-label small fw-semibold">ตำแหน่ง</label>
-                            <input type="text" name="position" class="form-control" placeholder="เช่น เหรัญญิกสวัสดิการ / เจ้าพนักงานการเงิน">
+                            <input type="text" name="position" id="officer_position" class="form-control" placeholder="เช่น เหรัญญิกสวัสดิการ / เจ้าพนักงานการเงิน">
                         </div>
                         <div class="col-12 col-sm-6">
                             <label class="form-label small fw-semibold">เบอร์โทรศัพท์</label>
-                            <input type="text" name="phone" class="form-control">
+                            <input type="text" name="phone" id="officer_phone" class="form-control">
                         </div>
                         <div class="col-12">
                             <div class="form-check">
@@ -581,6 +580,7 @@
 
 @push('scripts')
 @include('smartdata.welfare.partials._flatpickr_thai')
+@include('smartdata.welfare.partials._staff_search_js')
 <script>
 function toggleSettingInterest() {
     const on = document.getElementById('setting_enable_interest').checked;
@@ -631,6 +631,19 @@ function openEditAccountModal(acc) {
 document.addEventListener('DOMContentLoaded', function() {
     makeWelfareThaiPicker('#add_acc_date');
     toggleSettingInterest();
+
+    initWelfareStaffSearch({
+        inputId: 'officerStaffSearchInput',
+        resultsId: 'officerStaffSearchResults',
+        clearBtnId: 'officerStaffSearchClear',
+        onSelect: (item) => {
+            document.getElementById('officer_user_id').value = item.user_id || '';
+            document.getElementById('officer_full_name').value = item.name || '';
+            document.getElementById('officer_cid').value = item.cid || '';
+            document.getElementById('officer_position').value = item.position || '';
+            document.getElementById('officer_phone').value = item.phone || '';
+        }
+    });
 });
 </script>
 @endpush

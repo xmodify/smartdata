@@ -259,8 +259,12 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12 position-relative">
-                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ.</label>
-                            <input type="text" id="claimStaffSearchInput" class="form-control" placeholder="พิมพ์ชื่อ-สกุล / CID / กลุ่มงาน อย่างน้อย 2 ตัวอักษร..." autocomplete="off">
+                            <label class="form-label small fw-semibold">ค้นหาเจ้าหน้าที่ รพ. (AJAX)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="fas fa-search" style="color:#0f766e;"></i></span>
+                                <input type="text" id="claimStaffSearchInput" class="form-control" placeholder="คลิกหรือพิมพ์ชื่อ-สกุล / เลขบัตร / กลุ่มงาน..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" id="claimStaffSearchClear" style="display:none;" title="ล้างคำค้นหา"><i class="fas fa-times"></i></button>
+                            </div>
                             <div id="claimStaffSearchResults" class="list-group staff-search-results" style="display:none;"></div>
                             <input type="hidden" name="requester_user_id" id="claim_req_user_id">
                         </div>
@@ -492,6 +496,7 @@
 <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
 @include('smartdata.welfare.partials._flatpickr_thai')
+@include('smartdata.welfare.partials._staff_search_js')
 <script>
 let clStartPicker, clEndPicker, clCreatePicker, clApprovePaidPicker, clPayPicker;
 const fmtB = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -552,43 +557,19 @@ $(document).ready(function() {
         }
     });
 
-    const input = document.getElementById('claimStaffSearchInput');
-    const box = document.getElementById('claimStaffSearchResults');
-    let timer = null;
-    if (input && box) {
-        input.addEventListener('input', function() {
-            clearTimeout(timer);
-            const q = this.value.trim();
-            if (q.length < 2) { box.style.display = 'none'; return; }
-            timer = setTimeout(() => {
-                fetch(`{{ route('welfare.loans.search_staff') }}?q=${encodeURIComponent(q)}`)
-                    .then(r => r.json())
-                    .then(rows => {
-                        box.innerHTML = '';
-                        if (!rows.length) { box.style.display = 'none'; return; }
-                        rows.forEach(item => {
-                            const b = document.createElement('button');
-                            b.type = 'button';
-                            b.className = 'list-group-item list-group-item-action text-start';
-                            b.innerHTML = `<div class="fw-semibold">${item.name}</div><div class="text-muted small">${item.position || '-'} · ${item.department || '-'}</div>`;
-                            b.onclick = () => {
-                                document.getElementById('claim_req_user_id').value = item.user_id || '';
-                                document.getElementById('claim_req_name').value = item.name || '';
-                                document.getElementById('claim_req_cid').value = item.cid || '';
-                                document.getElementById('claim_req_pos').value = item.position || '';
-                                document.getElementById('claim_req_dept').value = item.department || '';
-                                document.getElementById('claim_req_phone').value = item.phone || '';
-                                input.value = item.name || '';
-                                box.style.display = 'none';
-                            };
-                            box.appendChild(b);
-                        });
-                        box.style.display = 'block';
-                    }).catch(() => { box.style.display = 'none'; });
-            }, 250);
-        });
-        document.addEventListener('click', e => { if (!input.contains(e.target) && !box.contains(e.target)) box.style.display = 'none'; });
-    }
+    initWelfareStaffSearch({
+        inputId: 'claimStaffSearchInput',
+        resultsId: 'claimStaffSearchResults',
+        clearBtnId: 'claimStaffSearchClear',
+        onSelect: (item) => {
+            document.getElementById('claim_req_user_id').value = item.user_id || '';
+            document.getElementById('claim_req_name').value = item.name || '';
+            document.getElementById('claim_req_cid').value = item.cid || '';
+            document.getElementById('claim_req_pos').value = item.position || '';
+            document.getElementById('claim_req_dept').value = item.department || '';
+            document.getElementById('claim_req_phone').value = item.phone || '';
+        }
+    });
 
     $('#tableWelfareClaims').DataTable({
         dom: '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-2"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>',

@@ -15,26 +15,13 @@
 <div class="container-lg px-3 px-md-4 py-4 py-md-5 my-auto">
     <div class="launcher-stage mx-auto">
 
-        <!-- Brand & Compact Greeting + Search -->
+        <!-- Brand & Compact Greeting -->
         <div class="text-center mb-4">
             <div class="d-inline-flex align-items-center gap-2 mb-2">
                 <img src="{{ asset('images/logo.png') }}" alt="SmartData" class="launcher-logo">
                 <span class="fw-bolder fs-4 text-primary">SmartData</span>
             </div>
-            <p class="text-muted small mb-3 fw-semibold">สวัสดี, {{ auth()->user()->name }}</p>
-
-            <div class="launcher-search mx-auto position-relative">
-                <i class="fas fa-search launcher-search-icon"></i>
-                <input type="text"
-                       id="hubQuickSearch"
-                       class="form-control launcher-search-input"
-                       placeholder="ค้นหาแอป หรือเมนู เช่น เภสัช, เงินเดือน, ยืม-คืน, IPD..."
-                       autocomplete="off">
-                <button type="button" class="launcher-search-clear d-none" id="hubSearchClear" aria-label="ล้างคำค้นหา">
-                    <i class="fas fa-times-circle"></i>
-                </button>
-                <div id="hubSearchResults" class="launcher-search-dropdown shadow-lg d-none text-start"></div>
-            </div>
+            <p class="text-muted small mb-0 fw-semibold">สวัสดี, {{ auth()->user()->name }}</p>
         </div>
 
         <!-- Smartphone / Launchpad App Icon Grid -->
@@ -351,60 +338,6 @@
             setTimeout(() => {
                 new bootstrap.Modal(pwModalEl).show();
             }, 220);
-        });
-
-        // Instant Quick Search across accessible sub-modules
-        const searchData = @json($searchItems);
-        const input = document.getElementById('hubQuickSearch');
-        const clearBtn = document.getElementById('hubSearchClear');
-        const resultsBox = document.getElementById('hubSearchResults');
-
-        function renderResults(query) {
-            const q = query.trim().toLowerCase();
-            if (!q) {
-                resultsBox.classList.add('d-none');
-                clearBtn.classList.add('d-none');
-                return;
-            }
-            clearBtn.classList.remove('d-none');
-
-            const matches = searchData.filter(item =>
-                item.name.toLowerCase().includes(q) ||
-                item.module_name.toLowerCase().includes(q) ||
-                (item.group_label && item.group_label.toLowerCase().includes(q))
-            ).slice(0, 12);
-
-            if (matches.length === 0) {
-                resultsBox.innerHTML = '<div class="p-3 text-center text-muted small"><i class="fas fa-search me-1"></i>ไม่พบเมนูที่ตรงกับ "' + q.replace(/</g, '&lt;') + '"</div>';
-            } else {
-                resultsBox.innerHTML = matches.map(item => `
-                    <a href="${item.url}" ${item.open_new_tab ? 'target="_blank" rel="noopener"' : ''} class="hub-search-item">
-                        <span class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 34px; height: 34px; background: ${item.color}18; color: ${item.color};">
-                            <i class="${item.icon}"></i>
-                        </span>
-                        <div class="min-w-0 flex-grow-1">
-                            <div class="fw-bold small text-truncate">${item.name}</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">${item.module_name}${item.group_label ? ' &bull; ' + item.group_label : ''}</div>
-                        </div>
-                        <i class="fas fa-chevron-right text-muted" style="font-size: 0.7rem;"></i>
-                    </a>
-                `).join('');
-            }
-            resultsBox.classList.remove('d-none');
-        }
-
-        input?.addEventListener('input', e => renderResults(e.target.value));
-        input?.addEventListener('focus', e => { if (e.target.value.trim()) renderResults(e.target.value); });
-        clearBtn?.addEventListener('click', () => {
-            input.value = '';
-            renderResults('');
-            input.focus();
-        });
-
-        document.addEventListener('click', e => {
-            if (!e.target.closest('.launcher-search')) {
-                resultsBox?.classList.add('d-none');
-            }
         });
     });
 </script>

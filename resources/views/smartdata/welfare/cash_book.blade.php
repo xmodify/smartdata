@@ -9,6 +9,7 @@
 @section('content')
 @php
     $canCreate = auth()->user()->canModule('welfare.cash_book', 'create');
+    $canEdit   = auth()->user()->canModule('welfare.cash_book', 'edit');
     $canDelete = auth()->user()->canModule('welfare.cash_book', 'delete');
 @endphp
 <div class="container-fluid px-2 px-md-3 py-2">
@@ -236,15 +237,25 @@
                                         </form>
                                     @elseif($tx->loan_id || $tx->claim_id)
                                         <span class="badge bg-light text-muted border">อัตโนมัติ</span>
-                                    @elseif($canDelete)
-                                        <form action="{{ route('welfare.transactions.destroy', $tx->id) }}" method="POST" class="m-0"
-                                              onsubmit="return confirm('ยืนยันลบรายการเงินสดนี้หรือไม่?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0.5 px-2" title="ลบ">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </form>
+                                    @else
+                                        <div class="d-inline-flex gap-1">
+                                            @if($canEdit)
+                                                <button type="button" class="btn btn-outline-primary btn-sm py-0.5 px-2"
+                                                        onclick='openCashEditModal(@json($tx))' title="แก้ไข">
+                                                    <i class="fas fa-pen"></i>
+                                                </button>
+                                            @endif
+                                            @if($canDelete)
+                                                <form action="{{ route('welfare.transactions.destroy', $tx->id) }}" method="POST" class="m-0"
+                                                      onsubmit="return confirm('ยืนยันลบรายการเงินสดนี้หรือไม่?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0.5 px-2" title="ลบ">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     @endif
                                 </td>
                             </tr>
@@ -319,6 +330,70 @@
     </div>
 </div>
 
+{{-- Modal: แก้ไขรายการเงินสด --}}
+<div class="modal fade" id="cashEditTxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-primary"><i class="fas fa-pen me-2"></i>แก้ไขรายการสมุดบัญชีเงินสด</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="cashEditTxForm" method="POST">
+                @csrf
+                @method('PUT')
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="tx_type" id="cash_edit_income" value="income">
+                                <label class="btn btn-outline-success" for="cash_edit_income">รับเงินสดเข้า</label>
+                                <input type="radio" class="btn-check" name="tx_type" id="cash_edit_expense" value="expense">
+                                <label class="btn btn-outline-danger" for="cash_edit_expense">จ่ายเงินสดออก</label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">บัญชีเงินสด <span class="text-danger">*</span></label>
+                            <select name="account_id" id="cash_edit_account_id" class="form-select" required>
+                                @foreach($accounts as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->account_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">วันที่ทำรายการ <span class="text-danger">*</span></label>
+                            <input type="text" name="tx_date" id="cash_edit_tx_date" class="form-control" required>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">เวลา</label>
+                            <input type="time" name="tx_time" id="cash_edit_tx_time" class="form-control">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">จำนวนเงิน (บาท) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="amount" id="cash_edit_amount" class="form-control fw-bold" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">เลขที่อ้างอิง</label>
+                            <input type="text" name="ref_no" id="cash_edit_ref_no" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">รายการ <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="cash_edit_title" class="form-control" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">หมายเหตุ</label>
+                            <input type="text" name="note" id="cash_edit_note" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary px-4">บันทึกการแก้ไข</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @include('smartdata.welfare.partials._transfer_modal')
 @endsection
 
@@ -330,16 +405,31 @@
 <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
 @include('smartdata.welfare.partials._flatpickr_thai')
 <script>
-let cashStartPicker, cashEndPicker, cashTxDatePicker;
+let cashStartPicker, cashEndPicker, cashTxDatePicker, cashEditTxDatePicker;
 function openCashTxModal(type = 'income') {
     document.getElementById(type === 'income' ? 'cash_income' : 'cash_expense').checked = true;
     if (cashTxDatePicker) cashTxDatePicker.setDate(new Date(), true);
     new bootstrap.Modal(document.getElementById('cashTxModal')).show();
 }
+function openCashEditModal(tx) {
+    document.getElementById('cashEditTxForm').action = `{{ route('welfare.transactions.update', ':id') }}`.replace(':id', tx.id);
+    document.getElementById(tx.tx_type === 'income' ? 'cash_edit_income' : 'cash_edit_expense').checked = true;
+    document.getElementById('cash_edit_account_id').value = tx.account_id;
+    document.getElementById('cash_edit_amount').value = tx.amount;
+    document.getElementById('cash_edit_title').value = tx.title;
+    document.getElementById('cash_edit_ref_no').value = tx.ref_no || '';
+    document.getElementById('cash_edit_note').value = tx.note || '';
+    document.getElementById('cash_edit_tx_time').value = tx.tx_time ? String(tx.tx_time).substring(0, 5) : '';
+    if (cashEditTxDatePicker && tx.tx_date) {
+        cashEditTxDatePicker.setDate(String(tx.tx_date).substring(0, 10), true);
+    }
+    new bootstrap.Modal(document.getElementById('cashEditTxModal')).show();
+}
 $(document).ready(function() {
     cashStartPicker = makeWelfareThaiPicker('#start_date');
     cashEndPicker = makeWelfareThaiPicker('#end_date');
     cashTxDatePicker = makeWelfareThaiPicker('#cash_tx_date');
+    cashEditTxDatePicker = makeWelfareThaiPicker('#cash_edit_tx_date');
 
     $('select[name="budget_year"]').on('change', function() {
         const y = parseInt($(this).val(), 10);

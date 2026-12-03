@@ -258,15 +258,25 @@
                                         </form>
                                     @elseif($tx->loan_id || $tx->transfer_group)
                                         <span class="badge bg-light text-muted border">อัตโนมัติ</span>
-                                    @elseif(auth()->user()->canModule('welfare.loan_book', 'delete'))
-                                        <form action="{{ route('welfare.transactions.destroy', $tx->id) }}" method="POST"
-                                              onsubmit="return confirm('ยืนยันลบรายการนี้หรือไม่?');" class="m-0">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0.5 px-2" title="ลบ">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </form>
+                                    @else
+                                        <div class="d-inline-flex gap-1">
+                                            @if(auth()->user()->canModule('welfare.loan_book', 'edit'))
+                                                <button type="button" class="btn btn-outline-primary btn-sm py-0.5 px-2"
+                                                        onclick='openLoanBookEditModal(@json($tx))' title="แก้ไข">
+                                                    <i class="fas fa-pen"></i>
+                                                </button>
+                                            @endif
+                                            @if(auth()->user()->canModule('welfare.loan_book', 'delete'))
+                                                <form action="{{ route('welfare.transactions.destroy', $tx->id) }}" method="POST"
+                                                      onsubmit="return confirm('ยืนยันลบรายการนี้หรือไม่?');" class="m-0">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0.5 px-2" title="ลบ">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     @endif
                                 </td>
                             </tr>
@@ -341,6 +351,70 @@
     </div>
 </div>
 
+{{-- Modal: แก้ไขรายการสมุดบัญชีเงินยืม --}}
+<div class="modal fade" id="lbEditTxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-primary"><i class="fas fa-pen me-2"></i>แก้ไขรายการสมุดบัญชีเงินยืม</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="lbEditTxForm" method="POST">
+                @csrf
+                @method('PUT')
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="tx_type" id="lb_edit_income" value="income">
+                                <label class="btn btn-outline-success" for="lb_edit_income">รับเข้า</label>
+                                <input type="radio" class="btn-check" name="tx_type" id="lb_edit_expense" value="expense">
+                                <label class="btn btn-outline-danger" for="lb_edit_expense">จ่ายออก</label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">บัญชีเงินยืม <span class="text-danger">*</span></label>
+                            <select name="account_id" id="lb_edit_account_id" class="form-select" required>
+                                @foreach($accounts as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->account_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">วันที่ทำรายการ <span class="text-danger">*</span></label>
+                            <input type="text" name="tx_date" id="lb_edit_tx_date" class="form-control" required>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">เวลา</label>
+                            <input type="time" name="tx_time" id="lb_edit_tx_time" class="form-control">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">จำนวนเงิน (บาท) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="amount" id="lb_edit_amount" class="form-control fw-bold" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">เลขที่อ้างอิง</label>
+                            <input type="text" name="ref_no" id="lb_edit_ref_no" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">รายการ <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="lb_edit_title" class="form-control" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">หมายเหตุ</label>
+                            <input type="text" name="note" id="lb_edit_note" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary px-4">บันทึกการแก้ไข</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @include('smartdata.welfare.partials._transfer_modal')
 @endsection
 
@@ -352,16 +426,31 @@
 <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
 @include('smartdata.welfare.partials._flatpickr_thai')
 <script>
-let lbStartPicker, lbEndPicker, lbTxDatePicker;
+let lbStartPicker, lbEndPicker, lbTxDatePicker, lbEditTxDatePicker;
 function openLoanBookTxModal(type = 'income') {
     document.getElementById(type === 'income' ? 'lb_income' : 'lb_expense').checked = true;
     if (lbTxDatePicker) lbTxDatePicker.setDate(new Date(), true);
     new bootstrap.Modal(document.getElementById('loanBookTxModal')).show();
 }
+function openLoanBookEditModal(tx) {
+    document.getElementById('lbEditTxForm').action = `{{ route('welfare.transactions.update', ':id') }}`.replace(':id', tx.id);
+    document.getElementById(tx.tx_type === 'income' ? 'lb_edit_income' : 'lb_edit_expense').checked = true;
+    document.getElementById('lb_edit_account_id').value = tx.account_id;
+    document.getElementById('lb_edit_amount').value = tx.amount;
+    document.getElementById('lb_edit_title').value = tx.title;
+    document.getElementById('lb_edit_ref_no').value = tx.ref_no || '';
+    document.getElementById('lb_edit_note').value = tx.note || '';
+    document.getElementById('lb_edit_tx_time').value = tx.tx_time ? String(tx.tx_time).substring(0, 5) : '';
+    if (lbEditTxDatePicker && tx.tx_date) {
+        lbEditTxDatePicker.setDate(String(tx.tx_date).substring(0, 10), true);
+    }
+    new bootstrap.Modal(document.getElementById('lbEditTxModal')).show();
+}
 $(document).ready(function() {
     lbStartPicker = makeWelfareThaiPicker('#start_date');
     lbEndPicker = makeWelfareThaiPicker('#end_date');
     lbTxDatePicker = makeWelfareThaiPicker('#lb_tx_date');
+    lbEditTxDatePicker = makeWelfareThaiPicker('#lb_edit_tx_date');
 
     $('select[name="budget_year"]').on('change', function() {
         const y = parseInt($(this).val(), 10);
