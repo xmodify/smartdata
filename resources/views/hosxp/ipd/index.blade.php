@@ -3,7 +3,7 @@
 @section('title', 'SmartData | ' . $title)
 
 @section('topbar_actions')
-    <a href="{{ route('dashboard') }}" class="btn btn-light btn-sm fw-bold shadow-sm"
+    <a href="{{ route('hosxp.ipd.index') }}" class="btn btn-light btn-sm fw-bold shadow-sm"
         style="border-radius: 10px; padding: 5px 15px; color: #4e73df; transition: all 0.3s;">
         <i class="fas fa-chevron-left me-1"></i> ย้อนกลับ
     </a>
@@ -225,19 +225,19 @@
         <div class="nav-tabs-custom mt-3">
             <ul class="nav nav-tabs border-0" id="wardTabs" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <a href="{{ route('hosxp.ipd.index') }}?tab=total&start_date={{ $start_date }}&end_date={{ $end_date }}&budget_year={{ $budget_year }}" 
+                    <a href="{{ route('hosxp.ipd.service') }}?tab=total&start_date={{ $start_date }}&end_date={{ $end_date }}&budget_year={{ $budget_year }}" 
                        class="nav-link tab-total {{ $tab == 'total' ? 'active fw-bold' : '' }}">
                         <i class="fas fa-hospital me-1"></i> ผู้ป่วยในรวม
                     </a>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <a href="{{ route('hosxp.ipd.index') }}?tab=general&start_date={{ $start_date }}&end_date={{ $end_date }}&budget_year={{ $budget_year }}" 
+                    <a href="{{ route('hosxp.ipd.service') }}?tab=general&start_date={{ $start_date }}&end_date={{ $end_date }}&budget_year={{ $budget_year }}" 
                        class="nav-link tab-general {{ $tab == 'general' ? 'active fw-bold' : '' }}">
                         <i class="fas fa-procedures me-1"></i> ผู้ป่วยในสามัญ
                     </a>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <a href="{{ route('hosxp.ipd.index') }}?tab=vip&start_date={{ $start_date }}&end_date={{ $end_date }}&budget_year={{ $budget_year }}" 
+                    <a href="{{ route('hosxp.ipd.service') }}?tab=vip&start_date={{ $start_date }}&end_date={{ $end_date }}&budget_year={{ $budget_year }}" 
                        class="nav-link tab-vip {{ $tab == 'vip' ? 'active fw-bold' : '' }}">
                         <i class="fas fa-star me-1 text-warning"></i> ผู้ป่วยใน VIP
                     </a>

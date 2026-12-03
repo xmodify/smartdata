@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\PermissionService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 
 class User extends Authenticatable
 {
@@ -59,63 +61,116 @@ class User extends Authenticatable
         ];
     }
 
-    public function hasAccessHosxpReport()
+    // ─── Module Access Relationship (sys_user_modules) ───────────────
+
+    public function sysModules(): BelongsToMany
     {
-        return $this->role === 'admin' || $this->allow_hosxp_report === 'Y';
+        return $this->belongsToMany(SysModule::class, 'sys_user_modules', 'user_id', 'module_id')
+            ->orderBy('sys_modules.sort_order')
+            ->withTimestamps();
     }
 
-    public function hasAccessAsset()
+    public function sysSubModules(): BelongsToMany
     {
-        return $this->role === 'admin' || $this->allow_asset === 'Y';
+        return $this->belongsToMany(SysSubModule::class, 'sys_user_sub_modules', 'user_id', 'sub_module_id')
+            ->withPivot(['can_create', 'can_edit', 'can_delete'])
+            ->orderBy('sys_sub_modules.sort_order')
+            ->withTimestamps();
     }
 
-    public function hasAccessWarehouse()
+    // ─── Module Permission Helpers ───────────────────────────────────
+
+    public function canModule(string $code, string $action = 'view'): bool
     {
-        return $this->role === 'admin' 
-            || ($this->allow_warehouse ?? 'N') === 'Y' 
-            || ($this->allow_asset ?? 'N') === 'Y';
+        return PermissionService::can($this, $code, $action);
     }
 
-    public function hasAccessPersonnel()
+    public function canAccessMainModule(string $moduleCode): bool
     {
-        return $this->role === 'admin' || $this->allow_personnel === 'Y';
+        return PermissionService::canAccessModule($this, $moduleCode);
     }
 
-    public function hasAccessIncident()
+    public function accessibleModules(): Collection
     {
-        return $this->role === 'admin' || $this->allow_incident === 'Y';
+        return PermissionService::getAccessibleModules($this);
     }
 
-    public function hasAccessSkpcard()
+    public function isSuperAdmin(): bool
     {
-        return $this->role === 'admin' || $this->allow_skpcard === 'Y';
+        return $this->username === PermissionService::SUPER_ADMIN_USERNAME;
     }
 
-    public function hasAccessLend()
+    // ─── Backward-Compatible Access Helpers ──────────────────────────
+
+    public function hasAccessHosxpReport(): bool
     {
-        return $this->role === 'admin' || $this->allow_lend === 'Y';
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('hosxp')
+            : ($this->role === 'admin' || $this->allow_hosxp_report === 'Y');
     }
 
-    public function hasAccessMra()
+    public function hasAccessAsset(): bool
     {
-        return $this->role === 'admin' || $this->allow_mra === 'Y';
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('asset')
+            : ($this->role === 'admin' || $this->allow_asset === 'Y');
     }
 
-    public function hasAccessMophAlert()
+    public function hasAccessWarehouse(): bool
     {
-        return $this->role === 'admin' || $this->allow_moph_alert === 'Y';
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('warehouse')
+            : ($this->role === 'admin' || ($this->allow_warehouse ?? 'N') === 'Y' || ($this->allow_asset ?? 'N') === 'Y');
     }
 
-    public function hasAccessCopilot()
+    public function hasAccessPersonnel(): bool
     {
-        try {
-            return $this->role === 'admin' || ($this->allow_copilot ?? 'N') === 'Y';
-        } catch (\Throwable $e) {
-            return $this->role === 'admin';
-        }
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('hr_payroll')
+            : ($this->role === 'admin' || $this->allow_personnel === 'Y');
     }
 
-    public function hasAccessRole($role)
+    public function hasAccessIncident(): bool
+    {
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('incident')
+            : ($this->role === 'admin' || $this->allow_incident === 'Y');
+    }
+
+    public function hasAccessSkpcard(): bool
+    {
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('skpcard')
+            : ($this->role === 'admin' || $this->allow_skpcard === 'Y');
+    }
+
+    public function hasAccessLend(): bool
+    {
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('lend')
+            : ($this->role === 'admin' || $this->allow_lend === 'Y');
+    }
+
+    public function hasAccessMra(): bool
+    {
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('mra')
+            : ($this->role === 'admin' || $this->allow_mra === 'Y');
+    }
+
+    public function hasAccessMophAlert(): bool
+    {
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('moph_alert')
+            : ($this->role === 'admin' || $this->allow_moph_alert === 'Y');
+    }
+
+    public function hasAccessCopilot(): bool
+    {
+        return $this->role === 'admin' || ($this->allow_copilot ?? 'N') === 'Y';
+    }
+
+    public function hasAccessRole(string $role): bool
     {
         return $this->role === $role;
     }

@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class LabController extends Controller
 {
+    public function index()
+    {
+        return view('hosxp.lab.index');
+    }
+
     public function thyroid(Request $request)
     {
         $title = 'รายงานการส่งตรวจแล็บไทรอยด์';

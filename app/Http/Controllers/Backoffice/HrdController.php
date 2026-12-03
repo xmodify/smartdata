@@ -13,61 +13,21 @@ class HrdController extends Controller
 {
     public function index(Request $request)
     {
-        // Handle Filters
-        $start_date = $request->start_date ?: date('Y-m-01');
-        $end_date = $request->end_date ?: date('Y-m-t');
-        $dept_ids = $request->dept_ids ?: [];
-
-        // Store in Session
-        Session::put('start_date', $start_date);
-        Session::put('end_date', $end_date);
-
-        // Fetch Only Departments for Filter
-        $depts = DB::connection('backoffice')->select('
-            SELECT DISTINCT hrds.HR_DEPARTMENT_SUB_SUB_ID, hrds.HR_DEPARTMENT_SUB_SUB_NAME, hds.HR_DEPARTMENT_ID
+        // Lightweight Personnel List for KPI Card Modal (No heavy checkin_shift_summary join)
+        $persons = DB::connection('backoffice')->select('
+            SELECT hr.id, hrp.HR_PREFIX_NAME, hr.HR_FNAME, hr.HR_LNAME,
+                   hr.POSITION_IN_WORK, hrd.HR_DEPARTMENT_NAME,
+                   hrds.HR_DEPARTMENT_SUB_SUB_NAME, hrt.HR_PERSON_TYPE_NAME
             FROM hrd_person hr
-            INNER JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
-            LEFT JOIN hrd_department_sub hds ON hds.HR_DEPARTMENT_SUB_ID = hrds.HR_DEPARTMENT_SUB_ID
+            LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID = hr.HR_PREFIX_ID
+            LEFT JOIN hrd_person_type hrt ON hrt.HR_PERSON_TYPE_ID = hr.HR_PERSON_TYPE_ID
+            LEFT JOIN hrd_department hrd ON hrd.HR_DEPARTMENT_ID = hr.HR_DEPARTMENT_ID
+            LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
             WHERE hr.HR_STATUS_ID = 1
-            ORDER BY hds.HR_DEPARTMENT_ID, hrds.HR_DEPARTMENT_SUB_SUB_NAME
+            ORDER BY hrt.HR_PERSON_TYPE_ID, hr.HR_FNAME, hr.HR_LNAME
         ');
 
-        // Build Where Clause for Departments
-        $where_dept = "";
-        $dept_params = [];
-        if (!empty($dept_ids)) {
-            $placeholders = implode(',', array_fill(0, count($dept_ids), '?'));
-            $where_dept = " AND hrds.HR_DEPARTMENT_SUB_SUB_ID IN ($placeholders) ";
-            $dept_params = $dept_ids;
-        }
-
-        // Build Personnel Query (Filtered by Depts)
-        $params = array_merge([$start_date, $end_date], $dept_params);
-        $persons = DB::connection('backoffice')->select('
-            SELECT hr.id,hr.FINGLE_ID,hr.HR_CID,hrp.HR_PREFIX_NAME,hr.HR_FNAME,hr.HR_LNAME,hr.HR_EN_NAME,hr.SEX,hr.HR_BIRTHDAY,hr.HR_PHONE,hr.HR_EMAIL,hrt.HR_PERSON_TYPE_ID,hrt.HR_PERSON_TYPE_NAME,hr.POSITION_IN_WORK,
-            hr.HR_STATUS_ID,hrs.HR_STATUS_NAME,hr.HR_DEPARTMENT_ID,hrd.HR_DEPARTMENT_NAME,hrds.HR_DEPARTMENT_SUB_SUB_ID,
-            hrds.HR_DEPARTMENT_SUB_SUB_NAME,
-            COALESCE(work_stats.day_count, 0) as day_count,
-            COALESCE(work_stats.shift_count, 0) as shift_count
-            FROM hrd_person hr
-            LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID=hr.HR_PREFIX_ID
-            LEFT JOIN hrd_status hrs ON hrs.HR_STATUS_ID=hr.HR_STATUS_ID
-            LEFT JOIN hrd_person_type hrt ON hrt.HR_PERSON_TYPE_ID=hr.HR_PERSON_TYPE_ID
-            LEFT JOIN hrd_department hrd ON hrd.HR_DEPARTMENT_ID=hr.HR_DEPARTMENT_ID
-            LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID=hr.HR_DEPARTMENT_SUB_SUB_ID
-            LEFT JOIN (
-                SELECT USER_ID, 
-                       COUNT(DISTINCT SHIFT_DATE) as day_count,
-                       SUM(CASE WHEN SHIFT_ID IS NOT NULL AND SHIFT_ID != "" THEN 1 ELSE 0 END) as shift_count
-                FROM checkin_shift_summary
-                WHERE SHIFT_DATE BETWEEN ? AND ?
-                GROUP BY USER_ID
-            ) work_stats ON work_stats.USER_ID = hr.id
-            WHERE hr.HR_STATUS_ID = 1 ' . $where_dept . '
-            ORDER BY hrt.HR_PERSON_TYPE_ID, hr.HR_FNAME, hr.HR_LNAME
-        ', $params);
-
-        // Stats for Charts (Always Total, No Dept Filter)
+        // Stats for Charts (Always Total)
         $statsType = DB::connection('backoffice')->select('
             SELECT hrt.HR_PERSON_TYPE_NAME, COUNT(hr.id) as total
             FROM hrd_person hr
@@ -95,8 +55,8 @@ class HrdController extends Controller
         // Summary Counts
         $total_all = array_sum(array_column($statsType, 'total'));
         $total_perm = 0;
-        foreach($statsType as $row) {
-            if($row->HR_PERSON_TYPE_NAME == 'ข้าราชการ') {
+        foreach ($statsType as $row) {
+            if ($row->HR_PERSON_TYPE_NAME == 'ข้าราชการ') {
                 $total_perm = $row->total;
                 break;
             }
@@ -104,15 +64,75 @@ class HrdController extends Controller
         $total_other = $total_all - $total_perm;
 
         return view('backoffice.hrd.index', compact(
-            'persons', 'chartData', 'start_date', 'end_date', 'dept_ids', 'depts',
-            'total_all', 'total_perm', 'total_other', 'statsType'
+            'persons', 'chartData', 'total_all', 'total_perm', 'total_other', 'statsType'
+        ));
+    }
+
+    public function checkin(Request $request)
+    {
+        // Handle Filters
+        $start_date = $request->start_date ?: date('Y-m-01');
+        $end_date = $request->end_date ?: date('Y-m-t');
+        $dept_ids = $request->dept_ids ?: [];
+
+        // Store in Session for PDF exports
+        Session::put('start_date', $start_date);
+        Session::put('end_date', $end_date);
+
+        // Fetch Departments for Filter
+        $depts = DB::connection('backoffice')->select('
+            SELECT DISTINCT hrds.HR_DEPARTMENT_SUB_SUB_ID, hrds.HR_DEPARTMENT_SUB_SUB_NAME, hds.HR_DEPARTMENT_ID
+            FROM hrd_person hr
+            INNER JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID = hr.HR_DEPARTMENT_SUB_SUB_ID
+            LEFT JOIN hrd_department_sub hds ON hds.HR_DEPARTMENT_SUB_ID = hrds.HR_DEPARTMENT_SUB_ID
+            WHERE hr.HR_STATUS_ID = 1
+            ORDER BY hds.HR_DEPARTMENT_ID, hrds.HR_DEPARTMENT_SUB_SUB_NAME
+        ');
+
+        // Build Where Clause for Departments
+        $where_dept = "";
+        $dept_params = [];
+        if (!empty($dept_ids)) {
+            $placeholders = implode(',', array_fill(0, count($dept_ids), '?'));
+            $where_dept = " AND hrds.HR_DEPARTMENT_SUB_SUB_ID IN ($placeholders) ";
+            $dept_params = $dept_ids;
+        }
+
+        // Build Personnel Attendance Query (Filtered by Depts & Date Range)
+        $params = array_merge([$start_date, $end_date], $dept_params);
+        $persons = DB::connection('backoffice')->select('
+            SELECT hr.id,hr.FINGLE_ID,hr.HR_CID,hrp.HR_PREFIX_NAME,hr.HR_FNAME,hr.HR_LNAME,hr.HR_EN_NAME,hr.SEX,hr.HR_BIRTHDAY,hr.HR_PHONE,hr.HR_EMAIL,hrt.HR_PERSON_TYPE_ID,hrt.HR_PERSON_TYPE_NAME,hr.POSITION_IN_WORK,
+            hr.HR_STATUS_ID,hrs.HR_STATUS_NAME,hr.HR_DEPARTMENT_ID,hrd.HR_DEPARTMENT_NAME,hrds.HR_DEPARTMENT_SUB_SUB_ID,
+            hrds.HR_DEPARTMENT_SUB_SUB_NAME,
+            COALESCE(work_stats.day_count, 0) as day_count,
+            COALESCE(work_stats.shift_count, 0) as shift_count
+            FROM hrd_person hr
+            LEFT JOIN hrd_prefix hrp ON hrp.HR_PREFIX_ID=hr.HR_PREFIX_ID
+            LEFT JOIN hrd_status hrs ON hrs.HR_STATUS_ID=hr.HR_STATUS_ID
+            LEFT JOIN hrd_person_type hrt ON hrt.HR_PERSON_TYPE_ID=hr.HR_PERSON_TYPE_ID
+            LEFT JOIN hrd_department hrd ON hrd.HR_DEPARTMENT_ID=hr.HR_DEPARTMENT_ID
+            LEFT JOIN hrd_department_sub_sub hrds ON hrds.HR_DEPARTMENT_SUB_SUB_ID=hr.HR_DEPARTMENT_SUB_SUB_ID
+            LEFT JOIN (
+                SELECT USER_ID, 
+                       COUNT(DISTINCT SHIFT_DATE) as day_count,
+                       SUM(CASE WHEN SHIFT_ID IS NOT NULL AND SHIFT_ID != "" THEN 1 ELSE 0 END) as shift_count
+                FROM checkin_shift_summary
+                WHERE SHIFT_DATE BETWEEN ? AND ?
+                GROUP BY USER_ID
+            ) work_stats ON work_stats.USER_ID = hr.id
+            WHERE hr.HR_STATUS_ID = 1 ' . $where_dept . '
+            ORDER BY hrt.HR_PERSON_TYPE_ID, hr.HR_FNAME, hr.HR_LNAME
+        ', $params);
+
+        return view('backoffice.hrd.checkin', compact(
+            'persons', 'start_date', 'end_date', 'dept_ids', 'depts'
         ));
     }
 
     public function checkin_indiv_pdf(Request $request, $id)
     {
-        $start_date = Session::get('start_date');
-        $end_date = Session::get('end_date');
+        $start_date = $request->start_date ?: (Session::get('start_date') ?: date('Y-m-01'));
+        $end_date = $request->end_date ?: (Session::get('end_date') ?: date('Y-m-t'));
         
         // 1. Fetch Person Details first to ensure header info is always available
         $person = DB::connection('backoffice')->selectOne('
@@ -160,8 +180,8 @@ class HrdController extends Controller
 
     public function checkin_indiv_detail_pdf(Request $request, $id)
     {
-        $start_date = Session::get('start_date');
-        $end_date = Session::get('end_date');
+        $start_date = $request->start_date ?: (Session::get('start_date') ?: date('Y-m-01'));
+        $end_date = $request->end_date ?: (Session::get('end_date') ?: date('Y-m-t'));
         
         // 1. Fetch Person Details first
         $person = DB::connection('backoffice')->selectOne('

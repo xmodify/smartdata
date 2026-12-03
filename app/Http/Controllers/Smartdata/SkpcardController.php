@@ -149,7 +149,7 @@ class SkpcardController extends Controller
 
     public function store(Request $request)
     {
-        if (!auth()->user()->hasAccessSkpcard()) {
+        if (!auth()->user()->canModule('skpcard.index', 'create')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -180,7 +180,7 @@ class SkpcardController extends Controller
 
     public function update(Request $request, Skpcard $skpcard)
     {
-        if (!auth()->user()->hasAccessSkpcard()) {
+        if (!auth()->user()->canModule('skpcard.index', 'edit')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -211,7 +211,7 @@ class SkpcardController extends Controller
 
     public function destroy(Skpcard $skpcard)
     {
-        if (!auth()->user()->hasAccessSkpcard()) {
+        if (!auth()->user()->canModule('skpcard.index', 'delete')) {
             abort(403, 'Unauthorized action.');
         }
 

@@ -1,0 +1,374 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\SysModule;
+use App\Models\SysSubModule;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class ModuleRegistrySeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (!Schema::hasTable('sys_modules') || !Schema::hasTable('sys_sub_modules')) {
+            return;
+        }
+
+        $this->seedModulesAndSubModules();
+        $this->migrateLegacyUserModules();
+    }
+
+    public function seedModulesAndSubModules(): void
+    {
+        $modules = [
+            // ─── Group 1: Analytics & Dashboards ─────────────────────────
+            [
+                'code' => 'hosxp',
+                'name' => 'รายงานข้อมูลบริการ HOSxP',
+                'short_name' => 'HOSxP',
+                'description' => 'รายงานสถิติและข้อมูลบริการผู้ป่วยทุกแผนก รายโรคสำคัญ และข้อมูลพื้นฐาน HOSxP',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-hospital-user',
+                'color' => '#0268c7',
+                'entry_route' => 'hosxp.overview',
+                'ai_target_db' => 'hosxp',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลรายงานและข้อมูลบริการ HOSxP ของโรงพยาบาล เชี่ยวชาญด้านข้อมูลผู้ป่วยนอก (OPD), ผู้ป่วยใน (IPD), ฉุกเฉิน (ER), เภสัชกรรม, Lab, รหัสโรค ICD-10, กลุ่มโรค 506, Refer และมาตรฐาน CPG ของโรงพยาบาล',
+                'sort_order' => 10,
+                'sub_modules' => [
+                    ['code' => 'hosxp.overview', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'สถานการณ์วันนี้', 'icon' => 'fas fa-tower-broadcast', 'route_name' => 'hosxp.overview', 'active_pattern' => 'hosxp.overview', 'sort_order' => 1],
+                    ['code' => 'hosxp.stats', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'สถิติกลุ่มโรค', 'icon' => 'fas fa-chart-bar', 'route_name' => 'hosxp.stats.index', 'active_pattern' => 'hosxp.stats.*', 'sort_order' => 2],
+                    ['code' => 'hosxp.refer', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'รับ-ส่ง Refer', 'icon' => 'fas fa-ambulance', 'route_name' => 'hosxp.refer.index', 'active_pattern' => 'hosxp.refer.*', 'sort_order' => 3],
+                    ['code' => 'hosxp.death', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'การเสียชีวิต Death', 'icon' => 'fas fa-file-medical-alt', 'route_name' => 'hosxp.death.index', 'active_pattern' => 'hosxp.death.*', 'sort_order' => 4],
+
+                    ['code' => 'hosxp.opd', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ผู้ป่วยนอก (OPD)', 'icon' => 'fas fa-user-nurse', 'route_name' => 'hosxp.opd.index', 'active_pattern' => 'hosxp.opd.*', 'sort_order' => 10],
+                    ['code' => 'hosxp.ipd', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ผู้ป่วยใน (IPD)', 'icon' => 'fas fa-bed-pulse', 'route_name' => 'hosxp.ipd.index', 'active_pattern' => 'hosxp.ipd.*', 'sort_order' => 11],
+                    ['code' => 'hosxp.er', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'อุบัติเหตุ-ฉุกเฉิน (ER)', 'icon' => 'fas fa-truck-medical', 'route_name' => 'hosxp.er.index', 'active_pattern' => 'hosxp.er.*', 'sort_order' => 12],
+                    ['code' => 'hosxp.icu', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ผู้ป่วยวิกฤต (ICU)', 'icon' => 'fas fa-heart-pulse', 'route_name' => 'hosxp.icu.index', 'active_pattern' => 'hosxp.icu.*', 'sort_order' => 13],
+                    ['code' => 'hosxp.lr', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ห้องคลอด (LR)', 'icon' => 'fas fa-baby-carriage', 'route_name' => 'hosxp.lr.index', 'active_pattern' => 'hosxp.lr.*', 'sort_order' => 14],
+                    ['code' => 'hosxp.operation', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ห้องผ่าตัด (OR)', 'icon' => 'fas fa-procedures', 'route_name' => 'hosxp.operation.index', 'active_pattern' => 'hosxp.operation.*', 'sort_order' => 15],
+                    ['code' => 'hosxp.ncd', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'คลินิกโรคเรื้อรัง (NCD)', 'icon' => 'fas fa-clipboard-list', 'route_name' => 'hosxp.ncd.index', 'active_pattern' => 'hosxp.ncd.*', 'sort_order' => 16],
+
+                    ['code' => 'hosxp.phar', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'เภสัชกรรม', 'icon' => 'fas fa-pills', 'route_name' => 'hosxp.phar.index', 'active_pattern' => 'hosxp.phar.*', 'sort_order' => 20],
+                    ['code' => 'hosxp.lab', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'ห้องปฏิบัติการ (Lab)', 'icon' => 'fas fa-vial', 'route_name' => 'hosxp.lab.index', 'active_pattern' => 'hosxp.lab.*', 'sort_order' => 21],
+                    ['code' => 'hosxp.ct_scan', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'CT Scan', 'icon' => 'fas fa-x-ray', 'route_name' => 'hosxp.ct_scan.index', 'active_pattern' => 'hosxp.ct_scan.*', 'sort_order' => 22],
+                    ['code' => 'hosxp.dent', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'ทันตกรรม', 'icon' => 'fas fa-tooth', 'route_name' => 'hosxp.dent.index', 'active_pattern' => 'hosxp.dent.*', 'sort_order' => 23],
+                    ['code' => 'hosxp.physic', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'กายภาพบำบัด', 'icon' => 'fas fa-walking', 'route_name' => 'hosxp.physic.index', 'active_pattern' => 'hosxp.physic.*', 'sort_order' => 24],
+                    ['code' => 'hosxp.hmed', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'แพทย์แผนไทย', 'icon' => 'fas fa-leaf', 'route_name' => 'hosxp.hmed.index', 'active_pattern' => 'hosxp.hmed.*', 'sort_order' => 25],
+                    ['code' => 'hosxp.pcu', 'group_label' => 'สนับสนุนการรักษา', 'name' => 'งานเชิงรุก (PCU)', 'icon' => 'fas fa-hand-holding-heart', 'route_name' => 'hosxp.pcu.index', 'active_pattern' => 'hosxp.pcu.*', 'sort_order' => 26],
+
+                    ['code' => 'hosxp.diagnosis.opd', 'group_label' => 'รายโรคสำคัญ', 'name' => 'รายโรคสำคัญ OPD', 'icon' => 'fas fa-virus', 'route_name' => 'hosxp.diagnosis.index', 'route_params' => ['category' => 'opd'], 'active_pattern' => 'hosxp.diagnosis.index', 'sort_order' => 40],
+                    ['code' => 'hosxp.diagnosis.ipd', 'group_label' => 'รายโรคสำคัญ', 'name' => 'รายโรคสำคัญ IPD', 'icon' => 'fas fa-procedures', 'route_name' => 'hosxp.diagnosis.index', 'route_params' => ['category' => 'ipd'], 'active_pattern' => 'hosxp.diagnosis.index', 'sort_order' => 41],
+                    ['code' => 'hosxp.diagnosis.refer', 'group_label' => 'รายโรคสำคัญ', 'name' => 'รายโรคสำคัญ Refer', 'icon' => 'fas fa-truck-medical', 'route_name' => 'hosxp.diagnosis.index', 'route_params' => ['category' => 'refer'], 'active_pattern' => 'hosxp.diagnosis.index', 'sort_order' => 42],
+                    ['code' => 'hosxp.diagnosis.ic', 'group_label' => 'รายโรคสำคัญ', 'name' => 'โรคเฝ้าระวังระบบ IC', 'icon' => 'fas fa-shield-virus', 'route_name' => 'hosxp.diagnosis.index', 'route_params' => ['category' => 'ic'], 'active_pattern' => 'hosxp.diagnosis.index', 'sort_order' => 43],
+
+                    ['code' => 'hosxp.setting', 'group_label' => 'ข้อมูลพื้นฐาน', 'name' => 'ข้อมูลพื้นฐาน HOSxP', 'icon' => 'fas fa-database', 'route_name' => 'hosxp.setting.index', 'active_pattern' => 'hosxp.setting.*', 'sort_order' => 50],
+                ],
+            ],
+            [
+                'code' => 'hr_payroll',
+                'name' => 'บุคลากรและการเงิน',
+                'short_name' => 'บุคลากร-การเงิน',
+                'description' => 'งานบุคลากร (HRD) การลงเวลาปฏิบัติงาน เงินเดือน และค่าตอบแทนบุคลากร',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-users-gear',
+                'color' => '#059669',
+                'entry_route' => 'backoffice.hrd.index',
+                'ai_target_db' => 'backoffice',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลบุคลากรและการเงินของโรงพยาบาล เชี่ยวชาญด้านข้อมูลกำลังคน (HRD) การลงเวลา การลา เงินเดือน และค่าตอบแทน',
+                'sort_order' => 20,
+                'sub_modules' => [
+                    ['code' => 'backoffice.hrd', 'group_label' => 'บุคลากรและการเงิน', 'name' => 'งานบุคลากร (HRD)', 'icon' => 'fas fa-id-card', 'route_name' => 'backoffice.hrd.index', 'active_pattern' => 'backoffice.hrd.index', 'sort_order' => 1],
+                    ['code' => 'backoffice.salary', 'group_label' => 'บุคลากรและการเงิน', 'name' => 'เงินเดือน-ค่าตอบแทน', 'icon' => 'fas fa-money-bill-wave', 'route_name' => 'backoffice.salary.index', 'active_pattern' => 'backoffice.salary.*', 'sort_order' => 2],
+                    ['code' => 'backoffice.hrd.checkin', 'group_label' => 'บุคลากรและการเงิน', 'name' => 'การลงเวลาปฏิบัติงาน', 'icon' => 'fas fa-clock', 'route_name' => 'backoffice.hrd.checkin', 'active_pattern' => 'backoffice.hrd.checkin|backoffice.hrd.pdf.*', 'sort_order' => 3],
+                ],
+            ],
+            [
+                'code' => 'warehouse',
+                'name' => 'ระบบคลังและเบิกจ่าย',
+                'short_name' => 'ระบบคลัง',
+                'description' => 'คลังพัสดุ คลังยา การเบิก-จ่าย รพ.สต. จุดสั่งซื้อ และส่งออก/อัปโหลด MOPH F5',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-warehouse',
+                'color' => '#ea580c',
+                'entry_route' => 'backoffice.warehouse.index',
+                'ai_target_db' => 'backoffice',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลระบบคลังและเบิกจ่ายของโรงพยาบาล เชี่ยวชาญด้านสต็อกคลังพัสดุ คลังยา การเบิกจ่าย รพ.สต. Reorder Point และมาตรฐานข้อมูล MOPH F5',
+                'sort_order' => 22,
+                'sub_modules' => [
+                    ['code' => 'backoffice.warehouse', 'group_label' => 'คลังพัสดุและยา', 'name' => 'ระบบคลังและเบิกจ่าย / MOPH F5', 'icon' => 'fas fa-warehouse', 'route_name' => 'backoffice.warehouse.index', 'active_pattern' => 'backoffice.warehouse.*', 'has_crud' => true, 'sort_order' => 1],
+                ],
+            ],
+            [
+                'code' => 'asset',
+                'name' => 'งานทรัพย์สินและครุภัณฑ์',
+                'short_name' => 'ทรัพย์สิน',
+                'description' => 'ทะเบียนครุภัณฑ์ ค่าเสื่อมราคา รายการซอฟต์แวร์ และพิมพ์รายงานทรัพย์สิน PDF',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-boxes-stacked',
+                'color' => '#4f46e5',
+                'entry_route' => 'backoffice.asset.index',
+                'ai_target_db' => 'backoffice',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลงานทรัพย์สินและครุภัณฑ์ของโรงพยาบาล เชี่ยวชาญด้านทะเบียนครุภัณฑ์ การคำนวณค่าเสื่อมราคา การจำหน่าย และการตรวจสอบซอฟต์แวร์',
+                'sort_order' => 24,
+                'sub_modules' => [
+                    ['code' => 'backoffice.asset', 'group_label' => 'ทะเบียนทรัพย์สิน', 'name' => 'งานทรัพย์สิน/ครุภัณฑ์', 'icon' => 'fas fa-boxes-stacked', 'route_name' => 'backoffice.asset.index', 'active_pattern' => 'backoffice.asset.*', 'sort_order' => 1],
+                ],
+            ],
+            [
+                'code' => 'incident',
+                'name' => 'บริหารความเสี่ยงและอุบัติการณ์',
+                'short_name' => 'อุบัติการณ์',
+                'description' => 'รายงานอุบัติการณ์ Med Error ชุดข้อมูล NRLS และระบบวิเคราะห์สาเหตุ RCA',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-triangle-exclamation',
+                'color' => '#dc2626',
+                'entry_route' => 'backoffice.incident.index',
+                'ai_target_db' => 'backoffice',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลบริหารความเสี่ยงและอุบัติการณ์ (RM) ของโรงพยาบาล เชี่ยวชาญด้านระดับความรุนแรง A-I, Med Error, การส่งออก NRLS และการวิเคราะห์สาเหตุรากเหง้า (RCA) ตามมาตรฐาน HA',
+                'sort_order' => 26,
+                'sub_modules' => [
+                    ['code' => 'backoffice.incident', 'group_label' => 'รายงานอุบัติการณ์', 'name' => 'ภาพรวมอุบัติการณ์', 'icon' => 'fas fa-chart-pie', 'route_name' => 'backoffice.incident.index', 'active_pattern' => 'backoffice.incident.index|backoffice.incident.program_detail|backoffice.incident.matrix_detail|backoffice.incident.table_detail', 'sort_order' => 1],
+                    ['code' => 'backoffice.incident.med_error', 'group_label' => 'รายงานอุบัติการณ์', 'name' => 'รายงาน Med Error', 'icon' => 'fas fa-pills', 'route_name' => 'backoffice.incident.med_error', 'active_pattern' => 'backoffice.incident.med_error*', 'sort_order' => 2],
+                    ['code' => 'backoffice.incident.nrls', 'group_label' => 'ส่งออกข้อมูล NRLS', 'name' => 'ส่งออก NRLS', 'icon' => 'fas fa-file-export', 'route_name' => 'backoffice.incident.nrls', 'active_pattern' => 'backoffice.incident.nrls|backoffice.incident.nrls_export', 'sort_order' => 10],
+                    ['code' => 'backoffice.incident.nrls_dataset', 'group_label' => 'ส่งออกข้อมูล NRLS', 'name' => 'ชุดข้อมูล NRLS Dataset', 'icon' => 'fas fa-database', 'route_name' => 'backoffice.incident.nrls_dataset', 'active_pattern' => 'backoffice.incident.nrls_dataset*', 'sort_order' => 11],
+                    ['code' => 'backoffice.incident.nrls_edit', 'group_label' => 'ส่งออกข้อมูล NRLS', 'name' => 'ตรวจสอบ/แก้ไข NRLS', 'icon' => 'fas fa-pen-to-square', 'route_name' => 'backoffice.incident.nrls_edit', 'active_pattern' => 'backoffice.incident.nrls_edit*', 'sort_order' => 12],
+                    ['code' => 'backoffice.incident.rca', 'group_label' => 'วิเคราะห์สาเหตุ (RCA)', 'name' => 'บันทึกและติดตาม RCA', 'icon' => 'fas fa-magnifying-glass-chart', 'route_name' => 'backoffice.incident.rca', 'active_pattern' => 'backoffice.incident.rca*', 'has_crud' => true, 'sort_order' => 20],
+                ],
+            ],
+            [
+                'code' => 'dashboard',
+                'name' => 'ศูนย์รวม Dashboard / จอแสดงผล',
+                'short_name' => 'Dashboards',
+                'description' => 'หน้าจอมอนิเตอร์แบบเรียลไทม์ รอสรุป Chart ตารางนัดหมาย และสถานะสำรองข้อมูล HOSxP',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-tv',
+                'color' => '#7c3aed',
+                'entry_route' => 'dashboard.hub',
+                'ai_target_db' => 'hosxp',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำศูนย์รวม Dashboard และจอมอนิเตอร์ของโรงพยาบาล ช่วยวิเคราะห์สถานะผู้ป่วยในรอสรุป Chart ตารางนัดหมาย และตัวชี้วัดหน้างาน',
+                'sort_order' => 30,
+                'sub_modules' => [
+                    ['code' => 'dashboard.overview', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'รวมหน้าจอ Dashboard', 'icon' => 'fas fa-grip', 'route_name' => 'dashboard.hub', 'active_pattern' => 'dashboard.hub', 'sort_order' => 1],
+                    ['code' => 'dashboard.ipd_wait_dch', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'ผู้ป่วยในรอสรุป Chart', 'icon' => 'fas fa-file-invoice', 'route_name' => 'ipd.wait_dchsummary', 'active_pattern' => 'ipd.wait_dchsummary*', 'open_new_tab' => true, 'sort_order' => 2],
+                    ['code' => 'dashboard.oapp', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'ตารางนัดหมายผู้ป่วย', 'icon' => 'fas fa-calendar-days', 'route_name' => 'dashboard.oapp', 'active_pattern' => 'dashboard.oapp*', 'open_new_tab' => true, 'sort_order' => 3],
+                    ['code' => 'dashboard.backup_hosxp', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'สถานะ Backup HOSxP', 'icon' => 'fas fa-hard-drive', 'route_name' => 'mophnotify.backup_hosxp', 'active_pattern' => 'mophnotify.backup_hosxp', 'open_new_tab' => true, 'sort_order' => 4],
+                ],
+            ],
+
+            // ─── Group 2: Standalone Operational CRUD Apps ───────────────
+            [
+                'code' => 'skpcard',
+                'name' => 'ระบบบัตรสังฆะประชาร่วมใจ',
+                'short_name' => 'บัตรสังฆะฯ',
+                'description' => 'บันทึกทะเบียนซื้อบัตร แก้ไข ลบข้อมูล และสรุปสถิติรายได้บัตรสังฆะประชาร่วมใจ',
+                'group_code' => 'operations',
+                'icon' => 'fas fa-address-card',
+                'color' => '#d97706',
+                'entry_route' => 'skpcard.index',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบบัตรสังฆะประชาร่วมใจ เชี่ยวชาญด้านข้อมูลทะเบียนบัตร สิทธิประโยชน์ เงื่อนไขราคาบัตร และรายงานสรุปรายได้',
+                'sort_order' => 40,
+                'sub_modules' => [
+                    ['code' => 'skpcard.index', 'group_label' => 'จัดการข้อมูลบัตร', 'name' => 'ทะเบียนบัตรและสถิติรายได้', 'icon' => 'fas fa-id-badge', 'route_name' => 'skpcard.index', 'active_pattern' => 'skpcard.*', 'has_crud' => true, 'sort_order' => 1],
+                ],
+            ],
+            [
+                'code' => 'lend',
+                'name' => 'ระบบศูนย์ยืม-คืนอุปกรณ์',
+                'short_name' => 'ศูนย์ยืม-คืน',
+                'description' => 'บันทึกการยืม-รับคืนอุปกรณ์การแพทย์ ติดตามรายการค้างส่ง พิมพ์ใบยืม และตั้งค่าอุปกรณ์',
+                'group_code' => 'operations',
+                'icon' => 'fas fa-hand-holding-medical',
+                'color' => '#0284c7',
+                'entry_route' => 'lend.index',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำศูนย์ยืม-คืนอุปกรณ์การแพทย์ เชี่ยวชาญด้านระเบียบการยืม-คืน สถานะอุปกรณ์ค้างส่ง และการติดตามอุปกรณ์',
+                'sort_order' => 50,
+                'sub_modules' => [
+                    ['code' => 'lend.index', 'group_label' => 'ปฏิบัติงานยืม-คืน', 'name' => 'รายการยืม-คืนอุปกรณ์', 'icon' => 'fas fa-clipboard-check', 'route_name' => 'lend.index', 'active_pattern' => 'lend.index|lend.create|lend.print', 'has_crud' => true, 'sort_order' => 1],
+                    ['code' => 'lend.settings', 'group_label' => 'ตั้งค่าศูนย์ยืม-คืน', 'name' => 'ตั้งค่ารายการอุปกรณ์', 'icon' => 'fas fa-sliders', 'route_name' => 'lend.settings', 'active_pattern' => 'lend.settings*', 'has_crud' => true, 'sort_order' => 2],
+                ],
+            ],
+            [
+                'code' => 'complain',
+                'name' => 'ระบบรับเรื่องร้องเรียน/ความคิดเห็น',
+                'short_name' => 'ข้อร้องเรียน',
+                'description' => 'จัดการรายการคำชม ข้อเสนอแนะ ข้อร้องเรียนจากผู้รับบริการ และพิมพ์ QR Code รับความคิดเห็น',
+                'group_code' => 'operations',
+                'icon' => 'fas fa-comment-dots',
+                'color' => '#0d9488',
+                'entry_route' => 'customer_complain.index',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบรับฟังความคิดเห็นและข้อร้องเรียนผู้รับบริการ ช่วยสรุปประเด็นข้อร้องเรียน แนวโน้มความพึงพอใจ และแนวทางการตอบสนองตามมาตรฐานโรงพยาบาล',
+                'sort_order' => 60,
+                'sub_modules' => [
+                    ['code' => 'complain.index', 'group_label' => 'จัดการความคิดเห็น', 'name' => 'รายการความคิดเห็น/ร้องเรียน', 'icon' => 'fas fa-comments', 'route_name' => 'customer_complain.index', 'active_pattern' => 'customer_complain.index', 'sort_order' => 1],
+                    ['code' => 'complain.qrcode', 'group_label' => 'ช่องทางรับเรื่อง', 'name' => 'QR Code ฟอร์มรับความคิดเห็น', 'icon' => 'fas fa-qrcode', 'route_name' => 'customer_complain.qrcode', 'active_pattern' => 'customer_complain.qrcode', 'open_new_tab' => true, 'sort_order' => 2],
+                ],
+            ],
+            [
+                'code' => 'moph_alert',
+                'name' => 'ระบบแจ้งเตือนบุคลากร (MOPH Alert)',
+                'short_name' => 'MOPH Alert',
+                'description' => 'ส่งข้อความประกาศและแจ้งเตือนตรงถึงบุคลากรรายแผนกผ่านระบบ MOPH Alert',
+                'group_code' => 'operations',
+                'icon' => 'fas fa-bell',
+                'color' => '#16a34a',
+                'entry_route' => 'mophalert.hrd.index',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบแจ้งเตือนบุคลากร MOPH Alert ช่วยร่างข้อความประกาศที่เป็นทางการ กระชับ และชัดเจนสำหรับส่งแจ้งเตือนบุคลากรโรงพยาบาล',
+                'sort_order' => 70,
+                'sub_modules' => [
+                    ['code' => 'moph_alert.hrd', 'group_label' => 'การส่งแจ้งเตือน', 'name' => 'ส่งแจ้งเตือนบุคลากรแยกแผนก', 'icon' => 'fas fa-paper-plane', 'route_name' => 'mophalert.hrd.index', 'active_pattern' => 'mophalert.*', 'has_crud' => true, 'sort_order' => 1],
+                ],
+            ],
+            [
+                'code' => 'mra',
+                'name' => 'ระบบ Audit เวชระเบียน (MRA)',
+                'short_name' => 'Audit MRA',
+                'description' => 'ตรวจสอบและประเมินคุณภาพความสมบูรณ์ของเวชระเบียนผู้ป่วยนอก (OPD) และผู้ป่วยใน (IPD)',
+                'group_code' => 'operations',
+                'icon' => 'fas fa-folder-open',
+                'color' => '#e11d48',
+                'entry_route' => 'mra.opd',
+                'ai_target_db' => 'hosxp',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบตรวจสอบคุณภาพเวชระเบียน (Medical Record Audit - MRA) เชี่ยวชาญเกณฑ์ประเมินความสมบูรณ์เวชระเบียน OPD/IPD ของ สปสช. และมาตรฐาน HA',
+                'sort_order' => 80,
+                'sub_modules' => [
+                    ['code' => 'mra.opd', 'group_label' => 'ประเมินเวชระเบียน', 'name' => 'Audit ผู้ป่วยนอก (OPD)', 'icon' => 'fas fa-hospital-user', 'route_name' => 'mra.opd', 'active_pattern' => 'mra.opd*', 'has_crud' => true, 'sort_order' => 1],
+                    ['code' => 'mra.ipd', 'group_label' => 'ประเมินเวชระเบียน', 'name' => 'Audit ผู้ป่วยใน (IPD)', 'icon' => 'fas fa-bed-pulse', 'route_name' => 'mra.ipd', 'active_pattern' => 'mra.ipd*', 'has_crud' => true, 'sort_order' => 2],
+                ],
+            ],
+
+            // ─── Group 3: Administration ─────────────────────────────────
+            [
+                'code' => 'admin',
+                'name' => 'ผู้ดูแลระบบ (System Admin)',
+                'short_name' => 'System Admin',
+                'description' => 'จัดการผู้ใช้งาน สิทธิ์โมดูล ตั้งค่าระบบ/API เฝ้าระวังระบบ ฐานความรู้ AI (RAG) และลิขสิทธิ์',
+                'group_code' => 'admin',
+                'icon' => 'fas fa-shield-halved',
+                'color' => '#334155',
+                'entry_route' => 'admin.dashboard',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำผู้ดูแลระบบ SmartData ช่วยวิเคราะห์สถานะระบบ การตั้งค่า AI/RAG โครงสร้างสิทธิ์ผู้ใช้ และการแก้ปัญหาเชิงเทคนิค',
+                'sort_order' => 90,
+                'sub_modules' => [
+                    ['code' => 'admin.dashboard', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'ศูนย์ควบคุมผู้ดูแลระบบ', 'icon' => 'fas fa-gauge-high', 'route_name' => 'admin.dashboard', 'active_pattern' => 'admin.dashboard', 'sort_order' => 1],
+                    ['code' => 'admin.users', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 2],
+
+                    ['code' => 'admin.system', 'group_label' => 'โครงสร้างและการเฝ้าระวัง', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
+                    ['code' => 'admin.monitor', 'group_label' => 'โครงสร้างและการเฝ้าระวัง', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*', 'sort_order' => 11],
+
+                    ['code' => 'admin.ai_settings', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ตั้งค่า AI Engine / DGX Spark', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 20],
+                    ['code' => 'admin.ai_knowledge', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 21],
+
+                    ['code' => 'admin.licenses', 'group_label' => 'ลิขสิทธิ์ระบบ', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 30],
+                ],
+            ],
+        ];
+
+        foreach ($modules as $modData) {
+            $subModules = $modData['sub_modules'];
+            unset($modData['sub_modules']);
+
+            $existing = SysModule::where('code', $modData['code'])->first();
+            if ($existing) {
+                if (!empty($existing->ai_system_prompt)) {
+                    unset($modData['ai_system_prompt']);
+                }
+                $existing->update($modData);
+                $module = $existing;
+            } else {
+                $module = SysModule::create($modData);
+            }
+
+            foreach ($subModules as $subData) {
+                $subData['module_id'] = $module->id;
+                $subData['open_new_tab'] = $subData['open_new_tab'] ?? false;
+                $subData['has_crud'] = $subData['has_crud'] ?? false;
+                $subData['route_params'] = $subData['route_params'] ?? null;
+
+                SysSubModule::updateOrCreate(
+                    ['code' => $subData['code']],
+                    $subData
+                );
+            }
+        }
+
+        // Remove obsolete admin.roles sub-module & legacy combined backoffice module if any
+        SysSubModule::where('code', 'admin.roles')->delete();
+        $legacyBackoffice = SysModule::where('code', 'backoffice')->first();
+        if ($legacyBackoffice && $legacyBackoffice->subModules()->count() === 0) {
+            $legacyBackoffice->delete();
+        }
+    }
+
+    /**
+     * One-time safe migration of existing users' allow_* columns into sys_user_modules.
+     */
+    public function migrateLegacyUserModules(): void
+    {
+        if (!Schema::hasTable('users') || !Schema::hasTable('sys_user_modules')) {
+            return;
+        }
+
+        $modByCode = SysModule::all()->keyBy('code');
+        $users = User::where('role', '!=', 'admin')->get();
+
+        foreach ($users as $user) {
+            // Skip users who already have sys_user_modules configured
+            if (DB::table('sys_user_modules')->where('user_id', $user->id)->exists()) {
+                continue;
+            }
+
+            $codes = ['dashboard', 'complain'];
+
+            if (($user->allow_hosxp_report ?? 'N') === 'Y') {
+                $codes[] = 'hosxp';
+            }
+            if (($user->allow_personnel ?? 'N') === 'Y') {
+                $codes[] = 'hr_payroll';
+            }
+            if (($user->allow_warehouse ?? 'N') === 'Y' || ($user->allow_asset ?? 'N') === 'Y') {
+                $codes[] = 'warehouse';
+            }
+            if (($user->allow_asset ?? 'N') === 'Y') {
+                $codes[] = 'asset';
+            }
+            if (($user->allow_incident ?? 'N') === 'Y') {
+                $codes[] = 'incident';
+            }
+            if (($user->allow_skpcard ?? 'N') === 'Y') {
+                $codes[] = 'skpcard';
+            }
+            if (($user->allow_lend ?? 'N') === 'Y') {
+                $codes[] = 'lend';
+            }
+            if (($user->allow_moph_alert ?? 'N') === 'Y') {
+                $codes[] = 'moph_alert';
+            }
+            if (($user->allow_mra ?? 'N') === 'Y') {
+                $codes[] = 'mra';
+            }
+
+            $now = now();
+            foreach (array_unique($codes) as $code) {
+                $mod = $modByCode->get($code);
+                if (!$mod) {
+                    continue;
+                }
+
+                DB::table('sys_user_modules')->insertOrIgnore([
+                    'user_id' => $user->id,
+                    'module_id' => $mod->id,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+    }
+}

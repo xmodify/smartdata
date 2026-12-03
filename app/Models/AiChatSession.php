@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AiChatSession extends Model
 {
     protected $table = 'ai_chat_sessions';
-    protected $fillable = ['user_id', 'session_uuid', 'title', 'target_db'];
+    protected $fillable = ['user_id', 'session_uuid', 'title', 'target_db', 'module_code'];
 
     public function messages(): HasMany
     {

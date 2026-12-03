@@ -240,7 +240,7 @@
                 </li>
                 </ul>
             </div>
-            @if(auth()->user()->hasAccessSkpcard())
+            @if(auth()->user()->canModule('skpcard.index', 'create'))
             <button class="btn btn-warning shadow-sm rounded-pill px-4 text-dark fw-bold btn-sm mb-2" data-bs-toggle="modal" data-bs-target="#addCardModal">
                 <i class="fas fa-plus-circle me-2"></i>เพิ่มข้อมูล
             </button>
@@ -293,14 +293,21 @@
                         <td><span class="fw-bold {{ (float)$card->price >= 1500 ? 'text-success' : 'text-info' }}">{{ number_format((float)$card->price, 2) }}</span> ฿</td>
                         <td><code>{{ $card->rcpt ?: '-' }}</code></td>
                         <td class="text-center">
-                            @if(auth()->user()->hasAccessSkpcard())
+                            @php
+                                $canEditCard = auth()->user()->canModule('skpcard.index', 'edit');
+                                $canDeleteCard = auth()->user()->canModule('skpcard.index', 'delete');
+                            @endphp
+                            @if($canEditCard || $canDeleteCard)
                             <div class="btn-group shadow-sm">
+                                @if($canEditCard)
                                 <button class="btn btn-white btn-sm edit-card" 
                                     data-bs-toggle="modal" 
                                     data-bs-target="#editCardModal"
                                     data-card="{{ json_encode($card) }}">
                                     <i class="fas fa-edit text-primary"></i>
                                 </button>
+                                @endif
+                                @if($canDeleteCard)
                                 <form action="{{ route('skpcard.destroy', $card) }}" method="POST" class="d-inline delete-card-form">
                                     @csrf
                                     @method('DELETE')
@@ -308,6 +315,7 @@
                                         <i class="fas fa-trash-alt text-danger"></i>
                                     </button>
                                 </form>
+                                @endif
                             </div>
                             @else
                                 <span class="text-muted small">-</span>

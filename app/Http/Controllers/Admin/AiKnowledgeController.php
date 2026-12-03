@@ -36,6 +36,12 @@ class AiKnowledgeController extends Controller
             ->orderBy('name', 'asc')
             ->get();
 
+        $modules = \Illuminate\Support\Facades\Schema::hasTable('sys_modules')
+            ? \App\Models\SysModule::where('is_active', true)->orderBy('sort_order')->get()
+            : collect();
+
+        $moduleMap = $modules->keyBy('code');
+
         $stats = [
             'total_docs' => $docs->count(),
             'indexed_docs' => $docs->where('status', 'indexed')->count(),
@@ -44,7 +50,7 @@ class AiKnowledgeController extends Controller
             'active_provider' => AiManager::getActiveProvider()->getProviderName()
         ];
 
-        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories'));
+        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap'));
     }
 
     public function upload(Request $request)
@@ -56,6 +62,7 @@ class AiKnowledgeController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'required|string|max:100',
+            'module_code' => 'nullable|string|max:50',
             'document' => 'required|file|max:51200|mimes:pdf,docx,txt,md',
         ], [
             'title.required' => 'กรุณากรอกชื่อเอกสาร',
@@ -75,7 +82,7 @@ class AiKnowledgeController extends Controller
             $storedName = Str::uuid() . '.' . $ext;
             $path = $file->storeAs('knowledge', $storedName, 'public');
 
-            $doc = AiKnowledgeDoc::create([
+            $docData = [
                 'title' => $request->input('title'),
                 'category' => $request->input('category'),
                 'filename' => $origName,
@@ -84,7 +91,13 @@ class AiKnowledgeController extends Controller
                 'file_type' => $ext,
                 'status' => 'unindexed',
                 'uploaded_by' => auth()->id(),
-            ]);
+            ];
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('ai_knowledge_docs', 'module_code')) {
+                $docData['module_code'] = $request->input('module_code') ?: 'global';
+            }
+
+            $doc = AiKnowledgeDoc::create($docData);
 
             // If user checked "Embed Immediately"
             if ($request->boolean('embed_immediately')) {

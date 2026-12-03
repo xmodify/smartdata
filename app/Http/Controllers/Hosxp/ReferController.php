@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class ReferController extends Controller
 {
+    public function hub()
+    {
+        return view('hosxp.refer.hub');
+    }
+
     public function index(Request $request)
     {
         $title = 'รายงานผู้ป่วยส่งต่อ Refer Out';

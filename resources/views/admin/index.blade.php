@@ -36,7 +36,7 @@
                             <i class="fas fa-users-cog fa-lg"></i>
                         </div>
                         <h5 class="fw-bold text-dark mb-2">จัดการผู้ใช้งาน</h5>
-                        <p class="text-muted small mb-0">เพิ่ม ลบ แก้ไข และกำหนดสิทธิ์การเข้าใช้งานของผู้ใช้ในระบบ</p>
+                        <p class="text-muted small mb-0">เพิ่ม ลบ แก้ไข และกำหนดสิทธิ์การเข้าใช้งานรายโมดูลของผู้ใช้ในระบบ</p>
                     </div>
                 </div>
             </a>

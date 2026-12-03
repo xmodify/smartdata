@@ -38,7 +38,17 @@ class ChatController extends Controller
             return redirect()->route('ai.knowledge.index')->with('warning', 'คุณไม่มีสิทธิ์เข้าใช้งานระบบ SmartData Copilot กรุณาติดต่อผู้ดูแลระบบ');
         }
 
-        $userId = auth()->id();
+        $user = auth()->user();
+        $userId = $user->id;
+        $requestedModule = $request->query('module');
+        $allowedModuleCodes = \App\Services\PermissionService::getAccessibleModuleCodes($user);
+        $activeModuleCode = ($requestedModule && in_array($requestedModule, $allowedModuleCodes, true))
+            ? $requestedModule
+            : 'global';
+        $activeModule = $activeModuleCode !== 'global'
+            ? \App\Models\SysModule::where('code', $activeModuleCode)->first()
+            : null;
+
         $sessions = AiChatSession::where('user_id', $userId)
             ->orderBy('updated_at', 'desc')
             ->take(25)
@@ -59,18 +69,31 @@ class ChatController extends Controller
         }
 
         if (!$currentSession) {
-            $currentSession = AiChatSession::create([
+            $sessionData = [
                 'user_id' => $userId,
                 'session_uuid' => (string) Str::uuid(),
                 'title' => 'การสนทนาใหม่',
-                'target_db' => 'hosxp',
-            ]);
+                'target_db' => $activeModule?->ai_target_db ?: 'hosxp',
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('ai_chat_sessions', 'module_code')) {
+                $sessionData['module_code'] = $activeModuleCode;
+            }
+            $currentSession = AiChatSession::create($sessionData);
             $sessions = collect([$currentSession]);
         }
 
-        $docs = AiKnowledgeDoc::where('status', 'indexed')->select(['id', 'title'])->get();
+        $docsQuery = AiKnowledgeDoc::where('status', 'indexed')->select(['id', 'title']);
+        if (\Illuminate\Support\Facades\Schema::hasColumn('ai_knowledge_docs', 'module_code')) {
+            $scopeCodes = $activeModuleCode !== 'global'
+                ? ['global', $activeModuleCode]
+                : array_values(array_unique(array_merge(['global'], $allowedModuleCodes)));
+            $docsQuery->where(function ($q) use ($scopeCodes) {
+                $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
+            });
+        }
+        $docs = $docsQuery->get();
 
-        return view('ai.chat', compact('sessions', 'currentSession', 'docs'));
+        return view('ai.chat', compact('sessions', 'currentSession', 'docs', 'activeModuleCode', 'activeModule'));
     }
 
     /**
@@ -97,12 +120,23 @@ class ChatController extends Controller
             ], 403);
         }
 
-        $userId = auth()->id();
+        $user = auth()->user();
+        $userId = $user->id;
         $messageText = trim($request->input('message'));
         $sessionUuid = $request->input('session_uuid');
         $mode = $request->input('mode', 'smart'); // smart, sql, rag, general
         $targetDb = $request->input('target_db', 'auto'); // auto, hosxp, backoffice, mysql
         $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
+
+        // Resolve Module Context + RBAC Guardrail
+        $allowedModuleCodes = \App\Services\PermissionService::getAccessibleModuleCodes($user);
+        $requestedModuleCode = trim((string) $request->input('module_code', 'global')) ?: 'global';
+        $moduleCode = ($requestedModuleCode !== 'global' && in_array($requestedModuleCode, $allowedModuleCodes, true))
+            ? $requestedModuleCode
+            : 'global';
+        $activeModule = ($moduleCode !== 'global' && \Illuminate\Support\Facades\Schema::hasTable('sys_modules'))
+            ? \App\Models\SysModule::where('code', $moduleCode)->first()
+            : null;
 
         // 1. User Anti-Spam / In-Flight Lock: Prevent double clicks or rapid spamming by the same user
         $userLock = Cache::lock("copilot_user_active_{$userId}", 45);
@@ -235,6 +269,33 @@ class ChatController extends Controller
                     ];
                 }
 
+                // Module context default DB hint when auto
+                if ($effectiveTargetDb === 'auto' && $activeModule && !empty($activeModule->ai_target_db)) {
+                    $effectiveTargetDb = $activeModule->ai_target_db;
+                }
+
+                // RBAC Data Access Guardrail for SQL Databases
+                if ($user->role !== 'admin') {
+                    if ($effectiveTargetDb === 'hosxp' && !$user->canAccessMainModule('hosxp') && !$user->canAccessMainModule('dashboard') && !$user->canAccessMainModule('mra')) {
+                        return response()->json([
+                            'success' => false,
+                            'mode' => 'sql',
+                            'content' => 'ขออภัยครับ บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงข้อมูลฐานข้อมูล HOSxP กรุณาติดต่อผู้ดูแลระบบครับ 🙏',
+                        ]);
+                    }
+                    if ($effectiveTargetDb === 'backoffice'
+                        && !$user->canAccessMainModule('hr_payroll')
+                        && !$user->canAccessMainModule('warehouse')
+                        && !$user->canAccessMainModule('asset')
+                        && !$user->canAccessMainModule('incident')) {
+                        return response()->json([
+                            'success' => false,
+                            'mode' => 'sql',
+                            'content' => 'ขออภัยครับ บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงข้อมูลฐานข้อมูล BackOffice กรุณาติดต่อผู้ดูแลระบบครับ 🙏',
+                        ]);
+                    }
+                }
+
                 // Run Text-to-SQL with context and inherited DB
                 $sqlResult = $this->sqlService->query($messageText, $effectiveTargetDb, $sqlHistory);
 
@@ -287,8 +348,8 @@ class ChatController extends Controller
                     ]);
                 }
             } elseif ($detectedMode === 'rag') {
-                // Run Vector RAG search
-                $ragResult = $this->ragService->searchAndAnswer($messageText, $docId);
+                // Run Module-Scoped Vector RAG search (global hospital knowledge + current module docs, guarded by user RBAC)
+                $ragResult = $this->ragService->searchAndAnswer($messageText, $docId, $moduleCode, $allowedModuleCodes);
 
                 $assistantMsg = AiChatMessage::create([
                     'session_id' => $session->id,
@@ -321,7 +382,12 @@ class ChatController extends Controller
                     })
                     ->toArray();
 
-                $systemPrompt = "คุณคือ ดองกี้ ผู้ช่วยอัจฉริยะประจำโรงพยาบาล
+                $modulePersona = '';
+                if ($activeModule && !empty($activeModule->ai_system_prompt)) {
+                    $modulePersona = "[บริบทโมดูลปัจจุบัน: {$activeModule->name} ({$activeModule->code})]\n{$activeModule->ai_system_prompt}\n\n";
+                }
+
+                $systemPrompt = $modulePersona . "คุณคือ ดองกี้ ผู้ช่วยอัจฉริยะประจำโรงพยาบาล
 คุณสามารถตอบคำถาม ให้คำปรึกษา แนะนำการใช้งานระบบสุขภาพ วิเคราะห์ข้อมูล และเขียน SQL ได้อย่างคล่องแคล่ว
 ตอบคำถามด้วยภาษาไทยที่สุภาพ กระชับ เป็นกันเองและเป็นมืออาชีพ โดยแทนตัวเองว่า 'ดองกี้' หรือ 'ผม' (ห้ามใส่สร้อยหรือวงเล็บต่อท้ายคำว่าดองกี้)
 

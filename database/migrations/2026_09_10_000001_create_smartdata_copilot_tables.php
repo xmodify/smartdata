@@ -28,6 +28,7 @@ return new class extends Migration
                 $table->string('session_uuid', 64)->unique();
                 $table->string('title', 255)->default('การสนทนาใหม่');
                 $table->string('target_db', 50)->default('hosxp');
+                $table->string('module_code', 50)->default('global')->index();
                 $table->timestamps();
             });
         }
@@ -52,6 +53,7 @@ return new class extends Migration
                 $table->id();
                 $table->string('title', 255);
                 $table->string('category', 100)->default('ทั่วไป');
+                $table->string('module_code', 50)->default('global')->index();
                 $table->string('filename', 255);
                 $table->string('file_path', 255);
                 $table->unsignedBigInteger('file_size')->default(0);

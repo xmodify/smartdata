@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\DB;
 
 class DeathController extends Controller
 {
+    public function hub()
+    {
+        return view('hosxp.death.hub');
+    }
+
     public function index(Request $request)
     {
         $title = 'รายงานการเสียชีวิต';

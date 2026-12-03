@@ -100,9 +100,14 @@ class VectorRagService
 
     /**
      * Search knowledge base using Vector Cosine Similarity and generate an answer.
+     * Supports module-scoped RAG (global hospital policies + current module docs) and RBAC guardrails.
      */
-    public function searchAndAnswer(string $question, ?int $specificDocId = null): array
-    {
+    public function searchAndAnswer(
+        string $question,
+        ?int $specificDocId = null,
+        ?string $moduleCode = null,
+        ?array $allowedModuleCodes = null
+    ): array {
         $topK = (int) AiSetting::get('rag_top_k', 4);
         $minScore = (float) AiSetting::get('rag_min_score', 0.55);
 
@@ -117,12 +122,30 @@ class VectorRagService
             ];
         }
 
-        // 2. Fetch candidate chunks from DB
+        // 2. Fetch candidate chunks from DB (scoped by module_code + allowed modules)
         $query = AiKnowledgeChunk::with('document')
             ->whereNotNull('embedding');
 
         if ($specificDocId) {
             $query->where('doc_id', $specificDocId);
+        } else {
+            $hasModuleCol = \Illuminate\Support\Facades\Schema::hasColumn('ai_knowledge_docs', 'module_code');
+            if ($hasModuleCol) {
+                if ($moduleCode && $moduleCode !== 'global') {
+                    $scopeCodes = ['global', $moduleCode];
+                    if ($allowedModuleCodes !== null && !in_array($moduleCode, $allowedModuleCodes, true)) {
+                        $scopeCodes = ['global'];
+                    }
+                    $query->whereHas('document', function ($q) use ($scopeCodes) {
+                        $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
+                    });
+                } elseif ($allowedModuleCodes !== null) {
+                    $scopeCodes = array_values(array_unique(array_merge(['global'], $allowedModuleCodes)));
+                    $query->whereHas('document', function ($q) use ($scopeCodes) {
+                        $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
+                    });
+                }
+            }
         }
 
         $allChunks = $query->get();

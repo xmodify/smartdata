@@ -13,7 +13,7 @@ class LendItemController extends Controller
      */
     public function index()
     {
-        if (!auth()->user()->hasAccessRole('admin') && !auth()->user()->hasAccessLend()) {
+        if (!auth()->user()->canModule('lend.settings', 'view')) {
             abort(403);
         }
 
@@ -26,7 +26,7 @@ class LendItemController extends Controller
      */
     public function store(Request $request)
     {
-        if (!auth()->user()->hasAccessRole('admin')) {
+        if (!auth()->user()->canModule('lend.settings', 'manage')) {
             abort(403);
         }
 
@@ -55,7 +55,7 @@ class LendItemController extends Controller
      */
     public function update(Request $request, $id)
     {
-        if (!auth()->user()->hasAccessRole('admin')) {
+        if (!auth()->user()->canModule('lend.settings', 'manage')) {
             abort(403);
         }
 
@@ -87,7 +87,7 @@ class LendItemController extends Controller
      */
     public function toggleActive($id)
     {
-        if (!auth()->user()->hasAccessRole('admin')) {
+        if (!auth()->user()->canModule('lend.settings', 'manage')) {
             abort(403);
         }
 

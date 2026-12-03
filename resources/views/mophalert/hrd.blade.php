@@ -169,6 +169,7 @@
                             @endif
                         </span>
                     </h5>
+                    @if(auth()->user()->canModule('moph_alert.hrd', 'create'))
                     <div class="d-flex align-items-center gap-2">
                         <button type="button" class="btn btn-outline-danger btn-sm rounded-pill shadow-sm" id="btn_clear_selections" onclick="clearAllSelectedStaff()">
                             <i class="fas fa-trash-alt me-1"></i> ล้างการเลือก
@@ -177,6 +178,7 @@
                             <i class="fas fa-paper-plane me-1"></i> ส่งแบบกลุ่ม (<span id="batch_count">0</span> คน)
                         </button>
                     </div>
+                    @endif
                 </div>
 
                 <div class="table-responsive">
@@ -209,11 +211,15 @@
                                     <span class="badge bg-light text-dark border xsmall">{{ $staff->position ?: 'ไม่ระบุตำแหน่ง' }}</span>
                                 </td>
                                 <td class="text-center">
+                                    @if(auth()->user()->canModule('moph_alert.hrd', 'create'))
                                     <button class="btn btn-outline-primary btn-sm rounded-circle px-2 py-1" 
                                         onclick="openSingleSendModal('{{ $staff->cid }}', '{{ $staff->prefix }}{{ $staff->fname }} {{ $staff->lname }}')"
                                         title="ส่ง MOPH Alert รายบุคคล">
                                         <i class="fas fa-paper-plane"></i>
                                     </button>
+                                    @else
+                                        <span class="text-muted small">-</span>
+                                    @endif
                                 </td>
                             </tr>
                             @endforeach

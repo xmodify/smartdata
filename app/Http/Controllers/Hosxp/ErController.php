@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class ErController extends Controller
 {
+    public function hub()
+    {
+        return view('hosxp.er.hub');
+    }
+
     public function index(Request $request)
     {
         $title = 'รายงานอุบัติเหตุ-ฉุกเฉิน (ER)';

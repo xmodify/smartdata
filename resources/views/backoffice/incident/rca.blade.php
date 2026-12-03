@@ -807,8 +807,10 @@
                 </div>
                 <div class="modal-footer bg-light no-print">
                     <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal"><i class="fas fa-times me-1"></i> ปิด</button>
+                    @if(auth()->user()->canModule('backoffice.incident.rca', 'edit'))
                     <button type="button" class="btn btn-warning px-3" onclick="resetRcaForm()"><i class="fas fa-undo me-1"></i> ล้างข้อมูล</button>
                     <button type="button" class="btn btn-success px-4" onclick="submitRcaForm()"><i class="fas fa-save me-1"></i> บันทึกข้อมูล RCA</button>
+                    @endif
                 </div>
             </div>
         </div>

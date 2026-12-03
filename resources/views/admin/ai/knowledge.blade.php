@@ -14,14 +14,11 @@
                 </ol>
             </nav>
             <h2 class="fw-bold text-dark mb-0">
-                <i class="fas fa-book-medical text-success me-2"></i>จัดการคลังความรู้ AI (Hospital Knowledge RAG)
+                <i class="fas fa-book-medical text-success me-2"></i>ฐานความรู้ AI (RAG & Vector Training)
             </h2>
-            <p class="text-muted small mb-0">อัปโหลดเอกสาร CPG, ระเบียบ, คู่มือ ตัด Chunk และจัดเก็บ Vector ใน MySQL สำหรับ SmartData Copilot</p>
+            <p class="text-muted small mb-0">อัปโหลดคู่มือมาตรฐาน CPG, SOP, วิสัยทัศน์และนโยบายโรงพยาบาล แยกตามโมดูลเพื่อฝึกสอนดองกี้ AI Copilot (พร้อมรองรับ DGX Spark)</p>
         </div>
-        <div class="d-flex gap-2">
-            <a href="{{ route('ai.knowledge.index') }}" target="_blank" class="btn btn-outline-primary rounded-pill px-3">
-                <i class="fas fa-external-link-alt me-1"></i> มุมมองผู้ใช้ (User Library)
-            </a>
+        <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#categoryModal">
                 <i class="fas fa-tags me-1"></i> จัดการหมวดหมู่ ({{ $categories->count() }})
             </button>
@@ -127,6 +124,7 @@
                     <thead class="table-light">
                         <tr>
                             <th class="ps-4">ชื่อเอกสาร / ไฟล์</th>
+                            <th>ขอบเขตโมดูล AI</th>
                             <th>หมวดหมู่</th>
                             <th>ขนาด</th>
                             <th>สถานะ Vector</th>
@@ -155,6 +153,21 @@
                                         <div class="small text-muted text-truncate" style="max-width: 250px;">{{ $doc->filename }}</div>
                                     </div>
                                 </div>
+                            </td>
+                            <td>
+                                @php
+                                    $docModCode = $doc->module_code ?: 'global';
+                                    $docMod = $moduleMap->get($docModCode);
+                                @endphp
+                                @if($docMod)
+                                    <span class="badge rounded-pill px-2 py-1" style="background: {{ $docMod->color }}18; color: {{ $docMod->color }}; border: 1px solid {{ $docMod->color }}33;">
+                                        <i class="{{ $docMod->icon }} me-1"></i>{{ $docMod->short_name ?: $docMod->name }}
+                                    </span>
+                                @else
+                                    <span class="badge bg-dark-subtle text-dark rounded-pill px-2 py-1">
+                                        <i class="fas fa-globe me-1"></i>องค์กรส่วนกลาง (Global)
+                                    </span>
+                                @endif
                             </td>
                             <td>
                                 <span class="badge bg-light text-dark border">{{ $doc->category }}</span>
@@ -261,6 +274,16 @@
                                 <option value="{{ $cat->name }}">{{ $cat->name }}</option>
                             @endforeach
                         </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">ขอบเขตโมดูลสำหรับฝึกสอน AI *</label>
+                        <select name="module_code" class="form-select bg-light border-0 shadow-sm" required>
+                            <option value="global" selected>🌐 องค์กรส่วนกลาง (Global — นโยบาย/วิสัยทัศน์/ทิศทาง รพ. ใช้ร่วมกันทุกโมดูล)</option>
+                            @foreach($modules as $mod)
+                                <option value="{{ $mod->code }}">{{ $mod->name }} ({{ $mod->code }})</option>
+                            @endforeach
+                        </select>
+                        <small class="text-muted">ดองกี้ AI ในแต่ละโมดูลจะดึงเอกสาร "องค์กรส่วนกลาง" + เอกสารที่ผูกกับโมดูลนั้นมาตอบคำถาม</small>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold small text-muted">เลือกไฟล์เอกสาร (PDF, DOCX, TXT, MD)</label>

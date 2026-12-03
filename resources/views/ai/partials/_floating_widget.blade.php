@@ -1,6 +1,8 @@
 <!-- SmartData Copilot Floating Widget (RiMS Style) -->
 @php
     $donkeyImgUrl = file_exists(public_path('images/donkey.jpg')) ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg')) : asset('images/logo.png');
+    $aiModuleCode = $aiModuleCode ?? 'global';
+    $aiModuleName = $aiModuleName ?? 'ภาพรวมระบบ';
 @endphp
 <div id="smartdata-copilot-widget" style="position: fixed; bottom: 25px; right: 25px; z-index: 9999; font-family: inherit;">
     <!-- Floating Trigger Button with AI Badge -->
@@ -24,8 +26,11 @@
                     <span style="position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background-color: #22c55e; border: 2px solid #094a88; border-radius: 50%; box-shadow: 0 0 6px #22c55e;"></span>
                 </div>
                 <div>
-                    <h6 class="fw-bold mb-0 text-white" style="font-size: 0.98rem; letter-spacing: 0.3px;">ดองกี้</h6>
-                    <div class="text-white-50" style="font-size: 0.72rem; line-height: 1.25;">ผู้ช่วย AI: วิเคราะห์เวชระเบียน HOSxP • SQL • CPG คู่มือ สธ.</div>
+                    <h6 class="fw-bold mb-0 text-white d-flex align-items-center gap-1" style="font-size: 0.96rem; letter-spacing: 0.3px;">
+                        <span>ดองกี้</span>
+                        <span class="badge rounded-pill" style="background: rgba(255,255,255,0.2); font-size: 0.65rem; font-weight: 600;">{{ $aiModuleName }}</span>
+                    </h6>
+                    <div class="text-white-50" style="font-size: 0.7rem; line-height: 1.25;">ผู้ช่วย AI ประจำโมดูล • ค้นข้อมูล • คู่มือองค์กร RAG</div>
                 </div>
             </div>
             <!-- Header Actions: Trash, Expand, Close -->
@@ -33,7 +38,7 @@
                 <button type="button" class="btn btn-link text-white-50 p-1 text-decoration-none hover-white" onclick="clearWidgetChat()" title="ล้างการสนทนา">
                     <i class="far fa-trash-alt small"></i>
                 </button>
-                <a href="{{ route('ai.chat') }}" class="text-white-50 text-decoration-none p-1 hover-white" title="เปิดหน้าจอเต็ม">
+                <a href="{{ route('ai.chat', ['module' => $aiModuleCode]) }}" class="text-white-50 text-decoration-none p-1 hover-white" title="เปิดหน้าจอเต็ม">
                     <i class="fas fa-external-link-alt small"></i>
                 </a>
                 <button type="button" class="btn btn-link text-white-50 p-1 text-decoration-none hover-white ms-1" onclick="toggleCopilotWidget()" title="ปิดหน้าต่าง">
@@ -271,7 +276,8 @@ function handleWidgetSubmit(e) {
             message: text,
             session_uuid: widgetSessionUuid,
             mode: 'smart',
-            target_db: targetDb
+            target_db: targetDb,
+            module_code: @json($aiModuleCode)
         })
     })
     .then(async response => {

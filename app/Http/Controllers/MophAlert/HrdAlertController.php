@@ -14,7 +14,7 @@ class HrdAlertController extends Controller
     public function index(Request $request)
     {
         // Permission check
-        if (auth()->user()->role !== 'admin' && auth()->user()->allow_moph_alert !== 'Y') {
+        if (!auth()->user()->canModule('moph_alert.hrd', 'view')) {
             abort(403);
         }
 
@@ -84,7 +84,7 @@ class HrdAlertController extends Controller
 
     public function send(Request $request)
     {
-        if (auth()->user()->role !== 'admin' && auth()->user()->allow_moph_alert !== 'Y') {
+        if (!auth()->user()->canModule('moph_alert.hrd', 'create')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 

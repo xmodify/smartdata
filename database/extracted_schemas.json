@@ -1782,6 +1782,13 @@
                 "default": "hosxp",
                 "extra": ""
             },
+            "module_code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": false,
+                "default": "global",
+                "extra": ""
+            },
             "created_at": {
                 "type": "timestamp",
                 "length": null,
@@ -1804,6 +1811,13 @@
                 ],
                 "unique": true,
                 "primary": true
+            },
+            "ai_chat_sessions_module_code_index": {
+                "columns": [
+                    "module_code"
+                ],
+                "unique": false,
+                "primary": false
             }
         }
     },
@@ -1920,6 +1934,13 @@
                 "default": "ทั่วไป",
                 "extra": ""
             },
+            "module_code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": false,
+                "default": "global",
+                "extra": ""
+            },
             "filename": {
                 "type": "varchar",
                 "length": 255,
@@ -1938,7 +1959,7 @@
                 "type": "bigint",
                 "length": 20,
                 "nullable": false,
-                "default": 0,
+                "default": "0",
                 "extra": ""
             },
             "file_type": {
@@ -1966,7 +1987,7 @@
                 "type": "int",
                 "length": 11,
                 "nullable": false,
-                "default": 0,
+                "default": "0",
                 "extra": ""
             },
             "embedded_model": {
@@ -2005,6 +2026,13 @@
                 ],
                 "unique": true,
                 "primary": true
+            },
+            "ai_knowledge_docs_module_code_index": {
+                "columns": [
+                    "module_code"
+                ],
+                "unique": false,
+                "primary": false
             }
         }
     },
@@ -3506,6 +3534,431 @@
                 ],
                 "unique": true,
                 "primary": true
+            }
+        }
+    },
+    "sys_modules": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "short_name": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "description": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "group_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": "operations",
+                "extra": ""
+            },
+            "icon": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": false,
+                "default": "fas fa-cube",
+                "extra": ""
+            },
+            "color": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": "#0268c7",
+                "extra": ""
+            },
+            "entry_route": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_system_prompt": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_target_db": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "int",
+                "length": 11,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "is_active": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "sys_modules_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "sys_modules_group_code_index": {
+                "columns": [
+                    "group_code"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "sys_sub_modules": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "module_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "code": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "group_label": {
+                "type": "varchar",
+                "length": 100,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "icon": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": false,
+                "default": "fas fa-circle",
+                "extra": ""
+            },
+            "route_name": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "route_params": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "active_pattern": {
+                "type": "varchar",
+                "length": 180,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "open_new_tab": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "has_crud": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "int",
+                "length": 11,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "is_active": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "sys_sub_modules_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "sys_sub_modules_module_id_foreign": {
+                "columns": [
+                    "module_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "sys_user_modules": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "module_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "sys_user_modules_user_id_module_id_unique": {
+                "columns": [
+                    "user_id",
+                    "module_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "sys_user_modules_module_id_foreign": {
+                "columns": [
+                    "module_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "sys_user_modules_user_id_index": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "sys_user_sub_modules": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "sub_module_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "can_create": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "can_edit": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "can_delete": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "sys_user_sub_modules_user_id_sub_module_id_unique": {
+                "columns": [
+                    "user_id",
+                    "sub_module_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "sys_user_sub_modules_sub_module_id_foreign": {
+                "columns": [
+                    "sub_module_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "sys_user_sub_modules_user_id_index": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": false,
+                "primary": false
             }
         }
     }

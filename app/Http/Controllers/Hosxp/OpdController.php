@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class OpdController extends Controller
 {
+    public function hub()
+    {
+        return view('hosxp.opd.hub');
+    }
+
     public function index(Request $request)
     { 
         $title = 'งานบริการผู้ป่วยนอก (OPD)';

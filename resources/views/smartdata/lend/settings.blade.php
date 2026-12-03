@@ -32,7 +32,7 @@
         </a>
         <h5 class="mb-0 fw-bold"><i class="fas fa-cog me-2 text-primary"></i>ตั้งค่ารายการ</h5>
 
-        @if(auth()->user()->hasAccessRole('admin'))
+        @if(auth()->user()->canModule('lend.settings', 'create') || auth()->user()->canModule('lend.settings', 'manage'))
         <button class="btn btn-sm text-white ms-auto px-3 shadow-sm"
                 style="background:linear-gradient(135deg,#0268c7,#17a6a7);border-radius:8px;border:none;"
                 data-bs-toggle="modal" data-bs-target="#addItemModal">
@@ -69,7 +69,7 @@
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:150px;">จำนวน (ทั้งหมด)</th>
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:100px;">ว่าง</th>
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:120px;">สถานะ</th>
-                                    @if(auth()->user()->hasAccessRole('admin'))
+                                    @if(auth()->user()->canModule('lend.settings', 'manage'))
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:120px;">จัดการ</th>
                                     @endif
                                 </tr>
@@ -101,7 +101,7 @@
                                                     <span class="badge-inactive">ปิด</span>
                                                 @endif
                                             </td>
-                                            @if(auth()->user()->hasAccessRole('admin'))
+                                            @if(auth()->user()->canModule('lend.settings', 'manage'))
                                             <td class="text-center">
                                                 <div class="d-flex gap-1 justify-content-center">
                                                     <button class="btn btn-outline-primary btn-sm" style="border-radius:6px;font-size:0.75rem;"
@@ -151,7 +151,7 @@
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:150px;">จำนวน (ทั้งหมด)</th>
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:100px;">ว่าง</th>
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:120px;">สถานะ</th>
-                                    @if(auth()->user()->hasAccessRole('admin'))
+                                    @if(auth()->user()->canModule('lend.settings', 'manage'))
                                     <th class="py-3 small fw-bold text-muted text-center" style="width:120px;">จัดการ</th>
                                     @endif
                                 </tr>
@@ -183,7 +183,7 @@
                                                     <span class="badge-inactive">ปิด</span>
                                                 @endif
                                             </td>
-                                            @if(auth()->user()->hasAccessRole('admin'))
+                                            @if(auth()->user()->canModule('lend.settings', 'manage'))
                                             <td class="text-center">
                                                 <div class="d-flex gap-1 justify-content-center">
                                                     <button class="btn btn-outline-primary btn-sm" style="border-radius:6px;font-size:0.75rem;"

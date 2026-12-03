@@ -13,6 +13,7 @@ class AiKnowledgeDoc extends Model
     protected $fillable = [
         'title',
         'category',
+        'module_code',
         'filename',
         'file_path',
         'file_size',

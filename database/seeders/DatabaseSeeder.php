@@ -145,6 +145,17 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        // Sync 9-module RBAC registry & default roles safely (idempotent)
+        try {
+            if (Schema::hasTable('sys_modules') && Schema::hasTable('sys_sub_modules')) {
+                (new ModuleRegistrySeeder())->run();
+                \App\Services\PermissionService::clearAllCaches();
+                $log[] = 'sys_modules & RBAC registry (ซิงค์เรียบร้อย)';
+            }
+        } catch (\Throwable $e) {
+            $log[] = 'sys_modules warning: ' . $e->getMessage();
+        }
+
         return $log;
     }
 }

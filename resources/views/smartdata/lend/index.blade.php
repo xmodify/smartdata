@@ -174,7 +174,7 @@
                 </ul>
 
                 <div class="ms-auto d-flex gap-2 flex-wrap align-items-center">
-                    @if(auth()->user()->hasAccessRole('admin'))
+                    @if(auth()->user()->canModule('lend.settings', 'view'))
                     <a href="{{ route('lend.settings') }}" class="btn btn-outline-secondary btn-sm px-3" style="border-radius:8px;">
                         <i class="fas fa-cog me-1"></i> ตั้งค่า
                     </a>
@@ -206,10 +206,12 @@
         </div>
         
         <div class="d-flex gap-2 align-items-center">
+            @if(auth()->user()->canModule('lend.index', 'create'))
             <button type="button" class="btn btn-sm text-white px-3 shadow-sm" onclick="openCreateModal()"
                style="background:linear-gradient(135deg,#0268c7,#17a6a7);border-radius:8px;border:none;padding: 0.35rem 1rem;">
                 <i class="fas fa-plus me-1"></i> ยืมรายการ
             </button>
+            @endif
         </div>
     </div>
 
@@ -301,6 +303,7 @@
                                         <i class="fas fa-eye"></i>
                                     </button>
                                     @if($t->status === 'borrowed')
+                                        @if(auth()->user()->canModule('lend.index', 'edit'))
                                         <button type="button" class="btn btn-outline-warning action-btn" title="แก้ไข"
                                                 onclick="openEditModal({{ json_encode($t) }})">
                                             <i class="fas fa-edit"></i>
@@ -309,14 +312,17 @@
                                                 title="บันทึกคืน" onclick="openReturnModal({{ $t->id }}, '{{ addslashes($t->borrower_name) }}')">
                                             <i class="fas fa-undo-alt"></i>
                                         </button>
+                                        @endif
                                         <a href="{{ route('lend.print', $t->id) }}" target="_blank"
                                            class="btn btn-outline-secondary action-btn" title="พิมพ์ใบยืม">
                                             <i class="fas fa-print"></i>
                                         </a>
+                                        @if(auth()->user()->canModule('lend.index', 'delete'))
                                         <button type="button" class="btn btn-outline-danger action-btn"
                                                 title="ยกเลิก" onclick="openCancelModal({{ $t->id }}, '{{ addslashes($t->borrower_name) }}')">
                                             <i class="fas fa-ban"></i>
                                         </button>
+                                        @endif
                                     @elseif($t->status === 'returned')
                                         <a href="{{ route('lend.print', $t->id) }}" target="_blank"
                                            class="btn btn-outline-secondary action-btn" title="พิมพ์ใบยืม">
