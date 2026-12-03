@@ -23,7 +23,7 @@ class AdminAgent extends AbstractModuleAgent
 
     protected function defaultEntryRoute(): ?string
     {
-        return 'admin.dashboard';
+        return 'admin.monitor.index';
     }
 
     protected function defaultAccentColor(): string

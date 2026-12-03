@@ -253,18 +253,17 @@ class ModuleRegistrySeeder extends Seeder
                 'group_code' => 'admin',
                 'icon' => 'fas fa-shield-halved',
                 'color' => '#334155',
-                'entry_route' => 'admin.dashboard',
+                'entry_route' => 'admin.monitor.index',
                 'ai_target_db' => 'mysql',
                 'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำผู้ดูแลระบบ SmartData ช่วยวิเคราะห์สถานะระบบ การตั้งค่า AI/RAG โครงสร้างสิทธิ์ผู้ใช้ และการแก้ปัญหาเชิงเทคนิค',
                 'sort_order' => 90,
                 'sub_modules' => [
-                    ['code' => 'admin.dashboard', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'ศูนย์ควบคุมผู้ดูแลระบบ', 'icon' => 'fas fa-gauge-high', 'route_name' => 'admin.dashboard', 'active_pattern' => 'admin.dashboard', 'sort_order' => 1],
+                    ['code' => 'admin.monitor', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 1],
                     ['code' => 'admin.users', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 2],
 
-                    ['code' => 'admin.system', 'group_label' => 'โครงสร้างและการเฝ้าระวัง', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
-                    ['code' => 'admin.monitor', 'group_label' => 'โครงสร้างและการเฝ้าระวัง', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*', 'sort_order' => 11],
+                    ['code' => 'admin.system', 'group_label' => 'โครงสร้างระบบ', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
 
-                    ['code' => 'admin.ai_settings', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ตั้งค่า AI Engine / DGX Spark', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 20],
+                    ['code' => 'admin.ai_settings', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ตั้งค่า AI Engine (GB10 / Gemini)', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 20],
                     ['code' => 'admin.ai_knowledge', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 21],
 
                     ['code' => 'admin.licenses', 'group_label' => 'ลิขสิทธิ์ระบบ', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 30],
@@ -300,8 +299,8 @@ class ModuleRegistrySeeder extends Seeder
             }
         }
 
-        // Remove obsolete admin.roles sub-module & legacy combined backoffice module if any
-        SysSubModule::where('code', 'admin.roles')->delete();
+        // Remove obsolete admin.roles & admin.dashboard sub-modules & legacy combined backoffice module if any
+        SysSubModule::whereIn('code', ['admin.roles', 'admin.dashboard'])->delete();
         $legacyBackoffice = SysModule::where('code', 'backoffice')->first();
         if ($legacyBackoffice && $legacyBackoffice->subModules()->count() === 0) {
             $legacyBackoffice->delete();

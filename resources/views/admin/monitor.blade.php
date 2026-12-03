@@ -102,7 +102,7 @@
     <div class="page-header-box p-3 p-md-4 mb-4">
         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
             <div class="d-flex align-items-center gap-3">
-                <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm rounded-circle p-2 d-flex align-items-center justify-content-center shadow-xs hover-scale" style="width: 38px; height: 38px;" title="ย้อนกลับไปแดชบอร์ด">
+                <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary btn-sm rounded-circle p-2 d-flex align-items-center justify-content-center shadow-xs hover-scale" style="width: 38px; height: 38px;" title="กลับหน้าหลักเลือกโมดูล (Hub)">
                     <i class="fas fa-arrow-left"></i>
                 </a>
                 <div>

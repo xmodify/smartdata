@@ -386,7 +386,7 @@ Route::middleware(['auth'])->group(function () {
 
     // ─── Module 9: ผู้ดูแลระบบ (System Admin) ─────────────────────────
     Route::middleware(['admin'])->group(function () {
-        Route::get('/admin', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('admin.dashboard');
+        Route::get('/admin', [App\Http\Controllers\Admin\MonitorController::class, 'index'])->name('admin.dashboard');
 
         // Users & Module Access
         Route::put('/admin/users/{user}/reset-password', [App\Http\Controllers\Admin\UserController::class, 'resetPassword'])->name('admin.users.reset_password');

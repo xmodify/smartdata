@@ -28,7 +28,7 @@ class GlobalAgent extends AbstractModuleAgent
 
     protected function defaultEntryRoute(): ?string
     {
-        return 'hub';
+        return 'dashboard';
     }
 
     protected function defaultAccentColor(): string
