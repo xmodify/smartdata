@@ -287,6 +287,7 @@ class DatabaseBackupService
                 $mtime = $file->getMTime();
                 $size = $file->getSize();
                 $carbonDate = Carbon::createFromTimestamp($mtime, config('app.timezone', 'Asia/Bangkok'));
+                $ageDays = max(0, (int) $carbonDate->copy()->startOfDay()->diffInDays(now(config('app.timezone', 'Asia/Bangkok'))->startOfDay(), false));
 
                 $list[] = [
                     'filename' => $filename,
@@ -295,8 +296,9 @@ class DatabaseBackupService
                     'size_formatted' => $this->formatBytes($size),
                     'timestamp' => $mtime,
                     'created_at' => $carbonDate->toDateTimeString(),
-                    'diff_human' => $carbonDate->diffForHumans(),
-                    'age_days' => now()->diffInDays($carbonDate),
+                    'created_at_th' => self::formatThaiDateTime($carbonDate),
+                    'diff_human' => $carbonDate->copy()->locale('th')->diffForHumans(),
+                    'age_days' => $ageDays,
                 ];
             }
         }
@@ -306,6 +308,22 @@ class DatabaseBackupService
         });
 
         return $list;
+    }
+
+    /**
+     * Format Carbon datetime into Thai Buddhist Era string (e.g. 3 ธ.ค. 2569 02:00:04 น.).
+     */
+    public static function formatThaiDateTime(Carbon $dt): string
+    {
+        $thaiMonths = [
+            1 => 'ม.ค.', 2 => 'ก.พ.', 3 => 'มี.ค.', 4 => 'เม.ย.',
+            5 => 'พ.ค.', 6 => 'มิ.ย.', 7 => 'ก.ค.', 8 => 'ส.ค.',
+            9 => 'ก.ย.', 10 => 'ต.ค.', 11 => 'พ.ย.', 12 => 'ธ.ค.',
+        ];
+        $day = $dt->day;
+        $month = $thaiMonths[$dt->month] ?? $dt->format('m');
+        $buddhistYear = $dt->year + 543;
+        return "{$day} {$month} {$buddhistYear} " . $dt->format('H:i:s') . ' น.';
     }
 
     /**

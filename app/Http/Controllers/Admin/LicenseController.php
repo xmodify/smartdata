@@ -30,21 +30,35 @@ class LicenseController extends Controller
             ->update(['status' => 'expired']);
 
         $programs = LicenseProgram::withCount('licenses')->with('modules')->get();
+
+        // Overall real counts (not affected by pagination/filters)
+        $stats = [
+            'total' => License::count(),
+            'active' => License::where('status', 'active')->count(),
+            'expired' => License::where('status', 'expired')->count(),
+            'suspended' => License::where('status', 'suspended')->count(),
+        ];
+
         $licenses = License::with(['program', 'activatedModules'])
             ->when($request->filled('search'), function ($query) use ($request) {
-                $search = $request->input('search');
-                $query->where('license_key', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('hcode', 'like', "%{$search}%")
-                    ->orWhere('hardware_id', 'like', "%{$search}%");
+                $search = trim((string) $request->input('search'));
+                $query->where(function ($q) use ($search) {
+                    $q->where('license_key', 'like', "%{$search}%")
+                        ->orWhere('customer_name', 'like', "%{$search}%")
+                        ->orWhere('hcode', 'like', "%{$search}%")
+                        ->orWhere('hardware_id', 'like', "%{$search}%");
+                });
             })
             ->when($request->filled('program_id'), function ($query) use ($request) {
                 $query->where('program_id', $request->input('program_id'));
             })
+            ->when($request->filled('status'), function ($query) use ($request) {
+                $query->where('status', $request->input('status'));
+            })
             ->latest()
             ->paginate(20);
 
-        return view('admin.licenses.index', compact('programs', 'licenses'));
+        return view('admin.licenses.index', compact('programs', 'licenses', 'stats'));
     }
 
     /**

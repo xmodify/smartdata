@@ -22,231 +22,390 @@
     .flatpickr-today-button:hover {
         background: #e2e6ea;
     }
+
+    /* Clean License Management UI */
+    .lic-stat-card {
+        border-radius: 14px;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        cursor: pointer;
+        text-decoration: none;
+        display: block;
+    }
+    .lic-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08) !important;
+    }
+    .lic-stat-card.is-active {
+        box-shadow: 0 0 0 2px #198754 !important;
+    }
+    .lic-chip-strip {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+    }
+    .lic-chip-strip::-webkit-scrollbar {
+        display: none;
+    }
+    .lic-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.42rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #475569;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+    .lic-chip:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+    .lic-chip.active {
+        background: #198754;
+        border-color: #198754;
+        color: #ffffff;
+        box-shadow: 0 3px 10px rgba(25, 135, 84, 0.25);
+    }
+    .lic-chip .chip-count {
+        font-size: 0.72rem;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.08);
+    }
+    .lic-chip.active .chip-count {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+    }
+    .lic-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .lic-table thead th {
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 0.78rem;
+        font-weight: 700;
+        border-top: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e2e8f0 !important;
+        padding: 0.75rem 0.9rem;
+        white-space: nowrap;
+    }
+    .lic-table tbody td {
+        border-bottom: 1px solid #eef2f6 !important;
+        border-top: none !important;
+        padding: 0.85rem 0.9rem;
+        vertical-align: middle;
+    }
+    .lic-table tbody tr:hover td {
+        background-color: #f8fafc;
+    }
+    .lic-key-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #15803d;
+        padding: 0.28rem 0.65rem;
+        border-radius: 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.8rem;
+        font-weight: 700;
+    }
+    @media (max-width: 575.98px) {
+        .lic-search-input {
+            font-size: 16px !important;
+        }
+    }
 </style>
 @endpush
 
 @section('content')
+@php
+    $thaiMonthsShort = [1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.'];
+    $fmtThaiDate = function ($dt) use ($thaiMonthsShort) {
+        if (!$dt) return null;
+        return $dt->day . ' ' . ($thaiMonthsShort[$dt->month] ?? $dt->format('m')) . ' ' . ($dt->year + 543);
+    };
+    $activeProgramId = request('program_id');
+    $activeStatus = request('status');
+    $searchQuery = request('search');
+    $stats = $stats ?? [
+        'total' => $licenses->total(),
+        'active' => $licenses->where('status', 'active')->count(),
+        'expired' => $licenses->where('status', 'expired')->count(),
+        'suspended' => $licenses->where('status', 'suspended')->count(),
+    ];
+@endphp
 <div class="container-fluid py-4 animate-fade-in">
     <!-- Header -->
-    <div class="row align-items-center mb-4">
-        <div class="col">
-            <h1 class="h3 fw-bold text-success mb-1">
-                <i class="fas fa-key me-2 text-success"></i>ระบบจัดการลิขสิทธิ์ (License Management)
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h4 fw-bold text-success mb-1">
+                <i class="fas fa-key me-2 text-success"></i>ระบบจัดการลิขสิทธิ์ (License System)
             </h1>
-            <p class="text-muted mb-0">ออกใบอนุญาตลิขสิทธิ์สิทธิ์การใช้งานโปรแกรมและควบคุมตัวเครื่องที่เปิดใช้งาน</p>
+            <p class="text-muted small mb-0">ออกรหัสคีย์สิทธิ์การใช้งานโปรแกรม ตรวจสอบวันหมดอายุ และควบคุมเครื่องที่เปิดใช้งาน</p>
         </div>
-        <div class="col-auto">
-            <button class="btn btn-success shadow-sm px-4 fw-bold me-2" data-bs-toggle="modal" data-bs-target="#addLicenseModal">
-                <i class="fas fa-plus me-2"></i>ออกลิขสิทธิ์ใหม่
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-success rounded-pill shadow-sm px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addLicenseModal">
+                <i class="fas fa-plus me-1"></i>ออกลิขสิทธิ์ใหม่
             </button>
-            <button class="btn btn-outline-success shadow-sm px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#addProgramModal">
-                <i class="fas fa-cubes me-2"></i>เพิ่มโปรแกรมใหม่
+            <button class="btn btn-outline-success rounded-pill shadow-sm px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addProgramModal">
+                <i class="fas fa-cubes me-1"></i>เพิ่มโปรแกรมใหม่
             </button>
         </div>
     </div>
 
-    <!-- Stats Row -->
+    <!-- Stats Row (Clickable Quick Filters) -->
     <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm glass-card border-start border-4 border-info h-100">
-                <div class="card-body">
+        <div class="col-6 col-md-3">
+            <a href="javascript:void(0)" onclick="document.getElementById('programs-tab')?.click()" class="card border-0 shadow-sm glass-card border-start border-4 border-info h-100 lic-stat-card">
+                <div class="card-body py-3">
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
-                            <span class="text-muted fw-bold text-uppercase small">โปรแกรมทั้งหมด</span>
-                            <h2 class="fw-bold mb-0 mt-1">{{ $programs->count() }}</h2>
+                            <span class="text-muted fw-bold small">โปรแกรมทั้งหมด</span>
+                            <h2 class="fw-bold text-dark mb-0 mt-1">{{ $programs->count() }}</h2>
                         </div>
-                        <div class="icon-shape bg-info-subtle text-info rounded-3 p-3">
+                        <div class="icon-shape bg-info-subtle text-info rounded-3 p-2.5 px-3">
                             <i class="fas fa-cubes fa-lg"></i>
                         </div>
                     </div>
                 </div>
-            </div>
+            </a>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm glass-card border-start border-4 border-success h-100">
-                <div class="card-body">
+        <div class="col-6 col-md-3">
+            <a href="{{ route('license.index', array_filter(['program_id' => $activeProgramId, 'status' => $activeStatus === 'active' ? null : 'active'])) }}" class="card border-0 shadow-sm glass-card border-start border-4 border-success h-100 lic-stat-card {{ $activeStatus === 'active' ? 'is-active' : '' }}">
+                <div class="card-body py-3">
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
-                            <span class="text-muted fw-bold text-uppercase small">Active Licenses</span>
-                            <h2 class="fw-bold mb-0 mt-1">{{ $licenses->where('status', 'active')->count() }}</h2>
+                            <span class="text-muted fw-bold small">กำลังใช้งาน</span>
+                            <h2 class="fw-bold text-success mb-0 mt-1">{{ $stats['active'] }}</h2>
                         </div>
-                        <div class="icon-shape bg-success-subtle text-success rounded-3 p-3">
+                        <div class="icon-shape bg-success-subtle text-success rounded-3 p-2.5 px-3">
                             <i class="fas fa-check-circle fa-lg"></i>
                         </div>
                     </div>
                 </div>
-            </div>
+            </a>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm glass-card border-start border-4 border-warning h-100">
-                <div class="card-body">
+        <div class="col-6 col-md-3">
+            <a href="{{ route('license.index', array_filter(['program_id' => $activeProgramId, 'status' => $activeStatus === 'expired' ? null : 'expired'])) }}" class="card border-0 shadow-sm glass-card border-start border-4 border-warning h-100 lic-stat-card {{ $activeStatus === 'expired' ? 'is-active' : '' }}">
+                <div class="card-body py-3">
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
-                            <span class="text-muted fw-bold text-uppercase small">หมดอายุ (Expired)</span>
-                            <h2 class="fw-bold mb-0 mt-1">{{ $licenses->where('status', 'expired')->count() }}</h2>
+                            <span class="text-muted fw-bold small">หมดอายุแล้ว</span>
+                            <h2 class="fw-bold text-warning-emphasis mb-0 mt-1">{{ $stats['expired'] }}</h2>
                         </div>
-                        <div class="icon-shape bg-warning-subtle text-warning rounded-3 p-3">
+                        <div class="icon-shape bg-warning-subtle text-warning rounded-3 p-2.5 px-3">
                             <i class="fas fa-exclamation-triangle fa-lg"></i>
                         </div>
                     </div>
                 </div>
-            </div>
+            </a>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm glass-card border-start border-4 border-danger h-100">
-                <div class="card-body">
+        <div class="col-6 col-md-3">
+            <a href="{{ route('license.index', array_filter(['program_id' => $activeProgramId, 'status' => $activeStatus === 'suspended' ? null : 'suspended'])) }}" class="card border-0 shadow-sm glass-card border-start border-4 border-danger h-100 lic-stat-card {{ $activeStatus === 'suspended' ? 'is-active' : '' }}">
+                <div class="card-body py-3">
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
-                            <span class="text-muted fw-bold text-uppercase small">ระงับใช้งาน (Suspended)</span>
-                            <h2 class="fw-bold mb-0 mt-1">{{ $licenses->where('status', 'suspended')->count() }}</h2>
+                            <span class="text-muted fw-bold small">ระงับใช้งาน</span>
+                            <h2 class="fw-bold text-danger mb-0 mt-1">{{ $stats['suspended'] }}</h2>
                         </div>
-                        <div class="icon-shape bg-danger-subtle text-danger rounded-3 p-3">
+                        <div class="icon-shape bg-danger-subtle text-danger rounded-3 p-2.5 px-3">
                             <i class="fas fa-ban fa-lg"></i>
                         </div>
                     </div>
                 </div>
-            </div>
+            </a>
         </div>
     </div>
 
     <!-- Main Content Area -->
-    <div class="card border-0 shadow-sm glass-card">
-        <div class="card-header bg-white border-0 py-3">
-            <ul class="nav nav-tabs card-header-tabs" id="licenseTabs" role="tablist">
+    <div class="card border-0 shadow-sm glass-card rounded-4 overflow-hidden">
+        <div class="card-header bg-white border-bottom py-3 px-4">
+            <ul class="nav nav-pills gap-2" id="licenseTabs" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link active fw-bold text-success" id="licenses-tab" data-bs-toggle="tab" data-bs-target="#licenses-tab-pane" type="button" role="tab" aria-controls="licenses-tab-pane" aria-selected="true">
-                        <i class="fas fa-key me-2"></i>รายการสิทธิ์ใช้งาน (Licenses)
+                    <button class="nav-link active fw-bold rounded-pill px-3" id="licenses-tab" data-bs-toggle="tab" data-bs-target="#licenses-tab-pane" type="button" role="tab" aria-controls="licenses-tab-pane" aria-selected="true">
+                        <i class="fas fa-key me-1"></i>รายการสิทธิ์ใช้งาน <span class="badge bg-white bg-opacity-25 ms-1">{{ $stats['total'] }}</span>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-bold text-success" id="programs-tab" data-bs-toggle="tab" data-bs-target="#programs-tab-pane" type="button" role="tab" aria-controls="programs-tab-pane" aria-selected="false">
-                        <i class="fas fa-cubes me-2"></i>ระบบ/โปรแกรมทั้งหมด (Programs)
+                    <button class="nav-link fw-bold rounded-pill px-3 text-secondary" id="programs-tab" data-bs-toggle="tab" data-bs-target="#programs-tab-pane" type="button" role="tab" aria-controls="programs-tab-pane" aria-selected="false">
+                        <i class="fas fa-cubes me-1"></i>ระบบ/โปรแกรมทั้งหมด <span class="badge bg-secondary-subtle text-secondary ms-1">{{ $programs->count() }}</span>
                     </button>
                 </li>
             </ul>
         </div>
-        <div class="card-body p-4">
+        <div class="card-body p-3 p-md-4">
             <div class="tab-content" id="licenseTabsContent">
                 
                 <!-- Licenses Tab Pane -->
                 <div class="tab-pane fade show active" id="licenses-tab-pane" role="tabpanel" aria-labelledby="licenses-tab" tabindex="0">
-                    <!-- Filters and Search -->
-                    <form action="{{ route('license.index') }}" method="GET" class="row g-3 mb-4 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold text-muted small">ค้นหา</label>
-                            <div class="input-group shadow-sm">
-                                <span class="input-group-text bg-white border-0"><i class="fas fa-search text-muted"></i></span>
-                                <input type="text" name="search" class="form-control border-0" placeholder="รหัสคีย์, ชื่อลูกค้า, รหัส รพ., Hardware ID" value="{{ request('search') }}">
+                    <!-- Simple 1-Click Program Chips + Clean Search Bar -->
+                    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
+                        <div class="lic-chip-strip">
+                            <a href="{{ route('license.index', array_filter(['search' => $searchQuery, 'status' => $activeStatus])) }}"
+                               class="lic-chip {{ empty($activeProgramId) ? 'active' : '' }}">
+                                <span>ทั้งหมด</span>
+                                <span class="chip-count">{{ $stats['total'] }}</span>
+                            </a>
+                            @foreach($programs as $p)
+                            <a href="{{ route('license.index', array_filter(['program_id' => $p->id, 'search' => $searchQuery, 'status' => $activeStatus])) }}"
+                               class="lic-chip {{ (string) $activeProgramId === (string) $p->id ? 'active' : '' }}">
+                                <span>{{ $p->name }}</span>
+                                <span class="chip-count">{{ $p->licenses_count }}</span>
+                            </a>
+                            @endforeach
+                        </div>
+
+                        <form action="{{ route('license.index') }}" method="GET" class="d-flex align-items-center gap-2" style="min-width: 0; width: 100%; max-width: 380px;">
+                            @if($activeProgramId)
+                                <input type="hidden" name="program_id" value="{{ $activeProgramId }}">
+                            @endif
+                            @if($activeStatus)
+                                <input type="hidden" name="status" value="{{ $activeStatus }}">
+                            @endif
+                            <div class="input-group shadow-xs rounded-pill overflow-hidden border bg-white">
+                                <span class="input-group-text bg-white border-0 ps-3"><i class="fas fa-search text-muted"></i></span>
+                                <input type="text" name="search" class="form-control border-0 shadow-none lic-search-input" placeholder="ค้นหาชื่อ รพ., รหัส รพ., รหัสคีย์..." value="{{ $searchQuery }}">
+                                @if($searchQuery)
+                                    <a href="{{ route('license.index', array_filter(['program_id' => $activeProgramId, 'status' => $activeStatus])) }}" class="btn btn-white border-0 text-muted px-2" title="ล้างคำค้น">
+                                        <i class="fas fa-times"></i>
+                                    </a>
+                                @endif
+                                <button type="submit" class="btn btn-success border-0 px-3 fw-semibold">ค้นหา</button>
                             </div>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label fw-bold text-muted small">คัดกรองตามโปรแกรม</label>
-                            <select name="program_id" class="form-select border-0 shadow-sm">
-                                <option value="">ทุกโปรแกรม...</option>
-                                @foreach($programs as $p)
-                                    <option value="{{ $p->id }}" {{ request('program_id') == $p->id ? 'selected' : '' }}>{{ $p->name }} ({{ $p->code }})</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-3 d-flex gap-2">
-                            <button type="submit" class="btn btn-success shadow-sm px-4 fw-bold w-100">
-                                <i class="fas fa-filter me-2"></i>กรองข้อมูล
-                            </button>
-                            <a href="{{ route('license.index') }}" class="btn btn-light border shadow-sm px-3 w-100">ล้างตัวกรอง</a>
-                        </div>
-                    </form>
+                        </form>
+                    </div>
+
+                    @if($activeStatus || $searchQuery || $activeProgramId)
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small text-muted">
+                        <span>กำลังแสดง:</span>
+                        @if($activeProgramId)
+                            @php $selProg = $programs->firstWhere('id', (int) $activeProgramId); @endphp
+                            @if($selProg)
+                                <span class="badge bg-success-subtle text-success rounded-pill px-2.5 py-1">โปรแกรม: {{ $selProg->name }}</span>
+                            @endif
+                        @endif
+                        @if($activeStatus)
+                            @php $stMap = ['active' => 'กำลังใช้งาน', 'expired' => 'หมดอายุแล้ว', 'suspended' => 'ระงับใช้งาน']; @endphp
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1">สถานะ: {{ $stMap[$activeStatus] ?? $activeStatus }}</span>
+                        @endif
+                        @if($searchQuery)
+                            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1">คำค้น: "{{ $searchQuery }}"</span>
+                        @endif
+                        <a href="{{ route('license.index') }}" class="text-danger text-decoration-none fw-semibold ms-1">
+                            <i class="fas fa-rotate-left me-1"></i>แสดงทั้งหมด
+                        </a>
+                    </div>
+                    @endif
 
                     <!-- Table -->
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle border-0">
-                            <thead class="table-light">
+                        <table class="table lic-table align-middle mb-0">
+                            <thead>
                                 <tr>
-                                    <th>ระบบ / โปรแกรม</th>
+                                    <th>โปรแกรม / รูปแบบสิทธิ์</th>
+                                    <th>หน่วยงาน (รพ.)</th>
                                     <th>รหัสคีย์ (License Key)</th>
-                                    <th>ลูกค้า / หน่วยงาน</th>
-                                    <th>Hardware ID / เครื่อง</th>
+                                    <th>เครื่องที่ผูกสิทธิ์</th>
                                     <th>สถานะ</th>
-                                    <th>วันเริ่ม / หมดอายุ</th>
-                                    <th class="text-end">การจัดการ</th>
+                                    <th>อายุการใช้งาน</th>
+                                    <th class="text-end">จัดการ</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($licenses as $license)
+                                    @php
+                                        $isExpired = $license->isExpired();
+                                        $daysLeft = $license->expired_at ? (int) now()->startOfDay()->diffInDays($license->expired_at->copy()->startOfDay(), false) : null;
+                                        $isExpiringSoon = !$isExpired && $daysLeft !== null && $daysLeft <= 30;
+                                    @endphp
                                     <tr>
                                         <td>
-                                            <div class="fw-bold">{{ $license->program->name }}</div>
-                                            <small class="badge bg-secondary-subtle text-secondary mb-1">{{ $license->program->code }}</small>
-                                            
-                                            <!-- License Type and Modules Badges -->
-                                            <div class="mt-1 d-flex flex-wrap gap-1" style="max-width: 250px;">
+                                            <div class="fw-bold text-dark">{{ $license->program->name }}</div>
+                                            <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
                                                 @if(($license->license_type ?? 'full') === 'full')
-                                                    <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.7rem;"><i class="fas fa-gem me-1"></i>Full Access</span>
+                                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill" style="font-size: 0.7rem;"><i class="fas fa-gem me-1"></i>Full Access</span>
                                                 @else
-                                                    <div class="d-flex align-items-center gap-1">
-                                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.7rem;"><i class="fas fa-cubes me-1"></i>Modules: {{ $license->activatedModules->count() }}</span>
-                                                        <button class="btn btn-sm btn-link text-info p-0 ms-1" data-bs-toggle="modal" data-bs-target="#viewModulesModal{{ $license->id }}" title="ดูรายละเอียดโมดูลย่อย">
-                                                            <i class="far fa-eye" style="font-size: 0.9rem;"></i>
-                                                        </button>
-                                                    </div>
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size: 0.7rem;"><i class="fas fa-cubes me-1"></i>{{ $license->activatedModules->count() }} โมดูล</span>
+                                                    <button class="btn btn-sm btn-link text-info p-0 ms-1" data-bs-toggle="modal" data-bs-target="#viewModulesModal{{ $license->id }}" title="ดูรายละเอียดโมดูลย่อย">
+                                                        <i class="far fa-eye"></i>
+                                                    </button>
                                                 @endif
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="d-flex align-items-center">
-                                                <code class="text-success fw-bold me-2">{{ $license->license_key }}</code>
-                                                <button class="btn btn-sm btn-link text-muted p-0" onclick="copyToClipboard('{{ $license->license_key }}')" title="คัดลอกรหัสคีย์">
-                                                    <i class="far fa-copy"></i>
-                                                </button>
                                             </div>
                                         </td>
                                         <td>
                                             <div class="fw-bold text-dark">{{ $license->customer_name }}</div>
                                             @if($license->hcode)
-                                                <small class="text-muted"><i class="fas fa-hospital me-1"></i>รหัส รพ.: <strong>{{ $license->hcode }}</strong></small>
+                                                <small class="text-muted"><i class="fas fa-hospital me-1 text-secondary"></i>รหัส รพ. <strong>{{ $license->hcode }}</strong></small>
                                             @else
-                                                <small class="text-warning-emphasis">ไม่ล็อกหน่วยงาน</small>
+                                                <small class="text-muted">ไม่ล็อกรหัสหน่วยงาน</small>
                                             @endif
+                                        </td>
+                                        <td>
+                                            <div class="lic-key-pill">
+                                                <span>{{ $license->license_key }}</span>
+                                                <button type="button" class="btn btn-link btn-sm text-success p-0 lh-1" onclick="copyToClipboard('{{ $license->license_key }}')" title="คัดลอกรหัสคีย์">
+                                                    <i class="far fa-copy"></i>
+                                                </button>
+                                            </div>
                                         </td>
                                         <td>
                                             @if($license->hardware_id)
-                                                <span class="badge bg-dark-subtle text-dark-emphasis font-monospace" style="font-size: 0.8rem;">
-                                                    <i class="fas fa-desktop me-1"></i>{{ Str::limit($license->hardware_id, 15) }}
+                                                <span class="badge bg-light text-dark border font-monospace px-2 py-1" style="font-size: 0.75rem;" title="{{ $license->hardware_id }}">
+                                                    <i class="fas fa-desktop text-primary me-1"></i>{{ Str::limit($license->hardware_id, 14) }}
                                                 </span>
                                             @else
-                                                <span class="badge bg-warning-subtle text-warning-emphasis"><i class="fas fa-lock-open me-1"></i>รอ Activate เครื่องแรก</span>
+                                                <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1" style="font-size: 0.74rem;"><i class="fas fa-lock-open me-1"></i>รอเปิดใช้งาน</span>
                                             @endif
                                         </td>
                                         <td>
-                                            @if($license->status === 'active' && !$license->isExpired())
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill"><i class="fas fa-check-circle me-1"></i>Active</span>
+                                            @if($license->status === 'active' && !$isExpired)
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 rounded-pill"><i class="fas fa-check-circle me-1"></i>ใช้งานอยู่</span>
                                             @elseif($license->status === 'pending')
-                                                <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2 rounded-pill"><i class="fas fa-clock me-1"></i>Pending</span>
-                                            @elseif($license->status === 'expired' || $license->isExpired())
-                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 rounded-pill"><i class="fas fa-exclamation-triangle me-1"></i>Expired</span>
+                                                <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5 rounded-pill"><i class="fas fa-clock me-1"></i>รอเปิดใช้</span>
+                                            @elseif($license->status === 'expired' || $isExpired)
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1.5 rounded-pill"><i class="fas fa-exclamation-triangle me-1"></i>หมดอายุ</span>
                                             @else
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill"><i class="fas fa-ban me-1"></i>Suspended</span>
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1.5 rounded-pill"><i class="fas fa-ban me-1"></i>ระงับใช้งาน</span>
                                             @endif
                                         </td>
                                         <td>
-                                            <div class="small">
-                                                <span>เริ่ม: {{ $license->activated_at ? $license->activated_at->format('d/m/Y') : 'ยังไม่เปิดใช้งาน' }}</span>
-                                                <br>
-                                                <span class="fw-bold {{ $license->isExpired() ? 'text-danger' : 'text-muted' }}">
-                                                    หมดอายุ: {{ $license->expired_at ? $license->expired_at->format('d/m/Y') : 'Lifetime (ไม่มีวันหมดอายุ)' }}
-                                                </span>
+                                            <div class="small lh-sm">
+                                                <div class="text-muted">เริ่ม: {{ $license->activated_at ? $fmtThaiDate($license->activated_at) : 'ยังไม่เปิดใช้' }}</div>
+                                                <div class="mt-1 fw-semibold {{ $isExpired ? 'text-danger' : ($isExpiringSoon ? 'text-warning-emphasis' : 'text-dark') }}">
+                                                    @if($license->expired_at)
+                                                        หมดอายุ: {{ $fmtThaiDate($license->expired_at) }}
+                                                        @if($isExpiringSoon)
+                                                            <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">เหลือ {{ $daysLeft }} วัน</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="text-success"><i class="fas fa-infinity me-1"></i>ตลอดชีพ</span>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </td>
                                         <td class="text-end">
-                                            <div class="d-inline-flex gap-2">
-                                                <button class="btn btn-sm btn-light border shadow-xs" 
+                                            <div class="d-inline-flex gap-1">
+                                                <button class="btn btn-sm btn-light border rounded-3" 
                                                     data-bs-toggle="modal" 
-                                                    data-bs-target="#editLicenseModal{{ $license->id }}">
-                                                    <i class="fas fa-edit text-primary"></i>
+                                                    data-bs-target="#editLicenseModal{{ $license->id }}"
+                                                    title="แก้ไขสิทธิ์">
+                                                    <i class="fas fa-pen text-primary"></i>
                                                 </button>
                                                 <form action="{{ route('license.destroy', $license->id) }}" method="POST" onsubmit="return confirm('ยืนยันลบสิทธิ์ใช้งานคีย์นี้หรือไม่?')">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-light border shadow-xs">
+                                                    <button type="submit" class="btn btn-sm btn-light border rounded-3" title="ลบคีย์นี้">
                                                         <i class="fas fa-trash-alt text-danger"></i>
                                                     </button>
                                                 </form>
@@ -256,8 +415,8 @@
                                 @empty
                                     <tr>
                                         <td colspan="7" class="text-center py-5 text-muted">
-                                            <i class="fas fa-key fa-3x mb-3 text-muted-opacity"></i>
-                                            <p class="mb-0">ยังไม่มีการออกคีย์ลิขสิทธิ์สิทธิ์ในระบบ</p>
+                                            <i class="fas fa-key fa-2x mb-2 opacity-50 d-block"></i>
+                                            <p class="mb-0">ไม่พบรายการลิขสิทธิ์ที่ตรงกับเงื่อนไข</p>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -273,8 +432,8 @@
                 <!-- Programs Tab Pane -->
                 <div class="tab-pane fade" id="programs-tab-pane" role="tabpanel" aria-labelledby="programs-tab" tabindex="0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle border-0">
-                            <thead class="table-light">
+                        <table class="table lic-table align-middle mb-0">
+                            <thead>
                                 <tr>
                                     <th>ชื่อโปรแกรม (Name)</th>
                                     <th>รหัสโปรแกรม (Program Code)</th>

@@ -67,6 +67,8 @@ Schedule::command('db:backup')->dailyAt('02:00');
 
 // 8. Heartbeat ตรวจสอบความเคลื่อนไหวของ Scheduler ทุกๆ 1 นาที
 Schedule::call(function () {
-    cache(['scheduler_last_run' => now()->toDateTimeString()], now()->addDays(7));
+    $nowStr = now()->toDateTimeString();
+    cache(['scheduler_last_run' => $nowStr], now()->addDays(7));
+    @file_put_contents(storage_path('framework/scheduler_heartbeat.txt'), $nowStr);
 })->everyMinute();
 

@@ -25,15 +25,27 @@ class MonitorController extends Controller
             abort(403);
         }
 
-        // 1. Scheduler Heartbeat
-        $schedulerLastRun = Cache::get('scheduler_last_run');
+        // 1. Scheduler Heartbeat (check Cache first, fallback to persistent heartbeat file so optimize:clear won't wipe it)
+        $heartbeatFile = storage_path('framework/scheduler_heartbeat.txt');
+        $schedulerLastRunRaw = Cache::get('scheduler_last_run');
+        if (!$schedulerLastRunRaw && File::exists($heartbeatFile)) {
+            $schedulerLastRunRaw = trim((string) File::get($heartbeatFile)) ?: null;
+        }
+
+        $schedulerLastRun = null;
         $schedulerStatus = 'offline';
-        if ($schedulerLastRun) {
-            $diffInMinutes = now()->diffInMinutes(\Carbon\Carbon::parse($schedulerLastRun));
-            if ($diffInMinutes <= 2) {
-                $schedulerStatus = 'online';
-            } else {
-                $schedulerStatus = 'delayed';
+        if ($schedulerLastRunRaw) {
+            try {
+                $lastRunCarbon = \Carbon\Carbon::parse($schedulerLastRunRaw, config('app.timezone', 'Asia/Bangkok'));
+                $schedulerLastRun = DatabaseBackupService::formatThaiDateTime($lastRunCarbon);
+                $diffInMinutes = abs($lastRunCarbon->diffInMinutes(now(config('app.timezone', 'Asia/Bangkok'))));
+                if ($diffInMinutes <= 2) {
+                    $schedulerStatus = 'online';
+                } else {
+                    $schedulerStatus = 'delayed';
+                }
+            } catch (\Throwable $e) {
+                $schedulerLastRun = $schedulerLastRunRaw;
             }
         }
 
@@ -71,7 +83,7 @@ class MonitorController extends Controller
         $hospcode = '10989';
 
         // 7. Server Info
-        $serverTime = now()->toDateTimeString();
+        $serverTime = DatabaseBackupService::formatThaiDateTime(now(config('app.timezone', 'Asia/Bangkok')));
         $osName = PHP_OS;
         $phpVersion = phpversion();
 

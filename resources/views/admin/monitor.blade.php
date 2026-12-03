@@ -328,14 +328,16 @@
                                     <span class="badge bg-light text-dark border font-monospace px-2.5 py-1.5">{{ $bf['size_formatted'] }}</span>
                                 </td>
                                 <td>
-                                    <div class="fw-bold text-dark">{{ $bf['created_at'] }}</div>
+                                    <div class="fw-bold text-dark">{{ $bf['created_at_th'] ?? $bf['created_at'] }}</div>
                                     <div class="text-muted xsmall">{{ $bf['diff_human'] }}</div>
                                 </td>
                                 <td>
-                                    @if($bf['age_days'] == 0)
+                                    @if((int) $bf['age_days'] === 0)
                                         <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">วันนี้</span>
+                                    @elseif((int) $bf['age_days'] === 1)
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">เมื่อวาน (1 วัน)</span>
                                     @else
-                                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 rounded-pill">{{ $bf['age_days'] }} วันที่แล้ว</span>
+                                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 rounded-pill">{{ (int) $bf['age_days'] }} วันที่แล้ว</span>
                                     @endif
                                 </td>
                                 <td class="text-center">
@@ -343,7 +345,7 @@
                                         <a href="{{ route('admin.monitor.backup.download', ['filename' => $bf['filename']]) }}" class="btn btn-outline-success" title="ดาวน์โหลดไฟล์สำรอง">
                                             <i class="fas fa-download"></i>
                                         </a>
-                                        <button type="button" class="btn btn-outline-primary" onclick="openRestoreModal('{{ $bf['filename'] }}', '{{ $bf['created_at'] }}', '{{ $bf['size_formatted'] }}')" title="กู้คืนฐานข้อมูลจากไฟล์นี้">
+                                        <button type="button" class="btn btn-outline-primary" onclick="openRestoreModal('{{ $bf['filename'] }}', '{{ $bf['created_at_th'] ?? $bf['created_at'] }}', '{{ $bf['size_formatted'] }}')" title="กู้คืนฐานข้อมูลจากไฟล์นี้">
                                             <i class="fas fa-undo-alt me-1"></i> กู้คืน
                                         </button>
                                         <button type="button" class="btn btn-outline-danger" onclick="deleteBackupFile('{{ $bf['filename'] }}')" title="ลบไฟล์สำรองนี้">
