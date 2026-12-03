@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Models\AiSetting;
 use App\Services\Ai\Contracts\LlmProviderInterface;
+use App\Services\Ai\Contracts\ModuleAgentInterface;
 use App\Services\Ai\Context\HosxpContextService;
 use App\Services\Ai\Context\BackofficeContextService;
 use App\Services\Ai\Context\SmartdataContextService;
@@ -95,10 +96,15 @@ class TextToSqlService
 
     /**
      * Generate SQL from natural language prompt and execute it safely.
-     * Supports multi-turn conversation history for context-aware follow-ups.
+     * Supports multi-turn conversation history, module-scoped schemas, and strict table whitelists.
      */
-    public function query(string $question, string $targetDb = 'auto', array $history = []): array
-    {
+    public function query(
+        string $question,
+        string $targetDb = 'auto',
+        array $history = [],
+        ?ModuleAgentInterface $agent = null,
+        ?array $allowedTables = null
+    ): array {
         // Extract previous database connection from history if available
         $previousDb = null;
         if (!empty($history)) {
@@ -110,18 +116,39 @@ class TextToSqlService
             }
         }
 
-        $connection = $this->resolveTargetDatabase($targetDb, $question, $previousDb);
-        $schemaContext = $this->getSchemaContext($connection, $question);
+        $isScopedModule = $agent !== null && !$agent->isGlobal();
 
-        // Retrieve live dynamic domain lookup context (ICD-10, Doctor, Ward, Risk levels, etc.)
+        $connection = ($isScopedModule && $agent->targetDb())
+            ? $agent->targetDb()
+            : $this->resolveTargetDatabase($targetDb, $question, $previousDb);
+
+        $schemaContext = $isScopedModule
+            ? $agent->schemaContext($question)
+            : $this->getSchemaContext($connection, $question);
+
+        // Retrieve live dynamic domain lookup context (scoped when inside a module)
         $liveContextText = '';
         try {
-            $liveCtx = $this->getLiveDomainContext($connection, $question);
+            $liveCtx = $isScopedModule
+                ? $agent->liveContext($question)
+                : $this->getLiveDomainContext($connection, $question);
             if ($liveCtx && !empty($liveCtx['text'])) {
                 $liveContextText = "\n\nข้อมูลบริบทจริงและ Lookup จากฐานข้อมูล [{$connection}]:\n" . $liveCtx['text'];
             }
         } catch (\Throwable $e) {
             Log::warning("TextToSql live context error: " . $e->getMessage());
+        }
+
+        $effectiveWhitelist = $allowedTables;
+        if ($effectiveWhitelist === null && $isScopedModule) {
+            $effectiveWhitelist = $agent->allowedTables();
+        }
+        $moduleScopeHeader = '';
+        if ($isScopedModule) {
+            $allowedListStr = !empty($effectiveWhitelist) ? implode(', ', $effectiveWhitelist) : '(ไม่มีตารางที่อนุญาต)';
+            $moduleScopeHeader = "บริบทโมดูลปัจจุบัน: {$agent->displayName()} ({$agent->code()})\n"
+                . "ตารางที่อนุญาตให้ใช้ในโมดูลนี้เท่านั้น: {$allowedListStr}\n"
+                . "ห้ามใช้ตารางอื่นนอกเหนือจากรายการข้างต้นเด็ดขาด!\n\n";
         }
 
         // Calculate current date and Thai fiscal year dynamically
@@ -134,7 +161,7 @@ class TextToSqlService
         $fiscalDateRange = "{$fiscalStartCe}-10-01 ถึง {$fiscalEndCe}-09-30";
 
         // Ask LLM to generate SQL
-        $systemPrompt = "คุณคือ Expert Database Architect & SQL Generator สำหรับระบบโรงพยาบาล
+        $systemPrompt = "{$moduleScopeHeader}คุณคือ Expert Database Architect & SQL Generator สำหรับระบบโรงพยาบาล
 ฐานข้อมูลเป้าหมายคือ MySQL: [Connection: {$connection}]
 ข้อมูลเวลาปัจจุบันของระบบ:
 - วันที่ปัจจุบัน: {$todayDate} (พ.ศ. {$thaiYear})
@@ -205,10 +232,10 @@ Schema ข้อมูลที่สามารถใช้ได้:
         // Optimize non-sargable date expressions to prevent full table scans
         $sql = $this->optimizeSqlDates($sql);
 
-        // Validate SQL safety
-        $safetyCheck = $this->validateSqlSafety($sql);
+        // Validate SQL safety + module table whitelist
+        $safetyCheck = $this->validateSqlSafety($sql, $effectiveWhitelist);
         if (!$safetyCheck['safe']) {
-            $politeMsg = "ขออภัยครับ คำถามนี้สร้างคำสั่งสืบค้นที่ไม่ผ่านเกณฑ์ความปลอดภัยของระบบครับ 🙏\n\n💡 *ระบบอนุญาตเฉพาะคำสั่งสืบค้นข้อมูล (SELECT) ที่ปลอดภัยเท่านั้นครับ*";
+            $politeMsg = "ขออภัยครับ คำถามนี้สร้างคำสั่งสืบค้นที่ไม่ผ่านเกณฑ์ความปลอดภัยหรืออยู่นอกขอบเขตตารางของโมดูลนี้ครับ 🙏\n\n💡 *ระบบอนุญาตเฉพาะคำสั่งสืบค้นข้อมูล (SELECT) ในตารางของโมดูลปัจจุบันเท่านั้นครับ*";
             return [
                 'success' => false,
                 'target_db' => $connection,
@@ -245,7 +272,7 @@ Schema ข้อมูลที่สามารถใช้ได้:
             $columns = !empty($rows) ? array_keys($rows[0]) : [];
 
             // Generate Thai explanation / summary
-            $explanation = $this->generateSummary($question, $sql, $rows, $connection);
+            $explanation = $this->generateSummary($question, $sql, $rows, $connection, $agent);
 
             return [
                 'success' => true,
@@ -354,9 +381,11 @@ Schema ข้อมูลที่สามารถใช้ได้:
     }
 
     /**
-     * Strict safety verification for SQL.
+     * Strict safety verification for SQL, including optional module-level table whitelist.
+     *
+     * @param array<int, string>|null $allowedTables
      */
-    protected function validateSqlSafety(string $sql): array
+    public function validateSqlSafety(string $sql, ?array $allowedTables = null): array
     {
         // Strip SQL comments (/* ... */, -- ..., # ...) before inspection to prevent comment-based bypasses
         $stripped = preg_replace([
@@ -376,7 +405,7 @@ Schema ข้อมูลที่สามารถใช้ได้:
             return ['safe' => false, 'reason' => 'ไม่อนุญาตให้ส่งคำสั่ง SQL หลายคำสั่งพร้อมกัน'];
         }
 
-        // Dangerous keywords & sensitive tables
+        // Dangerous keywords & sensitive credential/system tables
         $forbiddenKeywords = [
             '\bINSERT\b', '\bUPDATE\b', '\bDELETE\b', '\bDROP\b', '\bALTER\b',
             '\bTRUNCATE\b', '\bREPLACE\b', '\bGRANT\b', '\bREVOKE\b', '\bLOCK\b',
@@ -394,14 +423,69 @@ Schema ข้อมูลที่สามารถใช้ได้:
             }
         }
 
+        // Enforce module-scoped table whitelist when provided
+        if ($allowedTables !== null) {
+            if (empty($allowedTables)) {
+                return ['safe' => false, 'reason' => 'โมดูลนี้ไม่อนุญาตให้สืบค้นตารางข้อมูลผ่าน SQL'];
+            }
+
+            $whitelistSet = array_flip(array_map('strtolower', $allowedTables));
+            $referencedTables = $this->extractReferencedTables($normalized);
+
+            foreach ($referencedTables as $tbl) {
+                if (!isset($whitelistSet[$tbl])) {
+                    return ['safe' => false, 'reason' => "ตาราง `{$tbl}` อยู่นอกขอบเขตของโมดูลนี้"];
+                }
+            }
+        }
+
         return ['safe' => true];
+    }
+
+    /**
+     * Extract lowercase real table names referenced in FROM / JOIN clauses (ignoring CTE aliases).
+     *
+     * @return array<int, string>
+     */
+    protected function extractReferencedTables(string $normalizedSql): array
+    {
+        // Strip string literals to avoid false matches inside quotes
+        $clean = preg_replace("/'([^'\\\\]|\\\\.)*'/", "''", $normalizedSql);
+        $clean = preg_replace('/"([^"\\\\]|\\\\.)*"/', '""', (string) $clean);
+
+        // Collect CTE names defined via WITH cte_name AS ( ... ), cte2 AS ( ... )
+        $cteNames = [];
+        if (preg_match_all('/\b(?:WITH|,)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?\s+AS\s*\(/i', (string) $clean, $cteMatches)) {
+            foreach ($cteMatches[1] as $cte) {
+                $cteNames[strtolower($cte)] = true;
+            }
+        }
+
+        $tables = [];
+        if (preg_match_all('/\b(?:FROM|JOIN)\s+(?:`?[a-zA-Z0-9_]+`?\.)?`?([a-zA-Z_][a-zA-Z0-9_]*)`?/i', (string) $clean, $matches)) {
+            foreach ($matches[1] as $tbl) {
+                $lower = strtolower($tbl);
+                // Ignore SQL keywords (e.g. FROM (SELECT ...) where next token after FROM is not a table) or CTEs
+                if (in_array($lower, ['select', 'lateral', 'dual', 'unnest'], true) || isset($cteNames[$lower])) {
+                    continue;
+                }
+                $tables[$lower] = true;
+            }
+        }
+
+        return array_keys($tables);
     }
 
     /**
      * Generate concise Thai summary of query result.
      */
-    protected function generateSummary(string $question, string $sql, array $rows, string $connection): string
-    {
+    protected function generateSummary(
+        string $question,
+        string $sql,
+        array $rows,
+        string $connection,
+        ?ModuleAgentInterface $agent = null
+    ): string {
         $count = count($rows);
         $dbName = strtoupper($connection);
         $dateScope = $this->detectDateRange($sql, $question);
@@ -428,41 +512,45 @@ Schema ข้อมูลที่สามารถใช้ได้:
         // Only consider 2nd col a measure if it's explicitly named like count/sum/qty/price and NOT a code/ID
         $isSecondColMeasure = !empty($secondCol) && $isMeasureCol($secondCol) && !$isCodeCol($secondCol);
 
-        // Generate smart follow-up suggestions based on query and tables
-        $followUpHints = [];
+        // Generate smart follow-up suggestions (prefer active module agent hints)
+        $followUpHints = ($agent !== null && !$agent->isGlobal())
+            ? $agent->followUpHints($question, $sql)
+            : [];
         $sqlLower = mb_strtolower($sql);
         $qLower = mb_strtolower($question);
 
-        if (str_contains($sqlLower, 'asset_article') || str_contains($qLower, 'คอม') || str_contains($qLower, 'ครุภัณฑ์')) {
-            $followUpHints = [
-                'ขอดูรายการแยกตามแผนก/ตึกที่ตั้งใช้งาน',
-                'ขอดูรายละเอียดเลขครุภัณฑ์และวันที่ตรวจรับ',
-                'มีประวัติการแจ้งซ่อมคอมพิวเตอร์ในปีนี้กี่ครั้ง'
-            ];
-        } elseif (str_contains($sqlLower, 'supplies') || str_contains($sqlLower, 'warehouse') || str_contains($qLower, 'วัสดุ') || str_contains($qLower, 'เบิก')) {
-            $followUpHints = [
-                'ขอยอดการเบิกจ่ายพัสดุย้อนหลัง 30 วัน แยกตามหน่วยงาน',
-                '10 อันดับวัสดุที่มีการเบิกใช้สูงสุดในเดือนนี้',
-                'ขอดูรายการวัสดุสิ้นเปลืองแยกตามหมวดหมู่'
-            ];
-        } elseif (str_contains($sqlLower, 'risk_rep') || str_contains($qLower, 'เสี่ยง')) {
-            $followUpHints = [
-                'ขอดูอุบัติการณ์ความเสี่ยงระดับรุนแรง (ระดับ E ถึง I)',
-                'สรุปอุบัติการณ์แยกตามโปรแกรมความเสี่ยงหลัก 5 ด้าน',
-                'สรุปความเสี่ยงแยกตามสถานที่เกิดเหตุ'
-            ];
-        } elseif (str_contains($sqlLower, 'ovst') || str_contains($sqlLower, 'vn_stat') || str_contains($qLower, 'opd') || str_contains($qLower, 'คนไข้')) {
-            $followUpHints = [
-                'ขอยอดผู้ป่วยนอกแยกตามสิทธิการรักษา',
-                '5 อันดับโรคหลักที่มีผู้มารับบริการมากที่สุด',
-                'ขอยอดผู้ป่วยแยกตามช่วงเวลาเข้าตรวจ'
-            ];
-        } elseif (str_contains($sqlLower, 'ipt') || str_contains($sqlLower, 'an_stat') || str_contains($qLower, 'ipd')) {
-            $followUpHints = [
-                'จำนวนผู้ป่วยในกำลังครองเตียงแยกตามหอผู้ป่วย',
-                'ยอดผู้ป่วยใน Refer ส่งต่อไป รพ. อื่น',
-                'ค่าเฉลี่ยวันนอน (LOS) และค่ารักษาเฉลี่ย'
-            ];
+        if (empty($followUpHints)) {
+            if (str_contains($sqlLower, 'asset_article') || str_contains($qLower, 'คอม') || str_contains($qLower, 'ครุภัณฑ์')) {
+                $followUpHints = [
+                    'ขอดูรายการแยกตามแผนก/ตึกที่ตั้งใช้งาน',
+                    'ขอดูรายละเอียดเลขครุภัณฑ์และวันที่ตรวจรับ',
+                    'มีประวัติการแจ้งซ่อมคอมพิวเตอร์ในปีนี้กี่ครั้ง'
+                ];
+            } elseif (str_contains($sqlLower, 'supplies') || str_contains($sqlLower, 'warehouse') || str_contains($qLower, 'วัสดุ') || str_contains($qLower, 'เบิก')) {
+                $followUpHints = [
+                    'ขอยอดการเบิกจ่ายพัสดุย้อนหลัง 30 วัน แยกตามหน่วยงาน',
+                    '10 อันดับวัสดุที่มีการเบิกใช้สูงสุดในเดือนนี้',
+                    'ขอดูรายการวัสดุสิ้นเปลืองแยกตามหมวดหมู่'
+                ];
+            } elseif (str_contains($sqlLower, 'risk_rep') || str_contains($qLower, 'เสี่ยง')) {
+                $followUpHints = [
+                    'ขอดูอุบัติการณ์ความเสี่ยงระดับรุนแรง (ระดับ E ถึง I)',
+                    'สรุปอุบัติการณ์แยกตามโปรแกรมความเสี่ยงหลัก 5 ด้าน',
+                    'สรุปความเสี่ยงแยกตามสถานที่เกิดเหตุ'
+                ];
+            } elseif (str_contains($sqlLower, 'ovst') || str_contains($sqlLower, 'vn_stat') || str_contains($qLower, 'opd') || str_contains($qLower, 'คนไข้')) {
+                $followUpHints = [
+                    'ขอยอดผู้ป่วยนอกแยกตามสิทธิการรักษา',
+                    '5 อันดับโรคหลักที่มีผู้มารับบริการมากที่สุด',
+                    'ขอยอดผู้ป่วยแยกตามช่วงเวลาเข้าตรวจ'
+                ];
+            } elseif (str_contains($sqlLower, 'ipt') || str_contains($sqlLower, 'an_stat') || str_contains($qLower, 'ipd')) {
+                $followUpHints = [
+                    'จำนวนผู้ป่วยในกำลังครองเตียงแยกตามหอผู้ป่วย',
+                    'ยอดผู้ป่วยใน Refer ส่งต่อไป รพ. อื่น',
+                    'ค่าเฉลี่ยวันนอน (LOS) และค่ารักษาเฉลี่ย'
+                ];
+            }
         }
 
         $chartNotice = '';

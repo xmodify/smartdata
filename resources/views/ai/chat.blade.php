@@ -5,6 +5,11 @@
 @section('content')
 @php
     $donkeyImgUrl = file_exists(public_path('images/donkey.jpg')) ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg')) : asset('images/logo.png');
+    $activeModuleCode = $activeModuleCode ?? 'global';
+    $agentConfig = $agentConfig ?? app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->resolve($activeModuleCode)->uiConfig();
+    $accessibleAgents = $accessibleAgents ?? [];
+    $prefillQuery = $prefillQuery ?? '';
+    $chatAccent = $agentConfig['accent'] ?? '#094a88';
 @endphp
 <div class="container-fluid px-1 px-md-3 py-1 py-md-3 ai-chat-shell">
     <div class="row h-100 g-3">
@@ -63,9 +68,14 @@
                         </button>
                         <img src="{{ $donkeyImgUrl }}" class="rounded-circle shadow-sm bg-white p-1 border flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover;" alt="ดองกี้">
                         <div>
-                            <h5 class="fw-bold mb-0 text-dark" style="font-size: 1rem;">ดองกี้</h5>
-                            <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0" style="font-size: 0.68rem;">
-                                <i class="fas fa-circle fa-2xs me-1"></i> Online พร้อมใช้งาน
+                            <h5 class="fw-bold mb-0 text-dark d-flex align-items-center flex-wrap gap-2" style="font-size: 1rem;">
+                                <span>ดองกี้</span>
+                                <span class="badge rounded-pill px-2 py-1" style="background: color-mix(in srgb, {{ $chatAccent }} 14%, #ffffff); color: {{ $chatAccent }}; font-size: 0.72rem;">
+                                    <i class="{{ $agentConfig['icon'] ?? 'fas fa-cube' }} me-1"></i>{{ $agentConfig['short_name'] }}
+                                </span>
+                            </h5>
+                            <span class="text-muted small d-none d-sm-inline" style="font-size: 0.72rem;">
+                                {{ $agentConfig['subtitle'] }}
                             </span>
                         </div>
                     </div>
@@ -79,12 +89,39 @@
                             <i class="fas fa-plus"></i><span class="d-none d-sm-inline ms-1">แชทใหม่</span>
                         </button>
 
+                        <!-- Module Switcher Dropdown -->
+                        <div class="dropdown">
+                            <button class="btn btn-light btn-sm rounded-pill px-2 px-md-3 border shadow-xs dropdown-toggle fw-semibold" type="button" id="moduleSwitcherDropdown" data-bs-toggle="dropdown" aria-expanded="false" style="color: {{ $chatAccent }};">
+                                <i class="{{ $agentConfig['icon'] ?? 'fas fa-layer-group' }} me-1"></i>
+                                <span>{{ $agentConfig['short_name'] }}</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end p-2 shadow-lg border-0 rounded-4" style="min-width: 260px; max-height: 360px; overflow-y: auto; font-size: 0.84rem;" aria-labelledby="moduleSwitcherDropdown">
+                                <li><h6 class="dropdown-header text-muted small fw-bold">สลับขอบเขตดองกี้ประจำโมดูล</h6></li>
+                                <li>
+                                    <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2 {{ $activeModuleCode === 'global' ? 'active' : '' }}" href="{{ route('ai.chat', ['module' => 'global']) }}">
+                                        <i class="fas fa-sparkles fa-fw"></i>
+                                        <span>ภาพรวมระบบ (Global)</span>
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider my-1"></li>
+                                @foreach($accessibleAgents as $modItem)
+                                <li>
+                                    <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2 {{ $activeModuleCode === $modItem['code'] ? 'active' : '' }}" href="{{ route('ai.chat', ['module' => $modItem['code']]) }}">
+                                        <i class="{{ $modItem['icon'] }} fa-fw" style="color: {{ $activeModuleCode === $modItem['code'] ? '#ffffff' : $modItem['accent'] }};"></i>
+                                        <span>{{ $modItem['short_name'] }}</span>
+                                    </a>
+                                </li>
+                                @endforeach
+                            </ul>
+                        </div>
+
                         <!-- Hospital Knowledge Library Direct Link -->
                         <a href="{{ route('ai.knowledge.index') }}" class="btn btn-outline-info btn-sm rounded-pill px-2 px-md-3 shadow-xs text-dark" title="เปิดห้องสมุดคลังความรู้ CPG & ระเบียบปฏิบัติ">
                             <i class="fas fa-book-medical text-info"></i><span class="d-none d-sm-inline ms-1">คลังความรู้</span>
                         </a>
 
-                        <!-- Target Database Selector Dropdown -->
+                        @if($activeModuleCode === 'global')
+                        <!-- Target Database Selector Dropdown (Global mode only) -->
                         <div class="dropdown">
                             <button class="btn btn-light btn-sm rounded-pill px-2 px-md-3 text-secondary border shadow-xs dropdown-toggle" type="button" id="targetDbDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="fas fa-database me-1 text-primary"></i> <span id="currentDbLabel">ฐานข้อมูล: ตรวจหาอัตโนมัติ</span>
@@ -97,7 +134,8 @@
                                 <li><a class="dropdown-item rounded-3 py-2 cursor-pointer" href="javascript:void(0)" onclick="selectTargetDb('mysql', 'SmartData', this)"><i class="fas fa-cog text-secondary me-2"></i> <strong>SmartData</strong> (ระบบภายใน)</a></li>
                             </ul>
                         </div>
-                        <input type="hidden" id="target_db" value="auto">
+                        @endif
+                        <input type="hidden" id="target_db" value="{{ $activeModuleCode === 'global' ? 'auto' : ($agentConfig['target_db'] ?: 'auto') }}">
                         <input type="hidden" name="chat_mode" id="mode_smart" value="smart">
                     </div>
                 </div>
@@ -105,39 +143,37 @@
                 <!-- Messages Container -->
                 <div class="flex-grow-1 overflow-auto p-3 p-md-4" id="chatContainer" style="background: #f8fafc;">
                     @if(!$currentSession || $currentSession->messages->isEmpty())
-                    <!-- Welcome Hero -->
+                    <!-- Welcome Hero (Module-Scoped) -->
                     <div id="welcomeHero" class="text-center py-5 my-auto">
-                        <div class="mb-4">
-                            <div class="d-inline-flex p-3 rounded-circle shadow-sm bg-white border" style="width: 90px; height: 90px;">
+                        <div class="mb-3">
+                            <div class="d-inline-flex p-3 rounded-circle shadow-sm bg-white border" style="width: 90px; height: 90px; border-color: {{ $chatAccent }} !important;">
                                 <img src="{{ $donkeyImgUrl }}" class="w-100 h-100 rounded-circle" style="object-fit: cover;" alt="ดองกี้">
                             </div>
                         </div>
-                        <h3 class="fw-bold text-dark mb-2">ยินดีต้อนรับสู่ ดองกี้</h3>
-                        <p class="text-muted mb-4 mx-auto" style="max-width: 550px;">
-                            ผู้ช่วย AI วิเคราะห์ข้อมูลสุขภาพ แปลงภาษาไทยเป็น SQL ค้นหาสถิติคนไข้ HOSxP, ข้อมูล Backoffice และตอบคำถามจากคลังความรู้ CPG โรงพยาบาล
+                        <div class="mb-2">
+                            <span class="badge rounded-pill px-3 py-2" style="background: color-mix(in srgb, {{ $chatAccent }} 12%, #ffffff); color: {{ $chatAccent }}; font-size: 0.8rem;">
+                                <i class="{{ $agentConfig['icon'] ?? 'fas fa-cube' }} me-1"></i> โมดูล: {{ $agentConfig['name'] }}
+                            </span>
+                        </div>
+                        <h3 class="fw-bold text-dark mb-2">{{ $agentConfig['welcome_title'] ?? 'ยินดีต้อนรับสู่ ดองกี้' }}</h3>
+                        <p class="text-muted mb-4 mx-auto" style="max-width: 580px;">
+                            {{ $agentConfig['welcome_desc'] }}
                         </p>
 
-                        <div class="text-muted small fw-bold mb-3 text-uppercase">ตัวอย่างคำถามที่สามารถคลิกถามได้ทันที:</div>
+                        @if(!empty($agentConfig['quick_prompts']))
+                        <div class="text-muted small fw-bold mb-3 text-uppercase">คำถามแนะนำสำหรับ {{ $agentConfig['short_name'] }}:</div>
                         <div class="d-flex flex-wrap justify-content-center gap-2 mx-auto" style="max-width: 860px;">
-                            <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 py-2 bg-white shadow-sm fw-medium" onclick="sendQuickPrompt('ขอกราฟสรุป 10 อันดับโรคผู้ป่วยนอก (OPD) ที่มารับบริการมากที่สุดเดือนนี้')">
-                                <i class="bi bi-bar-chart-fill text-success me-1"></i> กราฟ 10 อันดับโรค OPD เดือนนี้
+                            @foreach($agentConfig['quick_prompts'] as $qp)
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 bg-white shadow-sm fw-medium"
+                                    data-prompt="{{ $qp['prompt'] }}"
+                                    data-mode="{{ $qp['mode'] ?? 'smart' }}"
+                                    onclick="sendQuickPrompt(this.dataset.prompt, this.dataset.mode)">
+                                <span class="me-1">{{ $qp['icon'] ?? '💬' }}</span> {{ $qp['label'] }}
                             </button>
-                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 bg-white shadow-sm fw-medium" onclick="sendQuickPrompt('ขอกราฟสรุปยอดผู้ป่วยนอก (OPD) ย้อนหลัง 30 วัน แยกตามสิทธิการรักษา')">
-                                <i class="bi bi-pie-chart-fill text-primary me-1"></i> กราฟยอดผู้ป่วยนอกแยกตามสิทธิ (30 วัน)
-                            </button>
-                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 bg-white shadow-sm" onclick="sendQuickPrompt('5 อันดับโรคผู้ป่วยนอก (Top 5 OPD Dx) ที่มารับบริการมากที่สุดเดือนนี้')">
-                                <i class="fas fa-stethoscope me-1"></i> 5 อันดับโรคผู้ป่วยนอกเดือนนี้
-                            </button>
-                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 bg-white shadow-sm" onclick="sendQuickPrompt('จำนวนผู้ป่วยใน (IPD) กำลัง Admit แยกตามหอผู้ป่วยและอัตราครองเตียง')">
-                                <i class="fas fa-bed me-1"></i> ยอดผู้ป่วยใน IPD กำลัง Admit รายวอร์ด
-                            </button>
-                            <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 py-2 bg-white shadow-sm" onclick="sendQuickPrompt('ขอสรุปจำนวนบุคลากรในโรงพยาบาลแยกตามกลุ่มงาน จาก Backoffice', 'backoffice')">
-                                <i class="fas fa-users me-1"></i> สรุปจำนวนบุคลากรแยกกลุ่มงาน (Backoffice)
-                            </button>
-                            <button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3 py-2 bg-white shadow-sm" onclick="sendQuickPrompt('แนวทางการดูแลรักษาผู้ป่วย STEMI หรือ Stroke มีขั้นตอนอย่างไร', 'rag')">
-                                <i class="fas fa-book-medical me-1"></i> แนวทาง CPG การรักษา Stroke / STEMI
-                            </button>
+                            @endforeach
                         </div>
+                        @endif
                     </div>
                     @else
                     <!-- Render Existing Messages -->
@@ -203,6 +239,37 @@
                                 </details>
                                 @endif
 
+                                @if($msg->message_type === 'module_redirect' && !empty($msg->sources['recommended_module']))
+                                @php $rec = $msg->sources['recommended_module']; @endphp
+                                <div class="mt-3 p-3 rounded-3 border bg-light" style="border-left: 4px solid {{ $rec['color'] ?? '#094a88' }} !important;">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0" style="width: 32px; height: 32px; background: {{ $rec['color'] ?? '#094a88' }};">
+                                            <i class="{{ $rec['icon'] ?? 'fas fa-cube' }} small"></i>
+                                        </span>
+                                        <div>
+                                            <div class="fw-bold text-dark small">{{ $rec['name'] ?? '' }}</div>
+                                            <div class="text-muted" style="font-size: 0.75rem;">{{ $rec['subtitle'] ?? '' }}</div>
+                                        </div>
+                                    </div>
+                                    @if(!empty($rec['can_access']))
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @if(!empty($rec['chat_url']))
+                                        <a href="{{ $rec['chat_url'] }}" class="btn btn-sm rounded-pill text-white fw-semibold px-3" style="background: {{ $rec['color'] ?? '#094a88' }};">
+                                            <i class="fas fa-comments me-1"></i> ถามดองกี้ในโมดูลนี้เลย
+                                        </a>
+                                        @endif
+                                        @if(!empty($rec['module_url']))
+                                        <a href="{{ $rec['module_url'] }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                            <i class="fas fa-arrow-up-right-from-square me-1"></i> เปิดหน้าโมดูล
+                                        </a>
+                                        @endif
+                                    </div>
+                                    @else
+                                    <div class="small text-muted"><i class="fas fa-lock me-1"></i> บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงโมดูลนี้ กรุณาติดต่อ Admin</div>
+                                    @endif
+                                </div>
+                                @endif
+
                                 @if($msg->message_type === 'rag_result' && !empty($msg->sources))
                                 <div class="mt-3 pt-2 border-top">
                                     <div class="small fw-bold text-muted mb-2"><i class="fas fa-book-open me-1"></i> แหล่งอ้างอิงจากคลังความรู้:</div>
@@ -226,7 +293,7 @@
                 <div class="p-2 p-md-3 border-top bg-white ai-chat-footer">
                     <form id="chatForm" onsubmit="handleChatSubmit(event); return false;" action="javascript:void(0);">
                         <div class="input-group shadow-sm rounded-4 overflow-hidden border">
-                            <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-3 px-md-4 bg-light" rows="1" placeholder="พิมพ์คำถามภาษาไทย เช่น ขอยอดผู้ป่วยนอกวันนี้, รายชื่อเจ้าหน้าที่, หรือแนวทาง CPG..." style="resize: none;"></textarea>
+                            <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-3 px-md-4 bg-light" rows="1" placeholder="{{ $agentConfig['placeholder'] ?? 'พิมพ์คำถามภาษาไทย...' }}" style="resize: none;"></textarea>
                             <button type="button" id="sendBtn" class="btn btn-primary px-3 px-md-4 border-0 d-flex align-items-center justify-content-center" onclick="handleChatSubmit(event)">
                                 <i class="fas fa-paper-plane fa-lg"></i>
                             </button>
@@ -477,8 +544,10 @@ function handleChatSubmit(e) {
 
     appendUserMessage(message);
 
-    const mode = (document.querySelector('input[name="chat_mode"]:checked') || document.querySelector('input[name="chat_mode"]'))?.value || 'smart';
+    const mode = window.nextChatMode || (document.querySelector('input[name="chat_mode"]:checked') || document.querySelector('input[name="chat_mode"]'))?.value || 'smart';
+    window.nextChatMode = null;
     const targetDb = document.getElementById('target_db')?.value || 'auto';
+    const activeModuleCode = @json($activeModuleCode);
 
     const loadingBubble = appendLoadingBubble();
     scrollChatToBottom();
@@ -499,7 +568,8 @@ function handleChatSubmit(e) {
             message: message,
             session_uuid: currentSessionUuid,
             mode: mode,
-            target_db: targetDb
+            target_db: targetDb,
+            module_code: activeModuleCode
         })
     })
     .then(async res => {
@@ -548,8 +618,10 @@ function selectTargetDb(dbValue, label, el) {
     }
 }
 
-function sendQuickPrompt(promptText, targetDbChoice = null) {
-    if (targetDbChoice && targetDbChoice !== 'rag' && targetDbChoice !== 'sql' && targetDbChoice !== 'smart') {
+function sendQuickPrompt(promptText, modeOrDbChoice = null) {
+    if (modeOrDbChoice && ['smart', 'sql', 'rag', 'general'].includes(modeOrDbChoice)) {
+        window.nextChatMode = modeOrDbChoice;
+    } else if (modeOrDbChoice) {
         const dbLabels = {
             'auto': 'ตรวจหาอัตโนมัติ',
             'hosxp': 'HOSxP (คนไข้)',
@@ -557,10 +629,10 @@ function sendQuickPrompt(promptText, targetDbChoice = null) {
             'mysql': 'SmartData'
         };
         const dbInput = document.getElementById('target_db');
-        if (dbInput) dbInput.value = targetDbChoice;
+        if (dbInput) dbInput.value = modeOrDbChoice;
         const lbl = document.getElementById('currentDbLabel');
-        if (lbl && dbLabels[targetDbChoice]) {
-            lbl.innerText = 'ฐานข้อมูล: ' + dbLabels[targetDbChoice];
+        if (lbl && dbLabels[modeOrDbChoice]) {
+            lbl.innerText = 'ฐานข้อมูล: ' + dbLabels[modeOrDbChoice];
         }
     }
     document.getElementById('messageInput').value = promptText;
@@ -641,6 +713,44 @@ function appendAssistantMessage(data) {
         `;
     }
 
+    // If Cross-Module Redirect Recommendation Card
+    if (data.mode === 'redirect' && data.recommended_module) {
+        const rec = data.recommended_module;
+        const recColor = rec.color || '#094a88';
+        const recIcon = escapeHtml(rec.icon || 'fas fa-cube');
+        const recName = escapeHtml(rec.name || '');
+        const recSub = escapeHtml(rec.subtitle || '');
+        if (rec.can_access) {
+            const chatBtn = rec.chat_url
+                ? `<a href="${rec.chat_url}" class="btn btn-sm rounded-pill text-white fw-semibold px-3" style="background: ${recColor};"><i class="fas fa-comments me-1"></i> ถามดองกี้ในโมดูลนี้เลย</a>`
+                : '';
+            const modBtn = rec.module_url
+                ? `<a href="${rec.module_url}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="fas fa-arrow-up-right-from-square me-1"></i> เปิดหน้าโมดูล</a>`
+                : '';
+            extraHtml += `
+                <div class="mt-3 p-3 rounded-3 border bg-light" style="border-left: 4px solid ${recColor} !important;">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0" style="width: 32px; height: 32px; background: ${recColor};">
+                            <i class="${recIcon} small"></i>
+                        </span>
+                        <div>
+                            <div class="fw-bold text-dark small">${recName}</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">${recSub}</div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">${chatBtn}${modBtn}</div>
+                </div>
+            `;
+        } else {
+            extraHtml += `
+                <div class="mt-3 p-3 rounded-3 border bg-light small text-muted" style="border-left: 4px solid #94a3b8 !important;">
+                    <div class="fw-bold text-secondary mb-1"><i class="fas fa-lock me-1"></i> ${recName}</div>
+                    <div>บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงโมดูลนี้ กรุณาติดต่อผู้ดูแลระบบ (Admin)</div>
+                </div>
+            `;
+        }
+    }
+
     // If RAG source citations
     if (data.mode === 'rag' && data.sources && data.sources.length > 0) {
         extraHtml += `<div class="mt-3 pt-2 border-top">
@@ -699,24 +809,29 @@ function scrollChatToBottom() {
 }
 
 function createNewSession() {
+    const activeModuleCode = @json($activeModuleCode);
     fetch('{{ route('ai.chat.session.new') }}', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
             'X-CSRF-TOKEN': '{{ csrf_token() }}'
-        }
+        },
+        body: JSON.stringify({
+            module_code: activeModuleCode
+        })
     })
     .then(res => res.json())
     .then(data => {
         if (data.success) {
-            window.location.href = '{{ route('ai.chat') }}?session=' + data.session_uuid;
+            window.location.href = '{{ route('ai.chat') }}?module=' + encodeURIComponent(activeModuleCode) + '&session=' + encodeURIComponent(data.session_uuid);
         }
     });
 }
 
 function switchSession(uuid) {
-    window.location.href = '{{ route('ai.chat') }}?session=' + uuid;
+    const activeModuleCode = @json($activeModuleCode);
+    window.location.href = '{{ route('ai.chat') }}?module=' + encodeURIComponent(activeModuleCode) + '&session=' + encodeURIComponent(uuid);
 }
 
 function deleteSession(uuid) {
@@ -791,13 +906,14 @@ function clearAllSessions() {
             },
             body: JSON.stringify({
                 _method: 'DELETE',
-                _token: '{{ csrf_token() }}'
+                _token: '{{ csrf_token() }}',
+                module_code: @json($activeModuleCode)
             })
         })
         .then(res => res.json())
         .then(data => {
             if (data && data.success) {
-                window.location.href = '{{ route('ai.chat') }}';
+                window.location.href = '{{ route('ai.chat') }}?module=' + encodeURIComponent(@json($activeModuleCode));
             } else {
                 alert('ไม่สามารถล้างประวัติได้: ' + (data.content || 'เกิดข้อผิดพลาด'));
             }
@@ -1495,6 +1611,23 @@ function escapeHtml(text) {
     };
     return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
 }
+
+// Auto-submit prefilled question redirected from another module's recommendation card
+document.addEventListener('DOMContentLoaded', function() {
+    const prefillQuery = @json($prefillQuery ?? '');
+    if (prefillQuery && prefillQuery.trim() !== '') {
+        const input = document.getElementById('messageInput');
+        if (input) {
+            input.value = prefillQuery.trim();
+            if (window.history && window.history.replaceState) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('q');
+                window.history.replaceState({}, '', url.toString());
+            }
+            setTimeout(() => handleChatSubmit(new Event('submit')), 200);
+        }
+    }
+});
 </script>
 @endpush
 @endsection

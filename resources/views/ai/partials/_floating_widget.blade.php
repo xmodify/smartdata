@@ -1,40 +1,46 @@
-<!-- SmartData Copilot Floating Widget (RiMS Style) -->
+<!-- SmartData Copilot Floating Widget (Module-Scoped Donkey AI) -->
 @php
-    $donkeyImgUrl = file_exists(public_path('images/donkey.jpg')) ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg')) : asset('images/logo.png');
+    $donkeyImgUrl = file_exists(public_path('images/donkey.jpg'))
+        ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg'))
+        : asset('images/logo.png');
     $aiModuleCode = $aiModuleCode ?? 'global';
-    $aiModuleName = $aiModuleName ?? 'ภาพรวมระบบ';
+    $aiAgent = app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->resolve($aiModuleCode);
+    $aiAgentConfig = $aiAgent->uiConfig();
+    $aiModuleName = $aiModuleName ?? $aiAgentConfig['short_name'];
+    $aiHeaderColor = $aiAgentConfig['accent'] ?? '#094a88';
+    $aiQuickPrompts = $aiAgentConfig['quick_prompts'] ?? [];
 @endphp
 <div id="smartdata-copilot-widget" style="position: fixed; bottom: 25px; right: 25px; z-index: 1060; font-family: inherit;">
     <!-- Floating Trigger Button with AI Badge (Desktop >= 992px; Mobile/Tablet uses Bottom Nav Bar) -->
     <div class="position-relative d-none d-lg-inline-block sd-copilot-trigger-wrap">
-        <button id="copilot-trigger-btn" type="button" class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center p-0" style="width: 60px; height: 60px; background: #ffffff; border: 3px solid #ffffff; box-shadow: 0 6px 24px rgba(9, 74, 136, 0.4); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); overflow: hidden; cursor: pointer;" onclick="toggleCopilotWidget()" title="ดองกี้ AI">
+        <button id="copilot-trigger-btn" type="button" class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center p-0" style="width: 60px; height: 60px; background: #ffffff; border: 3px solid #ffffff; box-shadow: 0 6px 24px rgba(9, 74, 136, 0.4); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); overflow: hidden; cursor: pointer;" onclick="toggleCopilotWidget()" title="ดองกี้ AI • {{ $aiModuleName }}">
             <img src="{{ $donkeyImgUrl }}" id="copilot-btn-img" alt="ดองกี้ AI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; pointer-events: none;">
             <i class="fas fa-times fa-2x text-white d-none" id="copilot-btn-close" style="pointer-events: none;"></i>
         </button>
-        <!-- Red AI Pill Badge (RiMS Style) -->
         <span class="badge rounded-pill bg-danger position-absolute" style="top: -3px; right: -3px; font-size: 0.65rem; font-weight: 800; padding: 3px 6px; box-shadow: 0 2px 6px rgba(220, 53, 69, 0.5); border: 2px solid #ffffff; pointer-events: none; letter-spacing: 0.5px;">AI</span>
     </div>
 
-    <!-- Floating Chat Window (Drawer - RiMS Style) -->
-    <div id="copilot-chat-window" class="card border-0 rounded-4 overflow-hidden" style="display: none; position: absolute; bottom: 75px; right: 0; width: 400px; max-width: calc(100vw - 30px); height: 590px; max-height: calc(100vh - 105px); z-index: 10000; flex-direction: column; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0,0,0,0.05); border-radius: 20px !important;">
-        <!-- Header: Deep Hospital Navy Blue -->
-        <div class="card-header text-white border-0 py-3 px-3 d-flex justify-content-between align-items-center" style="background: #094a88;">
-            <div class="d-flex align-items-center">
-                <!-- Avatar with Online Glowing Dot -->
+    <!-- Floating Chat Window (Drawer) -->
+    <div id="copilot-chat-window" class="card border-0 rounded-4 overflow-hidden" style="display: none; position: absolute; bottom: 75px; right: 0; width: 410px; max-width: calc(100vw - 30px); height: 600px; max-height: calc(100vh - 105px); z-index: 10000; flex-direction: column; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0,0,0,0.05); border-radius: 20px !important;">
+        <!-- Header: Module Accent Gradient -->
+        <div class="card-header text-white border-0 py-3 px-3 d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, color-mix(in srgb, {{ $aiHeaderColor }} 88%, #0f172a) 0%, {{ $aiHeaderColor }} 100%);">
+            <div class="d-flex align-items-center min-w-0">
                 <div class="position-relative me-2 flex-shrink-0" style="width: 38px; height: 38px;">
                     <img src="{{ $donkeyImgUrl }}" class="rounded-circle bg-white p-1 shadow-sm w-100 h-100" style="object-fit: cover;" alt="ดองกี้">
-                    <span style="position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background-color: #22c55e; border: 2px solid #094a88; border-radius: 50%; box-shadow: 0 0 6px #22c55e;"></span>
+                    <span style="position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background-color: #22c55e; border: 2px solid {{ $aiHeaderColor }}; border-radius: 50%; box-shadow: 0 0 6px #22c55e;"></span>
                 </div>
-                <div>
-                    <h6 class="fw-bold mb-0 text-white d-flex align-items-center gap-1" style="font-size: 0.96rem; letter-spacing: 0.3px;">
+                <div class="min-w-0">
+                    <h6 class="fw-bold mb-0 text-white d-flex align-items-center flex-wrap gap-1" style="font-size: 0.95rem; letter-spacing: 0.2px;">
                         <span>ดองกี้</span>
-                        <span class="badge rounded-pill" style="background: rgba(255,255,255,0.2); font-size: 0.65rem; font-weight: 600;">{{ $aiModuleName }}</span>
+                        <span class="badge rounded-pill" style="background: rgba(255,255,255,0.22); font-size: 0.65rem; font-weight: 600;">
+                            <i class="{{ $aiAgentConfig['icon'] ?? 'fas fa-cube' }} me-1"></i>{{ $aiModuleName }}
+                        </span>
                     </h6>
-                    <div class="text-white-50" style="font-size: 0.7rem; line-height: 1.25;">ผู้ช่วย AI ประจำโมดูล • ค้นข้อมูล • คู่มือองค์กร RAG</div>
+                    <div class="text-white-50 text-truncate" style="font-size: 0.7rem; line-height: 1.25;">{{ $aiAgentConfig['subtitle'] ?? 'ผู้ช่วย AI ประจำโมดูล' }}</div>
                 </div>
             </div>
-            <!-- Header Actions: Trash, Expand, Close -->
-            <div class="d-flex align-items-center gap-1">
+            <!-- Header Actions -->
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 <button type="button" class="btn btn-link text-white-50 p-1 text-decoration-none hover-white" onclick="clearWidgetChat()" title="ล้างการสนทนา">
                     <i class="far fa-trash-alt small"></i>
                 </button>
@@ -47,52 +53,50 @@
             </div>
         </div>
 
-        <!-- Hidden Target DB -->
-        <input type="hidden" id="widget_target_db" value="auto">
+        <!-- Hidden Target DB (Locked by module on backend) -->
+        <input type="hidden" id="widget_target_db" value="{{ $aiAgentConfig['target_db'] ?: 'auto' }}">
 
         <!-- Message Body -->
         <div class="card-body p-3 overflow-auto flex-grow-1" id="widgetChatContainer" style="background: #f8fafc; font-size: 0.85rem;">
-            <!-- Welcome Card (RiMS Style) -->
+            <!-- Welcome Card (Dynamic Per-Module) -->
             <div class="card border border-light-subtle rounded-4 shadow-sm bg-white p-3 mb-3" id="widgetWelcomeCard" style="border-radius: 16px !important;">
-                <div class="fw-bold text-dark mb-2 d-flex align-items-center" style="font-size: 0.95rem;">
-                    สวัสดีครับ! ผมคือ ดองกี้ 🫏 ✨
+                <div class="fw-bold text-dark mb-1 d-flex align-items-center justify-content-between gap-2" style="font-size: 0.94rem;">
+                    <span>{{ $aiAgentConfig['welcome_title'] ?? 'สวัสดีครับ! ผมคือ ดองกี้ 🫏 ✨' }}</span>
+                </div>
+                <div class="mb-2">
+                    <span class="badge rounded-pill" style="background: color-mix(in srgb, {{ $aiHeaderColor }} 12%, #ffffff); color: {{ $aiHeaderColor }}; font-size: 0.7rem;">
+                        <i class="{{ $aiAgentConfig['icon'] ?? 'fas fa-cube' }} me-1"></i>ขอบเขตโมดูล: {{ $aiAgentConfig['name'] }}
+                    </span>
                 </div>
                 <p class="text-secondary small mb-3" style="font-size: 0.8rem; line-height: 1.55;">
-                    ผู้ช่วย AI อัจฉริยะประจำโรงพยาบาล พร้อมวิเคราะห์ข้อมูลเวชระเบียน HOSxP, เขียนคำสั่ง SQL ค้นหาสถิติผู้ป่วย OPD/IPD, งาน Backoffice และสรุปแนวทาง CPG คู่มือระเบียบ สธ. สามารถพิมพ์สอบถามได้เลยครับ
+                    {{ $aiAgentConfig['welcome_desc'] }}
                 </p>
+                @if(!empty($aiQuickPrompts))
                 <hr class="my-2 border-secondary-subtle opacity-25">
                 <div class="small fw-bold text-muted mb-2 d-flex align-items-center" style="font-size: 0.75rem;">
-                    <span class="me-1">💡</span> คำถามแนะนำด่วน:
+                    <span class="me-1">💡</span> คำถามแนะนำสำหรับ {{ $aiModuleName }}:
                 </div>
                 <div class="d-flex flex-column gap-2" id="widgetQuickChips">
-                    <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('ขอกราฟสรุป 10 อันดับโรคผู้ป่วยนอก (OPD) ที่มารับบริการมากที่สุดเดือนนี้')">
-                        <span class="me-2">📊</span> กราฟ 10 อันดับโรคผู้ป่วยนอกเดือนนี้
+                    @foreach($aiQuickPrompts as $qp)
+                    <button type="button"
+                            class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn"
+                            data-prompt="{{ $qp['prompt'] }}"
+                            data-mode="{{ $qp['mode'] ?? 'smart' }}"
+                            onclick="sendWidgetQuickPrompt(this.dataset.prompt, this.dataset.mode)">
+                        <span class="me-2">{{ $qp['icon'] ?? '💬' }}</span>{{ $qp['label'] }}
                     </button>
-                    <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('ขอยอดผู้ป่วยนอก (OPD) ย้อนหลัง 30 วัน แยกตามสิทธิการรักษา')">
-                        <span class="me-2">📌</span> ยอดผู้ป่วยนอก (OPD) แยกตามสิทธิ
-                    </button>
-                    <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('5 อันดับโรคผู้ป่วยนอกที่มารับบริการมากที่สุดเดือนนี้')">
-                        <span class="me-2">💊</span> 5 อันดับโรคผู้ป่วยนอกสูงสุดเดือนนี้
-                    </button>
-                    <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('จำนวนผู้ป่วยใน (IPD) กำลัง Admit แยกตามหอผู้ป่วยและอัตราครองเตียง')">
-                        <span class="me-2">👛</span> ยอดผู้ป่วยใน IPD กำลัง Admit รายวอร์ด
-                    </button>
-                    <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('ขอสรุปจำนวนบุคลากรในโรงพยาบาลแยกตามกลุ่มงาน จาก Backoffice')">
-                        <span class="me-2">👥</span> สรุปจำนวนบุคลากรแยกกลุ่มงาน (Backoffice)
-                    </button>
-                    <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('แนวทางการดูแลรักษาผู้ป่วย Stroke หรือ STEMI มีขั้นตอนอย่างไร')">
-                        <span class="me-2">📋</span> แนวทางเวชปฏิบัติ CPG Stroke / STEMI
-                    </button>
+                    @endforeach
                 </div>
+                @endif
             </div>
         </div>
 
-        <!-- Footer Input (RiMS Style) -->
+        <!-- Footer Input -->
         <div class="card-footer p-3 bg-white border-top border-light-subtle">
             <form id="widgetChatForm" onsubmit="handleWidgetSubmit(event)">
                 <div class="d-flex align-items-center gap-2">
-                    <input type="text" id="widgetMessageInput" class="form-control rounded-pill border py-2 px-3 shadow-none flex-grow-1" placeholder="พิมพ์คำถามที่นี่... (กด Enter เพื่อส่ง)" style="font-size: 0.85rem; border-color: #d1d5db; background: #ffffff;" autocomplete="off">
-                    <button type="submit" class="btn rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 42px; height: 42px; background: #094a88; color: #ffffff; border: none; transition: transform 0.2s ease;">
+                    <input type="text" id="widgetMessageInput" class="form-control rounded-pill border py-2 px-3 shadow-none flex-grow-1" placeholder="{{ $aiAgentConfig['placeholder'] ?? 'พิมพ์คำถามที่นี่... (กด Enter เพื่อส่ง)' }}" style="font-size: 0.85rem; border-color: #d1d5db; background: #ffffff;" autocomplete="off">
+                    <button type="submit" class="btn rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 42px; height: 42px; background: {{ $aiHeaderColor }}; color: #ffffff; border: none; transition: transform 0.2s ease;">
                         <i class="fas fa-paper-plane" style="font-size: 0.9rem;"></i>
                     </button>
                 </div>
@@ -119,11 +123,13 @@
     color: #334155;
     font-size: 0.8rem;
     transition: all 0.2s ease;
+    white-space: normal;
+    line-height: 1.35;
 }
 .widget-chip-btn:hover {
     background: #f8fafc;
     border-color: #cbd5e1 !important;
-    color: #094a88;
+    color: {{ $aiHeaderColor }};
     transform: translateX(4px);
 }
 .hover-white:hover {
@@ -166,7 +172,11 @@
 
 <script>
 window.isWidgetOpen = false;
-let widgetSessionUuid = 'widget-' + Math.random().toString(36).substr(2, 9);
+const widgetAgentConfig = @json($aiAgentConfig);
+const widgetModuleCode = @json($aiModuleCode);
+const widgetAccentColor = @json($aiHeaderColor);
+let widgetSessionUuid = 'widget-' + widgetModuleCode + '-' + Math.random().toString(36).substr(2, 9);
+let widgetNextMode = 'smart';
 window.smartdataLogoUrl = "{{ $donkeyImgUrl }}";
 var smartdataLogoUrl = window.smartdataLogoUrl;
 const isWidgetAdmin = {{ (auth()->check() && auth()->user()->role === 'admin') ? 'true' : 'false' }};
@@ -182,7 +192,6 @@ function toggleCopilotWidget() {
     window.isWidgetOpen = !window.isWidgetOpen;
 
     if (window.isWidgetOpen) {
-        // Close any open mobile bottom sheets cleanly
         document.querySelectorAll('.sd-bottom-sheet.open').forEach(el => {
             el.classList.remove('open');
             el.setAttribute('aria-hidden', 'true');
@@ -195,7 +204,7 @@ function toggleCopilotWidget() {
         if (btnClose) btnClose.classList.remove('d-none');
         if (bottomAiBtn) bottomAiBtn.classList.add('active');
         if (triggerBtn) {
-            triggerBtn.style.background = '#094a88';
+            triggerBtn.style.background = widgetAccentColor;
             triggerBtn.style.border = '3px solid #ffffff';
         }
         setTimeout(() => {
@@ -218,12 +227,12 @@ function clearWidgetChat() {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
             title: 'เริ่มการสนทนาใหม่?',
-            text: 'ระบบจะล้างข้อความในหน้าต่างแชทนี้และเริ่มต้นใหม่',
+            text: 'ระบบจะล้างข้อความในหน้าต่างแชทโมดูล ' + (widgetAgentConfig.short_name || '') + ' และเริ่มต้นใหม่',
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'ใช่, เริ่มใหม่',
             cancelButtonText: 'ยกเลิก',
-            confirmButtonColor: '#094a88'
+            confirmButtonColor: widgetAccentColor
         }).then((result) => {
             if (result.isConfirmed) {
                 resetWidgetConversation();
@@ -237,40 +246,83 @@ function clearWidgetChat() {
 }
 
 function resetWidgetConversation() {
-    widgetSessionUuid = 'widget-' + Math.random().toString(36).substr(2, 9);
+    widgetSessionUuid = 'widget-' + widgetModuleCode + '-' + Math.random().toString(36).substr(2, 9);
     const container = document.getElementById('widgetChatContainer');
     if (!container) return;
+
+    const chips = (widgetAgentConfig.quick_prompts || []).map(qp => {
+        const promptAttr = escapeHtmlWidget(qp.prompt || '');
+        const modeAttr = escapeHtmlWidget(qp.mode || 'smart');
+        return `<button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" data-prompt="${promptAttr}" data-mode="${modeAttr}" onclick="sendWidgetQuickPrompt(this.dataset.prompt, this.dataset.mode)">
+            <span class="me-2">${escapeHtmlWidget(qp.icon || '💬')}</span>${escapeHtmlWidget(qp.label || '')}
+        </button>`;
+    }).join('');
+
+    const chipsBlock = chips ? `
+        <hr class="my-2 border-secondary-subtle opacity-25">
+        <div class="small fw-bold text-muted mb-2 d-flex align-items-center" style="font-size: 0.75rem;">
+            <span class="me-1">💡</span> คำถามแนะนำสำหรับ ${escapeHtmlWidget(widgetAgentConfig.short_name || '')}:
+        </div>
+        <div class="d-flex flex-column gap-2" id="widgetQuickChips">${chips}</div>
+    ` : '';
+
     container.innerHTML = `
         <div class="card border border-light-subtle rounded-4 shadow-sm bg-white p-3 mb-3" id="widgetWelcomeCard" style="border-radius: 16px !important;">
-            <div class="fw-bold text-dark mb-2 d-flex align-items-center" style="font-size: 0.95rem;">
-                สวัสดีครับ! ผมคือ ดองกี้ 🫏 ✨
+            <div class="fw-bold text-dark mb-1" style="font-size: 0.94rem;">
+                ${escapeHtmlWidget(widgetAgentConfig.welcome_title || 'สวัสดีครับ! ผมคือ ดองกี้ 🫏 ✨')}
+            </div>
+            <div class="mb-2">
+                <span class="badge rounded-pill" style="background: color-mix(in srgb, ${widgetAccentColor} 12%, #ffffff); color: ${widgetAccentColor}; font-size: 0.7rem;">
+                    <i class="${escapeHtmlWidget(widgetAgentConfig.icon || 'fas fa-cube')} me-1"></i>ขอบเขตโมดูล: ${escapeHtmlWidget(widgetAgentConfig.name || '')}
+                </span>
             </div>
             <p class="text-secondary small mb-3" style="font-size: 0.8rem; line-height: 1.55;">
-                ผู้ช่วย AI อัจฉริยะประจำโรงพยาบาล พร้อมวิเคราะห์ข้อมูลเวชระเบียน HOSxP, เขียนคำสั่ง SQL ค้นหาสถิติผู้ป่วย OPD/IPD, งาน Backoffice และสรุปแนวทาง CPG คู่มือระเบียบ สธ. สามารถพิมพ์สอบถามได้เลยครับ
+                ${escapeHtmlWidget(widgetAgentConfig.welcome_desc || '')}
             </p>
-            <hr class="my-2 border-secondary-subtle opacity-25">
-            <div class="small fw-bold text-muted mb-2 d-flex align-items-center" style="font-size: 0.75rem;">
-                <span class="me-1">💡</span> คำถามแนะนำด่วน:
+            ${chipsBlock}
+        </div>
+    `;
+}
+
+function buildWidgetRedirectCard(rec) {
+    if (!rec) return '';
+    const color = rec.color || '#094a88';
+    const icon = escapeHtmlWidget(rec.icon || 'fas fa-cube');
+    const name = escapeHtmlWidget(rec.name || '');
+    const subtitle = escapeHtmlWidget(rec.subtitle || '');
+
+    if (!rec.can_access) {
+        return `
+            <div class="mt-2 p-2 rounded-3 border bg-light small" style="border-left: 4px solid #94a3b8 !important;">
+                <div class="fw-bold text-secondary mb-1"><i class="fas fa-lock me-1"></i> ${name}</div>
+                <div class="text-muted" style="font-size: 0.74rem;">บัญชีของคุณยังไม่มีสิทธิ์เข้าใช้งานโมดูลนี้ กรุณาติดต่อ Admin</div>
             </div>
-            <div class="d-flex flex-column gap-2" id="widgetQuickChips">
-                <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('ขอกราฟสรุป 10 อันดับโรคผู้ป่วยนอก (OPD) ที่มารับบริการมากที่สุดเดือนนี้')">
-                    <span class="me-2">📊</span> กราฟ 10 อันดับโรคผู้ป่วยนอกเดือนนี้
-                </button>
-                <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('ขอยอดผู้ป่วยนอก (OPD) ย้อนหลัง 30 วัน แยกตามสิทธิการรักษา')">
-                    <span class="me-2">📌</span> ยอดผู้ป่วยนอก (OPD) แยกตามสิทธิ
-                </button>
-                <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('5 อันดับโรคผู้ป่วยนอกที่มารับบริการมากที่สุดเดือนนี้')">
-                    <span class="me-2">💊</span> 5 อันดับโรคผู้ป่วยนอกสูงสุดเดือนนี้
-                </button>
-                <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('จำนวนผู้ป่วยใน (IPD) กำลัง Admit แยกตามหอผู้ป่วยและอัตราครองเตียง')">
-                    <span class="me-2">👛</span> ยอดผู้ป่วยใน IPD กำลัง Admit รายวอร์ด
-                </button>
-                <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('ขอสรุปจำนวนบุคลากรในโรงพยาบาลแยกตามกลุ่มงาน จาก Backoffice')">
-                    <span class="me-2">👥</span> สรุปจำนวนบุคลากรแยกกลุ่มงาน (Backoffice)
-                </button>
-                <button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" onclick="sendWidgetQuickPrompt('แนวทางการดูแลรักษาผู้ป่วย Stroke หรือ STEMI มีขั้นตอนอย่างไร')">
-                    <span class="me-2">📋</span> แนวทางเวชปฏิบัติ CPG Stroke / STEMI
-                </button>
+        `;
+    }
+
+    const chatBtn = rec.chat_url ? `
+        <a href="${rec.chat_url}" class="btn btn-sm rounded-pill text-white fw-semibold px-3 py-1" style="background: ${color}; font-size: 0.74rem;">
+            <i class="fas fa-comments me-1"></i> ถามดองกี้ในโมดูลนี้เลย
+        </a>` : '';
+    const modBtn = rec.module_url ? `
+        <a href="${rec.module_url}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1" style="font-size: 0.74rem;">
+            <i class="fas fa-arrow-up-right-from-square me-1"></i> เปิดหน้าโมดูล
+        </a>` : '';
+
+    return `
+        <div class="mt-2 p-2.5 rounded-3 border bg-light" style="padding: 10px 12px; border-left: 4px solid ${color} !important;">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0" style="width: 28px; height: 28px; background: ${color}; font-size: 0.75rem;">
+                    <i class="${icon}"></i>
+                </span>
+                <div class="min-w-0">
+                    <div class="fw-bold text-dark" style="font-size: 0.8rem;">${name}</div>
+                    <div class="text-muted text-truncate" style="font-size: 0.7rem;">${subtitle}</div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-1 mt-2">
+                ${chatBtn}
+                ${modBtn}
             </div>
         </div>
     `;
@@ -284,11 +336,10 @@ function handleWidgetSubmit(e) {
     if (!text) return;
 
     input.value = '';
+    const modeToSend = widgetNextMode || 'smart';
+    widgetNextMode = 'smart';
 
-    // Append user bubble
     appendWidgetMessage('user', text);
-
-    // Append loading
     const loading = appendWidgetLoading();
 
     const targetDbEl = document.getElementById('widget_target_db');
@@ -304,9 +355,9 @@ function handleWidgetSubmit(e) {
         body: JSON.stringify({
             message: text,
             session_uuid: widgetSessionUuid,
-            mode: 'smart',
+            mode: modeToSend,
             target_db: targetDb,
-            module_code: @json($aiModuleCode)
+            module_code: widgetModuleCode
         })
     })
     .then(async response => {
@@ -321,7 +372,9 @@ function handleWidgetSubmit(e) {
         let reply = data.content || '';
         let extraHtml = '';
 
-        if (data.mode === 'sql') {
+        if (data.mode === 'redirect' && data.recommended_module) {
+            extraHtml += buildWidgetRedirectCard(data.recommended_module);
+        } else if (data.mode === 'sql') {
             if (data.rows && data.rows.length > 0 && data.columns && data.columns.length > 1) {
                 let ths = data.columns.map(c => `<th class="p-1 px-2 text-nowrap">${escapeHtmlWidget(c)}</th>`).join('');
                 let trs = data.rows.slice(0, 12).map(r => {
@@ -339,24 +392,23 @@ function handleWidgetSubmit(e) {
                         </table>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top text-muted" style="font-size: 0.72rem;">
-                        <span><i class="fas fa-database text-primary me-1"></i> ${(data.target_db || 'HOSxP').toUpperCase()} • ${(data.count || data.rows.length).toLocaleString('th-TH')} รายการ</span>
-                        <a href="{{ route('ai.chat') }}?session=${encodeURIComponent(widgetSessionUuid)}" class="text-primary text-decoration-none fw-semibold">
+                        <span><i class="fas fa-database text-primary me-1"></i> ${(data.target_db || 'DB').toUpperCase()} • ${(data.count || data.rows.length).toLocaleString('th-TH')} รายการ</span>
+                        <a href="{{ route('ai.chat') }}?module=${encodeURIComponent(widgetModuleCode)}&session=${encodeURIComponent(widgetSessionUuid)}" class="text-primary text-decoration-none fw-semibold">
                             <i class="fas fa-chart-bar text-success me-1"></i>เปิดดูตารางและกราฟเต็มจอ
                         </a>
                     </div>
                 `;
             } else if (data.count !== undefined && data.count > 0) {
-                reply += `\n(ดึงข้อมูลสำเร็จ ${data.count} รายการ จากฐานข้อมูล ${(data.target_db || 'HOSxP').toUpperCase()})`;
+                reply += `\n(ดึงข้อมูลสำเร็จ ${data.count} รายการ จากฐานข้อมูล ${(data.target_db || 'DB').toUpperCase()})`;
                 extraHtml = `
                     <div class="mt-2 text-end">
-                        <a href="{{ route('ai.chat') }}?session=${encodeURIComponent(widgetSessionUuid)}" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
+                        <a href="{{ route('ai.chat') }}?module=${encodeURIComponent(widgetModuleCode)}&session=${encodeURIComponent(widgetSessionUuid)}" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
                             <i class="fas fa-chart-bar text-success me-1"></i>เปิดดูตารางและกราฟเต็มจอ
                         </a>
                     </div>
                 `;
             }
 
-            // Show SQL for Admin in widget too
             if (isWidgetAdmin && data.sql) {
                 let widgetErrorAlert = '';
                 if (data.raw_error) {
@@ -375,7 +427,7 @@ function handleWidgetSubmit(e) {
                         </summary>
                         <div class="rounded-3 p-2 bg-dark text-light mt-1" style="font-size: 0.7rem;">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge bg-secondary" style="font-size: 0.65rem;">${(data.target_db || 'HOSxP').toUpperCase()}</span>
+                                <span class="badge bg-secondary" style="font-size: 0.65rem;">${(data.target_db || 'DB').toUpperCase()}</span>
                                 <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size: 0.65rem;" onclick="navigator.clipboard.writeText(this.closest('.rounded-3').querySelector('code').innerText); alert('คัดลอก SQL แล้ว');">
                                     Copy SQL
                                 </button>
@@ -386,6 +438,11 @@ function handleWidgetSubmit(e) {
                     </details>
                 `;
             }
+        } else if (data.mode === 'rag' && data.sources && data.sources.length > 0) {
+            const badges = data.sources.map(src =>
+                `<span class="badge bg-info-subtle text-info border px-2 py-1" style="font-size: 0.68rem;"><i class="fas fa-file-alt me-1"></i>${escapeHtmlWidget(src.title || 'เอกสาร')}</span>`
+            ).join(' ');
+            extraHtml += `<div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1">${badges}</div>`;
         }
 
         appendWidgetMessage('assistant', reply, extraHtml);
@@ -396,9 +453,10 @@ function handleWidgetSubmit(e) {
     });
 }
 
-function sendWidgetQuickPrompt(text) {
+function sendWidgetQuickPrompt(text, mode = 'smart') {
     const input = document.getElementById('widgetMessageInput');
     if (input) {
+        widgetNextMode = mode || 'smart';
         input.value = text;
         handleWidgetSubmit(new Event('submit'));
     }
@@ -411,7 +469,7 @@ function appendWidgetMessage(role, text, extraHtml = '') {
 
     if (role === 'user') {
         div.className = 'd-flex justify-content-end mb-3';
-        div.innerHTML = `<div class="px-3 py-2 rounded-4 text-white shadow-sm" style="max-width: 82%; background: #094a88; line-height: 1.45; word-break: break-word; white-space: pre-wrap; border-bottom-right-radius: 4px !important;">${escapeHtmlWidget(text)}</div>`;
+        div.innerHTML = `<div class="px-3 py-2 rounded-4 text-white shadow-sm" style="max-width: 82%; background: ${widgetAccentColor}; line-height: 1.45; word-break: break-word; white-space: pre-wrap; border-bottom-right-radius: 4px !important;">${escapeHtmlWidget(text)}</div>`;
     } else {
         let formattedText = escapeHtmlWidget(text)
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
@@ -423,7 +481,7 @@ function appendWidgetMessage(role, text, extraHtml = '') {
 
         div.className = 'd-flex justify-content-start mb-3 align-items-start';
         div.innerHTML = `
-            <img src="${smartdataLogoUrl}" class="rounded-circle shadow-sm me-2 border bg-white flex-shrink-0" style="width: 28px; height: 28px; object-fit: contain; padding: 1px;" alt="SmartData">
+            <img src="${smartdataLogoUrl}" class="rounded-circle shadow-sm me-2 border bg-white flex-shrink-0" style="width: 28px; height: 28px; object-fit: cover; padding: 1px;" alt="ดองกี้">
             <div class="px-3 py-2 rounded-4 shadow-sm bg-white border text-dark" style="max-width: 88%; line-height: 1.45; word-break: break-word; border-top-left-radius: 4px !important;">
                 <div style="white-space: pre-wrap;">${formattedText}</div>
                 ${extraHtml}
@@ -441,7 +499,7 @@ function appendWidgetLoading() {
     const div = document.createElement('div');
     div.className = 'd-flex justify-content-start mb-3 align-items-start';
     div.innerHTML = `
-        <img src="${smartdataLogoUrl}" class="rounded-circle shadow-sm me-2 border bg-white flex-shrink-0 fa-spin" style="width: 28px; height: 28px; object-fit: contain; padding: 1px;" alt="SmartData">
+        <img src="${smartdataLogoUrl}" class="rounded-circle shadow-sm me-2 border bg-white flex-shrink-0 fa-spin" style="width: 28px; height: 28px; object-fit: cover; padding: 1px;" alt="ดองกี้">
         <div class="px-3 py-2 rounded-4 shadow-sm bg-white border text-muted small d-flex align-items-center">
             กำลังประมวลผล...
         </div>
@@ -456,7 +514,6 @@ function escapeHtmlWidget(text) {
     return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
 }
 
-// Expose functions to global window object
 window.toggleCopilotWidget = toggleCopilotWidget;
 window.clearWidgetChat = clearWidgetChat;
 window.resetWidgetConversation = resetWidgetConversation;

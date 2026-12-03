@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AiSetting;
 use App\Services\Ai\AiManager;
+use App\Services\Ai\Providers\Gb10Provider;
 use App\Services\Ai\Providers\GeminiProvider;
 use App\Services\Ai\Providers\OpenAiProvider;
 use App\Services\Ai\Providers\OllamaProvider;
@@ -32,6 +33,11 @@ class AiSettingController extends Controller
 
         $fields = [
             'active_provider',
+            'gb10_base_url',
+            'gb10_api_mode',
+            'gb10_api_key',
+            'gb10_model',
+            'gb10_embed_model',
             'gemini_api_key',
             'gemini_model',
             'gemini_embed_model',
@@ -69,6 +75,15 @@ class AiSettingController extends Controller
 
         try {
             switch ($provider) {
+                case 'gb10':
+                    $baseUrl = $request->input('gb10_base_url') ?: AiSetting::get('gb10_base_url', 'http://192.168.1.100:4000/v1');
+                    $model = $request->input('gb10_model') ?: AiSetting::get('gb10_model', 'qwen2.5-32b');
+                    $embedModel = $request->input('gb10_embed_model') ?: AiSetting::get('gb10_embed_model', 'bge-m3');
+                    $apiKey = $request->input('gb10_api_key') ?? AiSetting::get('gb10_api_key', '');
+                    $apiMode = $request->input('gb10_api_mode') ?: AiSetting::get('gb10_api_mode', 'openai');
+                    $instance = new Gb10Provider($baseUrl, $model, $embedModel, (string) $apiKey, $apiMode);
+                    break;
+
                 case 'openai':
                     $key = $request->input('openai_api_key') ?: AiSetting::get('openai_api_key', '');
                     $model = $request->input('openai_model') ?: AiSetting::get('openai_model', 'gpt-4o-mini');
@@ -121,6 +136,31 @@ class AiSettingController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage()
+            ]);
+        }
+    }
+
+    public function getGb10Models(Request $request)
+    {
+        if (auth()->user()->role !== 'admin') {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $baseUrl = $request->input('gb10_base_url') ?: AiSetting::get('gb10_base_url', '');
+        if (empty($baseUrl)) {
+            return response()->json(['success' => false, 'message' => 'กรุณาระบุ URL ของเครื่อง Altos BrainSphere GB10 F1 ก่อนดึงรายชื่อโมเดล']);
+        }
+
+        $apiKey = (string) ($request->input('gb10_api_key') ?? AiSetting::get('gb10_api_key', ''));
+        $apiMode = (string) ($request->input('gb10_api_mode') ?: AiSetting::get('gb10_api_mode', 'openai'));
+
+        try {
+            $gb10 = new Gb10Provider($baseUrl, 'qwen2.5-32b', 'bge-m3', $apiKey, $apiMode);
+            return response()->json($gb10->listModels());
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
             ]);
         }
     }

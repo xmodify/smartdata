@@ -75,7 +75,7 @@
             <h2 class="fw-bold text-dark mb-0">
                 <i class="fas fa-robot text-primary me-2"></i>ตั้งค่า SmartData Copilot (AI Providers)
             </h2>
-            <p class="text-muted small mb-0">กำหนดค่า AI Engine รองรับ 3 ค่าย (Gemini, OpenAI, Ollama) บันทึกและทดสอบเชื่อมต่อได้ทันที</p>
+            <p class="text-muted small mb-0">กำหนดค่า AI Engine รองรับ 2 ค่ายหลัก: <strong>Acer Altos BrainSphere GB10 F1 (NVIDIA DGX / Local AI)</strong> และ <strong>Google Gemini</strong></p>
         </div>
         <div>
             <a href="{{ route('admin.ai.knowledge') }}" class="btn btn-outline-info rounded-pill px-3 me-2">
@@ -144,20 +144,27 @@
         </div>
 
         @php
-            $activeProvider = $settings['active_provider'] ?? 'gemini';
+            $rawActiveProvider = $settings['active_provider'] ?? 'gemini';
+            $activeProvider = in_array($rawActiveProvider, ['gb10', 'gemini'], true)
+                ? $rawActiveProvider
+                : ($rawActiveProvider === 'ollama' ? 'gb10' : 'gemini');
+            $gb10BaseUrl = !empty($settings['gb10_base_url']) ? $settings['gb10_base_url'] : 'http://192.168.1.100:4000/v1';
+            $gb10ApiKey = $settings['gb10_api_key'] ?? '';
+            $gb10Model = !empty($settings['gb10_model']) ? $settings['gb10_model'] : 'qwen2.5-32b';
+            $gb10EmbedModel = !empty($settings['gb10_embed_model']) ? $settings['gb10_embed_model'] : 'bge-m3';
         @endphp
 
         <!-- Unified AI & LLM Connection Card -->
         <div class="card border-0 shadow-sm rounded-4 mb-4">
             <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
-                    <h5 class="fw-bold mb-1 text-dark d-flex align-items-center">
-                        <i class="fas fa-cog text-warning me-2"></i>ตั้งค่า AI & LLM Connection
-                        <span id="header_provider_badge" class="badge {{ $activeProvider === 'gemini' ? 'bg-primary-subtle text-primary' : ($activeProvider === 'openai' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-dark') }} rounded-pill ms-2 fs-6 fw-normal px-3 py-1">
-                            {{ $activeProvider === 'gemini' ? 'Google Gemini' : ($activeProvider === 'openai' ? 'OpenAI (ChatGPT)' : 'Local LLM (Ollama)') }}
+                    <h5 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap gap-1">
+                        <span><i class="fas fa-cog text-warning me-2"></i>ตั้งค่า AI & LLM Connection</span>
+                        <span id="header_provider_badge" class="badge {{ $activeProvider === 'gb10' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary' }} rounded-pill ms-1 fs-6 fw-normal px-3 py-1">
+                            {{ $activeProvider === 'gb10' ? 'Acer Altos BrainSphere GB10 F1 (DGX)' : 'Google Gemini' }}
                         </span>
                     </h5>
-                    <p class="text-muted small mb-0">ระบบเชื่อมต่อ AI สำหรับตอบคำถามค้นหาเวชระเบียน, Text-to-SQL และ RAG คลังความรู้</p>
+                    <p class="text-muted small mb-0">ระบบเชื่อมต่อ AI สำหรับดองกี้ประจำแต่ละโมดูล, Text-to-SQL และคลังความรู้ RAG</p>
                 </div>
                 <div class="d-flex gap-2">
                     <button type="button" id="header_gemini_table_btn" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="openGeminiListModal()" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
@@ -166,10 +173,10 @@
                 </div>
             </div>
             <div class="card-body p-4">
-                <!-- Info Alert Banner matching Image 2 -->
+                <!-- Info Alert Banner -->
                 <div class="alert alert-info border-0 rounded-3 mb-4 py-2 px-3 small d-flex align-items-center" style="background-color: #e0f2fe; color: #0369a1;">
                     <i class="fas fa-info-circle fs-5 me-2 text-primary"></i>
-                    <span>ปรับเปลี่ยนผู้ให้บริการ AI, Key หรือระบุโมเดล ค่าจะบันทึกลง <code>main_setting / ai_settings</code> (เฉพาะ Admin)</span>
+                    <span>ปรับเปลี่ยนผู้ให้บริการ AI, Server IP (GB10 F1) หรือ API Key (Gemini) ค่าจะบันทึกลง <code>ai_settings</code> (เฉพาะ Admin)</span>
                 </div>
 
                         <div class="row g-3">
@@ -177,21 +184,27 @@
                             <div class="col-md-6">
                                 <label class="form-label fw-bold small text-muted">ผู้ให้บริการ AI (AI Provider)</label>
                                 <select id="active_provider_select" name="active_provider" class="form-select bg-light border-0 shadow-sm fw-semibold text-primary py-2 fs-6" onchange="switchProvider(this.value)">
-                                    <option value="gemini" {{ $activeProvider === 'gemini' ? 'selected' : '' }}>Google Gemini (แนะนำ Cloud เร็ว/ฟรี)</option>
-                                    <option value="openai" {{ $activeProvider === 'openai' ? 'selected' : '' }}>OpenAI (ChatGPT - GPT-4o / GPT-4o-mini)</option>
-                                    <option value="ollama" {{ $activeProvider === 'ollama' ? 'selected' : '' }}>Local LLM (Ollama - Offline 100% / PDPA)</option>
+                                    <option value="gb10" {{ $activeProvider === 'gb10' ? 'selected' : '' }}>1. Acer Altos BrainSphere GB10 F1 (NVIDIA DGX / Offline 100%)</option>
+                                    <option value="gemini" {{ $activeProvider === 'gemini' ? 'selected' : '' }}>2. Google Gemini (Cloud API เร็ว/คุ้มค่า)</option>
                                 </select>
                                 <div class="small text-muted mt-1" id="provider_description">
-                                    @if($activeProvider === 'gemini')
-                                        <span class="text-primary"><i class="fab fa-google me-1"></i> แนะนำ Cloud เร็ว & ฟรี/คุ้มค่า (Gemini 2.0 Flash / 1.5 Pro)</span>
-                                    @elseif($activeProvider === 'openai')
-                                        <span class="text-success"><i class="fas fa-brain me-1"></i> OpenAI Official Cloud (GPT-4o / GPT-4o-mini)</span>
+                                    @if($activeProvider === 'gb10')
+                                        <span class="text-success"><i class="fas fa-microchip me-1"></i> NVIDIA Grace Blackwell GB10 (128GB Unified Memory) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>
                                     @else
-                                        <span class="text-warning"><i class="fas fa-server me-1"></i> 100% Offline / PDPA ปลอดภัยบนเซิร์ฟเวอร์โรงพยาบาล</span>
+                                        <span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (Gemini 2.0 / 2.5 / 3.7 Flash)</span>
                                     @endif
                                 </div>
                             </div>
                             <div class="col-md-6">
+                                <!-- GB10 F1 Base URL -->
+                                <div id="base-url-gb10" class="provider-base-url-section" style="{{ $activeProvider === 'gb10' ? '' : 'display: none;' }}">
+                                    <label class="form-label fw-bold small text-muted">GB10 F1 Endpoint URL (LiteLLM / vLLM OpenAI-Compatible)</label>
+                                    <input type="text" id="gb10_base_url" name="gb10_base_url" value="{{ $gb10BaseUrl }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="http://192.168.1.100:4000/v1">
+                                    <div class="small text-muted mt-1">
+                                        <i class="fas fa-network-wired me-1"></i> เชื่อมต่อผ่านมาตรฐาน <code>OpenAI-Compatible (/v1)</code> สำหรับ <code>LiteLLM Proxy (:4000/v1)</code>, <code>vLLM (:8000/v1)</code> หรือ <code>Altos aiGeni</code>
+                                    </div>
+                                </div>
+
                                 <!-- Gemini Base URL -->
                                 <div id="base-url-gemini" class="provider-base-url-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
                                     <label class="form-label fw-bold small text-muted">AI API Base URL (Google Cloud Official API)</label>
@@ -200,30 +213,82 @@
                                         <i class="fas fa-check-circle me-1"></i> เชื่อมต่อ Google Official Cloud API โดยตรง (ไม่ต้องแก้ไข)
                                     </div>
                                 </div>
-
-                                <!-- OpenAI Base URL -->
-                                <div id="base-url-openai" class="provider-base-url-section" style="{{ $activeProvider === 'openai' ? '' : 'display: none;' }}">
-                                    <label class="form-label fw-bold small text-muted">OpenAI API Base URL</label>
-                                    <input type="text" class="form-control bg-light border-0 shadow-sm font-monospace" value="https://api.openai.com/v1" readonly>
-                                    <div class="small text-success mt-1 fw-medium">
-                                        <i class="fas fa-check-circle me-1"></i> เชื่อมต่อ OpenAI Official Endpoint (ไม่ต้องแก้ไข)
-                                    </div>
-                                </div>
-
-                                <!-- Ollama Base URL -->
-                                <div id="base-url-ollama" class="provider-base-url-section" style="{{ $activeProvider === 'ollama' ? '' : 'display: none;' }}">
-                                    <label class="form-label fw-bold small text-muted">Ollama Base URL (IP / Server URL)</label>
-                                    <input type="text" id="ollama_base_url" name="ollama_base_url" value="{{ $settings['ollama_base_url'] ?? 'http://localhost:11434' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="http://localhost:11434">
-                                    <div class="small text-muted mt-1">
-                                        <i class="fas fa-network-wired me-1"></i> เช่น <code>http://localhost:11434</code> หรือ <code>http://192.168.1.xxx:11434</code>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
                         <hr class="my-4 text-muted opacity-25">
 
-                        <!-- 1. Google Gemini Config Section -->
+                        <!-- 1. Acer Altos BrainSphere GB10 F1 Config Section -->
+                        <div id="section-gb10" class="provider-config-section" style="{{ $activeProvider === 'gb10' ? '' : 'display: none;' }}">
+                            <input type="hidden" id="gb10_api_mode" name="gb10_api_mode" value="openai">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <div class="alert alert-success border-0 rounded-3 py-2 px-3 small d-flex justify-content-between align-items-center flex-wrap gap-2 mb-0" style="background-color: #f0fdf4; color: #166534;">
+                                        <div class="d-flex align-items-center">
+                                            <i class="fas fa-shield-alt fs-4 me-2 text-success"></i>
+                                            <div>
+                                                <strong>Acer Altos BrainSphere GB10 F1 (vLLM + LiteLLM • 128GB Unified Memory):</strong>
+                                                ประมวลผล 100% ภายในโรงพยาบาลผ่าน OpenAI-Compatible API (<code>/v1</code>) รองรับ Continuous Batching, Prefix Caching และคุมโควต้าแยกรายระบบด้วย API Token
+                                            </div>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 bg-white shadow-xs" onclick="fetchGb10Models()">
+                                            <i class="fas fa-sync-alt me-1"></i> ดึงรายชื่อโมเดลจากเครื่อง GB10
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-key text-success me-1"></i> API Token ของระบบ SmartData (Bearer Token จาก LiteLLM / Altos aiGeni)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light border-0"><i class="fas fa-lock text-muted"></i></span>
+                                        <input type="password" id="gb10_api_key" name="gb10_api_key" value="{{ $gb10ApiKey }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="sk-smartdata-xxxxxxxx (เว้นว่างได้หากยังไม่เปิด Auth)">
+                                        <button class="btn btn-light border-0" type="button" onclick="togglePassword('gb10_api_key', this)"><i class="fas fa-eye"></i></button>
+                                    </div>
+                                    <small class="text-muted d-block mt-1">ใส่ Virtual API Key ที่ออกให้ SmartData จาก LiteLLM Proxy หรือ Altos aiGeni เพื่อแยกโควต้าและบันทึก Log การใช้งานจากระบบอื่นในโรงพยาบาล</small>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-comment-dots text-success me-1"></i> Chat Model บนเครื่อง GB10 F1 (vLLM)</label>
+                                    <input type="text" id="gb10_model" name="gb10_model" value="{{ $gb10Model }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="qwen2.5-32b" list="gb10_chat_models_datalist">
+                                    <datalist id="gb10_chat_models_datalist"></datalist>
+                                    <div class="d-flex flex-wrap gap-1 mt-2" id="gb10-chat-pills">
+                                        <button type="button" class="gemini-pill pill-rec {{ $gb10Model === 'qwen2.5-32b' ? 'active' : '' }}" data-model="qwen2.5-32b" onclick="selectGb10Chat('qwen2.5-32b', this)">
+                                            ⭐ qwen2.5-32b (แนะนำ / เร็ว+แม่น SQL)
+                                        </button>
+                                        <button type="button" class="gemini-pill pill-rec {{ $gb10Model === 'qwen2.5-72b' ? 'active' : '' }}" data-model="qwen2.5-72b" onclick="selectGb10Chat('qwen2.5-72b', this)">
+                                            ⭐ qwen2.5-72b (ฉลาดสุด / 128GB)
+                                        </button>
+                                        <button type="button" class="gemini-pill pill-fast {{ $gb10Model === 'deepseek-r1-70b' ? 'active' : '' }}" data-model="deepseek-r1-70b" onclick="selectGb10Chat('deepseek-r1-70b', this)">
+                                            🧠 deepseek-r1-70b
+                                        </button>
+                                        <button type="button" class="gemini-pill {{ $gb10Model === 'gemma-3-27b' ? 'active' : '' }}" data-model="gemma-3-27b" onclick="selectGb10Chat('gemma-3-27b', this)">
+                                            gemma-3-27b
+                                        </button>
+                                        <button type="button" class="gemini-pill {{ $gb10Model === 'typhoon2.1-gemma3-12b' ? 'active' : '' }}" data-model="typhoon2.1-gemma3-12b" onclick="selectGb10Chat('typhoon2.1-gemma3-12b', this)">
+                                            typhoon2.1-gemma3-12b (ไทย)
+                                        </button>
+                                    </div>
+                                    <small class="text-muted d-block mt-2">ชื่อโมเดลตามที่ตั้งใน LiteLLM / vLLM (กดปุ่ม <strong>ดึงรายชื่อโมเดลจากเครื่อง GB10</strong> เพื่อดึงชื่อจริงอัตโนมัติ)</small>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-project-diagram text-primary me-1"></i> Embedding Model (Vector RAG → เก็บใน MySQL)</label>
+                                    <input type="text" id="gb10_embed_model" name="gb10_embed_model" value="{{ $gb10EmbedModel }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="bge-m3" list="gb10_embed_models_datalist">
+                                    <datalist id="gb10_embed_models_datalist"></datalist>
+                                    <div class="d-flex flex-wrap gap-1 mt-2" id="gb10-embed-pills">
+                                        <button type="button" class="gemini-pill pill-rec {{ $gb10EmbedModel === 'bge-m3' ? 'active' : '' }}" data-model="bge-m3" onclick="selectGb10Embed('bge-m3', this)">
+                                            ⭐ bge-m3 (ภาษาไทยดีเยี่ยม / 1024 มิติ)
+                                        </button>
+                                        <button type="button" class="gemini-pill pill-fast {{ $gb10EmbedModel === 'nomic-embed-text' ? 'active' : '' }}" data-model="nomic-embed-text" onclick="selectGb10Embed('nomic-embed-text', this)">
+                                            nomic-embed-text
+                                        </button>
+                                    </div>
+                                    <small class="text-muted d-block mt-2">ใช้แปลงข้อความเป็นตัวเลข Vector บนเครื่อง GB10 แล้วจัดเก็บในตาราง <code>ai_knowledge_chunks</code> (MySQL)</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Google Gemini Config Section -->
                         <div id="section-gemini" class="provider-config-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
                             <div class="row g-3">
 
@@ -327,99 +392,6 @@
                                 <small class="text-muted d-block mt-2">แปลงเอกสารเป็น Vector เพื่อการค้นหาความหมาย (Semantic Search)</small>
                             </div>
                         </div>
-                    </div>
-                </div>
-
-                <!-- 2. OpenAI Config Section -->
-                <div id="section-openai" class="provider-config-section" style="{{ $activeProvider === 'openai' ? '' : 'display: none;' }}">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label fw-bold small text-muted">OpenAI API Key <span class="text-danger small">(จำเป็นสำหรับ OpenAI)</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-light border-0"><i class="fas fa-key text-muted"></i></span>
-                                <input type="password" id="openai_api_key" name="openai_api_key" value="{{ $settings['openai_api_key'] ?? '' }}" class="form-control bg-light border-0 shadow-sm" placeholder="sk-proj-...">
-                                <button class="btn btn-light border-0" type="button" onclick="togglePassword('openai_api_key', this)"><i class="fas fa-eye"></i></button>
-                            </div>
-                            <small class="text-muted">รับ API Key ได้ที่ <a href="https://platform.openai.com/api-keys" target="_blank" class="text-decoration-none">OpenAI Platform</a></small>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-comment-dots text-success me-1"></i> ชื่อโมเดลตอบคำถาม (Chat Model)</label>
-                            <input type="text" id="openai_model" name="openai_model" value="{{ $settings['openai_model'] ?? 'gpt-4o-mini' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="gpt-4o-mini">
-                            <div class="d-flex flex-wrap gap-1 mt-2" id="openai-chat-pills">
-                                <button type="button" class="gemini-pill pill-rec {{ ($settings['openai_model'] ?? 'gpt-4o-mini') === 'gpt-4o-mini' ? 'active' : '' }}" onclick="selectOpenAiChat('gpt-4o-mini', this)">
-                                    ⭐ gpt-4o-mini (แนะนำ/คุ้มค่า)
-                                </button>
-                                <button type="button" class="gemini-pill pill-rec {{ ($settings['openai_model'] ?? '') === 'gpt-4o' ? 'active' : '' }}" onclick="selectOpenAiChat('gpt-4o', this)">
-                                    ⭐ gpt-4o (เรือธง)
-                                </button>
-                                <button type="button" class="gemini-pill {{ ($settings['openai_model'] ?? '') === 'gpt-3.5-turbo' ? 'active' : '' }}" onclick="selectOpenAiChat('gpt-3.5-turbo', this)">
-                                    gpt-3.5-turbo
-                                </button>
-                            </div>
-                            <small class="text-muted d-block mt-2">แนะนำ: <code>gpt-4o-mini</code> หรือ <code>gpt-4o</code></small>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-project-diagram text-primary me-1"></i> Embedding Model (Vector)</label>
-                            <input type="text" id="openai_embed_model" name="openai_embed_model" value="{{ $settings['openai_embed_model'] ?? 'text-embedding-3-small' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="text-embedding-3-small">
-                            <div class="d-flex flex-wrap gap-1 mt-2" id="openai-embed-pills">
-                                <button type="button" class="gemini-pill pill-rec {{ ($settings['openai_embed_model'] ?? 'text-embedding-3-small') === 'text-embedding-3-small' ? 'active' : '' }}" onclick="selectOpenAiEmbed('text-embedding-3-small', this)">
-                                    ⭐ text-embedding-3-small (แนะนำ)
-                                </button>
-                                <button type="button" class="gemini-pill {{ ($settings['openai_embed_model'] ?? '') === 'text-embedding-3-large' ? 'active' : '' }}" onclick="selectOpenAiEmbed('text-embedding-3-large', this)">
-                                    text-embedding-3-large
-                                </button>
-                            </div>
-                            <small class="text-muted d-block mt-2">ขนาด 1,536 มิติ (Default: <code>text-embedding-3-small</code>)</small>
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- 3. Local Ollama Config Section -->
-                <div id="section-ollama" class="provider-config-section" style="{{ $activeProvider === 'ollama' ? '' : 'display: none;' }}">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <div class="alert alert-success border-0 rounded-3 py-2 px-3 small d-flex align-items-center mb-0" style="background-color: #f0fdf4; color: #166534;">
-                                <i class="fas fa-shield-alt fs-4 me-2 text-success"></i>
-                                <div>
-                                    <strong>100% Offline & PDPA Compliant:</strong> Local LLM (Ollama) ทำงานบน Server ภายในโรงพยาบาล ไม่ต้องใช้ API Key ข้อมูลเวชระเบียนของผู้ป่วยจะไม่ถูกส่งออกสู่อินเทอร์เน็ต
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-comment-dots text-warning me-1"></i> Chat Model (โมเดลตอบคำถาม)</label>
-                            <input type="text" id="ollama_model" name="ollama_model" value="{{ $settings['ollama_model'] ?? 'deepseek-r1:latest' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="deepseek-r1:latest">
-                            <div class="d-flex flex-wrap gap-1 mt-2" id="ollama-chat-pills">
-                                <button type="button" class="gemini-pill pill-rec {{ ($settings['ollama_model'] ?? 'deepseek-r1:latest') === 'deepseek-r1:latest' ? 'active' : '' }}" onclick="selectOllamaChat('deepseek-r1:latest', this)">
-                                    ⭐ deepseek-r1:latest (เหตุผล)
-                                </button>
-                                <button type="button" class="gemini-pill pill-rec {{ ($settings['ollama_model'] ?? '') === 'qwen2.5:latest' ? 'active' : '' }}" onclick="selectOllamaChat('qwen2.5:latest', this)">
-                                    ⭐ qwen2.5:latest (ภาษาไทยดี)
-                                </button>
-                                <button type="button" class="gemini-pill {{ ($settings['ollama_model'] ?? '') === 'typhoon2:latest' ? 'active' : '' }}" onclick="selectOllamaChat('typhoon2:latest', this)">
-                                    typhoon2:latest
-                                </button>
-                            </div>
-                            <small class="text-muted d-block mt-2">เช่น: <code>deepseek-r1:latest</code>, <code>qwen2.5:latest</code>, <code>typhoon2:latest</code></small>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-project-diagram text-primary me-1"></i> Embedding Model (Vector)</label>
-                            <input type="text" id="ollama_embed_model" name="ollama_embed_model" value="{{ $settings['ollama_embed_model'] ?? 'nomic-embed-text' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="nomic-embed-text">
-                            <div class="d-flex flex-wrap gap-1 mt-2" id="ollama-embed-pills">
-                                <button type="button" class="gemini-pill pill-rec {{ ($settings['ollama_embed_model'] ?? 'nomic-embed-text') === 'nomic-embed-text' ? 'active' : '' }}" onclick="selectOllamaEmbed('nomic-embed-text', this)">
-                                    ⭐ nomic-embed-text (แนะนำ)
-                                </button>
-                                <button type="button" class="gemini-pill {{ ($settings['ollama_embed_model'] ?? '') === 'bge-m3' ? 'active' : '' }}" onclick="selectOllamaEmbed('bge-m3', this)">
-                                    bge-m3
-                                </button>
-                            </div>
-                            <small class="text-muted d-block mt-2">แนะนำ: <code>nomic-embed-text</code> หรือ <code>bge-m3</code></small>
-                        </div>
-
                     </div>
                 </div>
 
@@ -531,35 +503,27 @@ function switchProvider(provider) {
     // 4. Update Header Badge and buttons
     const badge = document.getElementById('header_provider_badge');
     const tableBtn = document.getElementById('header_gemini_table_btn');
-    if (provider === 'gemini') {
+    if (provider === 'gb10') {
         if (badge) {
-            badge.className = 'badge bg-primary-subtle text-primary rounded-pill ms-2 fs-6 fw-normal px-3 py-1';
+            badge.className = 'badge bg-success-subtle text-success rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
+            badge.textContent = 'Acer Altos BrainSphere GB10 F1 (DGX)';
+        }
+        if (tableBtn) tableBtn.style.display = 'none';
+    } else {
+        if (badge) {
+            badge.className = 'badge bg-primary-subtle text-primary rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
             badge.textContent = 'Google Gemini';
         }
         if (tableBtn) tableBtn.style.display = 'inline-block';
-    } else if (provider === 'openai') {
-        if (badge) {
-            badge.className = 'badge bg-success-subtle text-success rounded-pill ms-2 fs-6 fw-normal px-3 py-1';
-            badge.textContent = 'OpenAI (ChatGPT)';
-        }
-        if (tableBtn) tableBtn.style.display = 'none';
-    } else if (provider === 'ollama') {
-        if (badge) {
-            badge.className = 'badge bg-warning-subtle text-dark rounded-pill ms-2 fs-6 fw-normal px-3 py-1';
-            badge.textContent = 'Local LLM (Ollama)';
-        }
-        if (tableBtn) tableBtn.style.display = 'none';
     }
 
     // 5. Update helper description
     const desc = document.getElementById('provider_description');
     if (desc) {
-        if (provider === 'gemini') {
-            desc.innerHTML = '<span class="text-primary"><i class="fab fa-google me-1"></i> แนะนำ Cloud เร็ว & ฟรี/คุ้มค่า (Gemini 2.0 Flash / 1.5 Pro)</span>';
-        } else if (provider === 'openai') {
-            desc.innerHTML = '<span class="text-success"><i class="fas fa-brain me-1"></i> OpenAI Official Cloud (GPT-4o / GPT-4o-mini)</span>';
-        } else if (provider === 'ollama') {
-            desc.innerHTML = '<span class="text-warning"><i class="fas fa-server me-1"></i> 100% Offline / PDPA ปลอดภัยบนเซิร์ฟเวอร์โรงพยาบาล</span>';
+        if (provider === 'gb10') {
+            desc.innerHTML = '<span class="text-success"><i class="fas fa-microchip me-1"></i> NVIDIA Grace Blackwell GB10 (128GB Unified Memory) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>';
+        } else {
+            desc.innerHTML = '<span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (Gemini 2.0 / 2.5 / 3.7 Flash)</span>';
         }
     }
 }
@@ -613,32 +577,118 @@ function selectGeminiEmbedModel(modelName, btn) {
     });
 }
 
-function selectOpenAiChat(modelName, btn) {
-    const input = document.getElementById('openai_model');
+function selectGb10Chat(modelName, btn) {
+    const input = document.getElementById('gb10_model');
     if (input) input.value = modelName;
-    document.querySelectorAll('#openai-chat-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('#gb10-chat-pills .gemini-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
 }
 
-function selectOpenAiEmbed(modelName, btn) {
-    const input = document.getElementById('openai_embed_model');
+function selectGb10Embed(modelName, btn) {
+    const input = document.getElementById('gb10_embed_model');
     if (input) input.value = modelName;
-    document.querySelectorAll('#openai-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('#gb10-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
 }
 
-function selectOllamaChat(modelName, btn) {
-    const input = document.getElementById('ollama_model');
-    if (input) input.value = modelName;
-    document.querySelectorAll('#ollama-chat-pills .gemini-pill').forEach(el => el.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-}
+function fetchGb10Models() {
+    const baseUrl = document.getElementById('gb10_base_url')?.value.trim();
+    if (!baseUrl) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'ยังไม่ได้ระบุ GB10 Endpoint URL',
+            text: 'กรุณากรอก IP / Port ของเครื่อง Altos BrainSphere GB10 F1 ก่อนดึงรายชื่อโมเดล'
+        });
+        return;
+    }
 
-function selectOllamaEmbed(modelName, btn) {
-    const input = document.getElementById('ollama_embed_model');
-    if (input) input.value = modelName;
-    document.querySelectorAll('#ollama-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    Swal.fire({
+        title: 'กำลังค้นหาโมเดลบนเครื่อง GB10 F1...',
+        text: 'กำลังเชื่อมต่อ ' + baseUrl,
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+    });
+
+    fetch('{{ route('admin.ai.settings.gb10_models') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({
+            gb10_base_url: baseUrl,
+            gb10_api_mode: document.getElementById('gb10_api_mode')?.value || 'auto',
+            gb10_api_key: document.getElementById('gb10_api_key')?.value || ''
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        Swal.close();
+        if (!data.success) {
+            Swal.fire({ icon: 'error', title: 'ดึงรายชื่อโมเดลไม่สำเร็จ', text: data.message || 'ตรวจสอบ URL หรือสถานะเครื่อง GB10 F1' });
+            return;
+        }
+
+        const chatDl = document.getElementById('gb10_chat_models_datalist');
+        const embedDl = document.getElementById('gb10_embed_models_datalist');
+        const chatPills = document.getElementById('gb10-chat-pills');
+        const embedPills = document.getElementById('gb10-embed-pills');
+
+        if (chatDl) chatDl.innerHTML = '';
+        if (embedDl) embedDl.innerHTML = '';
+
+        if (data.chat_models && data.chat_models.length > 0) {
+            if (chatPills) chatPills.innerHTML = '';
+            const curChat = document.getElementById('gb10_model')?.value.trim();
+            data.chat_models.forEach((m, idx) => {
+                if (chatDl) {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    chatDl.appendChild(opt);
+                }
+                if (chatPills && idx < 8) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `gemini-pill pill-rec ${m.id === curChat ? 'active' : ''}`;
+                    btn.textContent = m.name || m.id;
+                    btn.onclick = function() { selectGb10Chat(m.id, this); };
+                    chatPills.appendChild(btn);
+                }
+            });
+            if (!curChat) document.getElementById('gb10_model').value = data.chat_models[0].id;
+        }
+
+        if (data.embed_models && data.embed_models.length > 0) {
+            if (embedPills) embedPills.innerHTML = '';
+            const curEmbed = document.getElementById('gb10_embed_model')?.value.trim();
+            data.embed_models.forEach((m, idx) => {
+                if (embedDl) {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    embedDl.appendChild(opt);
+                }
+                if (embedPills && idx < 6) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `gemini-pill pill-rec ${m.id === curEmbed ? 'active' : ''}`;
+                    btn.textContent = m.name || m.id;
+                    btn.onclick = function() { selectGb10Embed(m.id, this); };
+                    embedPills.appendChild(btn);
+                }
+            });
+        }
+
+        Swal.fire({
+            icon: 'success',
+            title: 'ดึงรายชื่อโมเดลสำเร็จ!',
+            html: `<p class="mb-1">พบทั้งหมด <strong>${data.total}</strong> โมเดลบนเครื่อง GB10 F1 (${data.protocol})</p><small class="text-muted">Chat: ${(data.chat_models || []).length} • Embedding: ${(data.embed_models || []).length}</small>`
+        });
+    })
+    .catch(err => {
+        Swal.close();
+        Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    });
 }
 
 function fetchGeminiModels() {
@@ -984,15 +1034,14 @@ function testConnection(provider) {
     const payload = {
         _token: '{{ csrf_token() }}',
         provider: provider,
+        gb10_base_url: document.getElementById('gb10_base_url') ? document.getElementById('gb10_base_url').value : '',
+        gb10_api_mode: document.getElementById('gb10_api_mode') ? document.getElementById('gb10_api_mode').value : 'auto',
+        gb10_api_key: document.getElementById('gb10_api_key') ? document.getElementById('gb10_api_key').value : '',
+        gb10_model: document.getElementById('gb10_model') ? document.getElementById('gb10_model').value : '',
+        gb10_embed_model: document.getElementById('gb10_embed_model') ? document.getElementById('gb10_embed_model').value : '',
         gemini_api_key: document.getElementById('gemini_api_key') ? document.getElementById('gemini_api_key').value : '',
         gemini_model: document.getElementById('gemini_model') ? document.getElementById('gemini_model').value : '',
         gemini_embed_model: document.getElementById('gemini_embed_model') ? document.getElementById('gemini_embed_model').value : '',
-        openai_api_key: document.getElementById('openai_api_key') ? document.getElementById('openai_api_key').value : '',
-        openai_model: document.getElementById('openai_model') ? document.getElementById('openai_model').value : '',
-        openai_embed_model: document.getElementById('openai_embed_model') ? document.getElementById('openai_embed_model').value : '',
-        ollama_base_url: document.getElementById('ollama_base_url') ? document.getElementById('ollama_base_url').value : '',
-        ollama_model: document.getElementById('ollama_model') ? document.getElementById('ollama_model').value : '',
-        ollama_embed_model: document.getElementById('ollama_embed_model') ? document.getElementById('ollama_embed_model').value : '',
     };
 
     fetch('{{ route('admin.ai.settings.test') }}', {
@@ -1013,9 +1062,8 @@ function testConnection(provider) {
 
             let modelName = data.model;
             if (!modelName) {
-                if (provider === 'gemini') modelName = document.getElementById('gemini_model')?.value || 'gemini-2.0-flash';
-                else if (provider === 'openai') modelName = document.getElementById('openai_model')?.value || 'gpt-4o-mini';
-                else modelName = document.getElementById('ollama_model')?.value || 'deepseek-r1:latest';
+                if (provider === 'gb10') modelName = document.getElementById('gb10_model')?.value || 'qwen2.5:32b';
+                else modelName = document.getElementById('gemini_model')?.value || 'gemini-2.0-flash';
             }
 
             let replyText = (data.response || 'การเชื่อมต่อระบบ AI สำเร็จ').toString().trim();

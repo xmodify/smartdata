@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Models\AiSetting;
 use App\Services\Ai\Contracts\LlmProviderInterface;
+use App\Services\Ai\Providers\Gb10Provider;
 use App\Services\Ai\Providers\GeminiProvider;
 use App\Services\Ai\Providers\OpenAiProvider;
 use App\Services\Ai\Providers\OllamaProvider;
@@ -23,10 +24,20 @@ class AiManager
 
     /**
      * Resolve a specific provider by name.
+     * Primary providers: 'gb10' (Acer Altos BrainSphere GB10 F1) and 'gemini' (Google Gemini).
+     * Legacy 'ollama' and 'openai' remain supported for backward compatibility.
      */
     public static function resolveProvider(string $providerName): LlmProviderInterface
     {
         switch (strtolower($providerName)) {
+            case 'gb10':
+                $baseUrl = AiSetting::get('gb10_base_url', 'http://192.168.1.100:4000/v1');
+                $model = AiSetting::get('gb10_model', 'qwen2.5-32b');
+                $embedModel = AiSetting::get('gb10_embed_model', 'bge-m3');
+                $apiKey = AiSetting::get('gb10_api_key', '');
+                $apiMode = AiSetting::get('gb10_api_mode', 'openai');
+                return new Gb10Provider($baseUrl, $model, $embedModel, $apiKey, $apiMode);
+
             case 'openai':
                 $key = AiSetting::get('openai_api_key', '');
                 $model = AiSetting::get('openai_model', 'gpt-4o-mini');

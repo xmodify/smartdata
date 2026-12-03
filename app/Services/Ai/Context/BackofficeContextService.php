@@ -224,6 +224,133 @@ class BackofficeContextService
     }
 
     /**
+     * Get live Backoffice context strictly scoped to one module domain.
+     */
+    public function getContextForDomain(string $domain, string $query): ?array
+    {
+        try {
+            if (!$this->isBackofficeConnected()) {
+                return null;
+            }
+
+            $data = match ($domain) {
+                'incident' => $this->getRiskContext($query),
+                'hr_payroll' => $this->getDepartmentContext($query),
+                'asset' => $this->getAssetContext($query),
+                'warehouse' => $this->getSuppliesContext($query),
+                default => null,
+            };
+
+            if (!$data) {
+                return null;
+            }
+
+            return [
+                'text' => $data['text'],
+                'sources' => [$data['source']],
+            ];
+        } catch (\Throwable $e) {
+            Log::warning("BackofficeContextService getContextForDomain error: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Get domain-scoped Backoffice schema so each module only sees its own tables.
+     */
+    public function getSchemaForDomain(string $domain, string $query = ''): string
+    {
+        return match ($domain) {
+            'hr_payroll' => "
+-- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลบุคลากรและการเงิน HR & Payroll)
+- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_PREFIX_ID, HR_FNAME, HR_LNAME, HR_DEPARTMENT_ID, HR_DEPARTMENT_SUB_ID, HR_PERSON_TYPE_ID, HR_POSITION_ID, HR_STATUS_ID [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE) *ห้าม SELECT HR_CID เว้นแต่ผู้ใช้ร้องขอโดยตรง
+- hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME เช่น ข้าราชการ, ลูกจ้างประจำ, พนักงานราชการ, พนักงานกระทรวงสาธารณสุข, ลูกจ้างรายเดือน, ลูกจ้างรายวัน)
+- hrd_position: ตำแหน่งสายงาน/วิชาชีพ (HR_POSITION_ID, HR_POSITION_NAME เช่น พยาบาลวิชาชีพ, นายแพทย์, เภสัชกร)
+- hrd_department: กลุ่มงาน/ฝ่าย (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME)
+- hrd_department_sub: งานย่อย (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID)
+- hrd_status: สถานะเจ้าหน้าที่ (HR_STATUS_ID, HR_STATUS_NAME เช่น 1=ปฏิบัติงานปกติ, 2=ลาศึกษาต่อ, 3=ลาออก, 4=เกษียณ)
+- checkin_device_time_attendance: ประวัติการสแกนนิ้ว/ใบหน้าลงเวลา (id, person_id, time_attendance)
+- gleave_register: รายการยื่นใบลา (ID, PERSON_ID, LEAVE_TYPE_ID, LEAVE_DATE_BEGIN, LEAVE_DATE_END, LEAVE_DAYS, STATUS)
+- gleave_over: ประวัติวันลาสะสม (ID, PERSON_ID, LEAVE_TYPE_ID, LEAVE_DAYS)
+- gleave_type: ประเภทวันลา (LEAVE_TYPE_ID, LEAVE_TYPE_NAME เช่น ลาป่วย, ลากิจ, ลาพักผ่อน)
+- salary_all: บัญชีเงินเดือนและค่าตอบแทน (ID, YEAR_ID [พ.ศ. เช่น 2569], MONTH_ID [1-12], PERSON_ID, TOTAL_RECEIVE [ยอดรับรวม], TOTAL_PAY [ยอดหักรวม], NET_SALARY [รับสุทธิ])
+
+กฎสำคัญ:
+1. นับบุคลากรที่ปฏิบัติงานอยู่จริง ให้กรอง `HR_STATUS_ID = 1` และ JOIN ตาราง Lookup (`hrd_department`, `hrd_position`, `hrd_person_type`) เพื่อแสดงชื่อภาษาไทยเสมอ
+2. เจ้าหน้าที่ไอที/สารสนเทศ สังกัดกลุ่มงาน 'กลุ่มงานสุขภาพดิจิทัล'
+3. คอลัมน์ปีงบประมาณ `YEAR_ID` ใน `salary_all` ใช้ปี พ.ศ. (เช่น 2569)
+",
+            'warehouse' => "
+-- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลระบบคลังและเบิกจ่าย Warehouse & Medicine Stock)
+1. คลังพัสดุและการเบิกจ่าย:
+- warehouse_store: คลังพัสดุหลัก (STORE_ID, STORE_NAME, STORE_TYPE_ID)
+- warehouse_treasury: คลังย่อย/คลังหน่วยงาน (TREASURY_ID, TREASURY_NAME, HR_DEPARTMENT_SUB_SUB_ID)
+- warehouse_request: ใบขอเบิกพัสดุ (WAREHOUSE_ID, WAREHOUSE_REQUEST_CODE, WAREHOUSE_DATE_WANT, WAREHOUSE_DATE_TIME_SAVE, WAREHOUSE_SAVE_HR_NAME, WAREHOUSE_DEP_SUB_SUB_NAME, WAREHOUSE_STATUS, INVEN_ID)
+- warehouse_request_sub: รายการพัสดุในใบขอเบิก (WAREHOUSE_REQUEST_SUB_ID, WAREHOUSE_REQUEST_ID, WAREHOUSE_REQUEST_SUB_DETAIL_ID [เชื่อม supplies.ID], WAREHOUSE_REQUEST_SUB_AMOUNT, WAREHOUSE_REQUEST_SUB_PRICE, WAREHOUSE_REQUEST_SUB_SUM_PRICE)
+- warehouse_treasury_pay: การตัดจ่ายพัสดุคลังย่อย (TREASURT_PAY_ID, TREASURT_PAY_NAME, TREASURT_PAY_REQUEST_HR_NAME, objective_text, created_at)
+- warehouse_check_receive: การตรวจรับพัสดุเข้าคลัง (RECEIVE_CHECK_ID, RECEIVE_CHECK_CODE, RECEIVE_CHECK_DATE, SUPPLIER_NAME, TOTAL_PRICE)
+
+2. คลังยาและเวชภัณฑ์:
+- medicine_drug: ทะเบียนยา (id, generic_name, trade_name, thai_name, tpu_number, icode, med_warehouse_id)
+- medicine_warehouse_items: ยาคงคลัง (id, warehouse_id, distributor_id, created_at)
+- medicine_warehouse_request: ใบขอเบิกยา (id, code, status, reason, request_date, pay_date, warehouse_id, treasury_id, value, created_at)
+- medicine_warehouse_request_list: รายการยาขอเบิก (id, request_id, medicine_id, req_qty, pay_qty, unit_price, value)
+- medicine_warehouse_receive: การรับยาเข้าคลัง (id, code, warehouse_id, po_code, invoice_code, distributor_id, receive_datetime, value)
+- medicine_warehouse_export: การจ่ายยาออกคลัง (id, req_id, treasury_id, medicine_id, quantity, price, created_at)
+- medicine_purchase_order: การสั่งซื้อยา (id, po_code, order_date, vendor_id, total_price, delivery_date)
+
+3. ทะเบียนพัสดุและจัดซื้อจัดจ้าง:
+- supplies: ทะเบียนวัสดุพัสดุ (ID, SUP_FSN_NUM, SUP_NAME, SUP_TYPE_ID, PRICE_LAST, PRICE_CENTER)
+- supplies_type: หมวดหมู่วัสดุ (SUP_TYPE_ID, SUP_TYPE_NAME)
+- supplies_con: สัญญาจัดซื้อจัดจ้าง (ID, CON_NUM, CON_YEAR_ID [พ.ศ.], DATE_REGIS, DEP_REQUEST_NAME, PERSON_REQUEST_NAME, CON_PROJECT_NAME)
+- supplies_con_list: รายการในสัญญาจัดซื้อ (ID, CON_ID, SUP_NAME, SUP_TOTAL, PRICE_PER_UNIT, PRICE_SUM)
+- supplies_vendor: บริษัทคู่ค้า (VENDOR_ID, VENDOR_NAME, VENDOR_PHONE)
+
+กฎสำคัญ:
+1. รายการขอเบิก `warehouse_request_sub` ต้อง JOIN `supplies s ON s.ID = sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID` เพื่อแสดงชื่อพัสดุ `s.SUP_NAME`
+2. หมวดหมู่วัสดุใน `supplies` ต้อง LEFT JOIN `supplies_type t ON t.SUP_TYPE_ID = s.SUP_TYPE_ID`
+3. ปีงบประมาณ `CON_YEAR_ID` ใช้ปี พ.ศ. (เช่น 2569)
+",
+            'asset' => "
+-- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลงานทรัพย์สินและครุภัณฑ์ Asset & Maintenance)
+- asset_article: ทะเบียนครุภัณฑ์รายชิ้น (ARTICLE_ID, ARTICLE_NUM, ARTICLE_NAME, DECLINE_ID [18=ครุภัณฑ์คอมพิวเตอร์, 5=ครุภัณฑ์สำนักงาน, 6=ยานพาหนะ, 17=วิทยาศาสตร์และการแพทย์], STATUS_ID [1=ปกติ, 2=จำหน่ายแล้ว, 3=รอจำหน่าย, 4=ถูกยืม], PRICE_PER_UNIT, RECEIVE_DATE, DEP_SUB_SUB_NAME, SERIAL_NO)
+- supplies_decline: หมวดหมู่ครุภัณฑ์ (DECLINE_ID, DECLINE_NAME)
+- asset_status: สถานะครุภัณฑ์ (STATUS_ID, STATUS_NAME)
+- asset_depreciate: ค่าเสื่อมราคาครุภัณฑ์ (DEP_ID, DEP_ASSET_ID, DEP_YEAR [พ.ศ.], DEP_PRICE, DEP_VALUE)
+- asset_dispose: ทะเบียนแทงจำหน่าย (DISPOSE_ID, ARTICLE_ID, DISPOSE_DATE, DISPOSE_REASON)
+- informrepair_index: แจ้งซ่อมบำรุงทั่วไป (ID, REPAIR_ID, YEAR_ID [พ.ศ.], REPAIR_NAME, SYMPTOM, USRE_REQUEST_NAME, DATE_TIME_REQUEST, REPAIR_STATUS, STATUS)
+- informcom_repair: แจ้งซ่อมคอมพิวเตอร์/ไอที (ID, REPAIR_ID, YEAR_ID [พ.ศ.], ARTICLE_ID, USRE_REQUEST_NAME, REPAIR_NAME, SYMPTOM, DATE_TIME_REQUEST, REPAIR_STATUS)
+- informcom_service: บริการศูนย์คอมพิวเตอร์ (ID, SERVICE_NAME, USER_REQUEST_NAME, DATE_TIME_REQUEST)
+
+กฎสำคัญ:
+1. หากถามเครื่องคอมพิวเตอร์ ให้กรอง `(a.ARTICLE_NAME LIKE '%คอมพิวเตอร์%' OR a.DECLINE_ID = 18)` พร้อมสรุป ใช้งานปกติ (`STATUS_ID = 1`) และ จำหน่ายแล้ว (`STATUS_ID = 2`)
+2. JOIN `supplies_decline` และ `asset_status` เพื่อแสดงชื่อภาษาไทยแทน ID ดิบเสมอ
+",
+            'incident' => "
+-- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลบริหารความเสี่ยงและอุบัติการณ์ RM / NRLS)
+- risk_rep: รายงานอุบัติการณ์ความเสี่ยง (RISKREP_ID, RISKREP_NO, RISKREP_DATESAVE, RISKREP_STARTDATE, RISKREP_TIME, RISKREP_DETAILRISK, RISKREP_BASICMANAGE, RISKREP_LEVEL [เชื่อม risk_rep_level.RISK_REP_LEVEL_ID], RISK_REPPROGRAM_ID [เชื่อม risk_rep_program.RISK_REPPROGRAM_ID], RISK_REPPROGRAMSUB_ID, RISKREP_DEPARTMENT_SUB [เชื่อม risk_rep_department_sub/hrd_department_sub], RISKREP_LOCATION_ID [เชื่อม risk_rep_location.RISK_LOCATION_ID], RISK_REPTYPERESON_ID, RISKREP_STATUS, LEADER_PERSON_NAME, BUDGET_YEAR [พ.ศ.])
+- risk_rep_level: ระดับความรุนแรง (RISK_REP_LEVEL_ID, RISK_REP_LEVEL_CODE, RISK_REP_LEVEL_NAME [A-I, 1-5], RISK_REP_LEVEL_DETAIL)
+- risk_rep_program: โปรแกรมความเสี่ยงหลัก (RISK_REPPROGRAM_ID, RISK_REPPROGRAM_NAME เช่น คลินิก, ความคลาดเคลื่อนทางยา/Med Error, IC, สิ่งแวดล้อม, เครื่องมือ)
+- risk_rep_program_sub: โปรแกรมความเสี่ยงย่อย (RISK_REPPROGRAMSUB_ID, RISK_REPPROGRAMSUB_NAME, RISK_REPPROGRAM_ID)
+- risk_rep_program_subsub: โปรแกรมย่อยเฉพาะ (RISK_REPPROGRAMSUBSUB_ID, RISK_REPPROGRAMSUBSUB_NAME)
+- risk_rep_department_sub: หน่วยงานความเสี่ยง (RISK_REP_DEPARTMENT_SUBID, RISK_REP_DEPARTMENT_SUBNAME)
+- hrd_department_sub: หน่วยงานย่อย Backoffice (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME)
+- risk_rep_location: สถานที่เกิดเหตุ (RISK_LOCATION_ID, RISK_LOCATION_NAME)
+- risk_rep_typereason: สาเหตุความเสี่ยง (RISK_REPTYPERESON_ID, RISK_REPTYPERESON_NAME)
+- risk_rep_typereason_sys: ระบบสาเหตุ (RISK_REPTYPERESONSYS_ID, RISK_REPTYPERESONSYS_NAME)
+- risk_status: สถานะความเสี่ยง (RISK_STATUS_ID, RISK_STATUS_NAME, RISK_STATUS_NAME_TH)
+
+กฎสำคัญ:
+1. ห้ามแสดง `RISKREP_LEVEL` เป็น ID ดิบ! ต้อง LEFT JOIN `risk_rep_level lvl ON lvl.RISK_REP_LEVEL_ID = r.RISKREP_LEVEL` แล้วแสดง `COALESCE(CONCAT('ระดับ ', lvl.RISK_REP_LEVEL_NAME, ' : ', lvl.RISK_REP_LEVEL_DETAIL), 'ไม่ระบุระดับความรุนแรง')`
+2. ระดับรุนแรง E ถึง I กรองด้วย `lvl.RISK_REP_LEVEL_NAME IN ('E','F','G','H','I')`
+3. โปรแกรมความเสี่ยงต้อง LEFT JOIN `risk_rep_program prog ON prog.RISK_REPPROGRAM_ID = r.RISK_REPPROGRAM_ID` (Med Error ให้กรอง `prog.RISK_REPPROGRAM_NAME LIKE '%ยา%' OR prog.RISK_REPPROGRAM_NAME LIKE '%Med%'`)
+4. หน่วยงานให้ LEFT JOIN ทั้ง `risk_rep_department_sub` และ `hrd_department_sub` แล้วใช้ COALESCE
+",
+            default => $this->getSchemaContext($query),
+        };
+    }
+
+    /**
      * Get Complete Backoffice Schema Dictionary & Domain Rules
      */
     public function getSchemaContext(string $query = ''): string

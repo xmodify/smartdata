@@ -440,6 +440,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
             Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
             Route::post('/settings/gemini-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGeminiModels'])->name('admin.ai.settings.gemini_models');
+            Route::post('/settings/gb10-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGb10Models'])->name('admin.ai.settings.gb10_models');
 
             Route::get('/knowledge', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'index'])->name('admin.ai.knowledge');
             Route::post('/knowledge/upload', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'upload'])->name('admin.ai.knowledge.upload');

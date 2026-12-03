@@ -280,6 +280,66 @@ class HosxpContextService
     }
 
     /**
+     * Get module-scoped HOSxP schema dictionary for specific HOSxP-backed modules.
+     */
+    public function getSchemaForDomain(string $domain, string $query = ''): string
+    {
+        if ($domain === 'dashboard') {
+            return "
+-- ฐานข้อมูล HOSxP (ขอบเขตเฉพาะโมดูล Dashboard / จอแสดงผล)
+- ipt: ผู้ป่วยใน IPD (an, hn, vn, regdate, regtime, dchdate, dchtime, ward, admdoctor, dch_doctor, confirm_discharge ['Y'/'N'], provision_dx, prediag)
+- an_stat: สถิติผู้ป่วยในจำหน่ายแล้ว (an, hn, regdate, dchdate, pdx, admdate [วันนอน LOS], adjrw, income)
+- iptadm: เตียงผู้ป่วยใน (an, bedno, roomno)
+- ipt_doctor_diag: การสรุปชาร์ตแพทย์ (an, diag_text, audit_ok ['Y'/'N'])
+  * ชาร์ตรอแพทย์สรุป: `NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '')`
+  * ชาร์ตรอ Audit: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '' AND (idd.audit_ok IS NULL OR idd.audit_ok <> 'Y'))`
+- ward: หอผู้ป่วย (ward, name, bedcount [จำนวนเตียงทั้งหมด])
+- doctor: แพทย์ (code, name, active)
+- oapp: ตารางนัดหมายผู้ป่วย (vn, hn, nextdate [วันที่นัด YYYY-MM-DD], nexttime, clinic, doctor, app_cause)
+- clinic: คลินิก (clinic, name)
+- ovst: ผู้ป่วยนอก OPD (vn, hn, vstdate, vsttime, main_dep, pttype)
+- vn_stat: สถิติผู้ป่วยนอก (vn, hn, vstdate, pdx, pttype, income)
+- kskdepartment: แผนกตรวจ OPD (depcode, department)
+- er_regist: ผู้ป่วยฉุกเฉิน ER (vn, hn, vstdate, vsttime, er_emergency_type)
+- er_emergency_type: ระดับความเร่งด่วน Triage (er_emergency_type, name)
+- patient: ผู้ป่วย (hn, pname, fname, lname, sex) *ห้าม SELECT cid/phone/address
+- pttype: สิทธิการรักษา (pttype, name)
+
+กฎสำคัญ:
+1. กำลังครองเตียง: `WHERE (i.confirm_discharge = 'N' OR i.dchdate IS NULL)`
+2. ตาราง ipt ไม่มีคอลัมน์ bedno ให้ LEFT JOIN iptadm adm ON adm.an = i.an
+";
+        }
+
+        if ($domain === 'mra') {
+            return "
+-- ฐานข้อมูล HOSxP (ขอบเขตเฉพาะโมดูล Audit เวชระเบียน MRA)
+- ipt: ผู้ป่วยใน IPD (an, hn, vn, regdate, dchdate, ward, admdoctor, dch_doctor, confirm_discharge, dchtype, dchstts)
+- an_stat: สถิติจำหน่าย IPD (an, hn, regdate, dchdate, pdx, dx0, dx1, dx2, admdate, adjrw, drg, rw, income)
+- iptdiag: รหัสโรค IPD (an, icd10, diagtype [1=Principal Dx, 2=Comorbidity, 3=Complication])
+- ipt_doctor_diag: การสรุปชาร์ตและการ Audit (an, diag_text, audit_ok ['Y'/'N'])
+  * รอแพทย์สรุปชาร์ต: `NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '')`
+  * สรุปแล้วรอ Audit: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '' AND (idd.audit_ok IS NULL OR idd.audit_ok <> 'Y'))`
+  * Audit ผ่านแล้ว: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.audit_ok = 'Y')`
+- iptoprt: หัตถการ IPD (an, icd9)
+- ovst: ผู้ป่วยนอก OPD (vn, hn, vstdate, main_dep, doctor, pttype)
+- vn_stat: สถิติ OPD (vn, hn, vstdate, pdx, dx0, dx1, pttype)
+- opdscreen: คัดกรองและอาการสำคัญแรกรับ OPD (vn, cc, hpi, pe, bps, bpd, pulse, temperature)
+- ovstdiag: รหัสโรค OPD (vn, icd10, diagtype)
+- kskdepartment: แผนกตรวจ (depcode, department)
+- ward: หอผู้ป่วย (ward, name)
+- doctor: แพทย์ (code, name)
+- icd101: รหัสโรค ICD-10 (code, name, tname)
+- icd9cm1: รหัสหัตถการ ICD-9-CM (code, name)
+- pttype: สิทธิการรักษา (pttype, name)
+- patient: ข้อมูลผู้ป่วย (hn, sex, birthday) *ห้าม SELECT cid/phone/address
+";
+        }
+
+        return $this->getSchemaContext($query);
+    }
+
+    /**
      * Get Complete HOSxP Schema Dictionary & Domain Rules
      */
     public function getSchemaContext(string $query = ''): string
