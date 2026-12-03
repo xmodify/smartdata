@@ -364,4 +364,496 @@ class OverviewController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Resolve ER depcode dynamically from HOSxP opdconfig.erdepcode (portable across hospitals).
+     */
+    private function resolveErDepcode($db): string
+    {
+        try {
+            $row = $db->selectOne("SELECT erdepcode FROM opdconfig LIMIT 1");
+            return trim((string) ($row->erdepcode ?? ''));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * AJAX endpoint: Pure OPD waiting time breakdown by department.
+     * Portable across HOSxP XE 4 hospitals:
+     * - Permanently excludes ER visits (er_regist + dynamic opdconfig.erdepcode + OPD-ER service rows)
+     * - Permanently excludes Hemodialysis visits (VN-level doctor_operation.icd9 IN ('3995', '39.95'))
+     */
+    public function waitingTimeDepartments(Request $request)
+    {
+        $selectedDate = $request->input('date', date('Y-m-d'));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $selectedDate)) {
+            $selectedDate = date('Y-m-d');
+        }
+
+        try {
+            $db = DB::connection('hosxp');
+            $erDepcode = $this->resolveErDepcode($db);
+            $erDepSql = $erDepcode !== '' ? ' AND o.main_dep <> ? ' : '';
+
+            $bindings = [
+                $selectedDate,   // ovst_service_time.service_date
+                $selectedDate,   // rx_stat start
+                $selectedDate,   // rx_stat end
+                $selectedDate,   // lab_head order_date check
+                $selectedDate,   // lab_head report_date check
+                $selectedDate,   // lab_head WHERE order_date
+                $selectedDate,   // xray_report WHERE request_date
+                $selectedDate,   // ovst WHERE vstdate
+            ];
+            if ($erDepcode !== '') {
+                $bindings[] = $erDepcode;
+            }
+
+            $rows = $db->select("
+                SELECT
+                    v.depcode,
+                    v.department,
+                    COUNT(DISTINCT v.vn) AS visit_cnt,
+                    SUM(v.is_new_patient) AS new_patient_cnt,
+                    ROUND(AVG(v.wait_screen_min), 1) AS wait_screen_min,
+                    SUM(COALESCE(v.wait_screen_min, 0)) AS wait_screen_sum,
+                    SUM(CASE WHEN v.wait_screen_min IS NOT NULL THEN 1 ELSE 0 END) AS wait_screen_cnt,
+                    ROUND(AVG(v.wait_doctor_min), 1) AS wait_doctor_min,
+                    SUM(COALESCE(v.wait_doctor_min, 0)) AS wait_doctor_sum,
+                    SUM(CASE WHEN v.wait_doctor_min IS NOT NULL THEN 1 ELSE 0 END) AS wait_doctor_cnt,
+                    ROUND(AVG(v.wait_rx_min), 1) AS wait_rx_min,
+                    SUM(COALESCE(v.wait_rx_min, 0)) AS wait_rx_sum,
+                    SUM(CASE WHEN v.wait_rx_min IS NOT NULL THEN 1 ELSE 0 END) AS wait_rx_cnt,
+                    ROUND(AVG(v.wait_lab_min), 1) AS wait_lab_min,
+                    SUM(COALESCE(v.wait_lab_min, 0)) AS wait_lab_sum,
+                    SUM(CASE WHEN v.wait_lab_min IS NOT NULL THEN 1 ELSE 0 END) AS wait_lab_cnt,
+                    ROUND(AVG(v.wait_xray_min), 1) AS wait_xray_min,
+                    SUM(COALESCE(v.wait_xray_min, 0)) AS wait_xray_sum,
+                    SUM(CASE WHEN v.wait_xray_min IS NOT NULL THEN 1 ELSE 0 END) AS wait_xray_cnt,
+                    ROUND(AVG(v.total_min), 1) AS total_avg_min,
+                    SUM(COALESCE(v.total_min, 0)) AS total_sum_min,
+                    SUM(CASE WHEN v.total_min IS NOT NULL THEN 1 ELSE 0 END) AS measurable_cnt,
+                    SUM(CASE WHEN v.total_min IS NOT NULL AND v.total_min <= 120.0 THEN 1 ELSE 0 END) AS within_2h_cnt
+                FROM (
+                    SELECT
+                        base.vn,
+                        base.depcode,
+                        base.department,
+                        base.is_new_patient,
+                        base.wait_screen_min,
+                        base.wait_doctor_min,
+                        base.wait_rx_min,
+                        base.wait_lab_min,
+                        base.wait_xray_min,
+                        CASE
+                            WHEN base.effective_end IS NOT NULL
+                                 AND DATE(base.effective_end) = base.vstdate
+                                 AND base.effective_end >= base.vst_dt
+                            THEN TIMESTAMPDIFF(SECOND, base.vst_dt, base.effective_end) / 60.0
+                        END AS total_min
+                    FROM (
+                        SELECT
+                            o.vn,
+                            o.vstdate,
+                            CONCAT(o.vstdate, ' ', o.vsttime) AS vst_dt,
+                            o.main_dep AS depcode,
+                            COALESCE(k.department, CONCAT('แผนก ', o.main_dep)) AS department,
+                            CASE WHEN p.firstday = o.vstdate THEN 1 ELSE 0 END AS is_new_patient,
+                            CASE
+                                WHEN s.screen_begin IS NOT NULL AND DATE(s.screen_begin) = o.vstdate
+                                     AND s.screen_begin >= CONCAT(o.vstdate, ' ', o.vsttime)
+                                THEN TIMESTAMPDIFF(SECOND, CONCAT(o.vstdate, ' ', o.vsttime), s.screen_begin) / 60.0
+                            END AS wait_screen_min,
+                            CASE
+                                WHEN s.doc_begin IS NOT NULL AND DATE(s.doc_begin) = o.vstdate
+                                     AND COALESCE(s.first_screen_end, CONCAT(o.vstdate, ' ', o.vsttime)) <= s.doc_begin
+                                THEN TIMESTAMPDIFF(SECOND, COALESCE(s.first_screen_end, CONCAT(o.vstdate, ' ', o.vsttime)), s.doc_begin) / 60.0
+                            END AS wait_doctor_min,
+                            CASE
+                                WHEN COALESCE(s.rx_dispense_end, r.rx_finish) IS NOT NULL
+                                     AND DATE(COALESCE(s.rx_dispense_end, r.rx_finish)) = o.vstdate
+                                     AND COALESCE(s.rx_entry_begin, s.doc_end) IS NOT NULL
+                                     AND COALESCE(s.rx_dispense_end, r.rx_finish) >= COALESCE(s.rx_entry_begin, s.doc_end)
+                                THEN TIMESTAMPDIFF(SECOND, COALESCE(s.rx_entry_begin, s.doc_end), COALESCE(s.rx_dispense_end, r.rx_finish)) / 60.0
+                            END AS wait_rx_min,
+                            l.lab_wait_min AS wait_lab_min,
+                            x.xray_wait_min AS wait_xray_min,
+                            CASE
+                                WHEN s.last_opd_end IS NOT NULL AND r.rx_finish IS NOT NULL THEN GREATEST(s.last_opd_end, r.rx_finish)
+                                ELSE COALESCE(s.last_opd_end, r.rx_finish)
+                            END AS effective_end
+                        FROM ovst o
+                        LEFT JOIN kskdepartment k ON k.depcode = o.main_dep
+                        LEFT JOIN patient p ON p.hn = o.hn
+                        LEFT JOIN er_regist er ON er.vn = o.vn
+                        LEFT JOIN (
+                            SELECT
+                                vn,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-SCREEN' THEN service_begin_datetime END) AS screen_begin,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-SCREEN' AND service_end_datetime IS NOT NULL AND DATE(service_end_datetime) = service_date THEN service_end_datetime END) AS first_screen_end,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-DOCTOR' THEN service_begin_datetime END) AS doc_begin,
+                                MAX(CASE WHEN ovst_service_time_type_code = 'OPD-DOCTOR' THEN service_end_datetime END) AS doc_end,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-RX-ENTRY' THEN service_begin_datetime END) AS rx_entry_begin,
+                                MAX(CASE WHEN ovst_service_time_type_code = 'OPD-RX-DISPENSE' THEN service_end_datetime END) AS rx_dispense_end,
+                                MAX(CASE WHEN ovst_service_time_type_code <> 'OPD-ER' AND service_end_datetime IS NOT NULL AND DATE(service_end_datetime) = service_date THEN service_end_datetime END) AS last_opd_end
+                            FROM ovst_service_time
+                            WHERE service_date = ?
+                            GROUP BY vn
+                        ) s ON s.vn = o.vn
+                        LEFT JOIN (
+                            SELECT vn, MAX(review_finish_datetime) AS rx_finish
+                            FROM rx_stat
+                            WHERE review_finish_datetime BETWEEN CONCAT(?, ' 00:00:00') AND CONCAT(?, ' 23:59:59')
+                            GROUP BY vn
+                        ) r ON r.vn = o.vn
+                        LEFT JOIN (
+                            SELECT
+                                vn,
+                                AVG(
+                                    CASE
+                                        WHEN order_date = ? AND report_date = ? AND order_time IS NOT NULL AND report_time IS NOT NULL
+                                             AND CONCAT(report_date, ' ', report_time) >= CONCAT(order_date, ' ', order_time)
+                                        THEN TIMESTAMPDIFF(SECOND, CONCAT(order_date, ' ', order_time), CONCAT(report_date, ' ', report_time)) / 60.0
+                                    END
+                                ) AS lab_wait_min
+                            FROM lab_head
+                            WHERE order_date = ?
+                            GROUP BY vn
+                        ) l ON l.vn = o.vn
+                        LEFT JOIN (
+                            SELECT
+                                vn,
+                                AVG(
+                                    CASE
+                                        WHEN COALESCE(
+                                                 CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                 CONCAT(accept_date, ' ', accept_time),
+                                                 CONCAT(report_date, ' ', report_time)
+                                             ) IS NOT NULL
+                                             AND DATE(COALESCE(
+                                                 CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                 CONCAT(accept_date, ' ', accept_time),
+                                                 CONCAT(report_date, ' ', report_time)
+                                             )) = request_date
+                                             AND COALESCE(order_datetime, CONCAT(request_date, ' ', request_time)) IS NOT NULL
+                                             AND COALESCE(
+                                                 CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                 CONCAT(accept_date, ' ', accept_time),
+                                                 CONCAT(report_date, ' ', report_time)
+                                             ) >= COALESCE(order_datetime, CONCAT(request_date, ' ', request_time))
+                                        THEN TIMESTAMPDIFF(
+                                            SECOND,
+                                            COALESCE(order_datetime, CONCAT(request_date, ' ', request_time)),
+                                            COALESCE(
+                                                CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                CONCAT(accept_date, ' ', accept_time),
+                                                CONCAT(report_date, ' ', report_time)
+                                            )
+                                        ) / 60.0
+                                    END
+                                ) AS xray_wait_min
+                            FROM xray_report
+                            WHERE request_date = ?
+                              AND vn IS NOT NULL
+                              AND vn <> ''
+                            GROUP BY vn
+                        ) x ON x.vn = o.vn
+                        WHERE o.vstdate = ?
+                          AND er.vn IS NULL
+                          {$erDepSql}
+                          AND NOT EXISTS (
+                              SELECT 1 FROM doctor_operation hd
+                              WHERE hd.vn = o.vn AND hd.icd9 IN ('3995', '39.95')
+                          )
+                    ) base
+                ) v
+                GROUP BY v.depcode, v.department
+                ORDER BY visit_cnt DESC
+            ", $bindings);
+
+            $formatted = array_map(function ($r) {
+                $dept = trim((string) $r->department);
+                $measurable = (int) ($r->measurable_cnt ?? 0);
+                $within2h = (int) ($r->within_2h_cnt ?? 0);
+                $over2h = max(0, $measurable - $within2h);
+                $withinPct = $measurable > 0 ? round(($within2h / $measurable) * 100, 1) : 0.0;
+                $overPct = $measurable > 0 ? round(($over2h / $measurable) * 100, 1) : 0.0;
+
+                return [
+                    'depcode' => (string) $r->depcode,
+                    'department' => $dept,
+                    'visit_cnt' => (int) ($r->visit_cnt ?? 0),
+                    'new_patient_cnt' => (int) ($r->new_patient_cnt ?? 0),
+                    'wait_screen_min' => $r->wait_screen_min !== null ? (float) $r->wait_screen_min : 0.0,
+                    'wait_screen_sum' => (float) ($r->wait_screen_sum ?? 0),
+                    'wait_screen_cnt' => (int) ($r->wait_screen_cnt ?? 0),
+                    'wait_doctor_min' => $r->wait_doctor_min !== null ? (float) $r->wait_doctor_min : 0.0,
+                    'wait_doctor_sum' => (float) ($r->wait_doctor_sum ?? 0),
+                    'wait_doctor_cnt' => (int) ($r->wait_doctor_cnt ?? 0),
+                    'wait_rx_min' => $r->wait_rx_min !== null ? (float) $r->wait_rx_min : 0.0,
+                    'wait_rx_sum' => (float) ($r->wait_rx_sum ?? 0),
+                    'wait_rx_cnt' => (int) ($r->wait_rx_cnt ?? 0),
+                    'wait_lab_min' => $r->wait_lab_min !== null ? (float) $r->wait_lab_min : 0.0,
+                    'wait_lab_sum' => (float) ($r->wait_lab_sum ?? 0),
+                    'wait_lab_cnt' => (int) ($r->wait_lab_cnt ?? 0),
+                    'wait_xray_min' => $r->wait_xray_min !== null ? (float) $r->wait_xray_min : 0.0,
+                    'wait_xray_sum' => (float) ($r->wait_xray_sum ?? 0),
+                    'wait_xray_cnt' => (int) ($r->wait_xray_cnt ?? 0),
+                    'total_avg_min' => $r->total_avg_min !== null ? (float) $r->total_avg_min : 0.0,
+                    'total_sum_min' => (float) ($r->total_sum_min ?? 0),
+                    'measurable_cnt' => $measurable,
+                    'within_2h_cnt' => $within2h,
+                    'within_2h_pct' => $withinPct,
+                    'over_2h_cnt' => $over2h,
+                    'over_2h_pct' => $overPct,
+                ];
+            }, $rows);
+
+            return response()->json([
+                'success' => true,
+                'date' => $selectedDate,
+                'date_thai' => DateThai($selectedDate),
+                'rows' => $formatted,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่สามารถดึงข้อมูลระยะเวลารอคอยรายแผนกได้: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * AJAX endpoint: individual Pure OPD waiting time cases over 2 hours (permanently excludes ER & Hemodialysis).
+     */
+    public function waitingTimeCases(Request $request)
+    {
+        $selectedDate = $request->input('date', date('Y-m-d'));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $selectedDate)) {
+            $selectedDate = date('Y-m-d');
+        }
+        $depcode = trim((string) $request->input('depcode', ''));
+        $over2hOnly = $request->boolean('over_2h', true);
+
+        try {
+            $db = DB::connection('hosxp');
+            $erDepcode = $this->resolveErDepcode($db);
+
+            $bindings = [
+                $selectedDate,   // ovst_service_time.service_date
+                $selectedDate,   // rx_stat start
+                $selectedDate,   // rx_stat end
+                $selectedDate,   // lab_head order_date
+                $selectedDate,   // lab_head report_date
+                $selectedDate,   // lab_head WHERE
+                $selectedDate,   // xray_report WHERE
+                $selectedDate,   // ovst WHERE vstdate
+            ];
+            $depSql = '';
+            if ($depcode !== '') {
+                $depSql = ' AND o.main_dep = ? ';
+                $bindings[] = $depcode;
+            }
+            $erDepSql = '';
+            if ($erDepcode !== '') {
+                $erDepSql = ' AND o.main_dep <> ? ';
+                $bindings[] = $erDepcode;
+            }
+
+            $outerWhereSql = $over2hOnly ? ' WHERE total_min > 120 ' : '';
+
+            $rows = $db->select("
+                SELECT * FROM (
+                    SELECT
+                        base.vn,
+                        base.hn,
+                        base.vsttime,
+                        base.depcode,
+                        base.department,
+                        base.fullname,
+                        base.pttype_name,
+                        base.is_new_patient,
+                        base.wait_screen_min,
+                        base.wait_doctor_min,
+                        base.wait_rx_min,
+                        base.wait_lab_min,
+                        base.wait_xray_min,
+                        ROUND(
+                            CASE
+                                WHEN base.effective_end IS NOT NULL
+                                     AND DATE(base.effective_end) = base.vstdate
+                                     AND base.effective_end >= base.vst_dt
+                                THEN TIMESTAMPDIFF(SECOND, base.vst_dt, base.effective_end) / 60.0
+                            END, 1
+                        ) AS total_min
+                    FROM (
+                        SELECT
+                            o.vn,
+                            o.hn,
+                            o.vstdate,
+                            o.vsttime,
+                            CONCAT(o.vstdate, ' ', o.vsttime) AS vst_dt,
+                            o.main_dep AS depcode,
+                            COALESCE(k.department, CONCAT('แผนก ', o.main_dep)) AS department,
+                            CONCAT(IFNULL(p.pname, ''), IFNULL(p.fname, ''), ' ', IFNULL(p.lname, '')) AS fullname,
+                            IFNULL(pt.name, '-') AS pttype_name,
+                            CASE WHEN p.firstday = o.vstdate THEN 1 ELSE 0 END AS is_new_patient,
+                            ROUND(
+                                CASE
+                                    WHEN s.screen_begin IS NOT NULL AND DATE(s.screen_begin) = o.vstdate
+                                         AND s.screen_begin >= CONCAT(o.vstdate, ' ', o.vsttime)
+                                    THEN TIMESTAMPDIFF(SECOND, CONCAT(o.vstdate, ' ', o.vsttime), s.screen_begin) / 60.0
+                                END, 1
+                            ) AS wait_screen_min,
+                            ROUND(
+                                CASE
+                                    WHEN s.doc_begin IS NOT NULL AND DATE(s.doc_begin) = o.vstdate
+                                         AND COALESCE(s.first_screen_end, CONCAT(o.vstdate, ' ', o.vsttime)) <= s.doc_begin
+                                    THEN TIMESTAMPDIFF(SECOND, COALESCE(s.first_screen_end, CONCAT(o.vstdate, ' ', o.vsttime)), s.doc_begin) / 60.0
+                                END, 1
+                            ) AS wait_doctor_min,
+                            ROUND(
+                                CASE
+                                    WHEN COALESCE(s.rx_dispense_end, r.rx_finish) IS NOT NULL
+                                         AND DATE(COALESCE(s.rx_dispense_end, r.rx_finish)) = o.vstdate
+                                         AND COALESCE(s.rx_entry_begin, s.doc_end) IS NOT NULL
+                                         AND COALESCE(s.rx_dispense_end, r.rx_finish) >= COALESCE(s.rx_entry_begin, s.doc_end)
+                                    THEN TIMESTAMPDIFF(SECOND, COALESCE(s.rx_entry_begin, s.doc_end), COALESCE(s.rx_dispense_end, r.rx_finish)) / 60.0
+                                END, 1
+                            ) AS wait_rx_min,
+                            ROUND(l.lab_wait_min, 1) AS wait_lab_min,
+                            ROUND(x.xray_wait_min, 1) AS wait_xray_min,
+                            CASE
+                                WHEN s.last_opd_end IS NOT NULL AND r.rx_finish IS NOT NULL THEN GREATEST(s.last_opd_end, r.rx_finish)
+                                ELSE COALESCE(s.last_opd_end, r.rx_finish)
+                            END AS effective_end
+                        FROM ovst o
+                        LEFT JOIN kskdepartment k ON k.depcode = o.main_dep
+                        LEFT JOIN patient p ON p.hn = o.hn
+                        LEFT JOIN pttype pt ON pt.pttype = o.pttype
+                        LEFT JOIN er_regist er ON er.vn = o.vn
+                        LEFT JOIN (
+                            SELECT
+                                vn,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-SCREEN' THEN service_begin_datetime END) AS screen_begin,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-SCREEN' AND service_end_datetime IS NOT NULL AND DATE(service_end_datetime) = service_date THEN service_end_datetime END) AS first_screen_end,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-DOCTOR' THEN service_begin_datetime END) AS doc_begin,
+                                MAX(CASE WHEN ovst_service_time_type_code = 'OPD-DOCTOR' THEN service_end_datetime END) AS doc_end,
+                                MIN(CASE WHEN ovst_service_time_type_code = 'OPD-RX-ENTRY' THEN service_begin_datetime END) AS rx_entry_begin,
+                                MAX(CASE WHEN ovst_service_time_type_code = 'OPD-RX-DISPENSE' THEN service_end_datetime END) AS rx_dispense_end,
+                                MAX(CASE WHEN ovst_service_time_type_code <> 'OPD-ER' AND service_end_datetime IS NOT NULL AND DATE(service_end_datetime) = service_date THEN service_end_datetime END) AS last_opd_end
+                            FROM ovst_service_time
+                            WHERE service_date = ?
+                            GROUP BY vn
+                        ) s ON s.vn = o.vn
+                        LEFT JOIN (
+                            SELECT vn, MAX(review_finish_datetime) AS rx_finish
+                            FROM rx_stat
+                            WHERE review_finish_datetime BETWEEN CONCAT(?, ' 00:00:00') AND CONCAT(?, ' 23:59:59')
+                            GROUP BY vn
+                        ) r ON r.vn = o.vn
+                        LEFT JOIN (
+                            SELECT
+                                vn,
+                                AVG(
+                                    CASE
+                                        WHEN order_date = ? AND report_date = ? AND order_time IS NOT NULL AND report_time IS NOT NULL
+                                             AND CONCAT(report_date, ' ', report_time) >= CONCAT(order_date, ' ', order_time)
+                                        THEN TIMESTAMPDIFF(SECOND, CONCAT(order_date, ' ', order_time), CONCAT(report_date, ' ', report_time)) / 60.0
+                                    END
+                                ) AS lab_wait_min
+                            FROM lab_head
+                            WHERE order_date = ?
+                            GROUP BY vn
+                        ) l ON l.vn = o.vn
+                        LEFT JOIN (
+                            SELECT
+                                vn,
+                                AVG(
+                                    CASE
+                                        WHEN COALESCE(
+                                                 CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                 CONCAT(accept_date, ' ', accept_time),
+                                                 CONCAT(report_date, ' ', report_time)
+                                             ) IS NOT NULL
+                                             AND DATE(COALESCE(
+                                                 CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                 CONCAT(accept_date, ' ', accept_time),
+                                                 CONCAT(report_date, ' ', report_time)
+                                             )) = request_date
+                                             AND COALESCE(order_datetime, CONCAT(request_date, ' ', request_time)) IS NOT NULL
+                                             AND COALESCE(
+                                                 CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                 CONCAT(accept_date, ' ', accept_time),
+                                                 CONCAT(report_date, ' ', report_time)
+                                             ) >= COALESCE(order_datetime, CONCAT(request_date, ' ', request_time))
+                                        THEN TIMESTAMPDIFF(
+                                            SECOND,
+                                            COALESCE(order_datetime, CONCAT(request_date, ' ', request_time)),
+                                            COALESCE(
+                                                CONCAT(confirm_radiology_date, ' ', confirm_radiology_time),
+                                                CONCAT(accept_date, ' ', accept_time),
+                                                CONCAT(report_date, ' ', report_time)
+                                            )
+                                        ) / 60.0
+                                    END
+                                ) AS xray_wait_min
+                            FROM xray_report
+                            WHERE request_date = ?
+                              AND vn IS NOT NULL
+                              AND vn <> ''
+                            GROUP BY vn
+                        ) x ON x.vn = o.vn
+                        WHERE o.vstdate = ?
+                          AND er.vn IS NULL
+                          {$depSql}
+                          {$erDepSql}
+                          AND NOT EXISTS (
+                              SELECT 1 FROM doctor_operation hd
+                              WHERE hd.vn = o.vn AND hd.icd9 IN ('3995', '39.95')
+                          )
+                    ) base
+                ) final_cases
+                {$outerWhereSql}
+                ORDER BY total_min DESC, vsttime ASC
+                LIMIT 500
+            ", $bindings);
+
+            $formatted = array_map(function ($r) {
+                $total = $r->total_min !== null ? (float) $r->total_min : null;
+                return [
+                    'vn' => (string) $r->vn,
+                    'hn' => (string) $r->hn,
+                    'vsttime' => $r->vsttime ? substr((string) $r->vsttime, 0, 5) : '-',
+                    'depcode' => (string) $r->depcode,
+                    'department' => trim((string) $r->department),
+                    'fullname' => trim((string) $r->fullname),
+                    'pttype_name' => (string) $r->pttype_name,
+                    'is_new_patient' => (bool) $r->is_new_patient,
+                    'wait_screen_min' => $r->wait_screen_min !== null ? (float) $r->wait_screen_min : null,
+                    'wait_doctor_min' => $r->wait_doctor_min !== null ? (float) $r->wait_doctor_min : null,
+                    'wait_rx_min' => $r->wait_rx_min !== null ? (float) $r->wait_rx_min : null,
+                    'wait_lab_min' => $r->wait_lab_min !== null ? (float) $r->wait_lab_min : null,
+                    'wait_xray_min' => $r->wait_xray_min !== null ? (float) $r->wait_xray_min : null,
+                    'total_min' => $total,
+                    'within_2h' => $total !== null ? ($total <= 120.0) : null,
+                ];
+            }, $rows);
+
+            return response()->json([
+                'success' => true,
+                'date' => $selectedDate,
+                'date_thai' => DateThai($selectedDate),
+                'depcode' => $depcode,
+                'count' => count($formatted),
+                'cases' => $formatted,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่สามารถดึงรายการรายเคสได้: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
 }

@@ -82,7 +82,7 @@ class DashboardAgent extends AbstractModuleAgent
             [
                 'icon' => '📅',
                 'label' => 'จำนวนผู้ป่วยนัดหมาย (OAPP) วันนี้แยกตามคลินิก',
-                'prompt' => 'สรุปจำนวนผู้ป่วยนัดหมาย (oapp) วันนี้ แยกตามคลินิก',
+                'prompt' => 'สรุปจำนวนผู้ป่วยนัดหมายวันนี้ แยกตามคลินิก',
                 'mode' => 'smart',
             ],
             [

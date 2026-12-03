@@ -176,7 +176,7 @@
                 <!-- Info Alert Banner -->
                 <div class="alert alert-info border-0 rounded-3 mb-4 py-2 px-3 small d-flex align-items-center" style="background-color: #e0f2fe; color: #0369a1;">
                     <i class="fas fa-info-circle fs-5 me-2 text-primary"></i>
-                    <span>ปรับเปลี่ยนผู้ให้บริการ AI, Server IP (GB10 F1) หรือ API Key (Gemini) ค่าจะบันทึกลง <code>ai_settings</code> (เฉพาะ Admin)</span>
+                    <span>ปรับเปลี่ยนผู้ให้บริการ AI, Server IP (GB10 F1) หรือ API Key (Gemini) ค่าจะบันทึกไว้ในการตั้งค่าระบบ (เฉพาะ Admin)</span>
                 </div>
 
                         <div class="row g-3">
@@ -283,7 +283,7 @@
                                             nomic-embed-text
                                         </button>
                                     </div>
-                                    <small class="text-muted d-block mt-2">ใช้แปลงข้อความเป็นตัวเลข Vector บนเครื่อง GB10 แล้วจัดเก็บในตาราง <code>ai_knowledge_chunks</code> (MySQL)</small>
+                                    <small class="text-muted d-block mt-2">ใช้แปลงข้อความเป็นตัวเลข Vector บนเครื่อง GB10 แล้วจัดเก็บในฐานข้อมูลระบบ (MySQL)</small>
                                 </div>
                             </div>
                         </div>

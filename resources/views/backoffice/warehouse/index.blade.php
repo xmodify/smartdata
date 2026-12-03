@@ -5398,7 +5398,7 @@
                 $('#mophF5ProgressBar').css('width', '95%').text('95%').attr('aria-valuenow', 95);
                 $('#mophF5ProgressPct').text('95%');
                 $('#mophF5ProgressStage').html('<i class="fas fa-database text-success me-1 fa-spin"></i> กำลังประมวลผลข้อมูลลงฐานข้อมูล (Upserting database rows...)');
-                $('#mophF5ProgressHint').text('กรุณารอสักครู่ ระบบกำลังอ่านข้อมูล XML และบันทึกตาราง moph_f5_* ...');
+                $('#mophF5ProgressHint').text('กรุณารอสักครู่ ระบบกำลังอ่านข้อมูล XML และบันทึกลงฐานข้อมูล MOPH F5 ...');
             });
 
             xhr.onreadystatechange = function() {

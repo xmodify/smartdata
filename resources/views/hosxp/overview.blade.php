@@ -134,8 +134,13 @@
                 $docM = $docTotalMin % 60;
                 $docWaitText = $docH > 0 ? "{$docH} ชม. {$docM} นาที" : "{$docM} นาที";
             @endphp
-            <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card">
-                <div class="card-body p-3 p-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100 kpi-card kpi-card-clickable"
+                 role="button"
+                 tabindex="0"
+                 onclick="openWaitingTimeModal()"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openWaitingTimeModal();}"
+                 title="คลิกดูตารางระยะเวลารอคอยรายแผนกและรายเคส">
+                <div class="card-body p-3 p-md-4 d-flex flex-column">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <span class="text-muted small fw-bold">OPD Waiting Time</span>
                         <span class="kpi-icon" style="background: #ffedd5; color: #ea580c;">
@@ -155,13 +160,18 @@
                             <span class="text-muted">&mdash;</span>
                         @endif
                     </div>
-                    <div class="small text-muted">
-                        @if($kpi['opd_wait_cases'] > 0)
-                            รอพบแพทย์ <strong class="text-dark">{{ $docWaitText }}</strong>
-                            &bull; {{ number_format($kpi['opd_wait_cases']) }} ราย
-                        @else
-                            ยังไม่มีข้อมูลครบขั้นตอน
-                        @endif
+                    <div class="small text-muted d-flex align-items-center justify-content-between gap-2 mt-auto">
+                        <span>
+                            @if($kpi['opd_wait_cases'] > 0)
+                                รอพบแพทย์ <strong class="text-dark">{{ $docWaitText }}</strong>
+                                &bull; {{ number_format($kpi['opd_wait_cases']) }} ราย
+                            @else
+                                ยังไม่มีข้อมูลครบขั้นตอน
+                            @endif
+                        </span>
+                        <span class="fw-bold text-primary text-nowrap" style="font-size: 0.74rem;">
+                            รายแผนก <i class="fas fa-chevron-right ms-1"></i>
+                        </span>
                     </div>
                 </div>
             </div>
@@ -175,7 +185,7 @@
                 <h6 class="fw-bold mb-0 text-dark">
                     <i class="fas fa-fire-flame-curved text-danger me-2"></i>ความแออัดห้องตรวจ OPD รายชั่วโมง ({{ $dateThai }})
                 </h6>
-                <div class="text-muted" style="font-size: 0.74rem;">ข้อมูลจากตาราง <code>opd_dep_queue</code> (00:00–23:00 น.) &bull; ไล่เฉดสีแดงตามความหนาแน่น</div>
+                <div class="text-muted" style="font-size: 0.74rem;">แสดงปริมาณผู้รับบริการแยกตามช่วงเวลา (00:00–23:00 น.) &bull; ไล่เฉดสีแดงตามความหนาแน่น</div>
             </div>
 
             <!-- Monochrome Red Crowding Legend -->
@@ -209,27 +219,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <!-- Row 1: Total Arrivals per Hour -->
-                        <tr class="row-total">
-                            <td class="sticky-col bg-white">
-                                <div class="d-flex align-items-center gap-2">
-                                    <i class="fas fa-users text-primary" style="width: 16px; text-align: center;"></i>
-                                    <span class="small fw-bolder text-dark">{{ $totalHourlyRow['label'] }}</span>
-                                </div>
-                            </td>
-                            @foreach($hours as $h)
-                                @php $tVal = $totalHourlyRow['hours'][$h] ?? 0; @endphp
-                                <td class="text-center fw-bold text-dark {{ $currentHour === $h ? 'current-hour-td' : '' }}"
-                                    style="background: #ffffff;">
-                                    {{ $tVal > 0 ? number_format($tVal) : '·' }}
-                                </td>
-                            @endforeach
-                            <td class="text-center fw-bolder bg-light text-dark">
-                                {{ number_format($totalHourlyRow['total']) }}
-                            </td>
-                        </tr>
-
-                        <!-- Per-Room Rows from opd_dep_queue -->
+                        <!-- Per-Room Rows -->
                         @forelse($roomRows as $room)
                             <tr>
                                 <td class="sticky-col bg-white">
@@ -268,11 +258,49 @@
                         @empty
                             <tr>
                                 <td colspan="26" class="text-center py-4 text-muted small">
-                                    ยังไม่มีข้อมูลคิวห้องตรวจ (<code>opd_dep_queue</code>) ในวันที่เลือก
+                                    ยังไม่มีข้อมูลคิวห้องตรวจในวันที่เลือก
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
+                    <tfoot>
+                        <!-- Sticky Bottom Row: Total Arrivals per Hour with Crowding Heatmap Colors -->
+                        <tr class="row-total">
+                            <td class="sticky-col">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="fas fa-users text-primary" style="width: 16px; text-align: center;"></i>
+                                    <span class="small fw-bolder text-dark">{{ $totalHourlyRow['label'] }}</span>
+                                </div>
+                            </td>
+                            @foreach($hours as $h)
+                                @php
+                                    $tVal = $totalHourlyRow['hours'][$h] ?? 0;
+                                    if ($tVal <= 0) {
+                                        $tLvl = 0;
+                                    } elseif ($tVal <= 5) {
+                                        $tLvl = 1;
+                                    } elseif ($tVal <= 15) {
+                                        $tLvl = 2;
+                                    } elseif ($tVal <= 25) {
+                                        $tLvl = 3;
+                                    } elseif ($tVal <= 40) {
+                                        $tLvl = 4;
+                                    } elseif ($tVal <= 60) {
+                                        $tLvl = 5;
+                                    } else {
+                                        $tLvl = 6;
+                                    }
+                                @endphp
+                                <td class="text-center heat-cell red-{{ $tLvl }} {{ $currentHour === $h ? 'current-hour-td' : '' }}"
+                                    title="{{ $totalHourlyRow['label'] }} เวลา {{ sprintf('%02d:00–%02d:59', $h, $h) }} น. : {{ number_format($tVal) }} ราย">
+                                    {{ $tVal > 0 ? number_format($tVal) : '·' }}
+                                </td>
+                            @endforeach
+                            <td class="text-center fw-bolder text-dark row-total-sum">
+                                {{ number_format($totalHourlyRow['total']) }}
+                            </td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
         </div>
@@ -436,6 +464,113 @@
         </div>
     </div>
 </div>
+
+<!-- Modal: OPD Waiting Time by Department & Case Drilldown -->
+<div class="modal fade" id="waitingTimeModal" tabindex="-1" aria-labelledby="waitingTimeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 1340px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <!-- Modal Header -->
+            <div class="modal-header bg-white border-bottom py-3 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white shadow-xs flex-shrink-0" style="width: 34px; height: 34px; background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);">
+                        <i class="fas fa-stopwatch"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-dark mb-0" id="waitingTimeModalLabel">
+                            ตารางรายแผนก — ค้นหา · เรียงลำดับ · เคสเกิน 2 ชม.
+                        </h6>
+                        <div class="text-muted" style="font-size: 0.74rem;" id="wtModalSubtitle">
+                            ประจำวันที่ {{ $dateThai }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Toolbar -->
+                <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                    <!-- Dept View Controls -->
+                    <div id="wtDeptControls" class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="input-group input-group-sm" style="width: 195px; max-width: 100%;">
+                            <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                            <input type="text" id="wtDeptSearch" class="form-control bg-light border-start-0 shadow-none" placeholder="ค้นหาแผนก...">
+                        </div>
+                        <span class="badge bg-light text-secondary border rounded-pill px-2.5 py-1.5 fw-semibold" id="wtDeptCountBadge">0 แถว</span>
+                        <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;" onclick="openWaitingTimeOver2hCases()">
+                            <i class="fas fa-clock me-1"></i>ดูเคสเกิน 2 ชม. <i class="fas fa-chevron-right ms-1"></i>
+                        </button>
+                    </div>
+
+                    <!-- Case Drilldown Controls -->
+                    <div id="wtCaseControls" class="d-none d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="backToWaitingTimeDepts()">
+                            <i class="fas fa-arrow-left me-1"></i>กลับตารางรายแผนก
+                        </button>
+                        <div class="input-group input-group-sm" style="width: 230px; max-width: 100%;">
+                            <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                            <input type="text" id="wtCaseSearch" class="form-control bg-light border-start-0 shadow-none" placeholder="ค้นหา HN, VN, ชื่อ, แผนก, สิทธิ...">
+                        </div>
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1.5 fw-semibold" id="wtCaseCountBadge">0 ราย</span>
+                    </div>
+
+                    <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+
+            <!-- Modal Body (Fixed scroll box so modal never shifts; sticky thead + sticky tfoot) -->
+            <div class="modal-body p-0 bg-white overflow-hidden">
+                <div id="wtLoading" class="text-center py-5">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <div class="text-muted small">กำลังคำนวณระยะเวลารอคอยจากข้อมูลบริการ...</div>
+                </div>
+
+                <div id="wtError" class="alert alert-danger m-3 d-none rounded-3 small"></div>
+
+                <!-- View 1: Department Summary Table -->
+                <div id="wtDeptTableWrap" class="table-responsive wt-scroll-box d-none">
+                    <table class="table align-middle mb-0 wt-table">
+                        <thead>
+                            <tr>
+                                <th class="wt-sortable" onclick="sortWtDepts('department')">แผนก <span class="wt-sort-icon" data-col="department">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('visit_cnt')">Visit <span class="wt-sort-icon" data-col="visit_cnt">↓</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('new_patient_cnt')">ผู้ป่วยใหม่ <span class="wt-sort-icon" data-col="new_patient_cnt">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('wait_screen_min')">รอซักประวัติ <span class="wt-sort-icon" data-col="wait_screen_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('wait_doctor_min')">รอพบแพทย์ <span class="wt-sort-icon" data-col="wait_doctor_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('wait_rx_min')">รอรับยา <span class="wt-sort-icon" data-col="wait_rx_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('wait_lab_min')">รอ Lab <span class="wt-sort-icon" data-col="wait_lab_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('wait_xray_min')">รอ X-Ray <span class="wt-sort-icon" data-col="wait_xray_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('total_avg_min')">เวลารวมเฉลี่ย <span class="wt-sort-icon" data-col="total_avg_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtDepts('over_2h_pct')">เกิน 2 ชม. <span class="wt-sort-icon" data-col="over_2h_pct">↕</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="wtDeptTbody"></tbody>
+                        <tfoot id="wtDeptTfoot"></tfoot>
+                    </table>
+                </div>
+
+                <!-- View 2: Individual Cases Table -->
+                <div id="wtCaseTableWrap" class="table-responsive wt-scroll-box d-none">
+                    <table class="table table-hover align-middle mb-0 wt-table">
+                        <thead>
+                            <tr>
+                                <th class="wt-sortable" onclick="sortWtCases('vsttime')">เวลาลงทะเบียน <span class="wt-case-sort-icon" data-col="vsttime">↕</span></th>
+                                <th>HN / VN</th>
+                                <th>ชื่อ-นามสกุล</th>
+                                <th class="wt-sortable" onclick="sortWtCases('department')">แผนก <span class="wt-case-sort-icon" data-col="department">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtCases('wait_screen_min')">รอซักประวัติ <span class="wt-case-sort-icon" data-col="wait_screen_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtCases('wait_doctor_min')">รอพบแพทย์ <span class="wt-case-sort-icon" data-col="wait_doctor_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtCases('wait_rx_min')">รอรับยา <span class="wt-case-sort-icon" data-col="wait_rx_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtCases('wait_lab_min')">รอ Lab <span class="wt-case-sort-icon" data-col="wait_lab_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtCases('wait_xray_min')">รอ X-Ray <span class="wt-case-sort-icon" data-col="wait_xray_min">↕</span></th>
+                                <th class="wt-sortable text-end" onclick="sortWtCases('total_min')">เวลารวม <span class="wt-case-sort-icon" data-col="total_min">↓</span></th>
+                                <th class="text-center">เกณฑ์ 2 ชม.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wtCaseTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
@@ -584,7 +719,8 @@
         }
 
         .heatmap-table thead th.sticky-col,
-        .heatmap-table tbody td.sticky-col {
+        .heatmap-table tbody td.sticky-col,
+        .heatmap-table tfoot td.sticky-col {
             min-width: 145px !important;
             max-width: 155px;
             padding-left: 0.65rem !important;
@@ -607,8 +743,31 @@
         border-right: 1px solid rgba(255, 255, 255, 0.65);
     }
 
-    .heatmap-table .row-total td {
-        border-bottom: 2px solid #e2e8f0;
+    .heatmap-table tfoot td {
+        position: sticky;
+        bottom: 0;
+        z-index: 6;
+        padding: 0.52rem 0.25rem;
+        border-top: 2px solid #cbd5e1 !important;
+        border-bottom: none !important;
+        box-shadow: 0 -4px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .heatmap-table tfoot td.sticky-col {
+        position: sticky;
+        left: 0;
+        bottom: 0;
+        z-index: 9;
+        background: #f1f5f9 !important;
+        box-shadow: 2px -4px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    .heatmap-table tfoot td.current-hour-td {
+        z-index: 7;
+    }
+
+    .heatmap-table tfoot td.row-total-sum {
+        background: #f1f5f9 !important;
     }
 
     /* Red Monochrome Gradient Scale (0 = empty -> 6 = severe crowding) */
@@ -667,6 +826,200 @@
     .ward-top-strip {
         height: 5px;
         width: 100%;
+    }
+
+    /* ─── Clickable KPI Card & Waiting Time Table ────── */
+    .kpi-card-clickable {
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card-clickable:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 26px rgba(234, 88, 12, 0.14) !important;
+    }
+
+    .wt-scroll-box {
+        height: min(68dvh, 560px);
+        overflow-y: auto;
+        overflow-x: auto;
+        position: relative;
+    }
+    .wt-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .wt-table thead th {
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.77rem;
+        font-weight: 700;
+        border-bottom: 1px solid #e2e8f0 !important;
+        padding: 0.75rem 0.7rem;
+        white-space: nowrap;
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        box-shadow: 0 1px 0 #e2e8f0;
+    }
+    .wt-table tbody td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 4;
+        background: #ffffff;
+        box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+        min-width: 185px;
+    }
+    .wt-table tbody tr:hover td:first-child {
+        background: #fafbfc;
+    }
+    .wt-table thead th:first-child {
+        position: sticky;
+        top: 0;
+        left: 0;
+        z-index: 9;
+        background: #f8fafc;
+        box-shadow: 2px 1px 6px rgba(15, 23, 42, 0.08);
+    }
+    .wt-table tfoot td {
+        position: sticky;
+        bottom: 0;
+        z-index: 6;
+        background: #f1f5f9 !important;
+        border-top: 2px solid #cbd5e1 !important;
+        border-bottom: none !important;
+        padding: 0.7rem 0.7rem;
+        font-weight: 700;
+        font-size: 0.82rem;
+        box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06);
+    }
+    .wt-table tfoot td:first-child {
+        position: sticky;
+        bottom: 0;
+        left: 0;
+        z-index: 9;
+        background: #f1f5f9 !important;
+        box-shadow: 2px -4px 10px rgba(15, 23, 42, 0.08);
+    }
+    .wt-view-pill {
+        position: relative;
+        z-index: 1;
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #be185d;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid rgba(190, 24, 93, 0.25);
+        border-radius: 999px;
+        padding: 0 6px;
+        line-height: 1.45;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .wt-bar-cell.wt-has-pill {
+        min-width: 118px;
+        gap: 6px;
+    }
+    .wt-cell-clickable:hover .wt-view-pill {
+        background: #be185d;
+        color: #ffffff;
+        border-color: #be185d;
+    }
+    .wt-foot-link {
+        cursor: pointer;
+        text-decoration: underline dotted;
+        text-underline-offset: 3px;
+    }
+    .wt-foot-link:hover {
+        opacity: 0.8;
+    }
+    @media (max-width: 767.98px) {
+        .wt-table tbody td:first-child,
+        .wt-table thead th:first-child,
+        .wt-table tfoot td:first-child {
+            min-width: 132px !important;
+            max-width: 148px;
+            white-space: normal;
+            line-height: 1.25;
+            font-size: 0.76rem;
+        }
+        .wt-bar-cell {
+            min-width: 102px;
+        }
+    }
+    .wt-sortable {
+        cursor: pointer;
+        user-select: none;
+    }
+    .wt-sortable:hover {
+        color: #0f172a;
+        background: #f1f5f9 !important;
+    }
+    .wt-sort-icon, .wt-case-sort-icon {
+        font-size: 0.7rem;
+        color: #94a3b8;
+        margin-left: 2px;
+    }
+    .wt-table tbody td {
+        border-bottom: 1px solid #f1f5f9;
+        padding: 0.55rem 0.7rem;
+        font-size: 0.82rem;
+    }
+    .wt-table tbody tr:hover td {
+        background-color: #fafbfc;
+    }
+    .wt-bar-cell {
+        position: relative;
+        min-width: 92px;
+        height: 28px;
+        border-radius: 6px;
+        background: #f8fafc;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 8px;
+    }
+    .wt-bar-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 6px;
+        transition: width 0.25s ease;
+    }
+    .wt-bar-blue {
+        background: linear-gradient(90deg, rgba(59, 130, 246, 0.28) 0%, rgba(147, 197, 253, 0.22) 100%);
+        border-left: 3px solid #3b82f6;
+    }
+    .wt-bar-purple {
+        background: linear-gradient(90deg, rgba(168, 85, 247, 0.26) 0%, rgba(216, 180, 254, 0.2) 100%);
+        border-left: 3px solid #a855f7;
+    }
+    .wt-bar-green {
+        background: linear-gradient(90deg, rgba(16, 185, 129, 0.26) 0%, rgba(167, 243, 208, 0.2) 100%);
+        border-left: 3px solid #10b981;
+    }
+    .wt-bar-red {
+        background: linear-gradient(90deg, rgba(239, 68, 68, 0.24) 0%, rgba(254, 202, 202, 0.22) 100%);
+        border-left: 3px solid #ef4444;
+    }
+    .wt-bar-label {
+        position: relative;
+        z-index: 1;
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+    .wt-cell-clickable {
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .wt-cell-clickable:hover {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 1.5px rgba(59, 130, 246, 0.55);
+    }
+    @media (max-width: 575.98px) {
+        #wtDeptSearch, #wtCaseSearch {
+            font-size: 16px !important;
+        }
     }
 </style>
 @endpush
@@ -807,7 +1160,7 @@
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
 
         document.getElementById('wardPatientsModalLabel').innerHTML = `<i class="fas fa-bed-pulse me-2"></i>${escapeHtml(wardName)} (รหัส ${escapeHtml(wardCode)})`;
-        document.getElementById('wardModalSubtitle').textContent = 'รายชื่อผู้ป่วยในที่กำลัง Admit ปัจจุบัน (confirm_discharge = N)';
+        document.getElementById('wardModalSubtitle').textContent = 'รายชื่อผู้ป่วยในที่กำลัง Admit ปัจจุบัน';
         document.getElementById('wardPatientSearch').value = '';
         document.getElementById('wardModalLoading').classList.remove('d-none');
         document.getElementById('wardModalError').classList.add('d-none');
@@ -856,5 +1209,342 @@
         );
         renderWardPatientsTable(filtered);
     });
+
+    // ─── OPD Waiting Time Modal (Department Summary + Case Drilldown) ─────
+    let wtAllDepts = [];
+    let wtDeptSort = { col: 'visit_cnt', dir: 'desc' };
+
+    let wtAllCases = [];
+    let wtOver2hOnly = false;
+    let wtCaseSort = { col: 'total_min', dir: 'desc' };
+
+    function openWaitingTimeModal() {
+        const modalEl = document.getElementById('waitingTimeModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        showWtDeptHeader();
+        document.getElementById('wtDeptSearch').value = '';
+        modal.show();
+        fetchWtDepartments();
+    }
+
+    function fetchWtDepartments() {
+        document.getElementById('wtLoading').classList.remove('d-none');
+        document.getElementById('wtError').classList.add('d-none');
+        document.getElementById('wtDeptTableWrap').classList.add('d-none');
+        document.getElementById('wtCaseTableWrap').classList.add('d-none');
+
+        const selectedDate = @json($selectedDate);
+        const url = @json(route('hosxp.overview.waiting_time_departments')) + '?date=' + encodeURIComponent(selectedDate);
+
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('wtLoading').classList.add('d-none');
+                if (!data.success) {
+                    const errEl = document.getElementById('wtError');
+                    errEl.textContent = data.message || 'ไม่สามารถโหลดข้อมูลได้';
+                    errEl.classList.remove('d-none');
+                    return;
+                }
+                wtAllDepts = data.rows || [];
+                document.getElementById('wtModalSubtitle').textContent = 'ประจำวันที่ ' + (data.date_thai || selectedDate) + ' • ผู้ป่วยนอก (ไม่รวม ER และฟอกเลือด)';
+                renderWtDepts();
+                document.getElementById('wtDeptTableWrap').classList.remove('d-none');
+            })
+            .catch(() => {
+                document.getElementById('wtLoading').classList.add('d-none');
+                const errEl = document.getElementById('wtError');
+                errEl.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
+                errEl.classList.remove('d-none');
+            });
+    }
+
+    function showWtDeptHeader() {
+        document.getElementById('waitingTimeModalLabel').textContent = 'ตารางรายแผนก — ค้นหา · เรียงลำดับ · เคสเกิน 2 ชม.';
+        document.getElementById('wtDeptControls').classList.remove('d-none');
+        document.getElementById('wtCaseControls').classList.add('d-none');
+    }
+
+    function backToWaitingTimeDepts() {
+        showWtDeptHeader();
+        document.getElementById('wtCaseTableWrap').classList.add('d-none');
+        document.getElementById('wtDeptTableWrap').classList.remove('d-none');
+        renderWtDepts();
+    }
+
+    function sortWtDepts(col) {
+        if (wtDeptSort.col === col) {
+            wtDeptSort.dir = wtDeptSort.dir === 'desc' ? 'asc' : 'desc';
+        } else {
+            wtDeptSort.col = col;
+            wtDeptSort.dir = col === 'department' ? 'asc' : 'desc';
+        }
+        document.querySelectorAll('.wt-sort-icon').forEach(el => {
+            el.textContent = el.dataset.col === col ? (wtDeptSort.dir === 'asc' ? '↑' : '↓') : '↕';
+        });
+        renderWtDepts();
+    }
+
+    function renderWtBarCell(val, maxVal, tone, suffix = ' นาที', zeroLabel = '0 นาที', clickAttrs = '', viewBadgeText = '') {
+        const num = Number(val || 0);
+        const pct = maxVal > 0 && num > 0 ? Math.min(100, Math.max(4, Math.round((num / maxVal) * 100))) : 0;
+        const formatted = num > 0 ? (Number.isInteger(num) ? num.toLocaleString('th-TH') : num.toFixed(1)) + suffix : zeroLabel;
+        const textCls = num <= 0 ? 'text-muted' : (tone === 'red' ? 'text-danger fw-semibold' : (tone === 'green' ? 'text-success fw-semibold' : (tone === 'purple' ? 'text-primary fw-semibold' : 'text-dark fw-semibold')));
+        const hasPill = Boolean(clickAttrs && viewBadgeText);
+        const clickCls = (clickAttrs ? ' wt-cell-clickable' : '') + (hasPill ? ' wt-has-pill' : '');
+        const viewPill = hasPill ? `<span class="wt-view-pill">${viewBadgeText}</span>` : '';
+        return `
+            <div class="wt-bar-cell${clickCls}" ${clickAttrs}>
+                <div class="wt-bar-fill wt-bar-${tone}" style="width: ${pct}%;"></div>
+                <span class="wt-bar-label ${textCls}">${formatted}</span>
+                ${viewPill}
+            </div>
+        `;
+    }
+
+    function renderWtDepts() {
+        const q = (document.getElementById('wtDeptSearch')?.value || '').trim().toLowerCase();
+        let list = wtAllDepts.filter(r => {
+            if (q && !(r.department || '').toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        const col = wtDeptSort.col;
+        const dir = wtDeptSort.dir === 'asc' ? 1 : -1;
+        list.sort((a, b) => {
+            if (col === 'department') return a.department.localeCompare(b.department, 'th') * dir;
+            return ((Number(a[col] || 0)) - (Number(b[col] || 0))) * dir;
+        });
+
+        document.getElementById('wtDeptCountBadge').textContent = `${list.length} แถว`;
+        const tbody = document.getElementById('wtDeptTbody');
+        const tfoot = document.getElementById('wtDeptTfoot');
+
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center py-5 text-muted">ไม่พบข้อมูลแผนกที่ตรงกับเงื่อนไข</td></tr>';
+            if (tfoot) tfoot.innerHTML = '';
+            return;
+        }
+
+        const maxVisit = Math.max(1, ...list.map(r => r.visit_cnt));
+        const maxNew = Math.max(1, ...list.map(r => r.new_patient_cnt));
+        const maxScr = Math.max(30, ...list.map(r => r.wait_screen_min));
+        const maxDoc = Math.max(30, ...list.map(r => r.wait_doctor_min));
+        const maxRx = Math.max(20, ...list.map(r => r.wait_rx_min));
+        const maxLab = Math.max(45, ...list.map(r => r.wait_lab_min));
+        const maxXray = Math.max(30, ...list.map(r => r.wait_xray_min || 0));
+        const maxTot = Math.max(120, ...list.map(r => r.total_avg_min));
+
+        tbody.innerHTML = list.map(r => {
+            const scrTone = r.wait_screen_min > 20 ? 'red' : 'green';
+            const docTone = r.wait_doctor_min > 30 ? 'red' : 'green';
+            const rxTone = r.wait_rx_min > 20 ? 'red' : 'green';
+            const labTone = r.wait_lab_min > 45 ? 'red' : 'green';
+            const xrayTone = (r.wait_xray_min || 0) > 30 ? 'red' : 'green';
+            const totTone = r.total_avg_min > 120 ? 'red' : 'green';
+            const over2hPct = Number(r.over_2h_pct ?? 0);
+            const over2hTone = over2hPct > 20 ? 'red' : 'green';
+            const deptAttr = escapeHtml(r.department);
+            const codeAttr = escapeHtml(r.depcode);
+
+            const over2hCnt = Number(r.over_2h_cnt ?? Math.max(0, Number(r.measurable_cnt || 0) - Number(r.within_2h_cnt || 0)));
+            const over2hClick = over2hCnt > 0
+                ? `data-depcode="${codeAttr}" data-dept="${deptAttr}" onclick="openWaitingTimeDrilldown(this.dataset.depcode, this.dataset.dept)" title="คลิกดูเคสเกิน 2 ชม. ของแผนกนี้ (${over2hCnt} ราย)"`
+                : '';
+
+            return `
+                <tr>
+                    <td class="fw-semibold text-dark">${deptAttr}</td>
+                    <td>${renderWtBarCell(r.visit_cnt, maxVisit, 'blue', '', '0')}</td>
+                    <td>${renderWtBarCell(r.new_patient_cnt, maxNew, 'purple', '', '0')}</td>
+                    <td>${renderWtBarCell(r.wait_screen_min, maxScr, scrTone)}</td>
+                    <td>${renderWtBarCell(r.wait_doctor_min, maxDoc, docTone)}</td>
+                    <td>${renderWtBarCell(r.wait_rx_min, maxRx, rxTone)}</td>
+                    <td>${renderWtBarCell(r.wait_lab_min, maxLab, labTone)}</td>
+                    <td>${renderWtBarCell(r.wait_xray_min || 0, maxXray, xrayTone)}</td>
+                    <td>${renderWtBarCell(r.total_avg_min, maxTot, totTone)}</td>
+                    <td>${renderWtBarCell(over2hPct, 100, over2hTone, '%', '0.0%', over2hClick, over2hCnt > 0 ? `ดู (${over2hCnt})` : '')}</td>
+                </tr>
+            `;
+        }).join('');
+
+        // Overall Footer Row: TRUE weighted average across all visits (not average of department averages!)
+        if (tfoot) {
+            const sum = (fn) => list.reduce((acc, r) => acc + fn(r), 0);
+            const totVisits = sum(r => Number(r.visit_cnt || 0));
+            const totNew = sum(r => Number(r.new_patient_cnt || 0));
+            const wAvg = (sumKey, cntKey) => {
+                const c = sum(r => Number(r[cntKey] || 0));
+                if (c <= 0) return 0;
+                return Math.round((sum(r => Number(r[sumKey] || 0)) / c) * 10) / 10;
+            };
+            const avgScr = wAvg('wait_screen_sum', 'wait_screen_cnt');
+            const avgDoc = wAvg('wait_doctor_sum', 'wait_doctor_cnt');
+            const avgRx = wAvg('wait_rx_sum', 'wait_rx_cnt');
+            const avgLab = wAvg('wait_lab_sum', 'wait_lab_cnt');
+            const avgXray = wAvg('wait_xray_sum', 'wait_xray_cnt');
+            const totMeas = sum(r => Number(r.measurable_cnt || 0));
+            const totWithin2h = sum(r => Number(r.within_2h_cnt || 0));
+            const totOver2h = Math.max(0, totMeas - totWithin2h);
+            const avgTot = totMeas > 0 ? Math.round((sum(r => Number(r.total_sum_min || 0)) / totMeas) * 10) / 10 : 0;
+            const overallOver2hPct = totMeas > 0 ? Math.round((totOver2h / totMeas) * 1000) / 10 : 0;
+
+            const fmtFootMin = (v, limit) => {
+                if (v <= 0) return '<span class="text-muted">0 นาที</span>';
+                const cls = v > limit ? 'text-danger' : 'text-success';
+                return `<span class="${cls}">${v.toFixed(1)} นาที</span>`;
+            };
+            const over2hCls = overallOver2hPct > 20 ? 'text-danger' : 'text-success';
+            const over2hFootHtml = totOver2h > 0
+                ? `<span class="${over2hCls} wt-foot-link" onclick="openWaitingTimeDrilldown('', 'ทุกแผนก')" title="คลิกดูเคสเกิน 2 ชม. ทั้งหมด (${totOver2h} ราย)">${overallOver2hPct.toFixed(1)}% <span class="wt-view-pill ms-1">ดู (${totOver2h})</span></span>`
+                : `<span class="${over2hCls}">${overallOver2hPct.toFixed(1)}%</span>`;
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td class="text-dark">
+                        <i class="fas fa-sigma text-primary me-1"></i>รวมทั้งหมด (${list.length} แผนก)
+                    </td>
+                    <td class="text-end text-primary">${totVisits.toLocaleString('th-TH')}</td>
+                    <td class="text-end" style="color: #7c3aed;">${totNew.toLocaleString('th-TH')}</td>
+                    <td class="text-end text-nowrap">${fmtFootMin(avgScr, 20)}</td>
+                    <td class="text-end text-nowrap">${fmtFootMin(avgDoc, 30)}</td>
+                    <td class="text-end text-nowrap">${fmtFootMin(avgRx, 20)}</td>
+                    <td class="text-end text-nowrap">${fmtFootMin(avgLab, 45)}</td>
+                    <td class="text-end text-nowrap">${fmtFootMin(avgXray, 30)}</td>
+                    <td class="text-end text-nowrap">${fmtFootMin(avgTot, 120)}</td>
+                    <td class="text-end text-nowrap">${over2hFootHtml}</td>
+                </tr>
+            `;
+        }
+    }
+
+    function openWaitingTimeOver2hCases() {
+        openWaitingTimeDrilldown('', 'ทุกแผนก');
+    }
+
+    function openWaitingTimeDrilldown(depcode, deptName) {
+        wtOver2hOnly = true;
+
+        document.getElementById('waitingTimeModalLabel').textContent = `รายการเคสเกิน 2 ชั่วโมง — ${deptName || 'ทุกแผนก'}`;
+        document.getElementById('wtDeptControls').classList.add('d-none');
+        document.getElementById('wtCaseControls').classList.remove('d-none');
+        document.getElementById('wtCaseSearch').value = '';
+        document.getElementById('wtDeptTableWrap').classList.add('d-none');
+        document.getElementById('wtCaseTableWrap').classList.add('d-none');
+        document.getElementById('wtLoading').classList.remove('d-none');
+        document.getElementById('wtError').classList.add('d-none');
+
+        wtCaseSort = { col: 'total_min', dir: 'desc' };
+        document.querySelectorAll('.wt-case-sort-icon').forEach(el => {
+            el.textContent = el.dataset.col === wtCaseSort.col ? '↓' : '↕';
+        });
+
+        const selectedDate = @json($selectedDate);
+        let url = @json(route('hosxp.overview.waiting_time_cases')) + '?date=' + encodeURIComponent(selectedDate) + '&over_2h=1';
+        if (depcode) url += '&depcode=' + encodeURIComponent(depcode);
+
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('wtLoading').classList.add('d-none');
+                if (!data.success) {
+                    const errEl = document.getElementById('wtError');
+                    errEl.textContent = data.message || 'ไม่สามารถโหลดรายเคสได้';
+                    errEl.classList.remove('d-none');
+                    return;
+                }
+                wtAllCases = data.cases || [];
+                renderWtCases();
+                document.getElementById('wtCaseTableWrap').classList.remove('d-none');
+            })
+            .catch(() => {
+                document.getElementById('wtLoading').classList.add('d-none');
+                const errEl = document.getElementById('wtError');
+                errEl.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
+                errEl.classList.remove('d-none');
+            });
+    }
+
+    function sortWtCases(col) {
+        if (wtCaseSort.col === col) {
+            wtCaseSort.dir = wtCaseSort.dir === 'desc' ? 'asc' : 'desc';
+        } else {
+            wtCaseSort.col = col;
+            wtCaseSort.dir = (col === 'department' || col === 'vsttime') ? 'asc' : 'desc';
+        }
+        document.querySelectorAll('.wt-case-sort-icon').forEach(el => {
+            el.textContent = el.dataset.col === col ? (wtCaseSort.dir === 'asc' ? '↑' : '↓') : '↕';
+        });
+        renderWtCases();
+    }
+
+    function fmtCaseMin(v, warnThreshold) {
+        if (v === null || v === undefined) return '<span class="text-muted">—</span>';
+        const num = Number(v);
+        const cls = num > warnThreshold ? 'text-danger fw-bold' : 'text-dark';
+        return `<span class="${cls}">${num.toFixed(1)} นาที</span>`;
+    }
+
+    function renderWtCases() {
+        const q = (document.getElementById('wtCaseSearch')?.value || '').trim().toLowerCase();
+        let list = wtAllCases.filter(c => {
+            if (wtOver2hOnly && (c.total_min === null || c.total_min <= 120)) return false;
+            if (q) {
+                const hay = `${c.hn} ${c.vn} ${c.fullname} ${c.department} ${c.pttype_name}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        const col = wtCaseSort.col;
+        const dir = wtCaseSort.dir === 'asc' ? 1 : -1;
+        list.sort((a, b) => {
+            if (col === 'department' || col === 'vsttime') return String(a[col] || '').localeCompare(String(b[col] || ''), 'th') * dir;
+            return ((a[col] ?? -1) - (b[col] ?? -1)) * dir;
+        });
+
+        document.getElementById('wtCaseCountBadge').textContent = `${list.length.toLocaleString('th-TH')} ราย`;
+        const tbody = document.getElementById('wtCaseTbody');
+
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11" class="text-center py-5 text-muted">ไม่พบรายการผู้รับบริการ</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = list.map(c => {
+            let statusBadge = '<span class="badge bg-light text-muted border rounded-pill">รอปิดเคส</span>';
+            if (c.within_2h === true) {
+                statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">ผ่าน (≤ 2 ชม.)</span>';
+            } else if (c.within_2h === false) {
+                statusBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill">เกิน 2 ชม.</span>';
+            }
+            const newTag = c.is_new_patient ? '<span class="badge bg-primary-subtle text-primary rounded-pill ms-1" style="font-size: 0.65rem;">ใหม่</span>' : '';
+            return `
+                <tr>
+                    <td class="text-nowrap fw-semibold text-dark">${escapeHtml(c.vsttime)} น.</td>
+                    <td class="text-nowrap">
+                        <div class="fw-bold text-dark">HN: ${escapeHtml(c.hn)}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">VN: ${escapeHtml(c.vn)}</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold text-dark">${escapeHtml(c.fullname)}${newTag}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">${escapeHtml(c.pttype_name)}</div>
+                    </td>
+                    <td class="small text-secondary">${escapeHtml(c.department)}</td>
+                    <td class="text-end text-nowrap">${fmtCaseMin(c.wait_screen_min, 20)}</td>
+                    <td class="text-end text-nowrap">${fmtCaseMin(c.wait_doctor_min, 30)}</td>
+                    <td class="text-end text-nowrap">${fmtCaseMin(c.wait_rx_min, 20)}</td>
+                    <td class="text-end text-nowrap">${fmtCaseMin(c.wait_lab_min, 45)}</td>
+                    <td class="text-end text-nowrap">${fmtCaseMin(c.wait_xray_min, 30)}</td>
+                    <td class="text-end text-nowrap">${fmtCaseMin(c.total_min, 120)}</td>
+                    <td class="text-center text-nowrap">${statusBadge}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    document.getElementById('wtDeptSearch')?.addEventListener('input', renderWtDepts);
+    document.getElementById('wtCaseSearch')?.addEventListener('input', renderWtCases);
 </script>
 @endpush

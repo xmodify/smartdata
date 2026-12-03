@@ -77,6 +77,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/hosxp/ward/{ward}/patients', [App\Http\Controllers\Hosxp\OverviewController::class, 'wardPatients'])
         ->middleware('module.access:hosxp.overview,view')
         ->name('hosxp.overview.ward_patients');
+    Route::get('/hosxp/waiting-time/departments', [App\Http\Controllers\Hosxp\OverviewController::class, 'waitingTimeDepartments'])
+        ->middleware('module.access:hosxp.overview,view')
+        ->name('hosxp.overview.waiting_time_departments');
+    Route::get('/hosxp/waiting-time/cases', [App\Http\Controllers\Hosxp\OverviewController::class, 'waitingTimeCases'])
+        ->middleware('module.access:hosxp.overview,view')
+        ->name('hosxp.overview.waiting_time_cases');
 
     Route::prefix('hosxp/stats')->middleware('module.access:hosxp.stats,view')->group(function () {
         Route::get('/', [App\Http\Controllers\Hosxp\StatsController::class, 'index'])->name('hosxp.stats.index');

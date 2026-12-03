@@ -76,13 +76,13 @@ class AdminAgent extends AbstractModuleAgent
             [
                 'icon' => '📚',
                 'label' => 'สรุปเอกสารในคลังความรู้ AI (RAG) แยกตามโมดูล',
-                'prompt' => 'สรุปจำนวนเอกสารในคลังความรู้ AI (ai_knowledge_docs) แยกตาม module_code และสถานะการทำ Vector',
+                'prompt' => 'สรุปจำนวนเอกสารในคลังความรู้ AI แยกตามโมดูลและสถานะการทำ Vector',
                 'mode' => 'smart',
             ],
             [
                 'icon' => '💬',
                 'label' => 'สรุปสถิติการใช้งานแชทดองกี้แยกตามโมดูล',
-                'prompt' => 'สรุปจำนวนเซสชันการสนทนา AI (ai_chat_sessions) แยกตาม module_code',
+                'prompt' => 'สรุปจำนวนเซสชันการสนทนา AI แยกตามโมดูล',
                 'mode' => 'smart',
             ],
             [
@@ -94,7 +94,7 @@ class AdminAgent extends AbstractModuleAgent
             [
                 'icon' => '📤',
                 'label' => 'ดูประวัติการอัปโหลด MOPH F5 ล่าสุด 10 รายการ',
-                'prompt' => 'ขอดูประวัติการอัปโหลด MOPH F5 (moph_f5_upload_logs) ล่าสุด 10 รายการ แสดงงวด จำนวนไฟล์ จำนวนแถว และสถานะ',
+                'prompt' => 'ขอดูประวัติการอัปโหลด MOPH F5 ล่าสุด 10 รายการ แสดงงวด จำนวนไฟล์ จำนวนแถว และสถานะ',
                 'mode' => 'smart',
             ],
         ];
