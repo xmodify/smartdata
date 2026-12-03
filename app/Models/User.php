@@ -151,6 +151,13 @@ class User extends Authenticatable
             : ($this->role === 'admin' || $this->allow_lend === 'Y');
     }
 
+    public function hasAccessWelfare(): bool
+    {
+        return PermissionService::tablesExist()
+            ? $this->canAccessMainModule('welfare')
+            : ($this->role === 'admin');
+    }
+
     public function hasAccessMra(): bool
     {
         return PermissionService::tablesExist()

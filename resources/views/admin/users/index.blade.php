@@ -74,7 +74,9 @@
             'name' => $m->short_name ?: $m->name,
             'icon' => $m->icon,
             'color' => $m->color,
-            'subs' => $m->activeSubModules->map(function ($s) {
+            'subs' => $m->activeSubModules
+                ->reject(fn ($s) => $s->code === 'welfare.my_claims')
+                ->map(function ($s) {
                 return [
                     'id' => $s->id,
                     'code' => $s->code,

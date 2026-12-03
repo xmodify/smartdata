@@ -193,6 +193,32 @@ class ModuleRegistrySeeder extends Seeder
                 ],
             ],
             [
+                'code' => 'welfare',
+                'name' => 'ระบบสวัสดิการโรงพยาบาล',
+                'short_name' => 'สวัสดิการ',
+                'description' => 'แยก 2 ระบบ: สมุดบัญชีรับ-จ่ายและเบิกสวัสดิการ (จนท.ทุกคนเบิกได้) และสมุดบัญชีเงินยืม (สำหรับผู้มีสิทธิ์ยืม) พร้อมพิมพ์ใบเบิก/ใบยืมและแจ้งเตือน MOPH Alert',
+                'group_code' => 'operations',
+                'icon' => 'fas fa-hand-holding-dollar',
+                'color' => '#0f766e',
+                'entry_route' => 'welfare.my_claims',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบสวัสดิการโรงพยาบาล เชี่ยวชาญด้านสมุดบัญชีรับ-จ่ายสวัสดิการ การเบิกสวัสดิการเจ้าหน้าที่ สมุดบัญชีเงินยืม ทะเบียนยืม-คืน ดอกเบี้ยและงวดผ่อนชำระ',
+                'sort_order' => 55,
+                'sub_modules' => [
+                    ['code' => 'welfare.my_claims', 'group_label' => 'สำหรับเจ้าหน้าที่', 'name' => 'ขอเบิกสวัสดิการ', 'icon' => 'fas fa-hand-holding-heart', 'route_name' => 'welfare.my_claims', 'active_pattern' => 'welfare.my_claims*', 'has_crud' => false, 'sort_order' => 1],
+                    ['code' => 'welfare.my_loans', 'group_label' => 'สำหรับเจ้าหน้าที่', 'name' => 'ขอยืมสวัสดิการ', 'icon' => 'fas fa-file-signature', 'route_name' => 'welfare.my_loans', 'active_pattern' => 'welfare.my_loans*', 'has_crud' => false, 'sort_order' => 2],
+
+                    ['code' => 'welfare.claims', 'group_label' => 'สำหรับผู้รับผิดชอบ', 'name' => 'จัดการคำขอเบิกเงิน', 'icon' => 'fas fa-file-invoice-dollar', 'route_name' => 'welfare.claims', 'active_pattern' => 'welfare.claims*', 'has_crud' => true, 'sort_order' => 10],
+                    ['code' => 'welfare.loans', 'group_label' => 'สำหรับผู้รับผิดชอบ', 'name' => 'จัดการคำขอยืม-คืนเงิน', 'icon' => 'fas fa-money-check-dollar', 'route_name' => 'welfare.loans', 'active_pattern' => 'welfare.loans*', 'has_crud' => true, 'sort_order' => 11],
+
+                    ['code' => 'welfare.index', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีรับ-จ่าย', 'icon' => 'fas fa-book-open', 'route_name' => 'welfare.index', 'active_pattern' => 'welfare.index', 'has_crud' => true, 'sort_order' => 20],
+                    ['code' => 'welfare.loan_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินยืม', 'icon' => 'fas fa-vault', 'route_name' => 'welfare.loan_book', 'active_pattern' => 'welfare.loan_book', 'has_crud' => true, 'sort_order' => 21],
+                    ['code' => 'welfare.cash_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินสด', 'icon' => 'fas fa-wallet', 'route_name' => 'welfare.cash_book', 'active_pattern' => 'welfare.cash_book', 'has_crud' => true, 'sort_order' => 22],
+
+                    ['code' => 'welfare.settings', 'group_label' => 'ตั้งค่า', 'name' => 'ตั้งค่าระบบ', 'icon' => 'fas fa-sliders', 'route_name' => 'welfare.settings', 'active_pattern' => 'welfare.settings*', 'has_crud' => true, 'sort_order' => 30],
+                ],
+            ],
+            [
                 'code' => 'complain',
                 'name' => 'ระบบรับเรื่องร้องเรียน/ความคิดเห็น',
                 'short_name' => 'ข้อร้องเรียน',

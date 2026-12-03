@@ -65,6 +65,9 @@ Schedule::call(function () {
 // 7. สำรองฐานข้อมูล SmartData อัตโนมัติ (.sql.gz) ทุกวันเวลา 02:00 น.
 Schedule::command('db:backup')->dailyAt('02:00');
 
+// 7.1 ตรวจสอบรายการยืมเงินสวัสดิการใกล้ครบกำหนด/เกินกำหนด ทุกวันเวลา 08:30 น.
+Schedule::command('welfare:check-due-loans')->dailyAt('08:30');
+
 // 8. Heartbeat ตรวจสอบความเคลื่อนไหวของ Scheduler ทุกๆ 1 นาที
 Schedule::call(function () {
     $nowStr = now()->toDateTimeString();

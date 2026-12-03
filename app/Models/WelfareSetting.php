@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class WelfareSetting extends Model
+{
+    protected $table = 'welfare_settings';
+
+    protected $fillable = [
+        'setting_key',
+        'setting_value',
+    ];
+
+    public static function defaults(): array
+    {
+        return [
+            'hospital_name' => 'โรงพยาบาลหัวตะพาน',
+            'document_title' => 'ใบคำขอและสัญญายืมเงินสวัสดิการ',
+            'claim_document_title' => 'ใบขอเบิกเงินสวัสดิการโรงพยาบาล',
+            'director_name' => '',
+            'director_position' => 'ผู้อำนวยการโรงพยาบาล',
+            'loan_terms' => "1. ข้าพเจ้ายินยอมส่งคืนเงินยืมสวัสดิการตามจำนวนและกำหนดเวลาที่ระบุไว้ในสัญญานี้\n2. หากไม่สามารถส่งคืนได้ตามกำหนด ข้าพเจ้ายินยอมให้โรงพยาบาลหักจากเงินเดือนหรือค่าตอบแทนเพื่อชดใช้หนี้คงค้าง\n3. เงินยืมนี้ใช้เพื่อวัตถุประสงค์ที่ระบุไว้ข้างต้นตามระเบียบสวัสดิการโรงพยาบาล",
+            'enable_interest' => '0',
+            'interest_type' => 'flat_per_month',
+            'default_interest_rate' => '0.50',
+            'default_installments' => '1',
+            'max_installments' => '12',
+            'installment_due_day' => '25',
+            'enable_moph_alert' => '1',
+            'due_remind_days' => '3',
+            'overdue_repeat_days' => '3',
+        ];
+    }
+
+    public static function allMap(): array
+    {
+        $defaults = static::defaults();
+        $rows = static::pluck('setting_value', 'setting_key')->toArray();
+
+        return array_merge($defaults, $rows);
+    }
+
+    public static function getValue(string $key, $default = null)
+    {
+        $defaults = static::defaults();
+        $row = static::where('setting_key', $key)->first();
+
+        if ($row !== null) {
+            return $row->setting_value;
+        }
+
+        return $default ?? ($defaults[$key] ?? null);
+    }
+
+    public static function setValue(string $key, $value): void
+    {
+        static::updateOrCreate(
+            ['setting_key' => $key],
+            ['setting_value' => $value !== null ? (string) $value : '']
+        );
+    }
+
+    public static function saveMany(array $pairs): void
+    {
+        foreach ($pairs as $key => $value) {
+            static::setValue($key, $value);
+        }
+    }
+}

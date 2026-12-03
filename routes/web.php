@@ -340,6 +340,164 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{id}/print', [App\Http\Controllers\Smartdata\LendController::class, 'printForm'])->middleware('module.access:lend.index,view')->name('lend.print');
     });
 
+    // ─── Module 5.5: ระบบสวัสดิการโรงพยาบาล (Welfare Fund — 2 Systems) ───
+    Route::prefix('welfare')->group(function () {
+        // ─── ระบบที่ 1: สมุดบัญชีรับ-จ่าย และเบิกเงินสวัสดิการ ───
+        Route::get('/', [App\Http\Controllers\Smartdata\WelfareController::class, 'index'])
+            ->middleware('module.access:welfare.index,view')
+            ->name('welfare.index');
+        Route::post('/transactions', [App\Http\Controllers\Smartdata\WelfareController::class, 'storeTransaction'])
+            ->middleware('module.access:welfare.index,create')
+            ->name('welfare.transactions.store');
+        Route::put('/transactions/{id}', [App\Http\Controllers\Smartdata\WelfareController::class, 'updateTransaction'])
+            ->middleware('module.access:welfare.index,edit')
+            ->name('welfare.transactions.update');
+        Route::delete('/transactions/{id}', [App\Http\Controllers\Smartdata\WelfareController::class, 'destroyTransaction'])
+            ->middleware('module.access:welfare.index,delete')
+            ->name('welfare.transactions.destroy');
+
+        // จัดการคำขอเบิกสวัสดิการทั้งหมด (ผู้รับผิดชอบเงินสวัสดิการ)
+        Route::get('/claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'index'])
+            ->middleware('module.access:welfare.claims,view')
+            ->name('welfare.claims');
+        Route::post('/claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'store'])
+            ->middleware('module.access:welfare.claims,create')
+            ->name('welfare.claims.store');
+        Route::put('/claims/{id}/approve', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'approve'])
+            ->middleware('module.access:welfare.claims,edit')
+            ->name('welfare.claims.approve');
+        Route::put('/claims/{id}/pay', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'pay'])
+            ->middleware('module.access:welfare.claims,edit')
+            ->name('welfare.claims.pay');
+        Route::put('/claims/{id}/reject', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'reject'])
+            ->middleware('module.access:welfare.claims,edit')
+            ->name('welfare.claims.reject');
+        Route::put('/claims/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'cancel'])
+            ->middleware('module.access:welfare.claims,delete')
+            ->name('welfare.claims.cancel');
+
+        // ขอเบิกสวัสดิการ / รายการของฉัน (จนท. ทุกคนในระบบมีสิทธิ์เบิก)
+        Route::get('/my-claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'myClaims'])
+            ->middleware('module.access:welfare.my_claims,view')
+            ->name('welfare.my_claims');
+        Route::post('/my-claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'storeMyClaim'])
+            ->middleware('module.access:welfare.my_claims,view')
+            ->name('welfare.my_claims.store');
+        Route::put('/my-claims/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'cancelMyClaim'])
+            ->middleware('module.access:welfare.my_claims,view')
+            ->name('welfare.my_claims.cancel');
+        Route::get('/claims/{id}/print', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'printForm'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.claims.print');
+
+        // ─── ระบบที่ 2: สมุดบัญชีเงินยืม และทะเบียนยืม-คืนเงิน ───
+        Route::get('/loan-book', [App\Http\Controllers\Smartdata\WelfareController::class, 'loanBook'])
+            ->middleware('module.access:welfare.loan_book,view')
+            ->name('welfare.loan_book');
+        Route::post('/loan-book/transactions', [App\Http\Controllers\Smartdata\WelfareController::class, 'storeLoanBookTransaction'])
+            ->middleware('module.access:welfare.loan_book,create')
+            ->name('welfare.loan_book.transactions.store');
+
+        // ─── ระบบที่ 3: สมุดบัญชีเงินสด และโอนระหว่างบัญชี ───
+        Route::get('/cash-book', [App\Http\Controllers\Smartdata\WelfareController::class, 'cashBook'])
+            ->middleware('module.access:welfare.cash_book,view')
+            ->name('welfare.cash_book');
+        Route::post('/cash-book/transactions', [App\Http\Controllers\Smartdata\WelfareController::class, 'storeCashBookTransaction'])
+            ->middleware('module.access:welfare.cash_book,create')
+            ->name('welfare.cash_book.transactions.store');
+        Route::post('/transfers', [App\Http\Controllers\Smartdata\WelfareController::class, 'storeTransfer'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.transfers.store');
+        Route::delete('/transfers/{transferGroup}', [App\Http\Controllers\Smartdata\WelfareController::class, 'destroyTransfer'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.transfers.destroy');
+
+        // จัดการยืม-คืนทั้งหมด (ผู้รับผิดชอบเงินสวัสดิการ)
+        Route::get('/loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'index'])
+            ->middleware('module.access:welfare.loans,view')
+            ->name('welfare.loans');
+        Route::get('/loans/search-staff', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'searchStaff'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.loans.search_staff');
+        Route::post('/loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'store'])
+            ->middleware('module.access:welfare.loans,create')
+            ->name('welfare.loans.store');
+        Route::put('/loans/{id}/approve', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'approve'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.approve');
+        Route::put('/loans/{id}/disburse', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'disburse'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.disburse');
+        Route::put('/loans/{id}/reject', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'reject'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.reject');
+        Route::post('/loans/{id}/repay', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'repay'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.repay');
+        Route::post('/loans/{id}/close', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'closeAccount'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.close');
+        Route::put('/loans/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'cancel'])
+            ->middleware('module.access:welfare.loans,delete')
+            ->name('welfare.loans.cancel');
+        Route::post('/loans/{id}/remind', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'sendReminder'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.remind');
+
+        // ยื่นคำขอยืม / รายการของฉัน (ต้องได้รับสิทธิ์ยืม welfare.my_loans)
+        Route::get('/my-loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'myLoans'])
+            ->middleware('module.access:welfare.my_loans,view')
+            ->name('welfare.my_loans');
+        Route::post('/my-loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'storeMyLoan'])
+            ->middleware('module.access:welfare.my_loans,view')
+            ->name('welfare.my_loans.store');
+        Route::put('/my-loans/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'cancelMyLoan'])
+            ->middleware('module.access:welfare.my_loans,view')
+            ->name('welfare.my_loans.cancel');
+
+        // พิมพ์ใบยืม A4 (ผู้รับผิดชอบหรือเจ้าของรายการยืม)
+        Route::get('/loans/{id}/print', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'printForm'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.loans.print');
+
+        // แจ้งเตือนในโมดูล
+        Route::post('/notifications/{id}/read', [App\Http\Controllers\Smartdata\WelfareController::class, 'markNotificationRead'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.notifications.read');
+        Route::post('/notifications/read-all', [App\Http\Controllers\Smartdata\WelfareController::class, 'markAllNotificationsRead'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.notifications.read_all');
+
+        // ตั้งค่าสวัสดิการ
+        Route::get('/settings', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'index'])
+            ->middleware('module.access:welfare.settings,view')
+            ->name('welfare.settings');
+        Route::put('/settings/general', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'updateGeneral'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.general');
+        Route::post('/settings/accounts', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'storeAccount'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.accounts.store');
+        Route::put('/settings/accounts/{id}', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'updateAccount'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.accounts.update');
+        Route::post('/settings/categories', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'storeCategory'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.categories.store');
+        Route::put('/settings/categories/{id}', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'updateCategory'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.categories.update');
+        Route::post('/settings/officers', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'storeOfficer'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.officers.store');
+        Route::put('/settings/officers/{id}', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'updateOfficer'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.officers.update');
+        Route::delete('/settings/officers/{id}', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'destroyOfficer'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.officers.destroy');
+    });
+
     // ─── Module 6: ระบบรับเรื่องร้องเรียน/ความคิดเห็น ──────────────────
     Route::get('/customer-complain/index', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'index'])
         ->middleware('module.access:complain.index,view')

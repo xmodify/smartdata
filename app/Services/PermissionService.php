@@ -190,6 +190,21 @@ class PermissionService
                 }
             }
 
+            // For the welfare module:
+            // - Every active staff user automatically gets `welfare.my_claims` (ขอเบิกสวัสดิการ).
+            // - Checking ONLY main module `welfare` (with no sub-modules) also restricts regular users to `welfare.my_claims` only,
+            //   so borrowing (`welfare.my_loans`) and officer/passbook screens always require explicit sub-module assignment.
+            if (($user->active ?? 'Y') === 'Y' && self::resolveMainModuleCode('welfare.my_claims') === 'welfare') {
+                if (!in_array('welfare', $moduleCodes, true)) {
+                    $moduleCodes[] = 'welfare';
+                    $subRestrictions['welfare'] = ['welfare.my_claims'];
+                } elseif (empty($subRestrictions['welfare'])) {
+                    $subRestrictions['welfare'] = ['welfare.my_claims'];
+                } elseif (!in_array('welfare.my_claims', $subRestrictions['welfare'], true)) {
+                    $subRestrictions['welfare'][] = 'welfare.my_claims';
+                }
+            }
+
             return [
                 'is_admin' => false,
                 'modules' => array_values(array_unique($moduleCodes)),
@@ -426,6 +441,7 @@ class PermissionService
                 || $routeName === 'mophnotify.backup_hosxp' => 'dashboard',
             str_starts_with($routeName, 'skpcard.') || str_starts_with($path, 'skpcard') => 'skpcard',
             str_starts_with($routeName, 'lend.') || str_starts_with($path, 'lend') => 'lend',
+            str_starts_with($routeName, 'welfare.') || str_starts_with($path, 'welfare') => 'welfare',
             str_starts_with($routeName, 'customer_complain.') || str_starts_with($path, 'customer-complain') => 'complain',
             str_starts_with($routeName, 'mophalert.') || str_starts_with($path, 'mophalert') => 'moph_alert',
             str_starts_with($routeName, 'mra.') || str_starts_with($path, 'mra') => 'mra',

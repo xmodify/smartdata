@@ -3961,5 +3961,1515 @@
                 "primary": false
             }
         }
+    },
+    "welfare_accounts": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "bank_name": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "account_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "account_no": {
+                "type": "varchar",
+                "length": 60,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "account_scope": {
+                "type": "enum",
+                "length": "'general','loan','cash'",
+                "nullable": false,
+                "default": "general",
+                "extra": ""
+            },
+            "opening_balance": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "opening_date": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_default": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "active": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "Y",
+                "extra": ""
+            },
+            "note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_accounts_account_scope_index": {
+                "columns": [
+                    "account_scope"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_categories": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "name": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "type": {
+                "type": "enum",
+                "length": "'income','expense'",
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "system_code": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "int",
+                "length": 11,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "active": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "Y",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_categories_system_code_unique": {
+                "columns": [
+                    "system_code"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "welfare_officers": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cid": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "full_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "position": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "phone": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_primary": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "notify_in_app": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "notify_moph_alert": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "active": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "Y",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_officers_user_id_index": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_officers_cid_index": {
+                "columns": [
+                    "cid"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_loans": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "loan_no": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "account_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "borrower_user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "borrower_cid": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "borrower_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "borrower_position": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "borrower_department": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "borrower_phone": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "guarantor_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "guarantor_position": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requested_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "approved_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "has_interest": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "interest_type": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": "none",
+                "extra": ""
+            },
+            "interest_rate": {
+                "type": "decimal",
+                "length": "6,3",
+                "nullable": false,
+                "default": "0.000",
+                "extra": ""
+            },
+            "installments": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "interest_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "interest_discount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "total_payable": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "installment_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "returned_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "loan_date": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "disbursed_date": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "first_due_date": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "due_date": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "returned_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "closed_early": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "purpose": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "repayment_note": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "pending",
+                "extra": ""
+            },
+            "requested_by_self": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "approved_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "approved_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "approval_note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "disbursed_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cancelled_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cancelled_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cancelled_reason": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "last_reminded_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "last_remind_type": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_loans_loan_no_unique": {
+                "columns": [
+                    "loan_no"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "welfare_loans_account_id_index": {
+                "columns": [
+                    "account_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loans_borrower_user_id_index": {
+                "columns": [
+                    "borrower_user_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loans_borrower_cid_index": {
+                "columns": [
+                    "borrower_cid"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loans_loan_date_index": {
+                "columns": [
+                    "loan_date"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loans_due_date_index": {
+                "columns": [
+                    "due_date"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loans_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_transactions": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "account_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "category_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "loan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "claim_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "transfer_group": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "counterpart_account_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "tx_date": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "tx_time": {
+                "type": "time",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "tx_type": {
+                "type": "enum",
+                "length": "'income','expense'",
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "principal_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "interest_part": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "installment_no": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "title": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "ref_no": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_transactions_account_id_index": {
+                "columns": [
+                    "account_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transactions_category_id_index": {
+                "columns": [
+                    "category_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transactions_loan_id_index": {
+                "columns": [
+                    "loan_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transactions_claim_id_index": {
+                "columns": [
+                    "claim_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transactions_tx_date_index": {
+                "columns": [
+                    "tx_date"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transactions_tx_type_index": {
+                "columns": [
+                    "tx_type"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transactions_transfer_group_index": {
+                "columns": [
+                    "transfer_group"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_notifications": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "recipient_user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "recipient_cid": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "recipient_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "recipient_role": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "borrower",
+                "extra": ""
+            },
+            "loan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "claim_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "event_type": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "title": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "message": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "is_read": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "read_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "moph_alert_status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "skipped",
+                "extra": ""
+            },
+            "moph_alert_sent_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "moph_alert_error": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_notifications_recipient_user_id_index": {
+                "columns": [
+                    "recipient_user_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_notifications_recipient_cid_index": {
+                "columns": [
+                    "recipient_cid"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_notifications_recipient_role_index": {
+                "columns": [
+                    "recipient_role"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_notifications_loan_id_index": {
+                "columns": [
+                    "loan_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_notifications_claim_id_index": {
+                "columns": [
+                    "claim_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_notifications_event_type_index": {
+                "columns": [
+                    "event_type"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_notifications_is_read_index": {
+                "columns": [
+                    "is_read"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_settings": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "setting_key": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "setting_value": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_settings_setting_key_unique": {
+                "columns": [
+                    "setting_key"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "welfare_claims": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "claim_no": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "account_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "category_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requester_user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requester_cid": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requester_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "requester_position": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requester_department": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requester_phone": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "requested_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "approved_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "claim_date": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "paid_date": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "purpose": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "pending",
+                "extra": ""
+            },
+            "requested_by_self": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "approved_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "approved_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "approval_note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "paid_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cancelled_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cancelled_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cancelled_reason": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_claims_claim_no_unique": {
+                "columns": [
+                    "claim_no"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "welfare_claims_account_id_index": {
+                "columns": [
+                    "account_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_claims_category_id_index": {
+                "columns": [
+                    "category_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_claims_requester_user_id_index": {
+                "columns": [
+                    "requester_user_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_claims_requester_cid_index": {
+                "columns": [
+                    "requester_cid"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_claims_claim_date_index": {
+                "columns": [
+                    "claim_date"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_claims_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_loan_installments": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "loan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "installment_no": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "due_date": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "principal_due": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "interest_due": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "total_due": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "paid_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "paid_date": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "pending",
+                "extra": ""
+            },
+            "last_reminded_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "last_remind_type": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "note": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_loan_installments_loan_id_index": {
+                "columns": [
+                    "loan_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loan_installments_due_date_index": {
+                "columns": [
+                    "due_date"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loan_installments_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
     }
 }
