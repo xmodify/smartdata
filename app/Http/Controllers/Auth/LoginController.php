@@ -15,6 +15,10 @@ class LoginController extends Controller
 {
     public function showLoginForm()
     {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
         return view('auth.login');
     }
 
@@ -54,7 +58,7 @@ class LoginController extends Controller
                 // No 2FA -> Log in immediately via username + password
                 if (Auth::attempt(array_merge($credentials, ['active' => 'Y']), $request->boolean('remember'))) {
                     $request->session()->regenerate();
-                    return redirect()->intended(route('dashboard'));
+                    return $this->redirectIntendedSafe(route('dashboard'));
                 }
             }
         }
@@ -168,7 +172,7 @@ class LoginController extends Controller
 
             return response()->json([
                 'success' => true,
-                'redirect' => route('dashboard')
+                'redirect' => $this->resolveIntendedUrl(route('dashboard'))
             ]);
         }
 
@@ -232,7 +236,7 @@ class LoginController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'));
+            return $this->redirectIntendedSafe(route('dashboard'));
         }
 
         $attempts = (int) session('2fa_attempts', 0) + 1;
@@ -443,10 +447,72 @@ class LoginController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'))->with('success', 'ยินดีต้อนรับ! เข้าสู่ระบบด้วย Provider ID สำเร็จ');
+            return $this->redirectIntendedSafe(route('dashboard'))->with('success', 'ยินดีต้อนรับ! เข้าสู่ระบบด้วย Provider ID สำเร็จ');
         } catch (\Throwable $e) {
             Log::error('Provider ID login exception: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
             return redirect()->route('login')->withErrors(['provider_id' => 'เกิดข้อผิดพลาดในการล็อกอินด้วย Provider ID: ' . $e->getMessage()]);
         }
+    }
+
+    private function redirectIntendedSafe(string $fallback)
+    {
+        return redirect()->to($this->resolveIntendedUrl($fallback));
+    }
+
+    /**
+     * Resolve intended URL safely while preserving subdirectory APP_URL prefix (e.g. /smartdata)
+     * when behind a reverse proxy that strips the base path on unauthenticated requests.
+     */
+    private function resolveIntendedUrl(string $fallback): string
+    {
+        $intended = session()->pull('url.intended');
+        if (!is_string($intended) || trim($intended) === '') {
+            return $fallback;
+        }
+
+        $parsed = parse_url(trim($intended));
+        if ($parsed === false) {
+            return $fallback;
+        }
+
+        $appUrl = rtrim((string) config('app.url'), '/');
+        $appParsed = parse_url($appUrl) ?: [];
+        $appHost = strtolower((string) ($appParsed['host'] ?? ''));
+        $reqHost = strtolower((string) request()->getHost());
+        $intendedHost = strtolower((string) ($parsed['host'] ?? ''));
+
+        // Prevent open redirects to external domains
+        if ($intendedHost !== '' && $intendedHost !== $appHost && $intendedHost !== $reqHost) {
+            return $fallback;
+        }
+
+        $basePath = '/' . trim((string) ($appParsed['path'] ?? ''), '/');
+        if ($basePath === '/') {
+            $basePath = '';
+        }
+
+        $path = '/' . ltrim((string) ($parsed['path'] ?? '/'), '/');
+        // Strip basePath if already present so we never double-prefix (/smartdata/smartdata/...)
+        if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
+            $relPath = substr($path, strlen($basePath)) ?: '/';
+        } else {
+            $relPath = $path;
+        }
+
+        // Never redirect back to auth pages or JSON/AJAX endpoints
+        if (
+            $relPath === '/' ||
+            preg_match('#^/(login|logout|register|api)(/|$)#i', $relPath) ||
+            preg_match('#/(waiting-time|patients|run-task|backup/(run|restore|delete))(/|$)#i', $relPath)
+        ) {
+            return $fallback;
+        }
+
+        $target = ($appUrl !== '' ? $appUrl : url('/')) . $relPath;
+        if (!empty($parsed['query'])) {
+            $target .= '?' . $parsed['query'];
+        }
+
+        return $target;
     }
 }
