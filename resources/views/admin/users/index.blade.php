@@ -6,14 +6,6 @@
 <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
 <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
 <style>
-    .dataTables_wrapper .dataTables_length select,
-    .dataTables_wrapper .dataTables_filter input {
-        border: 1px solid #dee2e6 !important;
-        border-radius: 0.5rem !important;
-        padding: 0.2rem 0.6rem !important;
-        outline: none !important;
-        font-size: 0.8rem !important;
-    }
     .dataTables_wrapper .dataTables_paginate .paginate_button.current {
         background: linear-gradient(135deg, #13855c 0%, #17a6a7 100%) !important;
         color: white !important;

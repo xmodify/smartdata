@@ -177,8 +177,8 @@ private function resolveDateRange(Request $request)
             $end_date = $year_data->DATE_END;
         } else {
             // สำรองหากไม่มีข้อมูลในตาราง budget_year
-            $start_date = ($budget_year - 543) . '-10-01';
-            $end_date = ($budget_year - 542) . '-09-30';
+            $start_date = ($budget_year - 544) . '-10-01';
+            $end_date = ($budget_year - 543) . '-09-30';
         }
     }
 

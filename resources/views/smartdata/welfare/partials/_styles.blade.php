@@ -131,15 +131,7 @@
         background: #f8fafc;
     }
 
-    /* DataTables Standard Overrides */
-    .dataTables_wrapper .dataTables_length select,
-    .dataTables_wrapper .dataTables_filter input {
-        border: 1px solid #dee2e6 !important;
-        border-radius: 0.5rem !important;
-        padding: 0.2rem 0.6rem !important;
-        outline: none !important;
-        font-size: 0.8rem !important;
-    }
+    /* DataTables: ธีมสีของโมดูลสวัสดิการ (ส่วนที่เหมือนมาตรฐานโหลดจาก layouts/partials/_datatables_style) */
     .dt-buttons .btn-success {
         background-color: #198754 !important;
         border-color: #198754 !important;

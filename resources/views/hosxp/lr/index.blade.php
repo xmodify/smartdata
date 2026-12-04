@@ -57,15 +57,6 @@
             .header-form-controls { width: 100%; flex-wrap: wrap; }
             .input-group-date, .input-group-budget { width: 100% !important; }
         }
-
-        /* Custom DataTables Styling */
-        .dataTables_wrapper .dataTables_length select,
-        .dataTables_wrapper .dataTables_filter input {
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-            padding: 0.2rem 0.6rem !important;
-            font-size: 0.8rem !important;
-        }
         .dt-buttons .btn-success {
             background-color: #1d6f42 !important;
             border-color: #1d6f42 !important;

@@ -74,15 +74,6 @@
             .header-form-controls { width: 100%; flex-wrap: wrap; }
             .input-group-date, .input-group-status, .input-group-budget { width: 100% !important; }
         }
-
-        /* Custom DataTables Styling */
-        .dataTables_wrapper .dataTables_length select,
-        .dataTables_wrapper .dataTables_filter input {
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-            padding: 0.2rem 0.6rem !important;
-            font-size: 0.8rem !important;
-        }
         .dataTables_wrapper .dataTables_length,
         .dataTables_wrapper .dataTables_filter {
             float: none !important;
@@ -116,17 +107,6 @@
             background-color: #155130 !important;
             transform: translateY(-1px);
             box-shadow: 0 6px 12px rgba(29, 111, 66, 0.2) !important;
-        }
-        table.dataTable thead th {
-            background-color: #f8f9fc !important;
-            color: #4e73df !important;
-            border-bottom: 2px solid #e3e6f0 !important;
-        }
-        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-            background: #4e73df !important;
-            color: white !important;
-            border: 1px solid #4e73df !important;
-            border-radius: 0.5rem !important;
         }
 
         /* Custom Tabs Layout */

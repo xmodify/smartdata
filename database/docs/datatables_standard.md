@@ -2,80 +2,31 @@
 
 เอกสารฉบับนี้ใช้สำหรับอ้างอิงรูปแบบและโครงสร้างในการสร้างตารางรายงานด้วย **DataTables** ให้มีหน้าตาและสไตล์ที่ตรงกันทั่งทั้งโครงการ (Premium UI/UX)
 
+**หน้าอ้างอิง (ต้นแบบที่ถูกต้อง):** `resources/views/hosxp/stats/top20_opd.blade.php` — แถวบน: `แสดง [10] รายการ` (ซ้าย) · `ค้นหา: [ช่องขอบมน]` + ปุ่ม **Excel สีเขียว** (ขวา), แถวล่าง: `แสดง 1 ถึง 10 จากทั้งหมด N รายการ` (ซ้าย) · `ก่อนหน้า [1] 2 ถัดไป` ปุ่มหน้าปัจจุบันสีน้ำเงินขอบมน (ขวา)
+
+### กฎบังคับ (ห้ามดัดแปลง)
+1. **ห้ามคัดลอก CSS มาตรฐานไปใส่ในหน้า** — CSS โหลดอัตโนมัติจาก layout แล้ว (ดูข้อ 1) ทุกหน้าที่ `@extends('layouts.module' / 'layouts.app' / 'layouts.admin')` ได้สไตล์นี้ทันที
+2. ปุ่ม Excel ใช้ `className: 'btn btn-success'` เท่านั้น — **ห้ามเติม `btn-sm` หรือคลาสอื่น** (ขนาดถูกคุมด้วย CSS แล้ว)
+3. ใช้ค่า `dom` และ `language` ตามข้อ 3 แบบคัดลอกตรงตัว — ห้ามสลับตำแหน่ง `l` / `f` / `B` / `i` / `p`
+4. ข้อความปุ่มต้องเป็น `<i class="fa-solid fa-file-excel me-1"></i> Excel`
+5. ตารางที่มีคอลัมน์ปุ่มจัดการ (แก้ไข/ลบ) ให้ตัดออกจากไฟล์ Excel ด้วย `exportOptions` (ดูข้อ 4)
+
 ---
 
-## 1. CSS Overrides (สไตล์สำหรับปรับแต่ง)
+## 1. CSS (โหลดอัตโนมัติ — ไม่ต้องใส่ในหน้า)
 
-ใส่ CSS ต่อไปนี้ใน `@push('styles')` เพื่อควบคุมปุ่มนำออก Excel, ตัวกรองค้นหา, ตัวเลขหน้าตาราง (Pagination) และหัวตารางให้เป็นสีน้ำเงิน-น้ำเงินและไม่มีขอบตั้ง
+CSS มาตรฐานอยู่ที่ **`resources/views/layouts/partials/_datatables_style.blade.php`** และถูก `@include` ใน `layouts/module.blade.php` กับ `layouts/hub.blade.php` (ก่อน `@stack('styles')`) — แก้หน้าตา DataTables ทั้งระบบที่ไฟล์นี้ไฟล์เดียว
 
+ครอบคลุม: ช่องเลือกจำนวนแถว/ช่องค้นหา (ขอบมน), ปุ่ม Excel สีเขียว `#198754`, Pagination หน้าปัจจุบันสีน้ำเงิน `#4e73df`, หัวตาราง (`thead`) พื้น `#f8f9fc` ตัวอักษรน้ำเงิน, การจัดวาง label ค้นหาและ `.dt-buttons`
+
+### ธีมสีเฉพาะโมดูล (ถ้าจำเป็นจริง ๆ)
+เขียน **เฉพาะ property ที่ต่างจากมาตรฐาน** ใน `@push('styles')` ของหน้านั้น (โหลดหลัง layout จึงชนะเสมอ) — ห้ามคัดลอกทั้งชุดมาใหม่ เช่น
 ```css
-/* ปรับแต่ง Dropdown เลือกจำนวนแถว และช่องค้นหา */
-.dataTables_wrapper .dataTables_length select,
-.dataTables_wrapper .dataTables_filter input {
-    border: 1px solid #dee2e6 !important;
-    border-radius: 0.5rem !important;
-    padding: 0.2rem 0.6rem !important;
-    outline: none !important;
-    font-size: 0.8rem !important;
-}
-
-/* ปุ่ม Excel (สีเขียวพรีเมียม) */
-.dt-buttons .btn-success {
-    background-color: #198754 !important;
-    border-color: #198754 !important;
-    color: #ffffff !important;
-    border-radius: 0.4rem !important;
-    font-weight: 500 !important;
-    padding: 0.25rem 0.6rem !important;
-    font-size: 0.75rem !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 0.4rem !important;
-    box-shadow: 0 2px 4px rgba(25, 135, 84, 0.2) !important;
-}
-
-/* Pagination ปุ่มเลขหน้าปัจจุบัน */
-.dataTables_wrapper .dataTables_paginate .paginate_button.current {
-    background: #4e73df !important;
-    color: white !important;
-    border: 1px solid #4e73df !important;
-    border-radius: 0.5rem !important;
-}
-
-.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-    background: #f8f9fc !important;
-    color: #4e73df !important;
-    border: 1px solid #dee2e6 !important;
-    border-radius: 0.5rem !important;
-}
-
-/* หัวตาราง (thead) สีน้ำเงินและมีเส้นใต้หนาขึ้น ไม่มีขอบข้าง */
-table.dataTable thead th {
-    background-color: #f8f9fc !important;
-    color: #4e73df !important;
-    font-weight: 700 !important;
-    border-bottom: 2px solid #e3e6f0 !important;
-    font-size: 0.85rem !important;
-}
-
-.dataTables_wrapper .dataTables_filter {
-    margin-bottom: 0rem;
-}
-
-.dataTables_wrapper .dataTables_filter label {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-bottom: 0;
-    font-size: 0.85rem;
-}
-
-.dt-buttons {
-    margin-bottom: 0 !important;
-    display: flex !important;
-    align-items: center !important;
-}
+/* ธีมสีแดงของหน้าข้อมูลการเสียชีวิต */
+.dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #e74a3b !important; border-color: #e74a3b !important; }
+table.dataTable thead th { color: #e74a3b !important; }
 ```
+ตัวอย่างโมดูลที่มีธีมเฉพาะ: `hosxp/death/*` (แดง), `hosxp/dent/*` (ม่วง), `hosxp/lr/index` (ชมพู), `smartdata/welfare` (เขียวอมฟ้า)
 
 ---
 
@@ -134,7 +85,8 @@ table.dataTable thead th {
 $(document).ready(function() {
     $('#table-standard-id').DataTable({
         // จัดการ Layout: แสดงหน้า (ซ้าย), ค้นหา & ปุ่ม Excel (ขวาคู่กัน)
-        dom: '<"d-flex justify-content-between align-items-center mb-3"<"d-flex align-items-center"l><"d-flex align-items-center gap-3"fB>>rt<"d-flex justify-content-between align-items-center mt-3"ip>',
+        // flex-wrap + gap: บนเดสก์ท็อปหน้าตาเหมือนเดิม แต่บนมือถือขึ้นบรรทัดใหม่แทนการล้นจอ (ตาม GEMINI.md ข้อ 3)
+        dom: '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-3"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>',
         buttons: [{
             extend: 'excelHtml5',
             text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
@@ -146,6 +98,9 @@ $(document).ready(function() {
             search: "ค้นหา:",
             lengthMenu: "แสดง _MENU_ รายการ",
             info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
+            infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
+            zeroRecords: "ไม่พบข้อมูลที่ตรงกับการค้นหา",
+            emptyTable: "ไม่มีข้อมูล",
             paginate: {
                 previous: "ก่อนหน้า",
                 next: "ถัดไป"
@@ -156,3 +111,43 @@ $(document).ready(function() {
     });
 });
 ```
+
+---
+
+## 4. กรณีพิเศษ
+
+### 4.1 ตัดคอลัมน์ปุ่มจัดการออกจาก Excel
+```javascript
+buttons: [{
+    extend: 'excelHtml5',
+    text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
+    className: 'btn btn-success',
+    title: 'ชื่อไฟล์',
+    exportOptions: { columns: ':not(.no-export)' }   // ใส่ class="no-export" ที่ <th> คอลัมน์ปุ่ม
+}],
+```
+
+### 4.2 ตารางอยู่ในแท็บที่ซ่อนอยู่ (Bootstrap tabs)
+DataTables คำนวณความกว้างคอลัมน์ผิดเมื่อสร้างตอนแท็บถูกซ่อน — ให้ปรับใหม่เมื่อเปิดแท็บ:
+```javascript
+$('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
+    $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+});
+```
+
+### 4.3 ไฟล์ที่ต้องโหลด
+```html
+@push('styles')
+<link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
+<link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
+@endpush
+
+@push('scripts')
+<script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
+<script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
+@endpush
+```
+

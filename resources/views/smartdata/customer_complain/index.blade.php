@@ -64,20 +64,6 @@
             box-shadow: 0 2px 4px rgba(25, 135, 84, 0.2) !important;
         }
 
-        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-            background: #4e73df !important;
-            color: #ffffff !important;
-            border: 1px solid #4e73df !important;
-            border-radius: 0.5rem !important;
-        }
-
-        .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-            background: #f8f9fc !important;
-            color: #4e73df !important;
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-        }
-
         table.dataTable thead th {
             background-color: #f8f9fc !important;
             color: #4e73df !important;
@@ -91,22 +77,12 @@
             border-bottom: 1px solid #e3e6f0 !important;
         }
 
-        .dataTables_wrapper .dataTables_filter {
-            margin-bottom: 0;
-        }
-
         .dataTables_wrapper .dataTables_filter label {
             display: flex;
             align-items: center;
             gap: 6px;
             margin-bottom: 0;
             font-size: 0.84rem;
-        }
-
-        .dt-buttons {
-            margin-bottom: 0 !important;
-            display: flex !important;
-            align-items: center !important;
         }
 
         .stat-filter-card {

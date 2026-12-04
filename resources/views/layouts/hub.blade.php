@@ -69,6 +69,7 @@
             color: #94a3b8;
         }
     </style>
+    @include('layouts.partials._datatables_style')
     @stack('styles')
 </head>
 

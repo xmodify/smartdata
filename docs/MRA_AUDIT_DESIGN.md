@@ -12,7 +12,7 @@
 2. **ส่งคืนหน้างาน & แก้ไขต้นทางที่ HOSxP**
    - เคสที่ไม่ผ่านเกณฑ์หรือมีข้อบกพร่องจะถูกติดสถานะ `correction_status = 'returned'`
    - ระบบรองรับการแสดงหน้ารายการ **รอแก้ไข (ส่งคืนหน้างาน)**, Export CSV/Excel แยกรายวอร์ด/รายแพทย์/รายแผนก และคัดลอกข้อความแจ้งแก้ไข เพื่อให้แพทย์/พยาบาล/ทีมรหัสโรคกลับไปแก้ไขใน **HOSxP** โดยตรง
-3. **Post-Audit (ดึงข้อมูลล่าสุดจาก HOSxP → ตรวจซ้ำและบันทึกที่ SmartData)**
+3. **Post-Audit (เฟสถัดไป) (ดึงข้อมูลล่าสุดจาก HOSxP → ตรวจซ้ำและบันทึกที่ SmartData)**
    - เมื่อหน้างานแก้ไขใน HOSxP เสร็จแล้ว ผู้ตรวจเปิดเคสเดิมใน SmartData (ระบบดึงข้อมูลล่าสุดจาก HOSxP มาแสดง)
    - สามารถกด **ดึงผลจาก Pre-Audit มาแก้ต่อ** ปรับเฉพาะข้อที่แก้ไขแล้ว และบันทึกเป็นแถวใหม่ `audit_stage = 'post'` ที่ผูก `parent_audit_id` กลับไปยัง Pre-Audit เดิม
    - ระบบคำนวณเปรียบเทียบ **Pre vs Post Score** อัตโนมัติ (รองรับทั้งกรณีทำรอบเดียวจบ หรือทำครบ Pre + Post)
@@ -55,48 +55,45 @@
 
 ---
 
-## 3. โครงสร้างฐานข้อมูล (SmartData `mysql`)
-
-แยกตารางบันทึกผล **OPD** และ **IPD** ออกจากกันชัดเจน และใช้ตารางกลางสำหรับ **เกณฑ์ประเมิน** และ **รอบการตรวจ**
-
-### 3.1 ตารางกลาง
-- **`mra_criteria`**
-  - `id`, `audit_type` (`opd` / `ipd`), `section_code`, `section_name`, `section_order`, `is_required_all` (boolean), `item_no`, `item_label`, `max_score`, `active`
-- **`mra_rounds`**
-  - `id`, `audit_type` (`opd` / `ipd`), `round_name`, `frequency` (`monthly` / `quarterly` / `custom`), `fiscal_year`, `period_month` (nullable), `start_date`, `end_date`, `target_count`, `status`, `created_by`, `timestamps`
-
-### 3.2 ตารางฝั่งผู้ป่วยนอก (OPD)
-- **`mra_opd_audits`**
-  - อ้างอิง HOSxP: `vn` (index), `hn` (index), `patient_name`, `vstdate` (index), `dep_code`, `dep_name`, `doctor_code`, `doctor_name`, `pttype`, `pdx`
-  - ข้อมูลรอบและผลประเมิน: `round_id` (nullable), `audit_stage` (`pre` / `post`), `parent_audit_id` (nullable, FK -> `mra_opd_audits.id`)
-  - วันที่และผู้รับผิดชอบ: `audit_date` (datetime), `auditor_id`, `auditor_name`, `verifier_id`, `verifier_name`, `verified_at`
-  - คะแนน: `full_score`, `sum_score`, `percent_score`
-  - การส่งคืนแก้ไข: `correction_status` (`none` / `returned` / `corrected` / `completed`), `returned_at`, `returned_to`, `returned_note`, `corrected_at`
-  - `timestamps`
-- **`mra_opd_audit_details`**
-  - `id`, `audit_id` (FK -> `mra_opd_audits.id`), `criteria_id`, `section_code`, `result` (`pass` / `fail` / `missing` / `na`), `score`, `remark`, `timestamps`
-
-### 3.3 ตารางฝั่งผู้ป่วยใน (IPD)
-- **`mra_ipd_audits`**
-  - อ้างอิง HOSxP: `an` (index), `hn` (index), `patient_name`, `regdate`, `dchdate` (index), `ward`, `ward_name`, `los`, `adjrw`, `doctor_code`, `doctor_name`, `pttype`, `pdx`
-  - ข้อมูลรอบและผลประเมิน: `round_id` (nullable), `audit_stage` (`pre` / `post`), `parent_audit_id` (nullable, FK -> `mra_ipd_audits.id`)
-  - วันที่และผู้รับผิดชอบ: `audit_date` (datetime), `auditor_id`, `auditor_name`, `verifier_id`, `verifier_name`, `verified_at`
-  - คะแนน: `full_score`, `sum_score`, `percent_score`
-  - การส่งคืนแก้ไข: `correction_status` (`none` / `returned` / `corrected` / `completed`), `returned_at`, `returned_to`, `returned_note`, `corrected_at`
-  - `timestamps`
-- **`mra_ipd_audit_details`**
-  - `id`, `audit_id` (FK -> `mra_ipd_audits.id`), `criteria_id`, `section_code`, `criterion_no` (1..9), `result` (`pass` / `fail` / `missing` / `na`), `score`, `remark`, `timestamps`
+## 3. Coding Audit (สนย.) — ส่วน B ของแบบประเมิน
+- ตรวจรหัสเดิมจาก HOSxP ทีละรหัส (PDX / SDX / ICD-9 Proc) ผลต่อรหัส: `correct` / `wrong` (ผิดรหัส) / `under` (ขาด — ผู้ตรวจเพิ่มแถว) / `over` (ลงเกิน)
+- **Coding %** = `correct / จำนวนแถวทั้งหมด × 100` (รวมรหัสที่ขาด)
+- บันทึก AdjRW เดิม และ AdjRW หลังแก้ (ถ้าประเมินได้) เพื่อดูผลกระทบต่อการเบิกจ่าย
 
 ---
 
-## 4. สิทธิ์การใช้งาน, Routes และหน้าจอที่ต้องพัฒนา
+## 4. โครงสร้างฐานข้อมูล (SmartData `mysql`) — ใช้ตารางร่วม OPD/IPD แยกด้วย `audit_type`
+Migration: `database/migrations/2026_12_05_000001_create_mra_tables.php`
 
-- **Permission:** ใช้ `auth()->user()->hasAccessMra()` ที่มีอยู่แล้วใน `app/Models/User.php`
-- **Sidebar Menu:** เชื่อมเมนูใน `resources/views/layouts/app.blade.php`
-  - `ผู้ป่วยนอก (OPD)` → `route('mra.opd.index')`
-  - `ผู้ป่วยใน (IPD)` → `route('mra.ipd.index')`
-- **ฟีเจอร์หลักของทั้ง OPD และ IPD:**
-  1. **Dashboard & KPI รายเดือน/รายรอบ:** คะแนนเฉลี่ย Pre vs Post, ความคืบหน้าการสุ่มตรวจตามรอบ, กราฟรายเดือน, จุดที่ตกบ่อยรายหมวด/รายวอร์ด/รายแผนก
-  2. **ค้นหา / สุ่มเคสจาก HOSxP (Random Sampling):** กรองตามวันที่, แผนก/วอร์ด, สิทธิ, แพทย์ หรือค้นหา `HN / VN / AN`
-  3. **หน้าแบบประเมิน (Audit Form):** ดึงข้อมูล HOSxP Read-Only + Auto Pre-Check เบื้องต้น + ปุ่ม "ผ่านทั้งหมวด" + ปุ่ม "ดึงผล Pre-Audit มาทำ Post-Audit" + บันทึก `auditor` และ `verifier`
-  4. **แท็บเคสส่งคืนหน้างาน & Export:** กรองเคสที่ยังไม่ผ่านเกณฑ์ (`returned`), Export CSV/Excel แยกรายวอร์ด/แพทย์ เพื่อส่งกลับไปแก้ไขใน HOSxP
+- **`mra_criteria`** — 1 แถวต่อ 1 ข้อ: `audit_type`, `section_code`, `section_name`, `section_order`, `is_required_all`, `item_no`, `item_label`, `max_score`, `active`
+  - ข้อมูลเกณฑ์: `database/seeders/mra_criteria_seeds.json` (IPD 12 เรื่อง × 9 ข้อ = 108 แถว) — production ได้รับอัตโนมัติผ่านปุ่มอัปเกรดโครงสร้าง (insert-only); local อัปเดตถ้อยคำด้วย `php artisan db:seed --class=MraCriteriaSeeder` ⚠ ตรวจทานถ้อยคำกับคู่มือฉบับที่ใช้จริง
+- **`mra_audits`** — หัวผลตรวจ: snapshot เคสจาก HOSxP (`an`/`vn`, `hn`, `patient_name`, `regdate`, `dchdate`, `ward`, `los`, `doctor`, `pttype`, `pdx`, `drg`, `adjrw`, `adjrw_after`), `audit_stage` (`pre`/`post` — เฟสถัดไป), `parent_audit_id`, `audit_date`, `auditor_id/name`, `full_score`, `sum_score`, `percent_score`, `code_total`, `code_correct`, `code_percent`, `remark`, `correction_status` (`none`/`returned`/`corrected`), `returned_to`, `returned_note`, `returned_at`, `corrected_at`
+- **`mra_audit_details`** — ผลรายข้อ: `audit_id`, `criteria_id`, `section_code`, `result` (`pass`/`fail`/`missing`/`na`), `score`, `remark`
+- **`mra_audit_codes`** — ผล Coding Audit: `audit_id`, `code_type` (`pdx`/`sdx`/`proc`), `original_code`, `expected_code`, `result`, `remark`
+
+คะแนนคำนวณที่ server เสมอ (`App\Services\Mra\MraScoringService`) — เรื่องกลุ่ม 1 ห้าม NA ทั้งเรื่อง, ข้อ NA ไม่นำมาคิดคะแนนเต็ม
+
+---
+
+## 5. Routes / ไฟล์ (เฟส 1: IPD)
+| Route | Method | หน้าที่ | สิทธิ์ |
+|---|---|---|---|
+| `mra.ipd` | GET `/mra/ipd` | หน้ารายการ: การ์ดสรุป, Top 5 เรื่องที่ตกบ่อย, แท็บ ตรวจแล้ว / สุ่ม-ค้นหา / รอแก้ไข | `mra.ipd,view` |
+| `mra.ipd.search` / `mra.ipd.random` | GET (AJAX) | ค้นหา/สุ่มเคสจาก HOSxP (สุ่มเฉพาะเคสที่ยังไม่ตรวจ) | view |
+| `mra.ipd.form` | GET `/mra/ipd/form/{an}` | แบบประเมิน (ข้อมูล HOSxP + Pre-check + ส่วน A + ส่วน B + ส่งคืน) | view |
+| `mra.ipd.store` / `mra.ipd.update` | POST / PUT | บันทึก/แก้ไขผล | create / edit |
+| `mra.ipd.corrected` | PUT | เปลี่ยนสถานะเป็น "แก้ไขแล้ว" | edit |
+| `mra.ipd.destroy` | DELETE | ลบผล | delete |
+
+- Controller: `app/Http/Controllers/Mra/MraIpdController.php`
+- HOSxP (read-only): `app/Services/Mra/MraHosxpService.php` (ipt, an_stat, iptdiag, iptoprt, ipt_doctor_diag, ipd_nurse_note)
+- Views: `resources/views/smartdata/mra/ipd/`
+- Tests: `tests/Feature/MraIpdTest.php`
+
+## 6. เฟสถัดไป
+1. OPD (ใช้ตารางเดิม + เพิ่มเกณฑ์ OPD 9 หมวดใน seeder + `MraHosxpService` ฝั่ง ovst/vn_stat/opdscreen)
+2. Pre/Post Audit (คอลัมน์ `audit_stage`, `parent_audit_id` รองรับแล้ว)
+3. รอบการตรวจ (`mra_rounds`) และเป้าจำนวนเคส
+4. ผู้รับรองผล (verifier)
+5. Dashboard กราฟรายเดือน / รายวอร์ด / รายแพทย์
+6. หน้าแก้ไขเกณฑ์ประเมิน

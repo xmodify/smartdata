@@ -1144,6 +1144,7 @@
             }
         }
     </style>
+    @include('layouts.partials._datatables_style')
     @stack('styles')
 </head>
 

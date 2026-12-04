@@ -1,0 +1,127 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (!Schema::hasTable('mra_criteria')) {
+            Schema::create('mra_criteria', function (Blueprint $table) {
+                $table->id();
+                $table->string('audit_type', 10)->comment('ipd / opd');
+                $table->string('section_code', 30)->comment('รหัสเรื่อง/หมวด');
+                $table->string('section_name')->comment('ชื่อเรื่อง/หมวด');
+                $table->unsignedSmallInteger('section_order')->default(0)->comment('ลำดับเรื่อง');
+                $table->boolean('is_required_all')->default(true)->comment('1=บังคับประเมินทุกราย (ห้าม NA ทั้งเรื่อง)');
+                $table->unsignedSmallInteger('item_no')->comment('ลำดับข้อ');
+                $table->string('item_label', 500)->comment('ข้อความเกณฑ์');
+                $table->unsignedTinyInteger('max_score')->default(1)->comment('คะแนนเต็มต่อข้อ');
+                $table->char('active', 1)->default('Y')->comment('Y=ใช้งาน N=ปิด');
+                $table->timestamps();
+
+                $table->unique(['audit_type', 'section_code', 'item_no'], 'mra_criteria_uniq');
+            });
+        }
+
+        if (!Schema::hasTable('mra_audits')) {
+            Schema::create('mra_audits', function (Blueprint $table) {
+                $table->id();
+                $table->string('audit_type', 10)->comment('ipd / opd');
+
+                // อ้างอิง HOSxP (snapshot ณ วันที่ตรวจ)
+                $table->string('an', 20)->nullable()->comment('AN (IPD)');
+                $table->string('vn', 20)->nullable()->comment('VN (OPD)');
+                $table->string('hn', 20)->comment('HN');
+                $table->string('patient_name')->nullable()->comment('ชื่อผู้ป่วย');
+                $table->date('regdate')->nullable()->comment('วันที่ admit / วันที่รับบริการ');
+                $table->date('dchdate')->nullable()->comment('วันที่จำหน่าย');
+                $table->string('ward', 10)->nullable()->comment('รหัสวอร์ด/แผนก');
+                $table->string('ward_name')->nullable()->comment('ชื่อวอร์ด/แผนก');
+                $table->integer('los')->nullable()->comment('วันนอน');
+                $table->string('doctor_code', 20)->nullable()->comment('รหัสแพทย์ผู้สรุป');
+                $table->string('doctor_name')->nullable()->comment('ชื่อแพทย์ผู้สรุป');
+                $table->string('pttype', 10)->nullable()->comment('สิทธิ');
+                $table->string('pdx', 10)->nullable()->comment('PDX เดิม');
+                $table->string('drg', 10)->nullable()->comment('DRG เดิม');
+                $table->decimal('adjrw', 10, 4)->nullable()->comment('AdjRW เดิม');
+                $table->decimal('adjrw_after', 10, 4)->nullable()->comment('AdjRW หลังแก้ไข (ผู้ตรวจประเมิน)');
+
+                // รอบ/ขั้นตอน (เผื่อ Pre/Post ในเฟสถัดไป)
+                $table->string('audit_stage', 10)->default('pre')->comment('pre / post');
+                $table->unsignedBigInteger('parent_audit_id')->nullable()->comment('อ้างอิง Pre-Audit');
+
+                // ผู้ตรวจ
+                $table->dateTime('audit_date')->comment('วันที่ตรวจ');
+                $table->unsignedBigInteger('auditor_id')->nullable()->comment('ผู้ตรวจ');
+                $table->string('auditor_name')->nullable()->comment('ชื่อผู้ตรวจ');
+
+                // คะแนนความสมบูรณ์ (MRA)
+                $table->unsignedSmallInteger('full_score')->default(0)->comment('คะแนนเต็ม');
+                $table->unsignedSmallInteger('sum_score')->default(0)->comment('คะแนนที่ได้');
+                $table->decimal('percent_score', 5, 2)->default(0)->comment('ร้อยละความสมบูรณ์');
+
+                // คะแนนรหัสโรค (Coding Audit)
+                $table->unsignedSmallInteger('code_total')->default(0)->comment('จำนวนรหัสที่ประเมิน');
+                $table->unsignedSmallInteger('code_correct')->default(0)->comment('จำนวนรหัสที่ถูกต้อง');
+                $table->decimal('code_percent', 5, 2)->nullable()->comment('ร้อยละความถูกต้องรหัส');
+
+                $table->text('remark')->nullable()->comment('หมายเหตุ');
+
+                // การส่งคืนแก้ไข
+                $table->string('correction_status', 20)->default('none')->comment('none / returned / corrected');
+                $table->string('returned_to')->nullable()->comment('ส่งคืนให้ (แพทย์/พยาบาล/ทีมรหัส)');
+                $table->text('returned_note')->nullable()->comment('ข้อความแจ้งแก้ไข');
+                $table->dateTime('returned_at')->nullable()->comment('วันที่ส่งคืน');
+                $table->dateTime('corrected_at')->nullable()->comment('วันที่แก้ไขแล้ว');
+
+                $table->timestamps();
+
+                $table->index(['audit_type', 'an']);
+                $table->index(['audit_type', 'vn']);
+                $table->index('dchdate');
+                $table->index('correction_status');
+                $table->foreign('auditor_id')->references('id')->on('users')->nullOnDelete();
+                $table->foreign('parent_audit_id')->references('id')->on('mra_audits')->nullOnDelete();
+            });
+        }
+
+        if (!Schema::hasTable('mra_audit_details')) {
+            Schema::create('mra_audit_details', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('audit_id')->constrained('mra_audits')->cascadeOnDelete();
+                $table->foreignId('criteria_id')->constrained('mra_criteria');
+                $table->string('section_code', 30)->comment('รหัสเรื่อง');
+                $table->string('result', 10)->comment('pass / fail / missing / na');
+                $table->unsignedTinyInteger('score')->default(0);
+                $table->string('remark', 500)->nullable();
+                $table->timestamps();
+
+                $table->index(['audit_id', 'section_code']);
+            });
+        }
+
+        if (!Schema::hasTable('mra_audit_codes')) {
+            Schema::create('mra_audit_codes', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('audit_id')->constrained('mra_audits')->cascadeOnDelete();
+                $table->string('code_type', 10)->comment('pdx / sdx / proc');
+                $table->string('original_code', 10)->nullable()->comment('รหัสเดิมใน HOSxP');
+                $table->string('expected_code', 10)->nullable()->comment('รหัสที่ควรเป็น');
+                $table->string('result', 10)->comment('correct / wrong / under / over');
+                $table->string('remark', 500)->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('mra_audit_codes');
+        Schema::dropIfExists('mra_audit_details');
+        Schema::dropIfExists('mra_audits');
+        Schema::dropIfExists('mra_criteria');
+    }
+};

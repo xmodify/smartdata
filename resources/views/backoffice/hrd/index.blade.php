@@ -6,28 +6,6 @@
     <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
     <style>
-        .dataTables_wrapper .dataTables_length select,
-        .dataTables_wrapper .dataTables_filter input {
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-            padding: 0.2rem 0.6rem !important;
-            outline: none !important;
-            font-size: 0.8rem !important;
-        }
-
-        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-            background: #4e73df !important;
-            color: white !important;
-            border: 1px solid #4e73df !important;
-            border-radius: 0.5rem !important;
-        }
-
-        .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-            background: #f8f9fc !important;
-            color: #4e73df !important;
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-        }
 
         .chart-container {
             position: relative;

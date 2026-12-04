@@ -96,20 +96,6 @@
             margin-right: 5px !important;
         }
 
-        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-            background: #4e73df !important;
-            color: white !important;
-            border: 1px solid #4e73df !important;
-            border-radius: 0.5rem !important;
-        }
-
-        .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-            background: #f8f9fc !important;
-            color: #4e73df !important;
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-        }
-
         /* Custom Multiselect styles matching HRD */
         .dropdown-menu-multiselect {
             min-width: 350px;

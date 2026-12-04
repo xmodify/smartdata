@@ -87,9 +87,6 @@
             border-radius: 8px !important;
             font-size: 0.82rem !important;
         }
-        .dt-buttons {
-            margin-bottom: 0 !important;
-        }
         .page-header-box {
             background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
             border: 1px solid #e2e8f0;
@@ -193,7 +190,6 @@
             color: #ffffff !important;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
         }
-
 
         /* KPI Cards */
         .wh-kpi-card {
@@ -2731,7 +2727,6 @@
     </div>
 </div>
 
-
 <!-- Modal 6: Goods Receive Item Breakdown Modal (รายละเอียดสิ่งของในใบตรวจรับ) -->
 <div class="modal fade" id="receiveDetailModal" tabindex="-1" aria-hidden="true" style="z-index: 1065;">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -4038,7 +4033,6 @@
                     $(this).addClass('bg-light text-muted border').html('<i class="fas fa-hand-pointer me-1"></i>คลิกดูข้อมูล');
                 }
             });
-
 
             // 4. Update browser URL without reloading page
             if (window.history && window.history.replaceState) {

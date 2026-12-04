@@ -34,7 +34,10 @@ Production upgrade button (`POST /admin/upgrade-structure` in `app/Http/Controll
 ## 2. Environment & Standards
 - Local OS is Windows (PowerShell 5.1): use `;` instead of `&&`, and avoid bash-only syntax.
 - Date pickers must use SmartData's Thai Buddhist Era Flatpickr standard (`database/docs/date_picker_standard.md`).
-- DataTables must follow `database/docs/datatables_standard.md`.
+- DataTables must follow `database/docs/datatables_standard.md`:
+  - The standard DataTables CSS is loaded globally from `resources/views/layouts/partials/_datatables_style.blade.php` (included by `layouts.module` and `layouts.hub`). **Never copy that CSS into individual pages** — edit the partial to change the look system-wide.
+  - Module color themes may override only the properties that differ, inside the page's `@push('styles')`.
+  - Excel button: `className: 'btn btn-success'` only (no `btn-sm`); use the standard `dom` / `language` config verbatim.
 - After route, view, config, or module changes, run `php artisan optimize:clear` and verify with `php artisan test tests/Feature/ModulePermissionTest.php`.
 
 ## 3. Mobile / Tablet / iPad App-Like UI Standard

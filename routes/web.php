@@ -550,10 +550,17 @@ Route::middleware(['auth'])->group(function () {
         ->defaults('type', 'opd')
         ->middleware('module.access:mra.opd,view')
         ->name('mra.opd');
-    Route::get('/mra/ipd', [App\Http\Controllers\HubController::class, 'mraPage'])
-        ->defaults('type', 'ipd')
-        ->middleware('module.access:mra.ipd,view')
-        ->name('mra.ipd');
+    Route::prefix('mra/ipd')->group(function () {
+        $c = App\Http\Controllers\Mra\MraIpdController::class;
+        Route::get('/', [$c, 'index'])->middleware('module.access:mra.ipd,view')->name('mra.ipd');
+        Route::get('/search', [$c, 'search'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.search');
+        Route::get('/random', [$c, 'random'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.random');
+        Route::get('/form/{an}', [$c, 'form'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.form');
+        Route::post('/', [$c, 'store'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.store');
+        Route::put('/{audit}', [$c, 'update'])->middleware('module.access:mra.ipd,edit')->name('mra.ipd.update');
+        Route::put('/{audit}/corrected', [$c, 'markCorrected'])->middleware('module.access:mra.ipd,edit')->name('mra.ipd.corrected');
+        Route::delete('/{audit}', [$c, 'destroy'])->middleware('module.access:mra.ipd,delete')->name('mra.ipd.destroy');
+    });
 
     // ─── Module-Aware AI Copilot (Embedded Across All Modules) ────────
     Route::prefix('ai')->group(function () {

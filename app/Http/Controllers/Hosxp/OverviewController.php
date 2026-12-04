@@ -23,8 +23,17 @@ class OverviewController extends Controller
      * Pharmacy & Lab depcodes whose completion may be recorded in rx_stat / lab_head
      * without updating opd_dep_queue.finish_datetime or ovst.cur_dep.
      */
-    private const PHARMACY_OPD_DEPS = ['018', '025'];
+    private const PHARMACY_OPD_DEPS = ['018', '025', '042'];
     private const LAB_OPD_DEPS = ['007'];
+
+    /**
+     * Finalized ovstost codes that are definitely no longer waiting in OPD
+     * (01-14 = Admit, 15-18/52 = Dead/Refuse/Abscond, 54 = Refer out).
+     */
+    private const FINALIZED_OVSTOST = [
+        '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14',
+        '15', '16', '17', '18', '52', '54',
+    ];
 
     /**
      * Live HOSxP Operations Overview:
@@ -77,6 +86,7 @@ class OverviewController extends Controller
             $exDepPlaceholders = implode(',', array_fill(0, count(self::EXCLUDED_OPD_DEPS), '?'));
             $rxDepPlaceholders = implode(',', array_fill(0, count(self::PHARMACY_OPD_DEPS), '?'));
             $labDepPlaceholders = implode(',', array_fill(0, count(self::LAB_OPD_DEPS), '?'));
+            $finalOstPlaceholders = implode(',', array_fill(0, count(self::FINALIZED_OVSTOST), '?'));
 
             // 1. Daily total visits (OPD vs ER) + overall 24h arrival & currently-waiting distribution (strictly GROUP BY vn)
             $ovstHourly = $db->select("
@@ -93,14 +103,22 @@ class OverviewController extends Controller
                         CASE
                             WHEN MAX(o.cur_dep) IS NOT NULL
                              AND MAX(o.cur_dep) NOT IN ({$exDepPlaceholders})
+                             AND IFNULL(MAX(o.ovstost), '') NOT IN ({$finalOstPlaceholders})
                              AND MAX(qcur.finish_datetime) IS NULL
-                             AND (MAX(o.cur_dep) NOT IN ({$rxDepPlaceholders}) OR MAX(r.review_finish_datetime) IS NULL)
-                             AND (MAX(o.cur_dep) NOT IN ({$labDepPlaceholders}) OR IFNULL(MAX(lh.all_confirmed), 0) = 0)
+                             AND (MAX(qcur.queue_datetime) IS NULL OR DATE(MAX(qcur.queue_datetime)) = ?)
+                             AND (MAX(o.cur_dep) NOT IN ({$rxDepPlaceholders}) OR (MAX(drg.vn) IS NOT NULL AND MAX(r.review_finish_datetime) IS NULL))
+                             AND (MAX(o.cur_dep) NOT IN ({$labDepPlaceholders}) OR (MAX(lh.vn) IS NOT NULL AND IFNULL(MAX(lh.all_confirmed), 0) = 0))
                             THEN 1 ELSE 0
                         END AS is_waiting
                     FROM ovst o
                     LEFT JOIN er_regist er ON er.vn = o.vn
                     LEFT JOIN opd_dep_queue qcur ON qcur.vn = o.vn AND qcur.depcode = o.cur_dep
+                    LEFT JOIN (
+                        SELECT DISTINCT op.vn
+                        FROM opitemrece op
+                        INNER JOIN drugitems di ON di.icode = op.icode
+                        WHERE op.vstdate = ?
+                    ) drg ON drg.vn = o.vn
                     LEFT JOIN (
                         SELECT vn, MAX(review_finish_datetime) AS review_finish_datetime
                         FROM rx_stat
@@ -120,9 +138,11 @@ class OverviewController extends Controller
                 GROUP BY t.hr
             ", array_merge(
                 self::EXCLUDED_OPD_DEPS,
+                self::FINALIZED_OVSTOST,
+                [$selectedDate],
                 self::PHARMACY_OPD_DEPS,
                 self::LAB_OPD_DEPS,
-                [$selectedDate, $selectedDate, $selectedDate, $selectedDate]
+                [$selectedDate, $selectedDate, $selectedDate, $selectedDate, $selectedDate]
             ));
 
             $totalAll = 0;
@@ -161,13 +181,21 @@ class OverviewController extends Controller
                         HOUR(MIN(q.queue_datetime)) AS hr,
                         CASE
                             WHEN MAX(o.cur_dep) = q.depcode
+                             AND IFNULL(MAX(o.ovstost), '') NOT IN ({$finalOstPlaceholders})
                              AND MAX(q.finish_datetime) IS NULL
-                             AND (q.depcode NOT IN ({$rxDepPlaceholders}) OR MAX(r.review_finish_datetime) IS NULL)
-                             AND (q.depcode NOT IN ({$labDepPlaceholders}) OR IFNULL(MAX(lh.all_confirmed), 0) = 0)
+                             AND DATE(MAX(q.queue_datetime)) = ?
+                             AND (q.depcode NOT IN ({$rxDepPlaceholders}) OR (MAX(drg.vn) IS NOT NULL AND MAX(r.review_finish_datetime) IS NULL))
+                             AND (q.depcode NOT IN ({$labDepPlaceholders}) OR (MAX(lh.vn) IS NOT NULL AND IFNULL(MAX(lh.all_confirmed), 0) = 0))
                             THEN 1 ELSE 0
                         END AS is_waiting
                     FROM opd_dep_queue q
                     INNER JOIN ovst o ON o.vn = q.vn
+                    LEFT JOIN (
+                        SELECT DISTINCT op.vn
+                        FROM opitemrece op
+                        INNER JOIN drugitems di ON di.icode = op.icode
+                        WHERE op.vstdate = ?
+                    ) drg ON drg.vn = q.vn
                     LEFT JOIN (
                         SELECT vn, MAX(review_finish_datetime) AS review_finish_datetime
                         FROM rx_stat
@@ -190,9 +218,11 @@ class OverviewController extends Controller
                    OR (k.department NOT LIKE '%ผู้ป่วยใน%' AND k.department NOT LIKE '%IPD%' AND k.department NOT LIKE '%ICU%' AND k.department NOT LIKE '%กลับบ้าน%')
                 GROUP BY t.depcode, k.department, t.hr
             ", array_merge(
+                self::FINALIZED_OVSTOST,
+                [$selectedDate],
                 self::PHARMACY_OPD_DEPS,
                 self::LAB_OPD_DEPS,
-                [$selectedDate, $selectedDate, $selectedDate, $selectedDate],
+                [$selectedDate, $selectedDate, $selectedDate, $selectedDate, $selectedDate],
                 self::EXCLUDED_OPD_DEPS
             ));
 

@@ -210,10 +210,6 @@
             font-size: 0.85rem !important;
         }
 
-        .dataTables_wrapper .dataTables_filter {
-            margin-bottom: 0rem !important;
-        }
-
         .dataTables_wrapper .dataTables_filter label,
         .dataTables_filter label {
             display: flex !important;
@@ -221,12 +217,6 @@
             gap: 8px !important;
             margin-bottom: 0 !important;
             font-size: 0.85rem !important;
-        }
-
-        .dt-buttons {
-            margin-bottom: 0 !important;
-            display: flex !important;
-            align-items: center !important;
         }
 
         /* Month Tabs Styling */

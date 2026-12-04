@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class MraAudit extends Model
+{
+    protected $fillable = [
+        'audit_type', 'an', 'vn', 'hn', 'patient_name', 'regdate', 'dchdate',
+        'ward', 'ward_name', 'los', 'doctor_code', 'doctor_name', 'pttype',
+        'pdx', 'drg', 'adjrw', 'adjrw_after',
+        'audit_stage', 'parent_audit_id',
+        'audit_date', 'auditor_id', 'auditor_name',
+        'full_score', 'sum_score', 'percent_score',
+        'code_total', 'code_correct', 'code_percent',
+        'remark',
+        'correction_status', 'returned_to', 'returned_note', 'returned_at', 'corrected_at',
+    ];
+
+    protected $casts = [
+        'regdate'       => 'date',
+        'dchdate'       => 'date',
+        'audit_date'    => 'datetime',
+        'returned_at'   => 'datetime',
+        'corrected_at'  => 'datetime',
+        'percent_score' => 'float',
+        'code_percent'  => 'float',
+        'adjrw'         => 'float',
+        'adjrw_after'   => 'float',
+    ];
+
+    public const CORRECTION_LABELS = [
+        'none'      => 'ไม่ต้องแก้ไข',
+        'returned'  => 'รอแก้ไข',
+        'corrected' => 'แก้ไขแล้ว',
+    ];
+
+    public function details()
+    {
+        return $this->hasMany(MraAuditDetail::class, 'audit_id');
+    }
+
+    public function codes()
+    {
+        return $this->hasMany(MraAuditCode::class, 'audit_id');
+    }
+
+    public function auditor()
+    {
+        return $this->belongsTo(User::class, 'auditor_id');
+    }
+
+    public function scopeIpd($query)
+    {
+        return $query->where('audit_type', 'ipd');
+    }
+}

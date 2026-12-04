@@ -21,14 +21,6 @@
             margin-bottom: 1.5rem;
             border: 1px solid #f0f0f0;
         }
-        .dataTables_wrapper .dataTables_length select,
-        .dataTables_wrapper .dataTables_filter input {
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.5rem !important;
-            padding: 0.2rem 0.6rem !important;
-            outline: none !important;
-            font-size: 0.8rem !important;
-        }
         .dropdown-menu-multiselect {
             min-width: 350px;
             max-height: 450px;
@@ -90,8 +82,6 @@
             @endif
         </div>
     </div>
-
-
 
     <!-- Filter Card -->
     <div class="card border-0 shadow-sm rounded-lg p-3 mb-3 bg-white">
