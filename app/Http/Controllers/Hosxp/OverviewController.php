@@ -20,6 +20,13 @@ class OverviewController extends Controller
     private const EXCLUDED_OPD_DEPS = ['999', '014'];
 
     /**
+     * Pharmacy & Lab depcodes whose completion may be recorded in rx_stat / lab_head
+     * without updating opd_dep_queue.finish_datetime or ovst.cur_dep.
+     */
+    private const PHARMACY_OPD_DEPS = ['018', '025'];
+    private const LAB_OPD_DEPS = ['007'];
+
+    /**
      * Live HOSxP Operations Overview:
      * 1. Real-time KPI summary (Visits, Admit|Discharge, Refer Out|Refer In, OPD Waiting Time)
      * 2. Per-room 24h crowding heatmap from `opd_dep_queue` (red gradient, last col = Total)
@@ -57,7 +64,9 @@ class OverviewController extends Controller
         $totalHourlyRow = [
             'label' => 'รวมผู้รับบริการทั้งหมด',
             'hours' => array_fill(0, 24, 0),
+            'waiting_hours' => array_fill(0, 24, 0),
             'total' => 0,
+            'total_waiting' => 0,
         ];
         $roomRows = [];
         $wards = [];
@@ -65,57 +74,112 @@ class OverviewController extends Controller
         try {
             $db = DB::connection('hosxp');
 
-            // 1. Daily total visits (OPD vs ER) + overall 24h arrival distribution (strictly GROUP BY vn)
+            $exDepPlaceholders = implode(',', array_fill(0, count(self::EXCLUDED_OPD_DEPS), '?'));
+            $rxDepPlaceholders = implode(',', array_fill(0, count(self::PHARMACY_OPD_DEPS), '?'));
+            $labDepPlaceholders = implode(',', array_fill(0, count(self::LAB_OPD_DEPS), '?'));
+
+            // 1. Daily total visits (OPD vs ER) + overall 24h arrival & currently-waiting distribution (strictly GROUP BY vn)
             $ovstHourly = $db->select("
                 SELECT
                     t.hr,
                     COUNT(*) AS total_cnt,
-                    SUM(t.is_er) AS er_cnt
+                    SUM(t.is_er) AS er_cnt,
+                    SUM(t.is_waiting) AS wait_cnt
                 FROM (
                     SELECT
                         o.vn,
                         HOUR(MIN(o.vsttime)) AS hr,
-                        MAX(IF(er.vn IS NOT NULL, 1, 0)) AS is_er
+                        MAX(IF(er.vn IS NOT NULL, 1, 0)) AS is_er,
+                        CASE
+                            WHEN MAX(o.cur_dep) IS NOT NULL
+                             AND MAX(o.cur_dep) NOT IN ({$exDepPlaceholders})
+                             AND MAX(qcur.finish_datetime) IS NULL
+                             AND (MAX(o.cur_dep) NOT IN ({$rxDepPlaceholders}) OR MAX(r.review_finish_datetime) IS NULL)
+                             AND (MAX(o.cur_dep) NOT IN ({$labDepPlaceholders}) OR IFNULL(MAX(lh.all_confirmed), 0) = 0)
+                            THEN 1 ELSE 0
+                        END AS is_waiting
                     FROM ovst o
                     LEFT JOIN er_regist er ON er.vn = o.vn
+                    LEFT JOIN opd_dep_queue qcur ON qcur.vn = o.vn AND qcur.depcode = o.cur_dep
+                    LEFT JOIN (
+                        SELECT vn, MAX(review_finish_datetime) AS review_finish_datetime
+                        FROM rx_stat
+                        WHERE review_finish_datetime BETWEEN CONCAT(?, ' 00:00:00') AND CONCAT(?, ' 23:59:59')
+                        GROUP BY vn
+                    ) r ON r.vn = o.vn
+                    LEFT JOIN (
+                        SELECT vn, MIN(CASE WHEN confirm_report = 'Y' THEN 1 ELSE 0 END) AS all_confirmed
+                        FROM lab_head
+                        WHERE order_date = ?
+                        GROUP BY vn
+                    ) lh ON lh.vn = o.vn
                     WHERE o.vstdate = ?
                       AND o.vsttime IS NOT NULL
                     GROUP BY o.vn
                 ) t
                 GROUP BY t.hr
-            ", [$selectedDate]);
+            ", array_merge(
+                self::EXCLUDED_OPD_DEPS,
+                self::PHARMACY_OPD_DEPS,
+                self::LAB_OPD_DEPS,
+                [$selectedDate, $selectedDate, $selectedDate, $selectedDate]
+            ));
 
             $totalAll = 0;
             $totalEr = 0;
+            $totalWaitingAll = 0;
             foreach ($ovstHourly as $r) {
                 $h = max(0, min(23, (int) $r->hr));
                 $cnt = (int) $r->total_cnt;
                 $erCnt = (int) $r->er_cnt;
+                $waitCnt = (int) $r->wait_cnt;
                 $totalHourlyRow['hours'][$h] += $cnt;
+                $totalHourlyRow['waiting_hours'][$h] += $waitCnt;
                 $totalAll += $cnt;
                 $totalEr += $erCnt;
+                $totalWaitingAll += $waitCnt;
             }
             $totalHourlyRow['total'] = $totalAll;
+            $totalHourlyRow['total_waiting'] = $totalWaitingAll;
 
             $kpi['total_visits'] = $totalAll;
             $kpi['er_visits'] = $totalEr;
             $kpi['opd_visits'] = max(0, $totalAll - $totalEr);
 
-            // 2. Per-room 24h crowding from `opd_dep_queue` (strictly GROUP BY depcode, vn — 1 vn counted once per room)
-            $exDepPlaceholders = implode(',', array_fill(0, count(self::EXCLUDED_OPD_DEPS), '?'));
+            // 2. Per-room 24h crowding + currently-waiting counts from `opd_dep_queue` (strictly GROUP BY depcode, vn)
             $queueRaw = $db->select("
                 SELECT
                     t.depcode,
                     IFNULL(k.department, CONCAT('ห้องตรวจ ', t.depcode)) AS dep_name,
                     t.hr,
-                    COUNT(*) AS pt_cnt
+                    COUNT(*) AS pt_cnt,
+                    SUM(t.is_waiting) AS wait_cnt
                 FROM (
                     SELECT
                         q.depcode,
                         q.vn,
-                        HOUR(MIN(q.queue_datetime)) AS hr
+                        HOUR(MIN(q.queue_datetime)) AS hr,
+                        CASE
+                            WHEN MAX(o.cur_dep) = q.depcode
+                             AND MAX(q.finish_datetime) IS NULL
+                             AND (q.depcode NOT IN ({$rxDepPlaceholders}) OR MAX(r.review_finish_datetime) IS NULL)
+                             AND (q.depcode NOT IN ({$labDepPlaceholders}) OR IFNULL(MAX(lh.all_confirmed), 0) = 0)
+                            THEN 1 ELSE 0
+                        END AS is_waiting
                     FROM opd_dep_queue q
                     INNER JOIN ovst o ON o.vn = q.vn
+                    LEFT JOIN (
+                        SELECT vn, MAX(review_finish_datetime) AS review_finish_datetime
+                        FROM rx_stat
+                        WHERE review_finish_datetime BETWEEN CONCAT(?, ' 00:00:00') AND CONCAT(?, ' 23:59:59')
+                        GROUP BY vn
+                    ) r ON r.vn = q.vn
+                    LEFT JOIN (
+                        SELECT vn, MIN(CASE WHEN confirm_report = 'Y' THEN 1 ELSE 0 END) AS all_confirmed
+                        FROM lab_head
+                        WHERE order_date = ?
+                        GROUP BY vn
+                    ) lh ON lh.vn = q.vn
                     WHERE o.vstdate = ?
                       AND q.queue_datetime IS NOT NULL
                       AND q.depcode NOT IN ({$exDepPlaceholders})
@@ -125,25 +189,35 @@ class OverviewController extends Controller
                 WHERE k.department IS NULL
                    OR (k.department NOT LIKE '%ผู้ป่วยใน%' AND k.department NOT LIKE '%IPD%' AND k.department NOT LIKE '%ICU%' AND k.department NOT LIKE '%กลับบ้าน%')
                 GROUP BY t.depcode, k.department, t.hr
-            ", array_merge([$selectedDate], self::EXCLUDED_OPD_DEPS));
+            ", array_merge(
+                self::PHARMACY_OPD_DEPS,
+                self::LAB_OPD_DEPS,
+                [$selectedDate, $selectedDate, $selectedDate, $selectedDate],
+                self::EXCLUDED_OPD_DEPS
+            ));
 
             $depBuckets = [];
             foreach ($queueRaw as $row) {
                 $dep = $row->depcode ?: 'unknown';
                 $h = max(0, min(23, (int) $row->hr));
                 $cnt = (int) $row->pt_cnt;
+                $waitCnt = (int) $row->wait_cnt;
 
                 if (!isset($depBuckets[$dep])) {
                     $depBuckets[$dep] = [
                         'depcode' => $dep,
                         'label' => $row->dep_name,
                         'hours' => array_fill(0, 24, 0),
+                        'waiting_hours' => array_fill(0, 24, 0),
                         'peak' => 0,
                         'total_vns' => 0,
+                        'total_waiting' => 0,
                     ];
                 }
                 $depBuckets[$dep]['hours'][$h] += $cnt;
+                $depBuckets[$dep]['waiting_hours'][$h] += $waitCnt;
                 $depBuckets[$dep]['total_vns'] += $cnt;
+                $depBuckets[$dep]['total_waiting'] += $waitCnt;
                 if ($depBuckets[$dep]['hours'][$h] > $depBuckets[$dep]['peak']) {
                     $depBuckets[$dep]['peak'] = $depBuckets[$dep]['hours'][$h];
                 }

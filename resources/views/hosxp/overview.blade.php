@@ -185,7 +185,7 @@
                 <h6 class="fw-bold mb-0 text-dark">
                     <i class="fas fa-fire-flame-curved text-danger me-2"></i>ความแออัดห้องตรวจ OPD รายชั่วโมง ({{ $dateThai }})
                 </h6>
-                <div class="text-muted" style="font-size: 0.74rem;">แสดงปริมาณผู้รับบริการแยกตามช่วงเวลา (00:00–23:00 น.) &bull; ไล่เฉดสีแดงตามความหนาแน่น</div>
+                <div class="text-muted" style="font-size: 0.74rem;">แสดงปริมาณผู้รับบริการแยกตามช่วงเวลา (00:00–23:00 น.) รูปแบบ <strong>มา|รอ</strong> (ค้างรอ ณ ปัจจุบัน) &bull; ไล่เฉดสีแดงตามความหนาแน่น</div>
             </div>
 
             <!-- Monochrome Red Crowding Legend -->
@@ -215,7 +215,7 @@
                                     @endif
                                 </th>
                             @endforeach
-                            <th class="text-center fw-bold" style="min-width: 66px;">รวม</th>
+                            <th class="text-center fw-bold" style="min-width: 78px;">รวม<div class="fw-normal text-muted" style="font-size: 0.62rem;">มา|รอ</div></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -230,6 +230,7 @@
                                 @foreach($hours as $h)
                                     @php
                                         $val = $room['hours'][$h] ?? 0;
+                                        $wait = $room['waiting_hours'][$h] ?? 0;
                                         if ($val <= 0) {
                                             $lvl = 0;
                                         } elseif ($val <= 5) {
@@ -247,12 +248,22 @@
                                         }
                                     @endphp
                                     <td class="text-center heat-cell red-{{ $lvl }} {{ $currentHour === $h ? 'current-hour-td' : '' }}"
-                                        title="{{ $room['label'] }} เวลา {{ sprintf('%02d:00–%02d:59', $h, $h) }} น. : {{ number_format($val) }} ราย">
-                                        {{ $val > 0 ? number_format($val) : '·' }}
+                                        title="{{ $room['label'] }} เวลา {{ sprintf('%02d:00–%02d:59', $h, $h) }} น. : มา {{ number_format($val) }} ราย | รอ {{ number_format($wait) }} ราย">
+                                        @if($val > 0)
+                                            <span class="heat-pair">
+                                                <span>{{ number_format($val) }}</span><span class="heat-sep">|</span><span class="heat-wait {{ $wait > 0 ? 'has-wait' : 'no-wait' }}">{{ number_format($wait) }}</span>
+                                            </span>
+                                        @else
+                                            ·
+                                        @endif
                                     </td>
                                 @endforeach
-                                <td class="text-center fw-bold bg-light text-dark">
-                                    {{ number_format($room['total_vns']) }}
+                                @php $roomWaitTotal = $room['total_waiting'] ?? 0; @endphp
+                                <td class="text-center fw-bold bg-light text-dark text-nowrap"
+                                    title="รวม {{ $room['label'] }} : มา {{ number_format($room['total_vns']) }} ราย | รอ {{ number_format($roomWaitTotal) }} ราย">
+                                    <span class="heat-pair">
+                                        <span>{{ number_format($room['total_vns']) }}</span><span class="heat-sep">|</span><span class="heat-wait {{ $roomWaitTotal > 0 ? 'has-wait' : 'no-wait' }}">{{ number_format($roomWaitTotal) }}</span>
+                                    </span>
                                 </td>
                             </tr>
                         @empty
@@ -264,7 +275,7 @@
                         @endforelse
                     </tbody>
                     <tfoot>
-                        <!-- Sticky Bottom Row: Total Arrivals per Hour with Crowding Heatmap Colors -->
+                        <!-- Sticky Bottom Row: Total Arrivals | Waiting per Hour with Crowding Heatmap Colors -->
                         <tr class="row-total">
                             <td class="sticky-col">
                                 <div class="d-flex align-items-center gap-2">
@@ -275,6 +286,7 @@
                             @foreach($hours as $h)
                                 @php
                                     $tVal = $totalHourlyRow['hours'][$h] ?? 0;
+                                    $tWait = $totalHourlyRow['waiting_hours'][$h] ?? 0;
                                     if ($tVal <= 0) {
                                         $tLvl = 0;
                                     } elseif ($tVal <= 5) {
@@ -292,12 +304,22 @@
                                     }
                                 @endphp
                                 <td class="text-center heat-cell red-{{ $tLvl }} {{ $currentHour === $h ? 'current-hour-td' : '' }}"
-                                    title="{{ $totalHourlyRow['label'] }} เวลา {{ sprintf('%02d:00–%02d:59', $h, $h) }} น. : {{ number_format($tVal) }} ราย">
-                                    {{ $tVal > 0 ? number_format($tVal) : '·' }}
+                                    title="{{ $totalHourlyRow['label'] }} เวลา {{ sprintf('%02d:00–%02d:59', $h, $h) }} น. : มา {{ number_format($tVal) }} ราย | รอ {{ number_format($tWait) }} ราย">
+                                    @if($tVal > 0)
+                                        <span class="heat-pair">
+                                            <span>{{ number_format($tVal) }}</span><span class="heat-sep">|</span><span class="heat-wait {{ $tWait > 0 ? 'has-wait' : 'no-wait' }}">{{ number_format($tWait) }}</span>
+                                        </span>
+                                    @else
+                                        ·
+                                    @endif
                                 </td>
                             @endforeach
-                            <td class="text-center fw-bolder text-dark row-total-sum">
-                                {{ number_format($totalHourlyRow['total']) }}
+                            @php $grandWaitTotal = $totalHourlyRow['total_waiting'] ?? 0; @endphp
+                            <td class="text-center fw-bolder text-dark row-total-sum text-nowrap"
+                                title="รวมผู้รับบริการทั้งหมด : มา {{ number_format($totalHourlyRow['total']) }} ราย | รอ {{ number_format($grandWaitTotal) }} ราย">
+                                <span class="heat-pair">
+                                    <span>{{ number_format($totalHourlyRow['total']) }}</span><span class="heat-sep">|</span><span class="heat-wait {{ $grandWaitTotal > 0 ? 'has-wait' : 'no-wait' }}">{{ number_format($grandWaitTotal) }}</span>
+                                </span>
                             </td>
                         </tr>
                     </tfoot>
@@ -733,7 +755,7 @@
     }
 
     .heatmap-table .hour-col {
-        min-width: 34px;
+        min-width: 48px;
         font-size: 0.72rem;
     }
 
@@ -741,6 +763,41 @@
         font-weight: 700;
         cursor: default;
         border-right: 1px solid rgba(255, 255, 255, 0.65);
+        white-space: nowrap;
+    }
+
+    .heatmap-table .heat-pair {
+        display: inline-flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 1px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .heatmap-table .heat-sep {
+        opacity: 0.42;
+        font-weight: 400;
+        font-size: 0.68rem;
+    }
+
+    .heatmap-table .heat-wait {
+        font-size: 0.68rem;
+        line-height: 1.25;
+    }
+
+    .heatmap-table .heat-wait.no-wait {
+        opacity: 0.55;
+        font-weight: 500;
+    }
+
+    .heatmap-table .heat-wait.has-wait {
+        background: #fef3c7;
+        color: #92400e;
+        border: 1px solid rgba(180, 83, 9, 0.28);
+        padding: 0 3px;
+        border-radius: 4px;
+        font-weight: 800;
     }
 
     .heatmap-table tfoot td {
