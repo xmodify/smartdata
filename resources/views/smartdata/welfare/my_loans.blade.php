@@ -142,7 +142,7 @@
                                     </div>
                                     @if($loan->approved_amount !== null)
                                         <div class="text-muted" style="font-size:0.72rem;">
-                                            {{ $loan->has_interest ? 'ดอก ' . number_format((float)$loan->interest_rate, 2) . '%' : 'ปลอดดอกเบี้ย' }} · {{ $loan->installments }} งวด
+                                            {{ $loan->interestSummary() }} · {{ $loan->installments }} งวด
                                         </div>
                                     @endif
                                 </td>
@@ -252,13 +252,30 @@
                             <input type="text" name="borrower_phone" class="form-control" value="{{ $staffProfile['phone'] }}">
                         </div>
 
+                        @php
+                            $myLoanPlans = \App\Models\WelfareSetting::loanPlans(true);
+                            $myRequirePlan = ($settings['require_loan_plan'] ?? '0') === '1' && !empty($myLoanPlans);
+                        @endphp
+                        @if(!empty($myLoanPlans))
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">แผนเงินยืม</label>
+                                <select name="loan_plan" id="my_loan_plan" class="form-select" onchange="applyMyLoanPlan()" {{ $myRequirePlan ? 'required' : '' }}>
+                                    <option value="">{{ $myRequirePlan ? '-- เลือกแผนเงินยืม --' : '-- ระบุจำนวนเงินเอง --' }}</option>
+                                    @foreach($myLoanPlans as $plan)
+                                        <option value="{{ $plan['id'] }}" data-amount="{{ $plan['amount'] }}" data-inst="{{ $plan['installments'] }}">
+                                            {{ $plan['name'] }} (ดอกเบี้ย {{ number_format($plan['interest_amount'], 2) }} บ. ชำระงวดสุดท้าย)
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                         <div class="col-12 col-md-6">
                             <label class="form-label small fw-semibold">จำนวนเงินที่ประสงค์ขอยืม (บาท) <span class="text-danger">*</span></label>
-                            <input type="number" step="0.01" min="1" name="requested_amount" class="form-control fw-bold" placeholder="ระบุจำนวนเงิน" required>
+                            <input type="number" step="0.01" min="1" name="requested_amount" id="my_req_amount" class="form-control fw-bold" placeholder="ระบุจำนวนเงิน" required>
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label small fw-semibold">ประสงค์ผ่อนคืนเบื้องต้น (ไม่บังคับ)</label>
-                            <select name="installments" class="form-select">
+                            <select name="installments" id="my_installments" class="form-select">
                                 @for($i = 1; $i <= $maxInst; $i++)
                                     <option value="{{ $i }}" {{ $i === $defaultInst ? 'selected' : '' }}>
                                         {{ $i === 1 ? '1 งวด (คืนครั้งเดียว)' : "ผ่อน {$i} งวด (รายเดือน)" }}
@@ -338,6 +355,24 @@
 
 @push('scripts')
 <script>
+// เลือกแผนเงินยืม -> เติมยอดและจำนวนงวดตามแผน (server ใช้ค่าจากแผนอีกครั้ง)
+function applyMyLoanPlan() {
+    const opt = document.getElementById('my_loan_plan')?.selectedOptions[0];
+    const amt = document.getElementById('my_req_amount');
+    const inst = document.getElementById('my_installments');
+    const isPlan = opt && opt.value !== '';
+    if (isPlan) {
+        amt.value = opt.dataset.amount;
+        if (![...inst.options].some(o => o.value === opt.dataset.inst)) {
+            inst.add(new Option(`ผ่อน ${opt.dataset.inst} งวด (รายเดือน)`, opt.dataset.inst));
+        }
+        inst.value = opt.dataset.inst;
+    }
+    amt.readOnly = isPlan;
+    inst.style.pointerEvents = isPlan ? 'none' : '';
+    inst.classList.toggle('bg-light', isPlan);
+}
+
 function openMyScheduleModal(loanNo, rows) {
     const fmt = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     document.getElementById('mySchedLoanNo').textContent = loanNo;

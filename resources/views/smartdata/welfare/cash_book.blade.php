@@ -46,6 +46,9 @@
 
             <div class="d-flex flex-wrap align-items-center gap-2">
                 @include('smartdata.welfare.partials._notification_bell')
+                <a href="{{ route('welfare.transaction_logs', ['scope' => $scope]) }}" class="btn btn-sm btn-outline-secondary fw-semibold px-3" style="border-radius:9px;" title="ประวัติการแก้ไข/ลบรายการ และกู้คืนรายการที่ลบ">
+                    <i class="fas fa-clock-rotate-left me-1"></i> ประวัติแก้ไข/ลบ
+                </a>
                 @if($canCreate)
                     <button type="button" class="btn btn-sm text-white fw-semibold px-3 shadow-sm"
                             style="background:#6d28d9; border-radius:9px;"
@@ -303,6 +306,10 @@
                             <label class="form-label small fw-semibold">เวลา</label>
                             <input type="time" name="tx_time" class="form-control" value="{{ date('H:i') }}">
                         </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">หมวดหมู่</label>
+                            <select name="category_id" id="cash_category_id" class="form-select"></select>
+                        </div>
                         <div class="col-6">
                             <label class="form-label small fw-semibold">จำนวนเงิน (บาท) <span class="text-danger">*</span></label>
                             <input type="number" step="0.01" min="0.01" name="amount" class="form-control fw-bold" required>
@@ -352,12 +359,7 @@
                             </div>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">บัญชีเงินสด <span class="text-danger">*</span></label>
-                            <select name="account_id" id="cash_edit_account_id" class="form-select" required>
-                                @foreach($accounts as $acc)
-                                    <option value="{{ $acc->id }}">{{ $acc->account_name }}</option>
-                                @endforeach
-                            </select>
+                            @include('smartdata.welfare.partials._edit_account_select', ['selectId' => 'cash_edit_account_id', 'label' => 'บัญชี'])
                         </div>
                         <div class="col-7">
                             <label class="form-label small fw-semibold">วันที่ทำรายการ <span class="text-danger">*</span></label>
@@ -366,6 +368,10 @@
                         <div class="col-5">
                             <label class="form-label small fw-semibold">เวลา</label>
                             <input type="time" name="tx_time" id="cash_edit_tx_time" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">หมวดหมู่</label>
+                            <select name="category_id" id="cash_edit_category_id" class="form-select"></select>
                         </div>
                         <div class="col-6">
                             <label class="form-label small fw-semibold">จำนวนเงิน (บาท) <span class="text-danger">*</span></label>
@@ -406,14 +412,30 @@
 @include('smartdata.welfare.partials._flatpickr_thai')
 <script>
 let cashStartPicker, cashEndPicker, cashTxDatePicker, cashEditTxDatePicker;
+const cashIncomeCats = @json($incomeCategories->map(fn($c) => ['id' => $c->id, 'name' => $c->name])->values());
+const cashExpenseCats = @json($expenseCategories->map(fn($c) => ['id' => $c->id, 'name' => $c->name])->values());
+// เติมตัวเลือกหมวดหมู่ตามประเภทรับ/จ่ายที่เลือก
+function syncCashCategoryOptions(selectId, isIncome, selectedId = '') {
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = '<option value="">-- เลือกหมวดหมู่ --</option>';
+    (isIncome ? cashIncomeCats : cashExpenseCats).forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = item.name;
+        if (String(item.id) === String(selectedId)) opt.selected = true;
+        sel.appendChild(opt);
+    });
+}
 function openCashTxModal(type = 'income') {
     document.getElementById(type === 'income' ? 'cash_income' : 'cash_expense').checked = true;
+    syncCashCategoryOptions('cash_category_id', type === 'income');
     if (cashTxDatePicker) cashTxDatePicker.setDate(new Date(), true);
     new bootstrap.Modal(document.getElementById('cashTxModal')).show();
 }
 function openCashEditModal(tx) {
     document.getElementById('cashEditTxForm').action = `{{ route('welfare.transactions.update', ':id') }}`.replace(':id', tx.id);
     document.getElementById(tx.tx_type === 'income' ? 'cash_edit_income' : 'cash_edit_expense').checked = true;
+    syncCashCategoryOptions('cash_edit_category_id', tx.tx_type === 'income', tx.category_id || '');
     document.getElementById('cash_edit_account_id').value = tx.account_id;
     document.getElementById('cash_edit_amount').value = tx.amount;
     document.getElementById('cash_edit_title').value = tx.title;
@@ -430,6 +452,13 @@ $(document).ready(function() {
     cashEndPicker = makeWelfareThaiPicker('#end_date');
     cashTxDatePicker = makeWelfareThaiPicker('#cash_tx_date');
     cashEditTxDatePicker = makeWelfareThaiPicker('#cash_edit_tx_date');
+
+    $('#cash_income, #cash_expense').on('change', function() {
+        syncCashCategoryOptions('cash_category_id', document.getElementById('cash_income').checked);
+    });
+    $('#cash_edit_income, #cash_edit_expense').on('change', function() {
+        syncCashCategoryOptions('cash_edit_category_id', document.getElementById('cash_edit_income').checked);
+    });
 
     $('select[name="budget_year"]').on('change', function() {
         const y = parseInt($(this).val(), 10);

@@ -3,6 +3,16 @@
     $transferAccounts = $allActiveAccounts ?? collect();
     $defaultFromId = $accounts->first()?->id ?? $transferAccounts->first()?->id;
     $defaultToId = $transferAccounts->first(fn($a) => $a->id !== $defaultFromId)?->id;
+    // บัญชีหลักของแต่ละประเภท (เรียงตาม is_default มาแล้ว) สำหรับปุ่มลัดถอน/ฝากเงินสด
+    $bankAccountId = $transferAccounts->first(fn($a) => $a->account_scope === \App\Models\WelfareAccount::SCOPE_GENERAL)?->id;
+    $cashAccountId = $transferAccounts->first(fn($a) => $a->account_scope === \App\Models\WelfareAccount::SCOPE_CASH)?->id;
+    // จัดกลุ่มตัวเลือกตามประเภทสมุดบัญชี (optgroup) แทนการใส่ [ประเภท] นำหน้าชื่อซึ่งซ้ำกับชื่อบัญชี
+    $transferAccountGroups = $transferAccounts->groupBy(fn($a) => $a->scopeLabel());
+    // ถ้ามีชื่อบัญชีซ้ำกันข้ามประเภท ให้ต่อท้ายประเภทไว้ เพื่อให้แยกออกตอนปิด dropdown
+    $duplicateNames = $transferAccounts->countBy('account_name')->filter(fn($n) => $n > 1)->keys();
+    $transferOptionLabel = fn($acc) => $acc->account_name
+        . ($duplicateNames->contains($acc->account_name) ? ' - ' . $acc->scopeLabel() : '')
+        . ' (คงเหลือ ' . number_format($acc->current_balance, 2) . ' บ.)';
 @endphp
 <div class="modal fade" id="welfareTransferModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -20,14 +30,30 @@
                         <i class="fas fa-info-circle me-1" style="color:#6d28d9;"></i>
                         ระบบจะสร้างรายการ <strong>จ่ายออก</strong> ที่บัญชีต้นทาง และ <strong>รับเข้า</strong> ที่บัญชีปลายทางคู่กันให้อัตโนมัติ (เช่น เบิกเงินสดจากธนาคาร หรือนำเงินสดฝากเข้าธนาคาร)
                     </div>
+                    @if($bankAccountId && $cashAccountId)
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <button type="button" class="btn btn-sm rounded-pill px-3 btn-outline-success"
+                                    onclick="presetWelfareTransfer({{ $bankAccountId }}, {{ $cashAccountId }}, 'ถอนเงินสดจากธนาคารมาถือไว้จ่าย')">
+                                <i class="fas fa-money-bill-wave me-1"></i> ถอนเงินสดจากธนาคาร
+                            </button>
+                            <button type="button" class="btn btn-sm rounded-pill px-3 btn-outline-primary"
+                                    onclick="presetWelfareTransfer({{ $cashAccountId }}, {{ $bankAccountId }}, 'นำเงินสดฝากเข้าธนาคาร')">
+                                <i class="fas fa-building-columns me-1"></i> ฝากเงินสดเข้าธนาคาร
+                            </button>
+                        </div>
+                    @endif
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label small fw-semibold">จากบัญชีต้นทาง (จ่ายออก) <span class="text-danger">*</span></label>
                             <select name="from_account_id" id="transfer_from_account" class="form-select" required>
-                                @foreach($transferAccounts as $acc)
-                                    <option value="{{ $acc->id }}" {{ $acc->id === $defaultFromId ? 'selected' : '' }}>
-                                        [{{ $acc->scopeLabel() }}] {{ $acc->account_name }} (คงเหลือ {{ number_format($acc->current_balance, 2) }} บ.)
-                                    </option>
+                                @foreach($transferAccountGroups as $groupLabel => $groupAccounts)
+                                    <optgroup label="{{ $groupLabel }}">
+                                        @foreach($groupAccounts as $acc)
+                                            <option value="{{ $acc->id }}" {{ $acc->id === $defaultFromId ? 'selected' : '' }}>
+                                                {{ $transferOptionLabel($acc) }}
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
                                 @endforeach
                             </select>
                         </div>
@@ -41,10 +67,14 @@
                         <div class="col-12">
                             <label class="form-label small fw-semibold">ไปยังบัญชีปลายทาง (รับเข้า) <span class="text-danger">*</span></label>
                             <select name="to_account_id" id="transfer_to_account" class="form-select" required>
-                                @foreach($transferAccounts as $acc)
-                                    <option value="{{ $acc->id }}" {{ $acc->id === $defaultToId ? 'selected' : '' }}>
-                                        [{{ $acc->scopeLabel() }}] {{ $acc->account_name }} (คงเหลือ {{ number_format($acc->current_balance, 2) }} บ.)
-                                    </option>
+                                @foreach($transferAccountGroups as $groupLabel => $groupAccounts)
+                                    <optgroup label="{{ $groupLabel }}">
+                                        @foreach($groupAccounts as $acc)
+                                            <option value="{{ $acc->id }}" {{ $acc->id === $defaultToId ? 'selected' : '' }}>
+                                                {{ $transferOptionLabel($acc) }}
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
                                 @endforeach
                             </select>
                         </div>
@@ -99,5 +129,17 @@ function swapWelfareTransferAccounts() {
     const tmp = fromSel.value;
     fromSel.value = toSel.value;
     toSel.value = tmp;
+}
+function presetWelfareTransfer(fromId, toId, note) {
+    const modal = document.getElementById('welfareTransferModal');
+    document.getElementById('transfer_from_account').value = fromId;
+    document.getElementById('transfer_to_account').value = toId;
+    const noteInput = modal.querySelector('input[name="note"]');
+    // เติมหมายเหตุให้เฉพาะตอนว่าง หรือยังเป็นข้อความจากปุ่มลัดเดิม (ไม่ทับที่ผู้ใช้พิมพ์เอง)
+    if (noteInput && (!noteInput.value.trim() || noteInput.value === noteInput.dataset.preset)) {
+        noteInput.value = note;
+        noteInput.dataset.preset = note;
+    }
+    modal.querySelector('input[name="amount"]')?.focus();
 }
 </script>

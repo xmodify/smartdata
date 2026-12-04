@@ -47,17 +47,11 @@ class WelfareSettingController extends Controller
             'director_name'         => 'nullable|string|max:200',
             'director_position'     => 'nullable|string|max:200',
             'loan_terms'            => 'nullable|string|max:3000',
-            'interest_type'         => 'required|in:flat_per_month,flat_per_year,flat_fixed',
-            'default_interest_rate' => 'nullable|numeric|min:0|max:100',
-            'default_installments'  => 'required|integer|min:1|max:60',
-            'max_installments'      => 'required|integer|min:1|max:60',
-            'installment_due_day'   => 'nullable|integer|min:1|max:31',
             'due_remind_days'       => 'required|integer|min:1|max:30',
             'overdue_repeat_days'   => 'required|integer|min:1|max:30',
         ]);
 
-        $maxInst = max((int) $validated['default_installments'], (int) $validated['max_installments']);
-
+        // ดอกเบี้ย/งวด/วันครบกำหนด ย้ายไปบันทึกที่การ์ด "ตั้งค่าเงินยืมและดอกเบี้ย" (updateLoanPlans)
         WelfareSetting::saveMany([
             'hospital_name'         => $validated['hospital_name'],
             'document_title'        => $validated['document_title'],
@@ -65,18 +59,64 @@ class WelfareSettingController extends Controller
             'director_name'         => $validated['director_name'] ?? '',
             'director_position'     => $validated['director_position'] ?? 'ผู้อำนวยการโรงพยาบาล',
             'loan_terms'            => $validated['loan_terms'] ?? '',
-            'enable_interest'       => $request->boolean('enable_interest') ? '1' : '0',
-            'interest_type'         => $validated['interest_type'],
-            'default_interest_rate' => number_format((float) ($validated['default_interest_rate'] ?? 0), 2, '.', ''),
-            'default_installments'  => (string) $validated['default_installments'],
-            'max_installments'      => (string) $maxInst,
-            'installment_due_day'   => (string) ($validated['installment_due_day'] ?? 25),
             'enable_moph_alert'     => $request->boolean('enable_moph_alert') ? '1' : '0',
             'due_remind_days'       => (string) $validated['due_remind_days'],
             'overdue_repeat_days'   => (string) $validated['overdue_repeat_days'],
         ]);
 
         return back()->with('success', 'บันทึกการตั้งค่าระบบสวัสดิการเรียบร้อยแล้ว');
+    }
+
+    /**
+     * บันทึกการตั้งค่าเงินยืมและดอกเบี้ย: แผนเงินยืม, บังคับเลือกแผน, วันครบกำหนดชำระ, ดอกเบี้ยแบบกำหนดเอง (ร้อยละ)
+     */
+    public function updateLoanPlans(Request $request)
+    {
+        $validated = $request->validate([
+            'plans'                   => 'required|array|min:1',
+            'plans.*.id'              => 'nullable|string|max:40',
+            'plans.*.name'            => 'required|string|max:150',
+            'plans.*.amount'          => 'required|numeric|min:1',
+            'plans.*.installments'    => 'required|integer|min:1|max:60',
+            'plans.*.interest_amount' => 'required|numeric|min:0',
+            'plans.*.active'          => 'nullable|boolean',
+            'interest_type'           => 'required|in:flat_per_month,flat_per_year,flat_fixed',
+            'default_interest_rate'   => 'nullable|numeric|min:0|max:100',
+            'default_installments'    => 'required|integer|min:1|max:60',
+            'max_installments'        => 'required|integer|min:1|max:60',
+            'installment_due_day'     => 'nullable|integer|min:1|max:31',
+        ], [], [
+            'plans.*.name'            => 'ชื่อแผน',
+            'plans.*.amount'          => 'วงเงิน',
+            'plans.*.installments'    => 'จำนวนงวด',
+            'plans.*.interest_amount' => 'ดอกเบี้ย',
+        ]);
+
+        $plans = [];
+        foreach (array_values($validated['plans']) as $row) {
+            $plans[] = [
+                'id'              => ($row['id'] ?? '') !== '' ? $row['id'] : 'p' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8)),
+                'name'            => trim($row['name']),
+                'amount'          => round((float) $row['amount'], 2),
+                'installments'    => (int) $row['installments'],
+                'interest_amount' => round((float) $row['interest_amount'], 2),
+                'active'          => (bool) ($row['active'] ?? false),
+            ];
+        }
+
+        WelfareSetting::setValue('loan_plans', json_encode($plans, JSON_UNESCAPED_UNICODE));
+        WelfareSetting::saveMany([
+            'require_loan_plan'     => $request->boolean('require_loan_plan') ? '1' : '0',
+            'installment_due_day'   => (string) ($validated['installment_due_day'] ?? 25),
+            // ดอกเบี้ยกรณีไม่เลือกแผน (กำหนดเอง) คิดเป็นร้อยละ
+            'enable_interest'       => $request->boolean('enable_interest') ? '1' : '0',
+            'interest_type'         => $validated['interest_type'],
+            'default_interest_rate' => number_format((float) ($validated['default_interest_rate'] ?? 0), 2, '.', ''),
+            'default_installments'  => (string) $validated['default_installments'],
+            'max_installments'      => (string) max((int) $validated['default_installments'], (int) $validated['max_installments']),
+        ]);
+
+        return back()->with('success', 'บันทึกการตั้งค่าเงินยืมและดอกเบี้ยเรียบร้อยแล้ว');
     }
 
     public function storeAccount(Request $request)

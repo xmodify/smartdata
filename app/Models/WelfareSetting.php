@@ -31,7 +31,50 @@ class WelfareSetting extends Model
             'enable_moph_alert' => '1',
             'due_remind_days' => '3',
             'overdue_repeat_days' => '3',
+            'require_loan_plan' => '0',
+            // แผนเงินยืมตามระเบียบ รพ. (วงเงิน / จำนวนงวด / ดอกเบี้ยตายตัว ชำระงวดสุดท้าย)
+            'loan_plans' => json_encode([
+                ['id' => 'p4000', 'name' => 'วงเงิน 4,000 บาท ผ่อน 5 เดือน', 'amount' => 4000, 'installments' => 5, 'interest_amount' => 100, 'active' => true],
+                ['id' => 'p10000', 'name' => 'วงเงิน 10,000 บาท ผ่อน 6 เดือน', 'amount' => 10000, 'installments' => 6, 'interest_amount' => 200, 'active' => true],
+            ], JSON_UNESCAPED_UNICODE),
         ];
+    }
+
+    /**
+     * รายการแผนเงินยืมทั้งหมด (รวมที่ปิดใช้งาน)
+     * @return array<int, array{id:string,name:string,amount:float,installments:int,interest_amount:float,active:bool}>
+     */
+    public static function loanPlans(bool $activeOnly = false): array
+    {
+        $plans = json_decode((string) static::getValue('loan_plans'), true);
+        if (!is_array($plans)) {
+            $plans = [];
+        }
+
+        $plans = array_values(array_filter(array_map(fn ($p) => is_array($p) && !empty($p['id']) ? [
+            'id'              => (string) $p['id'],
+            'name'            => (string) ($p['name'] ?? ''),
+            'amount'          => round((float) ($p['amount'] ?? 0), 2),
+            'installments'    => max(1, (int) ($p['installments'] ?? 1)),
+            'interest_amount' => round((float) ($p['interest_amount'] ?? 0), 2),
+            'active'          => (bool) ($p['active'] ?? true),
+        ] : null, $plans)));
+
+        return $activeOnly ? array_values(array_filter($plans, fn ($p) => $p['active'])) : $plans;
+    }
+
+    public static function findLoanPlan(?string $id): ?array
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+        foreach (static::loanPlans(true) as $plan) {
+            if ($plan['id'] === $id) {
+                return $plan;
+            }
+        }
+
+        return null;
     }
 
     public static function allMap(): array

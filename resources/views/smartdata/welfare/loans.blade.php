@@ -18,6 +18,8 @@
     $maxInst            = (int) ($settings['max_installments'] ?? 12);
     $dueDay             = (int) ($settings['installment_due_day'] ?? 25);
     $suggestedFirstDue  = \App\Models\WelfareLoan::suggestFirstDueDate(now()->toDateString(), $dueDay);
+    // บังคับเลือกแผนเงินยืม: ซ่อนตัวเลือก "กำหนดเอง"
+    $requirePlan        = ($settings['require_loan_plan'] ?? '0') === '1' && !empty($loanPlans);
 @endphp
 <div class="container-fluid px-2 px-md-3 py-2">
     @if(session('success'))
@@ -205,6 +207,8 @@
                                     'badge'     => $r->statusBadgeClass(),
                                 ])->values();
 
+                                // รายการรับคืนล่าสุด (transactions เรียงล่าสุดก่อนจาก controller) ใช้กับปุ่มยกเลิกการรับคืน
+                                $lastRepayTx = $loan->transactions->where('tx_type', 'income')->sortByDesc('id')->first();
                                 $loanPayload = [
                                     'id'                 => $loan->id,
                                     'loan_no'            => $loan->loan_no,
@@ -231,6 +235,17 @@
                                     'first_due_date'     => $loan->first_due_date?->format('Y-m-d'),
                                     'due_date'           => $loan->due_date?->format('Y-m-d'),
                                     'purpose'            => $loan->purpose,
+                                    'closed_early'       => (bool) $loan->closed_early,
+                                    'status'             => $loan->status,
+                                    'borrower_phone'     => $loan->borrower_phone,
+                                    'guarantor_name'     => $loan->guarantor_name,
+                                    'guarantor_position' => $loan->guarantor_position,
+                                    'loan_date'          => $loan->loan_date?->format('Y-m-d'),
+                                    'repayment_note'     => $loan->repayment_note,
+                                    'note'               => $loan->note,
+                                    'last_repay_amount'  => $lastRepayTx ? (float) $lastRepayTx->amount : null,
+                                    'last_repay_date'    => $lastRepayTx?->tx_date ? DateThai($lastRepayTx->tx_date->format('Y-m-d')) : null,
+                                    'last_repay_title'   => $lastRepayTx?->title,
                                 ];
                             @endphp
                             <tr class="{{ $loan->isOverdue() ? 'overdue-row' : '' }}">
@@ -260,7 +275,7 @@
                                     @endif
                                     @if($loan->has_interest)
                                         <div class="text-info" style="font-size:0.72rem;">
-                                            ดอก {{ number_format((float)$loan->interest_rate, 2) }}% ({{ $loan->installments }} งวด)
+                                            {{ $loan->interestSummary() }} ({{ $loan->installments }} งวด)
                                         </div>
                                     @else
                                         <div class="text-muted" style="font-size:0.72rem;">ปลอดดอกเบี้ย ({{ $loan->installments }} งวด)</div>
@@ -369,6 +384,27 @@
                                             </form>
                                         @endif
 
+                                        @if($canEdit && $loan->status === 'approved')
+                                            <button type="button" class="btn btn-outline-success btn-sm py-0.5 px-2"
+                                                    onclick='openApproveModal(@json($loanPayload), true)' title="แก้ไขยอดอนุมัติ / งวด / ดอกเบี้ย (ยังไม่จ่ายเงิน)">
+                                                <i class="fas fa-sliders me-1"></i>แก้เงื่อนไข
+                                            </button>
+                                        @endif
+                                        @if($canEdit && !in_array($loan->status, ['rejected', 'cancelled'], true))
+                                            <button type="button" class="btn btn-outline-primary btn-sm py-0.5 px-2"
+                                                    onclick='openEditLoanModal(@json($loanPayload))' title="แก้ไขข้อมูลคำขอยืม">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        @endif
+
+                                        @if($canEdit && in_array($loan->status, ['partial', 'returned'], true) && ($lastRepayTx || $loan->closed_early))
+                                            <button type="button" class="btn btn-outline-danger btn-sm py-0.5 px-2"
+                                                    onclick='openUndoRepayModal(@json($loanPayload))'
+                                                    title="{{ $loan->closed_early ? 'ยกเลิกการปิดบัญชี (กรณีบันทึกผิด)' : 'ยกเลิกการรับคืนครั้งล่าสุด (กรณีบันทึกผิด)' }}">
+                                                <i class="fas fa-arrow-rotate-left"></i>
+                                            </button>
+                                        @endif
+
                                         @if($canDelete && in_array($loan->status, ['pending', 'approved', 'borrowed'], true) && (float)$loan->returned_amount <= 0)
                                             <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2"
                                                     onclick='openCancelLoanModal(@json($loanPayload))' title="ยกเลิกรายการ">
@@ -432,6 +468,17 @@
                             <input type="text" name="borrower_phone" id="create_borrower_phone" class="form-control">
                         </div>
 
+                        @if(!empty($loanPlans))
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">แผนเงินยืม</label>
+                                <select name="loan_plan" id="create_loan_plan" class="form-select" onchange="applyLoanPlanToForm('create')" {{ $requirePlan ? 'required' : '' }}>
+                                    <option value="">{{ $requirePlan ? '-- เลือกแผนเงินยืม --' : '-- กำหนดเอง --' }}</option>
+                                    @foreach($loanPlans as $plan)
+                                        <option value="{{ $plan['id'] }}">{{ $plan['name'] }} (ดอกเบี้ย {{ number_format($plan['interest_amount'], 2) }} บ. ชำระงวดสุดท้าย)</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                         <div class="col-12 col-md-4">
                             <label class="form-label small fw-semibold">จำนวนเงินที่ขอยืม (บาท) <span class="text-danger">*</span></label>
                             <input type="number" step="0.01" min="1" name="requested_amount" id="create_req_amount" class="form-control fw-bold" required oninput="updateCreateLoanPreview()">
@@ -503,7 +550,7 @@
         <div class="modal-content border-0 shadow" style="border-radius:16px;">
             <div class="modal-header border-0 pb-0">
                 <h6 class="modal-title fw-bold text-success">
-                    <i class="fas fa-check-circle me-2"></i>พิจารณาอนุมัติคำขอยืม <span id="approveLoanNo"></span>
+                    <i class="fas fa-check-circle me-2"></i><span id="approveModalTitle">พิจารณาอนุมัติคำขอยืม</span> <span id="approveLoanNo"></span>
                 </h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -529,6 +576,17 @@
                             </select>
                         </div>
 
+                        @if(!empty($loanPlans))
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">แผนเงินยืม</label>
+                                <select name="loan_plan" id="approve_loan_plan" class="form-select" onchange="applyLoanPlanToForm('approve')" {{ $requirePlan ? 'required' : '' }}>
+                                    <option value="">{{ $requirePlan ? '-- เลือกแผนเงินยืม --' : '-- กำหนดเงื่อนไขเอง --' }}</option>
+                                    @foreach($loanPlans as $plan)
+                                        <option value="{{ $plan['id'] }}">{{ $plan['name'] }} (ดอกเบี้ย {{ number_format($plan['interest_amount'], 2) }} บ. ชำระงวดสุดท้าย)</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                         <div class="col-12">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="approve_has_interest" name="has_interest" value="1" onchange="toggleApproveInterestFields(); updateApprovePreview();">
@@ -542,11 +600,16 @@
                                 <option value="flat_per_month">ร้อยละต่อเดือน (Flat Rate)</option>
                                 <option value="flat_per_year">ร้อยละต่อปี (Flat Rate)</option>
                                 <option value="flat_fixed">ร้อยละคงที่ต่อสัญญา</option>
+                                <option value="fixed_amount_last">ดอกเบี้ยคงที่ (บาท) ชำระงวดสุดท้าย</option>
                             </select>
                         </div>
-                        <div class="col-6 col-md-3 approve-interest-field">
+                        <div class="col-6 col-md-3 approve-interest-field approve-rate-field">
                             <label class="form-label small fw-semibold">อัตราดอกเบี้ย (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="interest_rate" id="approve_interest_rate" class="form-control" oninput="updateApprovePreview()">
+                        </div>
+                        <div class="col-6 col-md-3 approve-interest-field approve-fixed-field">
+                            <label class="form-label small fw-semibold">ดอกเบี้ย (บาท)</label>
+                            <input type="number" step="0.01" min="0" name="interest_fixed_amount" id="approve_interest_fixed" class="form-control" oninput="updateApprovePreview()">
                         </div>
                         <div class="col-6 col-md-4">
                             <label class="form-label small fw-semibold">จำนวนงวดส่งคืน <span class="text-danger">*</span></label>
@@ -719,6 +782,15 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-12 repay-interest-box">
+                            <label class="form-label small fw-semibold">บัญชีรับดอกเบี้ย <span class="text-muted fw-normal">(ส่วนดอกเบี้ยลงหมวด "ดอกเบี้ยเงินยืมสวัสดิการ")</span></label>
+                            <select name="interest_account_id" id="repay_interest_account_id" class="form-select">
+                                @foreach($interestAccounts as $acc)
+                                    <option value="{{ $acc->id }}">[{{ $acc->scopeLabel() }}] {{ $acc->account_name }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text" id="repayInterestHint"></div>
+                        </div>
                         <div class="col-6">
                             <label class="form-label small fw-semibold">เลขที่อ้างอิง / ใบเสร็จ</label>
                             <input type="text" name="ref_no" class="form-control" placeholder="(ถ้ามี)">
@@ -788,6 +860,128 @@
                 <div class="modal-footer border-0 pt-0">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">ปิด</button>
                     <button type="submit" class="btn btn-secondary px-4">ยืนยันยกเลิก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Modal: แก้ไขข้อมูลคำขอยืม (ช่องที่แก้ได้ขึ้นกับสถานะ) --}}
+<div class="modal fade" id="editLoanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-primary"><i class="fas fa-pen me-2"></i>แก้ไขคำขอยืม <span id="editLoanNo"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editLoanForm" method="POST">
+                @csrf
+                @method('PUT')
+                <div class="modal-body">
+                    <div class="alert alert-light border small py-2 mb-3" id="editLoanHint"></div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6 el-pending">
+                            <label class="form-label small fw-semibold">ชื่อ-สกุล ผู้ยืม <span class="text-danger">*</span></label>
+                            <input type="text" name="borrower_name" id="el_borrower_name" class="form-control" required>
+                        </div>
+                        <div class="col-12 col-md-6 el-locked">
+                            <label class="form-label small fw-semibold">ชื่อ-สกุล ผู้ยืม</label>
+                            <input type="text" id="el_borrower_name_ro" class="form-control" readonly disabled>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">ตำแหน่ง</label>
+                            <input type="text" name="borrower_position" id="el_borrower_position" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">กลุ่มงาน / แผนก</label>
+                            <input type="text" name="borrower_department" id="el_borrower_department" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">เบอร์โทรศัพท์</label>
+                            <input type="text" name="borrower_phone" id="el_borrower_phone" class="form-control">
+                        </div>
+                        @if(!empty($loanPlans))
+                            <div class="col-12 el-pending">
+                                <label class="form-label small fw-semibold">แผนเงินยืม</label>
+                                <select name="loan_plan" id="el_loan_plan" class="form-select" onchange="applyEditLoanPlan()" {{ $requirePlan ? 'required' : '' }}>
+                                    <option value="">{{ $requirePlan ? '-- เลือกแผนเงินยืม --' : '-- กำหนดเอง --' }}</option>
+                                    @foreach($loanPlans as $plan)
+                                        <option value="{{ $plan['id'] }}">{{ $plan['name'] }} (ดอกเบี้ย {{ number_format($plan['interest_amount'], 2) }} บ. ชำระงวดสุดท้าย)</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                        <div class="col-6 col-md-4 el-pending">
+                            <label class="form-label small fw-semibold">ยอดขอยืม (บาท) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="1" name="requested_amount" id="el_requested_amount" class="form-control fw-bold" required>
+                        </div>
+                        <div class="col-6 col-md-2 el-pending">
+                            <label class="form-label small fw-semibold">จำนวนงวด <span class="text-danger">*</span></label>
+                            <input type="number" min="1" name="installments" id="el_installments" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3 el-pending">
+                            <label class="form-label small fw-semibold">วันที่ยืม <span class="text-danger">*</span></label>
+                            <input type="text" name="loan_date" id="el_loan_date" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3 el-pending">
+                            <label class="form-label small fw-semibold">กำหนดคืน</label>
+                            <input type="text" name="due_date" id="el_due_date" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">ผู้ค้ำประกัน</label>
+                            <input type="text" name="guarantor_name" id="el_guarantor_name" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">ตำแหน่งผู้ค้ำประกัน</label>
+                            <input type="text" name="guarantor_position" id="el_guarantor_position" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">เหตุผลการยืม <span class="text-danger">*</span></label>
+                            <textarea name="purpose" id="el_purpose" rows="2" class="form-control" required></textarea>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">วิธีการคืนเงิน</label>
+                            <input type="text" name="repayment_note" id="el_repayment_note" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">หมายเหตุ</label>
+                            <input type="text" name="note" id="el_note" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary px-4">บันทึกการแก้ไข</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Modal: ยกเลิกการรับคืนครั้งล่าสุด / ยกเลิกการปิดบัญชี --}}
+<div class="modal fade" id="undoRepayModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-danger">
+                    <i class="fas fa-arrow-rotate-left me-2"></i><span id="undoRepayHeading">ยกเลิกการรับคืนครั้งล่าสุด</span> <span id="undoRepayLoanNo"></span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="undoRepayForm" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">ผู้ยืม: <strong id="undoRepayBorrower" class="text-dark"></strong></p>
+                    <div class="alert alert-light border small py-2 mb-3" id="undoRepayDetail"></div>
+                    <div class="small text-muted mb-3">
+                        ระบบจะลบรายการรับเงินนี้ออกจากสมุดบัญชีเงินยืม (เก็บไว้ในประวัติแก้ไข/ลบ) และคำนวณยอดค้างชำระกับสถานะงวดใหม่ จากนั้นบันทึกรับคืนใหม่ด้วยจำนวนที่ถูกต้องได้
+                    </div>
+                    <label class="form-label small fw-semibold">เหตุผลที่ยกเลิก <span class="text-danger">*</span></label>
+                    <textarea name="undo_reason" rows="2" class="form-control" required placeholder="เช่น บันทึกจำนวนเงินผิด / บันทึกซ้ำ"></textarea>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ปิด</button>
+                    <button type="submit" class="btn btn-danger px-4">ยืนยันยกเลิก</button>
                 </div>
             </form>
         </div>
@@ -870,6 +1064,14 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-12 close-interest-box">
+                            <label class="form-label small fw-semibold">บัญชีรับดอกเบี้ย <span class="text-muted fw-normal">(ส่วนดอกเบี้ยลงหมวด "ดอกเบี้ยเงินยืมสวัสดิการ")</span></label>
+                            <select name="interest_account_id" id="close_interest_account_id" class="form-select">
+                                @foreach($interestAccounts as $acc)
+                                    <option value="{{ $acc->id }}">[{{ $acc->scopeLabel() }}] {{ $acc->account_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div class="col-7">
                             <label class="form-label small fw-semibold">วันที่ปิดบัญชี <span class="text-danger">*</span></label>
                             <input type="text" name="tx_date" id="close_tx_date" class="form-control" value="{{ date('Y-m-d') }}" required>
@@ -909,6 +1111,36 @@
 @include('smartdata.welfare.partials._flatpickr_thai')
 @include('smartdata.welfare.partials._staff_search_js')
 <script>
+const LOAN_PLANS = @json($loanPlans);
+const findLoanPlan = (id) => LOAN_PLANS.find(p => p.id === id) || null;
+
+// เลือกแผนเงินยืม -> เติมยอด/งวด/ดอกเบี้ย และล็อกช่อง (server ใช้ค่าจากแผนอีกครั้ง)
+function applyLoanPlanToForm(prefix) {
+    const plan = findLoanPlan(document.getElementById(`${prefix}_loan_plan`)?.value || '');
+    if (prefix === 'create') {
+        const amt = document.getElementById('create_req_amount');
+        const inst = document.getElementById('create_installments');
+        if (plan) { amt.value = plan.amount; inst.value = plan.installments; }
+        amt.readOnly = inst.readOnly = !!plan;
+        updateCreateLoanPreview();
+        return;
+    }
+    const amt = document.getElementById('approve_amount');
+    const inst = document.getElementById('approve_installments');
+    if (plan) {
+        amt.value = plan.amount;
+        inst.value = plan.installments;
+        document.getElementById('approve_has_interest').checked = plan.interest_amount > 0;
+        document.getElementById('approve_interest_type').value = 'fixed_amount_last';
+        document.getElementById('approve_interest_fixed').value = plan.interest_amount;
+    }
+    [amt, inst, document.getElementById('approve_interest_fixed')].forEach(el => el.readOnly = !!plan);
+    document.getElementById('approve_has_interest').disabled = !!plan;
+    document.getElementById('approve_interest_type').disabled = !!plan;
+    toggleApproveInterestFields();
+    updateApprovePreview();
+}
+
 const DEFAULT_INT = {
     enabled: {{ $defaultHasInterest ? 'true' : 'false' }},
     type: @json($defaultIntType),
@@ -931,7 +1163,10 @@ function fmtBaht(n) {
 function updateCreateLoanPreview() {
     const amount = document.getElementById('create_req_amount').value;
     const inst = document.getElementById('create_installments').value;
-    const res = calcWelfareInterestJS(amount, DEFAULT_INT.enabled, DEFAULT_INT.type, DEFAULT_INT.rate, inst);
+    const plan = findLoanPlan(document.getElementById('create_loan_plan')?.value || '');
+    const res = plan
+        ? calcWelfareInterestJS(amount, plan.interest_amount > 0, 'fixed_amount_last', 0, inst, plan.interest_amount)
+        : calcWelfareInterestJS(amount, DEFAULT_INT.enabled, DEFAULT_INT.type, DEFAULT_INT.rate, inst);
     document.getElementById('createPreviewTotal').textContent = fmtBaht(res.total);
     document.getElementById('createPreviewInst').textContent = fmtBaht(res.perInst);
 }
@@ -939,6 +1174,7 @@ function updateCreateLoanPreview() {
 function openCreateLoanModal() {
     document.querySelector('#createLoanModal form').reset();
     document.getElementById('create_borrower_user_id').value = '';
+    if (document.getElementById('create_loan_plan')) applyLoanPlanToForm('create');
     if (createLoanDatePicker) createLoanDatePicker.setDate(new Date(), true);
     if (createDueDatePicker) createDueDatePicker.clear();
     updateCreateLoanPreview();
@@ -947,8 +1183,12 @@ function openCreateLoanModal() {
 
 function toggleApproveInterestFields() {
     const on = document.getElementById('approve_has_interest').checked;
+    const isFixed = document.getElementById('approve_interest_type').value === 'fixed_amount_last';
     document.querySelectorAll('.approve-interest-field').forEach(el => {
-        el.style.display = on ? '' : 'none';
+        let show = on;
+        if (el.classList.contains('approve-rate-field')) show = on && !isFixed;
+        if (el.classList.contains('approve-fixed-field')) show = on && isFixed;
+        el.style.display = show ? '' : 'none';
     });
 }
 
@@ -963,32 +1203,48 @@ function updateApprovePreview() {
     const intType = document.getElementById('approve_interest_type').value;
     const rate = document.getElementById('approve_interest_rate').value;
     const inst = document.getElementById('approve_installments').value;
-    const res = calcWelfareInterestJS(amount, hasInt, intType, rate, inst);
+    const fixed = document.getElementById('approve_interest_fixed').value;
+    toggleApproveInterestFields();
+    const res = calcWelfareInterestJS(amount, hasInt, intType, rate, inst, fixed);
 
     document.getElementById('approvePreviewInterest').textContent = fmtBaht(res.interest) + ' บาท';
     document.getElementById('approvePreviewTotal').textContent = fmtBaht(res.total) + ' บาท';
-    document.getElementById('approvePreviewInst').textContent = fmtBaht(res.perInst) + ' บาท/งวด';
+    document.getElementById('approvePreviewInst').textContent = res.lastInst !== undefined
+        ? `${fmtBaht(res.perInst)} บาท/งวด (งวดสุดท้าย ${fmtBaht(res.lastInst)})`
+        : fmtBaht(res.perInst) + ' บาท/งวด';
 }
 
-function openApproveModal(loan) {
+function openApproveModal(loan, reapprove = false) {
     document.getElementById('approveLoanForm').action = `{{ route('welfare.loans.approve', ':id') }}`.replace(':id', loan.id);
+    document.getElementById('approveModalTitle').textContent = reapprove ? 'แก้ไขเงื่อนไขอนุมัติ (ยังไม่จ่ายเงิน)' : 'พิจารณาอนุมัติคำขอยืม';
     document.getElementById('approveLoanNo').textContent = loan.loan_no;
     document.getElementById('approveBorrowerName').textContent = loan.borrower_name;
     document.getElementById('approveRequestedText').textContent = fmtBaht(loan.requested_amount);
-    document.getElementById('approve_amount').value = loan.requested_amount;
+    document.getElementById('approve_amount').value = reapprove ? loan.approved_amount : loan.requested_amount;
     if (loan.account_id) document.getElementById('approve_account_id').value = loan.account_id;
 
     document.getElementById('approve_has_interest').checked = loan.has_interest;
     document.getElementById('approve_interest_type').value = loan.interest_type !== 'none' ? loan.interest_type : DEFAULT_INT.type;
     document.getElementById('approve_interest_rate').value = loan.has_interest ? loan.interest_rate : DEFAULT_INT.rate;
     document.getElementById('approve_installments').value = loan.installments || 1;
-    document.getElementById('approve_disburse_now').checked = true;
+    document.getElementById('approve_interest_fixed').value = loan.interest_type === 'fixed_amount_last' ? loan.interest_amount : '';
+    const planSel = document.getElementById('approve_loan_plan');
+    if (planSel) {
+        // ใบยืมที่สร้างจากแผน -> เลือกแผนเดิมให้อัตโนมัติ
+        const baseAmt = reapprove ? loan.approved_amount : loan.requested_amount;
+        const match = LOAN_PLANS.find(p => loan.interest_type === 'fixed_amount_last'
+            && Number(p.amount) === Number(baseAmt) && Number(p.installments) === Number(loan.installments)
+            && Number(p.interest_amount) === Number(loan.interest_amount));
+        planSel.value = match ? match.id : '';
+    }
+    document.getElementById('approve_disburse_now').checked = !reapprove;
 
     if (approveFirstDuePicker) {
         approveFirstDuePicker.setDate(loan.first_due_date || loan.due_date || SUGGESTED_FIRST_DUE, true);
     }
     if (approveDisbursePicker) approveDisbursePicker.setDate(new Date(), true);
 
+    if (planSel) applyLoanPlanToForm('approve');
     toggleApproveInterestFields();
     toggleDisburseDateBox();
     updateApprovePreview();
@@ -1026,6 +1282,10 @@ function openRepayModal(loan) {
     document.getElementById('repay_paid_amount').value = nextAmt;
     document.getElementById('repay_paid_amount').max = loan.remaining;
     if (loan.account_id) document.getElementById('repay_account_id').value = loan.account_id;
+    document.querySelector('.repay-interest-box').style.display = loan.has_interest ? '' : 'none';
+    document.getElementById('repayInterestHint').textContent = loan.interest_type === 'fixed_amount_last'
+        ? `ดอกเบี้ย ${fmtBaht(loan.interest_amount)} บาท เก็บในงวดสุดท้าย ระบบแยกส่วนดอกเบี้ยลงบัญชีนี้ให้อัตโนมัติ`
+        : 'ระบบแยกส่วนดอกเบี้ยของงวดที่รับ ลงบัญชีนี้ให้อัตโนมัติ';
     if (repayDatePicker) repayDatePicker.setDate(new Date(), true);
 
     document.getElementById('btnFillFullRepay').onclick = () => {
@@ -1088,6 +1348,7 @@ function openCloseAccountModal(loan) {
     discInput.value = '0.00';
     discInput.max = loan.max_int_discount;
     if (loan.account_id) document.getElementById('close_account_id').value = loan.account_id;
+    document.querySelector('.close-interest-box').style.display = loan.has_interest ? '' : 'none';
     if (closeTxDatePicker) closeTxDatePicker.setDate(new Date(), true);
 
     const waiveBtn = document.getElementById('btnWaiveUnmatured');
@@ -1105,6 +1366,77 @@ function openRejectModal(loan) {
     document.getElementById('rejectLoanNo').textContent = loan.loan_no;
     document.getElementById('rejectBorrowerName').textContent = loan.borrower_name;
     new bootstrap.Modal(document.getElementById('rejectLoanModal')).show();
+}
+
+let editLoanDatePicker, editDueDatePicker;
+function openEditLoanModal(loan) {
+    const form = document.getElementById('editLoanForm');
+    form.action = `{{ route('welfare.loans.update', ':id') }}`.replace(':id', loan.id);
+    document.getElementById('editLoanNo').textContent = loan.loan_no;
+
+    const isPending = loan.status === 'pending';
+    form.querySelectorAll('.el-pending, .el-locked').forEach(el => {
+        const visible = el.classList.contains('el-pending') ? isPending : !isPending;
+        el.style.display = visible ? '' : 'none';
+        el.querySelectorAll('input, select').forEach(i => { if (i.id !== 'el_borrower_name_ro') i.disabled = !visible; });
+    });
+    const hints = {
+        pending: 'รอพิจารณา: แก้ไขได้ทุกช่อง (ดอกเบี้ยและยอดต่องวดคำนวณใหม่อัตโนมัติ)',
+        approved: 'อนุมัติรอจ่าย: แก้ข้อมูลทั่วไปได้ ส่วนยอดอนุมัติ/งวด/ดอกเบี้ย ให้กดปุ่ม "แก้เงื่อนไข"',
+    };
+    document.getElementById('editLoanHint').textContent = hints[loan.status]
+        || 'จ่ายเงินแล้ว: แก้ได้เฉพาะข้อมูลทั่วไป ยอดเงินแก้ไม่ได้ (ถ้ารับคืนผิด ใช้ปุ่มยกเลิกการรับคืนครั้งล่าสุด)';
+
+    const set = (id, v) => document.getElementById(id).value = v ?? '';
+    set('el_borrower_name', loan.borrower_name);
+    set('el_borrower_name_ro', loan.borrower_name);
+    set('el_borrower_position', loan.borrower_position);
+    set('el_borrower_department', loan.borrower_department);
+    set('el_borrower_phone', loan.borrower_phone);
+    set('el_requested_amount', loan.requested_amount);
+    set('el_installments', loan.installments || 1);
+    set('el_guarantor_name', loan.guarantor_name);
+    set('el_guarantor_position', loan.guarantor_position);
+    set('el_purpose', loan.purpose);
+    set('el_repayment_note', loan.repayment_note);
+    set('el_note', loan.note);
+    if (!editLoanDatePicker) editLoanDatePicker = makeWelfareThaiPicker('#el_loan_date');
+    if (!editDueDatePicker) editDueDatePicker = makeWelfareThaiPicker('#el_due_date');
+    if (loan.loan_date) editLoanDatePicker.setDate(loan.loan_date, true);
+    if (loan.due_date) editDueDatePicker.setDate(loan.due_date, true); else editDueDatePicker.clear();
+    const elPlan = document.getElementById('el_loan_plan');
+    if (elPlan) {
+        const match = LOAN_PLANS.find(p => loan.interest_type === 'fixed_amount_last'
+            && Number(p.amount) === Number(loan.requested_amount) && Number(p.installments) === Number(loan.installments)
+            && Number(p.interest_amount) === Number(loan.interest_amount));
+        elPlan.value = match ? match.id : '';
+        applyEditLoanPlan();
+    }
+    new bootstrap.Modal(document.getElementById('editLoanModal')).show();
+}
+function applyEditLoanPlan() {
+    const plan = findLoanPlan(document.getElementById('el_loan_plan')?.value || '');
+    const amt = document.getElementById('el_requested_amount');
+    const inst = document.getElementById('el_installments');
+    if (plan) { amt.value = plan.amount; inst.value = plan.installments; }
+    amt.readOnly = inst.readOnly = !!plan;
+}
+
+function openUndoRepayModal(loan) {
+    const fmt = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('undoRepayForm').action = `{{ route('welfare.loans.undo_repayment', ':id') }}`.replace(':id', loan.id);
+    document.getElementById('undoRepayLoanNo').textContent = loan.loan_no;
+    document.getElementById('undoRepayBorrower').textContent = loan.borrower_name;
+    document.getElementById('undoRepayHeading').textContent = loan.closed_early ? 'ยกเลิกการปิดบัญชี' : 'ยกเลิกการรับคืนครั้งล่าสุด';
+    const detail = document.getElementById('undoRepayDetail');
+    if (loan.closed_early) {
+        detail.textContent = loan.last_repay_title && loan.last_repay_title.startsWith('ปิดบัญชีเงินยืม')
+            ? `${loan.last_repay_title} — ${fmt(loan.last_repay_amount)} บาท (${loan.last_repay_date || '-'}) และคืนส่วนลดดอกเบี้ยปิดบัญชี`
+            : 'ยกเลิกการปิดบัญชีและส่วนลดดอกเบี้ย กลับไปผ่อนชำระตามงวดเดิม';
+    } else {
+        detail.textContent = `${loan.last_repay_title || 'รับคืนเงินยืม'} — ${fmt(loan.last_repay_amount)} บาท (${loan.last_repay_date || '-'})`;
+    }
+    new bootstrap.Modal(document.getElementById('undoRepayModal')).show();
 }
 
 function openCancelLoanModal(loan) {

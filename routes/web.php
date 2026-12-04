@@ -359,6 +359,12 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/transactions/{id}', [App\Http\Controllers\Smartdata\WelfareController::class, 'destroyTransaction'])
             ->middleware('module.access:welfare,view')
             ->name('welfare.transactions.destroy');
+        Route::post('/transactions/{id}/restore', [App\Http\Controllers\Smartdata\WelfareController::class, 'restoreTransaction'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.transactions.restore');
+        Route::get('/transaction-logs', [App\Http\Controllers\Smartdata\WelfareController::class, 'transactionLogs'])
+            ->middleware('module.access:welfare,view')
+            ->name('welfare.transaction_logs');
 
         // จัดการคำขอเบิกสวัสดิการทั้งหมด (ผู้รับผิดชอบเงินสวัสดิการ)
         Route::get('/claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'index'])
@@ -367,12 +373,21 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'store'])
             ->middleware('module.access:welfare.claims,create')
             ->name('welfare.claims.store');
+        Route::put('/claims/{id}', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'update'])
+            ->middleware('module.access:welfare.claims,edit')
+            ->name('welfare.claims.update');
         Route::put('/claims/{id}/approve', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'approve'])
             ->middleware('module.access:welfare.claims,edit')
             ->name('welfare.claims.approve');
         Route::put('/claims/{id}/pay', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'pay'])
             ->middleware('module.access:welfare.claims,edit')
             ->name('welfare.claims.pay');
+        Route::post('/claims/{id}/return', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'returnRefund'])
+            ->middleware('module.access:welfare.claims,edit')
+            ->name('welfare.claims.return');
+        Route::post('/claims/{id}/undo-return', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'undoLastReturn'])
+            ->middleware('module.access:welfare.claims,edit')
+            ->name('welfare.claims.undo_return');
         Route::put('/claims/{id}/reject', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'reject'])
             ->middleware('module.access:welfare.claims,edit')
             ->name('welfare.claims.reject');
@@ -387,6 +402,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/my-claims', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'storeMyClaim'])
             ->middleware('module.access:welfare.my_claims,view')
             ->name('welfare.my_claims.store');
+        Route::put('/my-claims/{id}', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'updateMyClaim'])
+            ->middleware('module.access:welfare.my_claims,view')
+            ->name('welfare.my_claims.update');
         Route::put('/my-claims/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareClaimController::class, 'cancelMyClaim'])
             ->middleware('module.access:welfare.my_claims,view')
             ->name('welfare.my_claims.cancel');
@@ -426,6 +444,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'store'])
             ->middleware('module.access:welfare.loans,create')
             ->name('welfare.loans.store');
+        Route::put('/loans/{id}', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'update'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.update');
         Route::put('/loans/{id}/approve', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'approve'])
             ->middleware('module.access:welfare.loans,edit')
             ->name('welfare.loans.approve');
@@ -441,6 +462,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/loans/{id}/close', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'closeAccount'])
             ->middleware('module.access:welfare.loans,edit')
             ->name('welfare.loans.close');
+        Route::post('/loans/{id}/undo-repayment', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'undoLastRepayment'])
+            ->middleware('module.access:welfare.loans,edit')
+            ->name('welfare.loans.undo_repayment');
         Route::put('/loans/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'cancel'])
             ->middleware('module.access:welfare.loans,delete')
             ->name('welfare.loans.cancel');
@@ -479,6 +503,9 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/settings/general', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'updateGeneral'])
             ->middleware('module.access:welfare.settings,manage')
             ->name('welfare.settings.general');
+        Route::put('/settings/loan-plans', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'updateLoanPlans'])
+            ->middleware('module.access:welfare.settings,manage')
+            ->name('welfare.settings.loan_plans');
         Route::post('/settings/accounts', [App\Http\Controllers\Smartdata\WelfareSettingController::class, 'storeAccount'])
             ->middleware('module.access:welfare.settings,manage')
             ->name('welfare.settings.accounts.store');

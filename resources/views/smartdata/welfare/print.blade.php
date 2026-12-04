@@ -212,7 +212,8 @@
         </div>
         <div class="amount-sub">
             @if($loan->has_interest)
-                <strong>เงื่อนไขดอกเบี้ย:</strong> {{ \App\Models\WelfareLoan::interestTypeLabel($loan->interest_type) }} อัตรา {{ number_format((float)$loan->interest_rate, 2) }}%
+                <strong>เงื่อนไขดอกเบี้ย:</strong> {{ \App\Models\WelfareLoan::interestTypeLabel($loan->interest_type) }}
+                @unless($loan->isFixedLastInterest()) อัตรา {{ number_format((float)$loan->interest_rate, 2) }}% @endunless
                 · ผ่อนชำระ <strong>{{ $loan->installments }}</strong> งวด
                 · ดอกเบี้ยรวม {{ number_format((float)$loan->interest_amount, 2) }} บาท
                 · รวมต้องคืน <strong>{{ number_format($loan->effectiveTotalPayable(), 2) }}</strong> บาท

@@ -156,6 +156,9 @@ return new class extends Migration
 
                 // สถานะและการดำเนินการ
                 $table->string('status', 20)->default('pending')->index()->comment('pending/approved/paid/rejected/cancelled');
+                $table->string('claim_type', 20)->default('outright')->index()->comment('outright=เบิกจ่ายขาด / refundable=เบิกแบบต้องคืน');
+                $table->decimal('returned_amount', 14, 2)->default(0)->comment('ยอดที่รับคืนแล้ว (เบิกแบบต้องคืน)');
+                $table->timestamp('returned_at')->nullable()->comment('วันเวลาที่คืนครบ');
                 $table->boolean('requested_by_self')->default(false)->comment('ผู้ขอเบิกยื่นเองหรือไม่');
                 $table->unsignedBigInteger('created_by')->nullable()->comment('ผู้บันทึก');
                 $table->unsignedBigInteger('approved_by')->nullable()->comment('ผู้พิจารณาอนุมัติ');
@@ -186,11 +189,25 @@ return new class extends Migration
                 $table->decimal('principal_amount', 14, 2)->nullable()->comment('ส่วนเงินต้น (กรณีรับคืนเงินยืม)');
                 $table->decimal('interest_part', 14, 2)->nullable()->comment('ส่วนดอกเบี้ย (กรณีรับคืนเงินยืม)');
                 $table->unsignedSmallInteger('installment_no')->nullable()->comment('งวดที่ (กรณีรับคืนเงินยืม)');
+                $table->string('repayment_batch', 40)->nullable()->index()->comment('รหัสชุดรับคืนเงินยืม (เงินต้น+ดอกเบี้ยที่รับพร้อมกัน)');
                 $table->string('title', 255)->comment('รายการ');
                 $table->string('ref_no', 80)->nullable()->comment('เลขที่ใบสำคัญ/อ้างอิง');
                 $table->text('note')->nullable()->comment('หมายเหตุ');
                 $table->unsignedBigInteger('created_by')->nullable()->comment('ผู้บันทึก');
                 $table->timestamps();
+                $table->softDeletes()->comment('วันเวลาที่ลบ (soft delete) เพื่อเก็บประวัติและกู้คืนได้');
+            });
+        }
+
+        if (!Schema::hasTable('welfare_transaction_logs')) {
+            Schema::create('welfare_transaction_logs', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('transaction_id')->index()->comment('รายการบัญชีที่ถูกแก้ไข/ลบ');
+                $table->string('action', 20)->index()->comment('update / delete / restore');
+                $table->json('old_values')->nullable()->comment('ค่าก่อนเปลี่ยน');
+                $table->json('new_values')->nullable()->comment('ค่าหลังเปลี่ยน');
+                $table->unsignedBigInteger('user_id')->nullable()->index()->comment('ผู้กระทำ');
+                $table->timestamp('created_at')->nullable()->index()->comment('วันเวลาที่กระทำ');
             });
         }
 
@@ -229,6 +246,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('welfare_notifications');
+        Schema::dropIfExists('welfare_transaction_logs');
         Schema::dropIfExists('welfare_transactions');
         Schema::dropIfExists('welfare_claims');
         Schema::dropIfExists('welfare_loan_installments');

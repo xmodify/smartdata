@@ -10,6 +10,7 @@
 @php
     $canManage = auth()->user()->canModule('welfare.settings', 'manage');
     $interestEnabled = ($settings['enable_interest'] ?? '0') === '1';
+    $requirePlan = ($settings['require_loan_plan'] ?? '0') === '1';
     $mophEnabled = ($settings['enable_moph_alert'] ?? '1') === '1';
 @endphp
 <div class="container-fluid px-2 px-md-3 py-2">
@@ -49,12 +50,155 @@
     </div>
 
     <div class="row g-3">
-        {{-- 1. ตั้งค่าหัวเอกสาร / ชื่อ ผอ. / ดอกเบี้ย / MOPH Alert --}}
+        {{-- แผนเงินยืมตามระเบียบ รพ. (วงเงิน / งวด / ดอกเบี้ยตายตัว ชำระงวดสุดท้าย) --}}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm" style="border-radius:16px;">
+                <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-radius:16px 16px 0 0;">
+                    <div>
+                        <h6 class="fw-bold mb-0" style="color:#0f766e;"><i class="fas fa-layer-group me-2"></i>ตั้งค่าเงินยืมและดอกเบี้ย</h6>
+                        <div class="text-muted small">ดอกเบี้ยเป็นจำนวนเงินตายตัว ชำระพร้อมงวดสุดท้าย และแยกลงบัญชีหมวด "ดอกเบี้ยเงินยืมสวัสดิการ" อัตโนมัติตอนรับเงิน</div>
+                    </div>
+                    @if($canManage)
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addLoanPlanRow()">
+                            <i class="fas fa-plus me-1"></i> เพิ่มแผน
+                        </button>
+                    @endif
+                </div>
+                <form action="{{ route('welfare.settings.loan_plans') }}" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <div class="card-body p-3">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr class="small text-muted">
+                                        <th style="min-width:220px;">ชื่อแผน</th>
+                                        <th style="min-width:120px;" class="text-end">วงเงิน (บาท)</th>
+                                        <th style="min-width:90px;" class="text-center">จำนวนงวด</th>
+                                        <th style="min-width:120px;" class="text-end">ดอกเบี้ย (บาท)</th>
+                                        <th style="min-width:140px;" class="text-end">ยอดต่องวด / งวดสุดท้าย</th>
+                                        <th class="text-center">ใช้งาน</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="loanPlanRows">
+                                    @foreach(\App\Models\WelfareSetting::loanPlans() as $i => $plan)
+                                        <tr>
+                                            <td>
+                                                <input type="hidden" name="plans[{{ $i }}][id]" value="{{ $plan['id'] }}">
+                                                <input type="text" name="plans[{{ $i }}][name]" class="form-control form-control-sm" value="{{ $plan['name'] }}" required {{ $canManage ? '' : 'disabled' }}>
+                                            </td>
+                                            <td><input type="number" step="0.01" min="1" name="plans[{{ $i }}][amount]" class="form-control form-control-sm text-end lp-calc" value="{{ $plan['amount'] }}" required {{ $canManage ? '' : 'disabled' }}></td>
+                                            <td><input type="number" min="1" max="60" name="plans[{{ $i }}][installments]" class="form-control form-control-sm text-center lp-calc" value="{{ $plan['installments'] }}" required {{ $canManage ? '' : 'disabled' }}></td>
+                                            <td><input type="number" step="0.01" min="0" name="plans[{{ $i }}][interest_amount]" class="form-control form-control-sm text-end lp-calc" value="{{ $plan['interest_amount'] }}" required {{ $canManage ? '' : 'disabled' }}></td>
+                                            <td class="text-end small lp-preview"></td>
+                                            <td class="text-center">
+                                                <input type="hidden" name="plans[{{ $i }}][active]" value="0">
+                                                <input class="form-check-input" type="checkbox" name="plans[{{ $i }}][active]" value="1" {{ $plan['active'] ? 'checked' : '' }} {{ $canManage ? '' : 'disabled' }}>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="small text-muted mt-2">ปิดการใช้งานแทนการลบ เพื่อให้ใบยืมเดิมที่ใช้แผนนั้นยังอ้างอิงได้ · ใบยืมที่สร้างไปแล้วจะไม่เปลี่ยนตามการแก้ไขแผน</div>
+                        <div class="form-check form-switch mt-3">
+                            <input type="hidden" name="require_loan_plan" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="setting_require_plan" name="require_loan_plan" value="1" onchange="syncRequirePlanUI()"
+                                   {{ ($settings['require_loan_plan'] ?? '0') === '1' ? 'checked' : '' }} {{ $canManage ? '' : 'disabled' }}>
+                            <label class="form-check-label fw-semibold small" for="setting_require_plan">
+                                บังคับเลือกแผนเงินยืม (ปิดตัวเลือก "กำหนดเอง" ตอนสร้าง/อนุมัติ/ยื่นขอยืม)
+                            </label>
+                        </div>
+                        <div class="row g-3 mt-1">
+                            {{-- ตั้งค่าการผ่อนชำระที่ใช้กับทุกใบยืม --}}
+                            <div class="col-12 col-md-6">
+                                        <div>
+                                            <label class="form-label small fw-semibold">วันครบกำหนดชำระประจำเดือน <span class="text-muted fw-normal">(ใช้กับทุกใบยืม)</span></label>
+                                            <select name="installment_due_day" class="form-select form-select-sm" {{ $canManage ? '' : 'disabled' }}>
+                                                @php $curDueDay = (int) ($settings['installment_due_day'] ?? 25); @endphp
+                                                @foreach([1, 5, 10, 15, 20, 25, 28, 30, 31] as $d)
+                                                    <option value="{{ $d }}" {{ $curDueDay === $d ? 'selected' : '' }}>
+                                                        {{ $d === 31 ? 'วันสิ้นเดือน' : "ทุกวันที่ {$d} ของเดือน" }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                            </div>
+
+                            {{-- ดอกเบี้ยแบบร้อยละ: ใช้เฉพาะใบยืม "กำหนดเอง" (ไม่ได้เลือกแผน) --}}
+                            <div class="col-12">
+                                <div class="p-3 rounded-3 border" style="background:#f8fafc;">
+                                    <div id="customInterestDisabledNote" class="small text-muted" style="{{ $requirePlan ? '' : 'display:none;' }}">
+                                        <i class="fas fa-lock me-1"></i>
+                                        <strong class="text-dark">ดอกเบี้ยกรณีไม่เลือกแผน (กำหนดเอง)</strong> — ไม่ได้ใช้งาน
+                                        เพราะเปิด "บังคับเลือกแผนเงินยืม" ไว้ ทุกใบยืมจะใช้ดอกเบี้ยตามแผนเงินยืมด้านบนเท่านั้น
+                                    </div>
+                                    <div id="customInterestBox" style="{{ $requirePlan ? 'display:none;' : '' }}">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="setting_enable_interest" name="enable_interest" value="1"
+                                                   {{ $interestEnabled ? 'checked' : '' }} {{ $canManage ? '' : 'disabled' }}
+                                                   onchange="toggleSettingInterest()">
+                                            <label class="form-check-label fw-bold text-dark" for="setting_enable_interest">
+                                                ดอกเบี้ยกรณีไม่เลือกแผน (กำหนดเอง) — คิดเป็นร้อยละ
+                                            </label>
+                                        </div>
+                                        <span class="badge {{ $interestEnabled ? 'bg-info text-dark' : 'bg-secondary' }}" id="interestModeBadge">
+                                            {{ $interestEnabled ? 'คิดดอกเบี้ย' : 'ไม่มีดอกเบี้ย (0%)' }}
+                                        </span>
+                                    </div>
+                                    <div class="text-muted small mb-3">
+                                        ใช้เฉพาะใบยืมที่เลือก "กำหนดเอง" (ไม่ได้เลือกแผนเงินยืม) · ไม่ติ๊ก = ปลอดดอกเบี้ย (คืนเท่าเงินต้น) · ติ๊ก = คิดดอกเบี้ยเป็นร้อยละและกระจายเท่ากันทุกงวด
+                                    </div>
+
+                                    <div class="row g-2">
+                                        <div class="col-12 col-md-6 setting-interest-field">
+                                            <label class="form-label small fw-semibold">รูปแบบการคิดดอกเบี้ย</label>
+                                            <select name="interest_type" id="setting_interest_type" class="form-select form-select-sm" onchange="updateSettingDemo()" {{ $canManage ? '' : 'disabled' }}>
+                                                <option value="flat_per_month" {{ ($settings['interest_type'] ?? '') === 'flat_per_month' ? 'selected' : '' }}>ร้อยละต่อเดือน (Flat Rate)</option>
+                                                <option value="flat_per_year" {{ ($settings['interest_type'] ?? '') === 'flat_per_year' ? 'selected' : '' }}>ร้อยละต่อปี (Flat Rate)</option>
+                                                <option value="flat_fixed" {{ ($settings['interest_type'] ?? '') === 'flat_fixed' ? 'selected' : '' }}>ร้อยละคงที่ต่อครั้ง/สัญญา</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6 col-md-6 setting-interest-field">
+                                            <label class="form-label small fw-semibold">อัตราดอกเบี้ยเริ่มต้น (%)</label>
+                                            <input type="number" step="0.01" min="0" max="100" name="default_interest_rate" id="setting_interest_rate"
+                                                   class="form-control form-control-sm" value="{{ $settings['default_interest_rate'] }}" oninput="updateSettingDemo()" {{ $canManage ? '' : 'disabled' }}>
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label class="form-label small fw-semibold">จำนวนงวดเริ่มต้น (งวด)</label>
+                                            <input type="number" min="1" max="60" name="default_installments" id="setting_default_inst"
+                                                   class="form-control form-control-sm" value="{{ $settings['default_installments'] }}" oninput="updateSettingDemo()" {{ $canManage ? '' : 'disabled' }}>
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label class="form-label small fw-semibold">จำนวนงวดสูงสุด (งวด)</label>
+                                            <input type="number" min="1" max="60" name="max_installments" class="form-control form-control-sm" value="{{ $settings['max_installments'] }}" {{ $canManage ? '' : 'disabled' }}>
+                                        </div>
+                                        <div class="col-12 mt-2">
+                                            <div class="small text-muted bg-white border rounded-2 px-3 py-2" id="settingInterestDemo"></div>
+                                        </div>
+                                    </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                    @if($canManage)
+                        <div class="card-footer bg-white border-0 text-end pt-0 pb-3">
+                            <button type="submit" class="btn btn-sm text-white px-4" style="background:#0f766e;"><i class="fas fa-save me-1"></i> บันทึกการตั้งค่าเงินยืม</button>
+                        </div>
+                    @endif
+                </form>
+            </div>
+        </div>
+
+        {{-- 1. ตั้งค่าหัวเอกสาร / ชื่อ ผอ. / MOPH Alert (ดอกเบี้ยย้ายไปการ์ดตั้งค่าเงินยืม) --}}
         <div class="col-12 col-xl-7">
             <div class="card border-0 shadow-sm h-100" style="border-radius:16px;">
                 <div class="card-header bg-white py-3 border-bottom" style="border-radius:16px 16px 0 0;">
                     <h6 class="fw-bold mb-0" style="color:#0f766e;">
-                        <i class="fas fa-file-contract me-2"></i>แบบฟอร์มพิมพ์ใบยืม • ผู้อำนวยการ • ดอกเบี้ย • แจ้งเตือน
+                        <i class="fas fa-file-contract me-2"></i>แบบฟอร์มพิมพ์ใบยืม • ผู้อำนวยการ • แจ้งเตือน
                     </h6>
                 </div>
                 <form action="{{ route('welfare.settings.general') }}" method="POST">
@@ -85,67 +229,6 @@
                             <div class="col-12">
                                 <label class="form-label small fw-semibold">ข้อความคำรับรอง / เงื่อนไขท้ายแบบฟอร์มใบยืม</label>
                                 <textarea name="loan_terms" rows="3" class="form-control" {{ $canManage ? '' : 'disabled' }}>{{ $settings['loan_terms'] }}</textarea>
-                            </div>
-
-                            {{-- Interest Toggle Section --}}
-                            <div class="col-12">
-                                <div class="p-3 rounded-3 border" style="background:#f8fafc;">
-                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" role="switch" id="setting_enable_interest" name="enable_interest" value="1"
-                                                   {{ $interestEnabled ? 'checked' : '' }} {{ $canManage ? '' : 'disabled' }}
-                                                   onchange="toggleSettingInterest()">
-                                            <label class="form-check-label fw-bold text-dark" for="setting_enable_interest">
-                                                เปิดใช้การคำนวณดอกเบี้ยเงินยืม
-                                            </label>
-                                        </div>
-                                        <span class="badge {{ $interestEnabled ? 'bg-info text-dark' : 'bg-secondary' }}" id="interestModeBadge">
-                                            {{ $interestEnabled ? 'คิดดอกเบี้ย' : 'ไม่มีดอกเบี้ย (0%)' }}
-                                        </span>
-                                    </div>
-                                    <div class="text-muted small mb-3">
-                                        หากไม่ติ๊กเลือก ระบบจะคำนวณแบบปลอดดอกเบี้ย (คืนเท่าเงินต้น) หากติ๊กเลือกจะคำนวณดอกเบี้ยและค่างวดให้อัตโนมัติ
-                                    </div>
-
-                                    <div class="row g-2">
-                                        <div class="col-12 col-md-6 setting-interest-field">
-                                            <label class="form-label small fw-semibold">รูปแบบการคิดดอกเบี้ย</label>
-                                            <select name="interest_type" id="setting_interest_type" class="form-select form-select-sm" onchange="updateSettingDemo()" {{ $canManage ? '' : 'disabled' }}>
-                                                <option value="flat_per_month" {{ ($settings['interest_type'] ?? '') === 'flat_per_month' ? 'selected' : '' }}>ร้อยละต่อเดือน (Flat Rate)</option>
-                                                <option value="flat_per_year" {{ ($settings['interest_type'] ?? '') === 'flat_per_year' ? 'selected' : '' }}>ร้อยละต่อปี (Flat Rate)</option>
-                                                <option value="flat_fixed" {{ ($settings['interest_type'] ?? '') === 'flat_fixed' ? 'selected' : '' }}>ร้อยละคงที่ต่อครั้ง/สัญญา</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-6 col-md-6 setting-interest-field">
-                                            <label class="form-label small fw-semibold">อัตราดอกเบี้ยเริ่มต้น (%)</label>
-                                            <input type="number" step="0.01" min="0" max="100" name="default_interest_rate" id="setting_interest_rate"
-                                                   class="form-control form-control-sm" value="{{ $settings['default_interest_rate'] }}" oninput="updateSettingDemo()" {{ $canManage ? '' : 'disabled' }}>
-                                        </div>
-                                        <div class="col-6 col-md-4">
-                                            <label class="form-label small fw-semibold">จำนวนงวดเริ่มต้น (งวด)</label>
-                                            <input type="number" min="1" max="60" name="default_installments" id="setting_default_inst"
-                                                   class="form-control form-control-sm" value="{{ $settings['default_installments'] }}" oninput="updateSettingDemo()" {{ $canManage ? '' : 'disabled' }}>
-                                        </div>
-                                        <div class="col-6 col-md-4">
-                                            <label class="form-label small fw-semibold">จำนวนงวดสูงสุด (งวด)</label>
-                                            <input type="number" min="1" max="60" name="max_installments" class="form-control form-control-sm" value="{{ $settings['max_installments'] }}" {{ $canManage ? '' : 'disabled' }}>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label small fw-semibold">วันครบกำหนดชำระประจำเดือน</label>
-                                            <select name="installment_due_day" class="form-select form-select-sm" {{ $canManage ? '' : 'disabled' }}>
-                                                @php $curDueDay = (int) ($settings['installment_due_day'] ?? 25); @endphp
-                                                @foreach([1, 5, 10, 15, 20, 25, 28, 30, 31] as $d)
-                                                    <option value="{{ $d }}" {{ $curDueDay === $d ? 'selected' : '' }}>
-                                                        {{ $d === 31 ? 'วันสิ้นเดือน' : "ทุกวันที่ {$d} ของเดือน" }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="col-12 mt-2">
-                                            <div class="small text-muted bg-white border rounded-2 px-3 py-2" id="settingInterestDemo"></div>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
 
                             {{-- MOPH Alert Settings --}}
@@ -592,6 +675,44 @@ function toggleSettingInterest() {
     badge.textContent = on ? 'คิดดอกเบี้ย' : 'ไม่มีดอกเบี้ย (0%)';
     updateSettingDemo();
 }
+
+// บังคับเลือกแผน -> ซ่อนตั้งค่าดอกเบี้ยแบบร้อยละ (ไม่ถูกใช้งาน)
+function syncRequirePlanUI() {
+    const req = document.getElementById('setting_require_plan')?.checked;
+    document.getElementById('customInterestBox').style.display = req ? 'none' : '';
+    document.getElementById('customInterestDisabledNote').style.display = req ? '' : 'none';
+}
+
+// ---- แผนเงินยืม ----
+function refreshLoanPlanPreview(tr) {
+    const v = (sel) => parseFloat(tr.querySelector(sel)?.value || 0);
+    const amount = v('[name$="[amount]"]'), inst = Math.max(1, v('[name$="[installments]"]')), interest = v('[name$="[interest_amount]"]');
+    const per = Math.floor((amount / inst) * 100) / 100;
+    const last = Math.round((amount - per * (inst - 1) + interest) * 100) / 100;
+    const f = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    tr.querySelector('.lp-preview').textContent = amount > 0 ? `${f(per)} / ${f(last)}` : '-';
+}
+function addLoanPlanRow() {
+    const tbody = document.getElementById('loanPlanRows');
+    const i = Date.now();
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input type="hidden" name="plans[${i}][id]" value=""><input type="text" name="plans[${i}][name]" class="form-control form-control-sm" placeholder="เช่น วงเงิน 20,000 บาท ผ่อน 10 เดือน" required></td>
+        <td><input type="number" step="0.01" min="1" name="plans[${i}][amount]" class="form-control form-control-sm text-end lp-calc" required></td>
+        <td><input type="number" min="1" max="60" name="plans[${i}][installments]" class="form-control form-control-sm text-center lp-calc" value="1" required></td>
+        <td><input type="number" step="0.01" min="0" name="plans[${i}][interest_amount]" class="form-control form-control-sm text-end lp-calc" value="0" required></td>
+        <td class="text-end small lp-preview"></td>
+        <td class="text-center"><input type="hidden" name="plans[${i}][active]" value="0"><input class="form-check-input" type="checkbox" name="plans[${i}][active]" value="1" checked></td>`;
+    tbody.appendChild(tr);
+    refreshLoanPlanPreview(tr);
+    tr.querySelector('input[type="text"]').focus();
+}
+document.addEventListener('input', (e) => {
+    if (e.target.classList?.contains('lp-calc')) refreshLoanPlanPreview(e.target.closest('tr'));
+});
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#loanPlanRows tr').forEach(refreshLoanPlanPreview);
+});
 
 function updateSettingDemo() {
     const on = document.getElementById('setting_enable_interest').checked;

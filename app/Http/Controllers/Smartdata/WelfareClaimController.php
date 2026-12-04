@@ -36,6 +36,8 @@ class WelfareClaimController extends Controller
         $budget_year_select = $dates['budget_year_select'];
 
         $status_filter = $request->status ?? 'all';
+        $type_filter = in_array($request->claim_type, [WelfareClaim::TYPE_OUTRIGHT, WelfareClaim::TYPE_REFUNDABLE], true) ? $request->claim_type : 'all';
+        $return_filter = array_key_exists((string) $request->return_status, WelfareClaim::returnStatusLabels()) ? $request->return_status : 'all';
 
         $baseQuery = WelfareClaim::query()->whereBetween('claim_date', [$start_date, $end_date]);
         $query = (clone $baseQuery)->with(['account', 'category', 'transactions'])
@@ -45,9 +47,26 @@ class WelfareClaimController extends Controller
         if ($status_filter !== 'all') {
             $query->where('status', $status_filter);
         }
+        if ($type_filter !== 'all') {
+            $query->where('claim_type', $type_filter);
+        }
+        if ($return_filter !== 'all') {
+            // สถานะการคืนเงินมีเฉพาะเบิกแบบต้องคืนที่จ่ายแล้ว
+            $query->where('claim_type', WelfareClaim::TYPE_REFUNDABLE)->where('status', WelfareClaim::STATUS_PAID);
+        }
 
         $claims = $query->get();
+        if ($return_filter !== 'all') {
+            $claims = $claims->filter(fn (WelfareClaim $c) => $c->returnStatus() === $return_filter)->values();
+        }
         $allInPeriod = (clone $baseQuery)->get();
+        $paidInPeriod = $allInPeriod->where('status', WelfareClaim::STATUS_PAID);
+        $paidOutright = $paidInPeriod->filter(fn (WelfareClaim $c) => !$c->isRefundable());
+        // ยอดค้างคืนนับทุกช่วงเวลา (ค้างจากปีก่อนก็ต้องตามคืน)
+        $refundOutstanding = WelfareClaim::where('claim_type', WelfareClaim::TYPE_REFUNDABLE)
+            ->where('status', WelfareClaim::STATUS_PAID)
+            ->get()
+            ->filter(fn (WelfareClaim $c) => $c->outstandingReturn() > 0.005);
 
         $stats = [
             'pending'    => $allInPeriod->where('status', WelfareClaim::STATUS_PENDING)->count(),
@@ -55,6 +74,10 @@ class WelfareClaimController extends Controller
             'paid_count' => $allInPeriod->where('status', WelfareClaim::STATUS_PAID)->count(),
             'paid_total' => round($allInPeriod->where('status', WelfareClaim::STATUS_PAID)->sum(fn (WelfareClaim $c) => $c->effectiveAmount()), 2),
             'rejected'   => $allInPeriod->where('status', WelfareClaim::STATUS_REJECTED)->count(),
+            'outright_count'      => $paidOutright->count(),
+            'outright_total'      => round($paidOutright->sum(fn (WelfareClaim $c) => $c->effectiveAmount()), 2),
+            'refund_outstanding_count' => $refundOutstanding->count(),
+            'refund_outstanding_total' => round($refundOutstanding->sum(fn (WelfareClaim $c) => $c->outstandingReturn()), 2),
         ];
 
         $accounts = WelfareAccount::active()
@@ -76,6 +99,8 @@ class WelfareClaimController extends Controller
             'claims',
             'stats',
             'status_filter',
+            'type_filter',
+            'return_filter',
             'accounts',
             'claimCategories',
             'start_date',
@@ -159,6 +184,7 @@ class WelfareClaimController extends Controller
             'pay_now'         => 'nullable|boolean',
             'approval_note'   => 'nullable|string|max:1000',
             'ref_no'          => 'nullable|string|max:80',
+            'claim_type'      => 'nullable|in:outright,refundable',
         ]);
 
         $approvedAmount = round((float) $validated['approved_amount'], 2);
@@ -170,6 +196,7 @@ class WelfareClaimController extends Controller
             $claim->update([
                 'account_id'      => $validated['account_id'],
                 'approved_amount' => $approvedAmount,
+                'claim_type'      => $validated['claim_type'] ?? WelfareClaim::TYPE_OUTRIGHT,
                 'status'          => $payNow ? WelfareClaim::STATUS_PAID : WelfareClaim::STATUS_APPROVED,
                 'approved_by'     => auth()->id(),
                 'approved_at'     => now(),
@@ -193,6 +220,92 @@ class WelfareClaimController extends Controller
     }
 
     /**
+     * แก้ไขคำขอเบิก (ผู้รับผิดชอบ) — ช่องที่แก้ได้ขึ้นกับสถานะ
+     * - รอพิจารณา: แก้ได้ทุกช่อง
+     * - อนุมัติรอจ่าย: แก้ข้อมูล/ประเภท/เหตุผล และยอดอนุมัติ (ต้องระบุเหตุผลการแก้ยอด)
+     * - จ่ายเงินแล้ว: แก้ได้เฉพาะข้อมูล/ประเภท/เหตุผล (ยอดเงินลงบัญชีแล้ว ถ้าผิดให้ยกเลิกแล้วสร้างใหม่)
+     */
+    public function update(Request $request, int $id)
+    {
+        $claim = WelfareClaim::findOrFail($id);
+
+        if (!in_array($claim->status, [WelfareClaim::STATUS_PENDING, WelfareClaim::STATUS_APPROVED, WelfareClaim::STATUS_PAID], true)) {
+            return back()->with('error', 'รายการนี้ปิดสถานะไปแล้ว แก้ไขไม่ได้');
+        }
+
+        $rules = [
+            'category_id'          => 'nullable|exists:welfare_categories,id',
+            'requester_position'   => 'nullable|string|max:200',
+            'requester_department' => 'nullable|string|max:200',
+            'requester_phone'      => 'nullable|string|max:30',
+            'purpose'              => 'required|string|max:1000',
+            'note'                 => 'nullable|string|max:1000',
+            'claim_type'           => 'nullable|in:outright,refundable',
+        ];
+        if ($claim->status === WelfareClaim::STATUS_PENDING) {
+            $rules += [
+                'requester_name'   => 'required|string|max:200',
+                'requested_amount' => 'required|numeric|min:1',
+                'claim_date'       => 'required|date',
+            ];
+        }
+        if ($claim->status === WelfareClaim::STATUS_APPROVED) {
+            $rules += [
+                'approved_amount' => 'required|numeric|min:1',
+                'edit_reason'     => 'nullable|string|max:500',
+            ];
+        }
+        $validated = $request->validate($rules);
+
+        $data = collect($validated)->except(['edit_reason'])->all();
+        $data['category_id'] = $validated['category_id'] ?? null;
+
+        // เปลี่ยนประเภทการเบิกได้เฉพาะเมื่อยังไม่มีการรับคืนเงิน
+        if (!empty($data['claim_type']) && $data['claim_type'] !== $claim->claim_type && (float) $claim->returned_amount > 0.005) {
+            return back()->withInput()->with('error', 'คำขอนี้มีการรับคืนเงินแล้ว เปลี่ยนเป็นเบิกจ่ายขาดไม่ได้ (ยกเลิกการรับคืนก่อน)');
+        }
+        if (empty($data['claim_type'])) {
+            unset($data['claim_type']);
+        }
+
+        if (isset($data['requested_amount'])) {
+            $data['requested_amount'] = round((float) $data['requested_amount'], 2);
+        }
+        if (isset($data['approved_amount'])) {
+            $data['approved_amount'] = round((float) $data['approved_amount'], 2);
+            if (abs($data['approved_amount'] - (float) $claim->approved_amount) > 0.005) {
+                $reason = trim((string) ($validated['edit_reason'] ?? ''));
+                if ($reason === '') {
+                    return back()->withInput()->with('error', 'กรุณาระบุเหตุผลการแก้ไขยอดอนุมัติ');
+                }
+                $data['approval_note'] = trim(($claim->approval_note ? $claim->approval_note . "\n" : '')
+                    . 'แก้ยอดอนุมัติ ' . number_format((float) $claim->approved_amount, 2) . ' → ' . number_format($data['approved_amount'], 2)
+                    . " โดย " . auth()->user()->name . ' (' . now()->format('d/m/Y H:i') . "): {$reason}");
+            }
+        }
+
+        DB::transaction(function () use ($claim, $data) {
+            $claim->update($data);
+
+            // จ่ายแล้ว: ปรับชื่อรายการ/หมวด/หมายเหตุในสมุดบัญชีให้ตรงกับคำขอ (จำนวนเงินคงเดิม และบันทึกประวัติอัตโนมัติ)
+            if ($claim->status === WelfareClaim::STATUS_PAID) {
+                $claim->load('category');
+                $meta = $this->claimPaymentMeta($claim);
+                foreach ($claim->transactions()->where('tx_type', 'expense')->get() as $tx) {
+                    $tx->update([
+                        'category_id' => $meta['category_id'] ?: $tx->category_id,
+                        'title'       => $meta['title'],
+                        'note'        => $claim->purpose,
+                    ]);
+                }
+                $claim->recalcReturned();
+            }
+        });
+
+        return back()->with('success', "แก้ไขคำขอเบิก {$claim->claim_no} เรียบร้อยแล้ว");
+    }
+
+    /**
      * จ่ายเงินสำหรับคำขอเบิกที่อนุมัติไว้แล้ว (approved -> paid + ลงสมุดบัญชีรับ-จ่ายอัตโนมัติ)
      */
     public function pay(Request $request, int $id)
@@ -208,11 +321,13 @@ class WelfareClaimController extends Controller
             'paid_date'  => 'required|date',
             'paid_time'  => 'nullable|string|max:8',
             'ref_no'     => 'nullable|string|max:80',
+            'claim_type' => 'nullable|in:outright,refundable',
         ]);
 
         DB::transaction(function () use ($claim, $validated) {
             $claim->update([
                 'account_id' => $validated['account_id'],
+                'claim_type' => $validated['claim_type'] ?? ($claim->claim_type ?: WelfareClaim::TYPE_OUTRIGHT),
                 'paid_date'  => $validated['paid_date'],
                 'status'     => WelfareClaim::STATUS_PAID,
                 'paid_by'    => auth()->id(),
@@ -270,7 +385,8 @@ class WelfareClaimController extends Controller
 
         DB::transaction(function () use ($claim, $validated) {
             if ($claim->status === WelfareClaim::STATUS_PAID) {
-                $claim->transactions()->delete();
+                // ลบทีละรายการเพื่อให้ soft delete + บันทึกประวัติทำงาน
+                $claim->transactions()->get()->each->delete();
             }
 
             $claim->update([
@@ -284,6 +400,88 @@ class WelfareClaimController extends Controller
         $this->notifier->notifyClaimCancelled($claim->fresh(), false, auth()->id());
 
         return back()->with('success', "ยกเลิกคำขอเบิก {$claim->claim_no} เรียบร้อยแล้ว");
+    }
+
+    /**
+     * รับคืนเงิน (เบิกแบบต้องคืน) — คืนได้หลายครั้งจนครบ ไม่มีดอกเบี้ย
+     */
+    public function returnRefund(Request $request, int $id)
+    {
+        $claim = WelfareClaim::findOrFail($id);
+
+        if (!$claim->isRefundable() || $claim->status !== WelfareClaim::STATUS_PAID) {
+            return back()->with('error', 'รายการนี้ไม่ใช่เบิกแบบต้องคืนที่จ่ายเงินแล้ว');
+        }
+
+        $outstanding = $claim->outstandingReturn();
+        if ($outstanding <= 0.005) {
+            return back()->with('error', "คำขอเบิก {$claim->claim_no} คืนเงินครบแล้ว");
+        }
+
+        $validated = $request->validate([
+            'account_id' => 'required|exists:welfare_accounts,id',
+            'amount'     => 'required|numeric|min:0.01|max:' . $outstanding,
+            'tx_date'    => 'required|date',
+            'tx_time'    => 'nullable|string|max:8',
+            'ref_no'     => 'nullable|string|max:80',
+            'note'       => 'nullable|string|max:1000',
+        ], [
+            'amount.max' => 'ยอดรับคืนเกินยอดคงค้าง (' . number_format($outstanding, 2) . ' บาท)',
+        ]);
+
+        $amount = round((float) $validated['amount'], 2);
+
+        DB::transaction(function () use ($claim, $validated, $amount) {
+            WelfareTransaction::create([
+                'account_id'  => $validated['account_id'],
+                'category_id' => WelfareCategory::getSystemCategory(WelfareCategory::CODE_CLAIM_REFUNDABLE_IN)?->id,
+                'claim_id'    => $claim->id,
+                'tx_date'     => $validated['tx_date'],
+                'tx_time'     => WelfareController::normalizeTime($validated['tx_time'] ?? null),
+                'tx_type'     => 'income',
+                'amount'      => $amount,
+                'title'       => "รับคืนเงินเบิกแบบต้องคืน {$claim->claim_no} ({$claim->requester_name})",
+                'ref_no'      => ($validated['ref_no'] ?? null) ?: $claim->claim_no,
+                'note'        => $validated['note'] ?? null,
+                'created_by'  => auth()->id(),
+            ]);
+
+            $claim->recalcReturned();
+        });
+
+        $claim->refresh();
+        $left = $claim->outstandingReturn();
+        $msg = "รับคืนเงิน {$claim->claim_no} จำนวน " . number_format($amount, 2) . ' บาทแล้ว '
+            . ($left <= 0.005 ? '(คืนครบแล้ว)' : '(คงค้าง ' . number_format($left, 2) . ' บาท)');
+
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * ยกเลิกการรับคืนเงินครั้งล่าสุด (กรณีบันทึกผิด)
+     */
+    public function undoLastReturn(Request $request, int $id)
+    {
+        $claim = WelfareClaim::findOrFail($id);
+
+        $validated = $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $last = $claim->transactions()->where('tx_type', 'income')
+            ->orderByDesc('tx_date')->orderByDesc('id')->first();
+        if (!$last) {
+            return back()->with('error', 'ไม่พบรายการรับคืนเงินของคำขอนี้');
+        }
+
+        DB::transaction(function () use ($claim, $last, $validated) {
+            $last->note = trim(($last->note ? $last->note . "\n" : '') . 'ยกเลิกการรับคืน: ' . $validated['reason']);
+            $last->saveQuietly();
+            $last->delete();
+            $claim->recalcReturned();
+        });
+
+        return back()->with('success', "ยกเลิกการรับคืนเงิน " . number_format((float) $last->amount, 2) . " บาท ของ {$claim->claim_no} แล้ว");
     }
 
     /**
@@ -376,6 +574,35 @@ class WelfareClaimController extends Controller
     /**
      * เจ้าหน้าที่ยกเลิกคำขอเบิกของตัวเอง (เฉพาะสถานะ pending)
      */
+    /**
+     * ผู้ขอเบิกแก้ไขคำขอของตนเอง (เฉพาะระหว่างรอพิจารณา)
+     */
+    public function updateMyClaim(Request $request, int $id)
+    {
+        $claim = WelfareClaim::findOrFail($id);
+        if (!$claim->isOwnedBy(auth()->user())) {
+            abort(403);
+        }
+        if ($claim->status !== WelfareClaim::STATUS_PENDING) {
+            return back()->with('error', 'แก้ไขด้วยตนเองได้เฉพาะคำขอเบิกที่อยู่ระหว่างรอพิจารณาเท่านั้น');
+        }
+
+        $validated = $request->validate([
+            'category_id'          => 'nullable|exists:welfare_categories,id',
+            'requester_position'   => 'nullable|string|max:200',
+            'requester_department' => 'nullable|string|max:200',
+            'requester_phone'      => 'nullable|string|max:30',
+            'requested_amount'     => 'required|numeric|min:1',
+            'purpose'              => 'required|string|max:1000',
+        ]);
+        $validated['category_id'] = $validated['category_id'] ?? null;
+        $validated['requested_amount'] = round((float) $validated['requested_amount'], 2);
+
+        $claim->update($validated);
+
+        return back()->with('success', "แก้ไขคำขอเบิก {$claim->claim_no} เรียบร้อยแล้ว");
+    }
+
     public function cancelMyClaim(Request $request, int $id)
     {
         $claim = WelfareClaim::findOrFail($id);
@@ -431,21 +658,42 @@ class WelfareClaimController extends Controller
         ));
     }
 
+    /**
+     * หมวด/ชื่อรายการรายจ่ายของคำขอเบิก
+     * - เบิกจ่ายขาด: หมวดตามประเภทสวัสดิการที่ขอ (หรือหมวดระบบ "จ่ายเบิกเงินสวัสดิการเจ้าหน้าที่")
+     * - เบิกแบบต้องคืน: หมวดระบบ "จ่ายเบิกแบบต้องคืน" เพื่อไม่ให้ปนกับค่าใช้จ่ายสวัสดิการจริง
+     */
+    private function claimPaymentMeta(WelfareClaim $claim): array
+    {
+        $catLabel = $claim->category?->name ? " [{$claim->category->name}]" : '';
+
+        if ($claim->isRefundable()) {
+            return [
+                'category_id' => WelfareCategory::getSystemCategory(WelfareCategory::CODE_CLAIM_REFUNDABLE_OUT)?->id,
+                'title'       => "จ่ายเบิกแบบต้องคืน {$claim->claim_no} ({$claim->requester_name}){$catLabel}",
+            ];
+        }
+
+        return [
+            'category_id' => $claim->category_id ?: WelfareCategory::getSystemCategory(WelfareCategory::CODE_CLAIM_DISBURSE)?->id,
+            'title'       => "จ่ายเบิกสวัสดิการ {$claim->claim_no} ({$claim->requester_name}){$catLabel}",
+        ];
+    }
+
     private function createClaimPaymentTransaction(WelfareClaim $claim, string $txDate, ?string $refNo = null, ?string $txTime = null): void
     {
-        $categoryId = $claim->category_id ?: WelfareCategory::getSystemCategory(WelfareCategory::CODE_CLAIM_DISBURSE)?->id;
+        $meta = $this->claimPaymentMeta($claim);
         $amount = $claim->effectiveAmount();
-        $catLabel = $claim->category?->name ? " [{$claim->category->name}]" : '';
 
         WelfareTransaction::create([
             'account_id' => $claim->account_id ?: WelfareAccount::ensureDefaultAccount(WelfareAccount::SCOPE_GENERAL)->id,
-            'category_id'=> $categoryId,
+            'category_id'=> $meta['category_id'],
             'claim_id'   => $claim->id,
             'tx_date'    => $txDate,
             'tx_time'    => WelfareController::normalizeTime($txTime),
             'tx_type'    => 'expense',
             'amount'     => $amount,
-            'title'      => "จ่ายเบิกสวัสดิการ {$claim->claim_no} ({$claim->requester_name}){$catLabel}",
+            'title'      => $meta['title'],
             'ref_no'     => $refNo ?: $claim->claim_no,
             'note'       => $claim->purpose,
             'created_by' => auth()->id(),

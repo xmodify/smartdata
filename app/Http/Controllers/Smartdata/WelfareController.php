@@ -9,6 +9,7 @@ use App\Models\WelfareClaim;
 use App\Models\WelfareLoan;
 use App\Models\WelfareNotification;
 use App\Models\WelfareTransaction;
+use App\Models\WelfareTransactionLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -300,7 +301,11 @@ class WelfareController extends Controller
         }
 
         $deleted = DB::transaction(function () use ($transferGroup) {
-            return WelfareTransaction::where('transfer_group', $transferGroup)->delete();
+            // ลบทีละรายการเพื่อให้ soft delete + บันทึกประวัติทำงาน
+            $pair = WelfareTransaction::where('transfer_group', $transferGroup)->get();
+            $pair->each->delete();
+
+            return $pair->count();
         });
 
         if ($deleted === 0) {
@@ -347,11 +352,7 @@ class WelfareController extends Controller
     {
         $tx = WelfareTransaction::with('account')->findOrFail($id);
 
-        $scopeSub = match ($tx->account?->account_scope) {
-            WelfareAccount::SCOPE_LOAN => 'welfare.loan_book',
-            WelfareAccount::SCOPE_CASH => 'welfare.cash_book',
-            default                    => 'welfare.index',
-        };
+        $scopeSub = self::bookModuleKey($tx->account?->account_scope);
         if (!auth()->user()->canModule($scopeSub, 'edit')) {
             abort(403);
         }
@@ -371,6 +372,14 @@ class WelfareController extends Controller
             'ref_no'      => 'nullable|string|max:80',
             'note'        => 'nullable|string|max:1000',
         ]);
+
+        // ย้ายรายการไปสมุดอื่นได้ (กรณีลงผิดสมุด) แต่ต้องมีสิทธิ์บันทึกในสมุดปลายทางด้วย
+        $targetAccount = WelfareAccount::findOrFail($validated['account_id']);
+        if ($targetAccount->account_scope !== $tx->account?->account_scope) {
+            if (!auth()->user()->canModule(self::bookModuleKey($targetAccount->account_scope), 'create')) {
+                return back()->with('error', 'คุณไม่มีสิทธิ์บันทึกรายการใน' . $targetAccount->scopeLabel() . ' จึงย้ายรายการไปสมุดนี้ไม่ได้');
+            }
+        }
 
         $tx->update([
             'account_id'  => $validated['account_id'],
@@ -394,11 +403,7 @@ class WelfareController extends Controller
     {
         $tx = WelfareTransaction::with('account')->findOrFail($id);
 
-        $scopeSub = match ($tx->account?->account_scope) {
-            WelfareAccount::SCOPE_LOAN => 'welfare.loan_book',
-            WelfareAccount::SCOPE_CASH => 'welfare.cash_book',
-            default                    => 'welfare.index',
-        };
+        $scopeSub = self::bookModuleKey($tx->account?->account_scope);
         if (!auth()->user()->canModule($scopeSub, 'delete')) {
             abort(403);
         }
@@ -410,6 +415,86 @@ class WelfareController extends Controller
         $tx->delete();
 
         return back()->with('success', 'ลบรายการบัญชีเรียบร้อยแล้ว');
+    }
+
+    /**
+     * ประวัติการแก้ไข / ลบ / กู้คืน รายการในสมุดบัญชี (แสดงเฉพาะสมุดที่ผู้ใช้มีสิทธิ์ดู)
+     */
+    public function transactionLogs(Request $request)
+    {
+        $user = auth()->user();
+        $visibleScopes = collect([WelfareAccount::SCOPE_GENERAL, WelfareAccount::SCOPE_LOAN, WelfareAccount::SCOPE_CASH])
+            ->filter(fn ($scope) => $user->canModule(self::bookModuleKey($scope), 'view'))
+            ->values();
+        if ($visibleScopes->isEmpty()) {
+            abort(403);
+        }
+
+        $scope = $request->input('scope');
+        $scopes = $visibleScopes->contains($scope) ? collect([$scope]) : $visibleScopes;
+        $action = in_array($request->input('action'), [WelfareTransactionLog::ACTION_UPDATE, WelfareTransactionLog::ACTION_DELETE, WelfareTransactionLog::ACTION_RESTORE], true)
+            ? $request->input('action')
+            : null;
+
+        $logs = WelfareTransactionLog::with(['user', 'transaction.account'])
+            ->whereHas('transaction', fn ($q) => $q->withTrashed()->whereHas('account', fn ($a) => $a->whereIn('account_scope', $scopes)))
+            ->when($action, fn ($q) => $q->where('action', $action))
+            ->latest('id')
+            ->paginate(50)
+            ->withQueryString();
+
+        $accountNames = WelfareAccount::pluck('account_name', 'id');
+        $categoryNames = WelfareCategory::pluck('name', 'id');
+        [$welfareNotifications, $unreadNotificationCount] = self::loadUserNotifications();
+
+        return view('smartdata.welfare.transaction_logs', compact(
+            'logs',
+            'visibleScopes',
+            'scope',
+            'action',
+            'accountNames',
+            'categoryNames',
+            'welfareNotifications',
+            'unreadNotificationCount'
+        ));
+    }
+
+    /**
+     * กู้คืนรายการที่ถูกลบ (เฉพาะรายการที่บันทึกเอง ส่วนรายการโอนจะกู้คืนทั้ง 2 ฝั่งพร้อมกัน)
+     */
+    public function restoreTransaction(int $id)
+    {
+        $tx = WelfareTransaction::onlyTrashed()->with('account')->findOrFail($id);
+
+        if ($tx->loan_id !== null || $tx->claim_id !== null) {
+            return back()->with('error', 'รายการนี้เชื่อมกับใบยืมหรือใบเบิก กู้คืนจากที่นี่ไม่ได้ กรุณาบันทึกใหม่ผ่านเมนูที่เกี่ยวข้อง');
+        }
+
+        $pair = $tx->transfer_group !== null
+            ? WelfareTransaction::onlyTrashed()->with('account')->where('transfer_group', $tx->transfer_group)->get()
+            : collect([$tx]);
+
+        foreach ($pair as $item) {
+            if (!auth()->user()->canModule(self::bookModuleKey($item->account?->account_scope), 'delete')) {
+                abort(403);
+            }
+        }
+
+        DB::transaction(fn () => $pair->each->restore());
+
+        return back()->with('success', $pair->count() > 1
+            ? "กู้คืนคู่รายการโอนระหว่างบัญชี ({$tx->transfer_group}) ทั้ง 2 ฝั่งเรียบร้อยแล้ว"
+            : "กู้คืนรายการ \"{$tx->title}\" เรียบร้อยแล้ว");
+    }
+
+    /** สิทธิ์ (module key) ของสมุดบัญชีแต่ละประเภท */
+    private static function bookModuleKey(?string $scope): string
+    {
+        return match ($scope) {
+            WelfareAccount::SCOPE_LOAN => 'welfare.loan_book',
+            WelfareAccount::SCOPE_CASH => 'welfare.cash_book',
+            default                    => 'welfare.index',
+        };
     }
 
     /**

@@ -246,7 +246,8 @@ class WelfareLoan extends Model
         $this->installmentRows()->delete();
 
         $basePrincipal = floor(($principal / $count) * 100) / 100;
-        $baseInterest = floor(($interest / $count) * 100) / 100;
+        // ดอกเบี้ยแบบชำระงวดสุดท้าย: งวดอื่นไม่มีดอกเบี้ย ส่วนต่างทั้งหมดไปอยู่งวดสุดท้าย
+        $baseInterest = $this->isFixedLastInterest() ? 0.0 : floor(($interest / $count) * 100) / 100;
 
         $firstCarbon = \Carbon\Carbon::parse($firstDueDate);
         $lastDueDate = $firstDueDate;
@@ -331,9 +332,31 @@ class WelfareLoan extends Model
         };
     }
 
+    /** ดอกเบี้ยเป็นจำนวนเงินตายตัว (ตามแผนเงินยืม) และเก็บทั้งหมดในงวดสุดท้าย */
+    public const INTEREST_FIXED_LAST = 'fixed_amount_last';
+
+    public function isFixedLastInterest(): bool
+    {
+        return $this->interest_type === self::INTEREST_FIXED_LAST;
+    }
+
+    /** ข้อความสรุปเงื่อนไขดอกเบี้ยสั้น ๆ สำหรับแสดงในตาราง/เอกสาร */
+    public function interestSummary(): string
+    {
+        if (!$this->has_interest || (float) $this->interest_amount <= 0) {
+            return 'ปลอดดอกเบี้ย';
+        }
+        if ($this->isFixedLastInterest()) {
+            return 'ดอก ' . number_format((float) $this->interest_amount, 2) . ' บ. (ชำระงวดสุดท้าย)';
+        }
+
+        return 'ดอก ' . number_format((float) $this->interest_rate, 2) . '%';
+    }
+
     public static function interestTypeLabel(?string $type): string
     {
         return match ($type) {
+            self::INTEREST_FIXED_LAST => 'ดอกเบี้ยคงที่ ชำระงวดสุดท้าย',
             'flat_per_month' => 'ร้อยละต่อเดือน (Flat Rate)',
             'flat_per_year'  => 'ร้อยละต่อปี (Flat Rate)',
             'flat_fixed'     => 'ร้อยละคงที่ต่อสัญญา',
@@ -349,13 +372,29 @@ class WelfareLoan extends Model
         bool $hasInterest,
         string $interestType = 'none',
         float $rate = 0.0,
-        int $installments = 1
+        int $installments = 1,
+        float $fixedInterestAmount = 0.0
     ): array {
         $principal = max(0.0, round($principal, 2));
         $installments = max(1, $installments);
         $rate = max(0.0, $rate);
 
-        if (!$hasInterest || $interestType === 'none' || $rate <= 0) {
+        // ดอกเบี้ยจำนวนตายตัว ชำระงวดสุดท้าย: ยอดต่องวด = เงินต้น/งวด (งวดสุดท้ายบวกดอกเบี้ย)
+        if ($hasInterest && $interestType === self::INTEREST_FIXED_LAST && $fixedInterestAmount > 0) {
+            $interest = round($fixedInterestAmount, 2);
+
+            return [
+                'has_interest'       => true,
+                'interest_type'      => self::INTEREST_FIXED_LAST,
+                'interest_rate'      => 0.0,
+                'installments'       => $installments,
+                'interest_amount'    => $interest,
+                'total_payable'      => round($principal + $interest, 2),
+                'installment_amount' => round($principal / $installments, 2),
+            ];
+        }
+
+        if (!$hasInterest || $interestType === 'none' || $interestType === self::INTEREST_FIXED_LAST || $rate <= 0) {
             $total = $principal;
             $perInstallment = round($total / $installments, 2);
 

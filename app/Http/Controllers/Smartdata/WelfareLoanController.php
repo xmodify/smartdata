@@ -86,6 +86,14 @@ class WelfareLoanController extends Controller
             ->orderBy('id')
             ->get();
         $settings = WelfareSetting::allMap();
+        $loanPlans = WelfareSetting::loanPlans(true);
+        // บัญชีรับดอกเบี้ยเงินยืม (สมุดรับ-จ่าย / เงินสด) ค่าเริ่มต้น = สมุดรับ-จ่ายหลัก
+        $interestAccounts = WelfareAccount::active()
+            ->whereIn('account_scope', [WelfareAccount::SCOPE_GENERAL, WelfareAccount::SCOPE_CASH])
+            ->orderByRaw("CASE WHEN account_scope = 'general' THEN 0 ELSE 1 END")
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->get();
         [$welfareNotifications, $unreadNotificationCount] = WelfareController::loadUserNotifications();
 
         return view('smartdata.welfare.loans', compact(
@@ -93,6 +101,8 @@ class WelfareLoanController extends Controller
             'stats',
             'status_filter',
             'accounts',
+            'loanPlans',
+            'interestAccounts',
             'settings',
             'start_date',
             'end_date',
@@ -118,6 +128,7 @@ class WelfareLoanController extends Controller
      */
     public function store(Request $request)
     {
+        $plan = $this->applyLoanPlan($request, 'requested_amount');
         $settings = WelfareSetting::allMap();
         $maxInst = max(1, (int) ($settings['max_installments'] ?? 12));
 
@@ -132,7 +143,7 @@ class WelfareLoanController extends Controller
             'guarantor_name'      => 'nullable|string|max:200',
             'guarantor_position'  => 'nullable|string|max:200',
             'requested_amount'    => 'required|numeric|min:1',
-            'installments'        => "nullable|integer|min:1|max:{$maxInst}",
+            'installments'        => $plan ? 'nullable|integer|min:1' : "nullable|integer|min:1|max:{$maxInst}",
             'loan_date'           => 'required|date',
             'due_date'            => 'nullable|date|after_or_equal:loan_date',
             'purpose'             => 'required|string|max:1000',
@@ -158,6 +169,10 @@ class WelfareLoanController extends Controller
             $interestRate,
             $installments
         );
+        if ($plan) {
+            $calc = self::planCalc($plan);
+            $validated['repayment_note'] = ($validated['repayment_note'] ?? null) ?: $plan['name'];
+        }
 
         $accountId = $validated['account_id'] ?? WelfareAccount::ensureDefaultAccount(WelfareAccount::SCOPE_LOAN)->id;
 
@@ -204,15 +219,20 @@ class WelfareLoanController extends Controller
     {
         $loan = WelfareLoan::findOrFail($id);
 
-        if ($loan->status !== WelfareLoan::STATUS_PENDING) {
-            return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรอพิจารณา');
+        // อนุมัติแล้วแต่ยังไม่จ่ายเงิน = แก้ไขเงื่อนไขอนุมัติได้ (ยอด/งวด/ดอกเบี้ย) ตารางงวดจะสร้างใหม่
+        $isReapprove = $loan->status === WelfareLoan::STATUS_APPROVED;
+        if ($loan->status !== WelfareLoan::STATUS_PENDING && !$isReapprove) {
+            return back()->with('error', 'แก้ไขเงื่อนไขอนุมัติได้เฉพาะรายการที่รอพิจารณาหรืออนุมัติแล้วแต่ยังไม่จ่ายเงิน');
         }
+
+        $plan = $this->applyLoanPlan($request, 'approved_amount');
 
         $validated = $request->validate([
             'account_id'      => 'required|exists:welfare_accounts,id',
             'approved_amount' => 'required|numeric|min:1',
             'has_interest'    => 'nullable|boolean',
-            'interest_type'   => 'nullable|in:none,flat_per_month,flat_per_year,flat_fixed',
+            'interest_type'   => 'nullable|in:none,flat_per_month,flat_per_year,flat_fixed,' . WelfareLoan::INTEREST_FIXED_LAST,
+            'interest_fixed_amount' => 'nullable|numeric|min:0',
             'interest_rate'   => 'nullable|numeric|min:0|max:100',
             'installments'    => 'required|integer|min:1|max:60',
             'first_due_date'  => 'nullable|date',
@@ -232,13 +252,17 @@ class WelfareLoanController extends Controller
         $disburseNow = $request->boolean('disburse_now');
         $dueDay = (int) WelfareSetting::getValue('installment_due_day', 25);
 
-        $calc = WelfareLoan::calculateInterest(
+        $calc = $plan ? self::planCalc($plan) : WelfareLoan::calculateInterest(
             $approvedAmount,
             $hasInterest,
             $interestType,
             $interestRate,
-            $installments
+            $installments,
+            (float) ($validated['interest_fixed_amount'] ?? 0)
         );
+        if (!$plan && $hasInterest && $interestType === WelfareLoan::INTEREST_FIXED_LAST && (float) ($validated['interest_fixed_amount'] ?? 0) <= 0) {
+            return back()->withInput()->with('error', 'กรุณาระบุจำนวนดอกเบี้ย (บาท) สำหรับดอกเบี้ยแบบชำระงวดสุดท้าย');
+        }
 
         DB::transaction(function () use ($loan, $validated, $approvedAmount, $calc, $disburseNow, $dueDay) {
             $disbursedDate = $disburseNow ? ($validated['disbursed_date'] ?? now()->toDateString()) : null;
@@ -274,13 +298,79 @@ class WelfareLoanController extends Controller
             }
         });
 
-        $this->notifier->notifyLoanApproved($loan->fresh(), $disburseNow, auth()->id());
+        // แก้เงื่อนไขอนุมัติโดยยังไม่จ่ายเงิน ไม่ต้องแจ้งเตือนอนุมัติซ้ำ
+        if (!$isReapprove || $disburseNow) {
+            $this->notifier->notifyLoanApproved($loan->fresh(), $disburseNow, auth()->id());
+        }
+
+        if ($isReapprove && !$disburseNow) {
+            return back()->with('success', "แก้ไขเงื่อนไขอนุมัติ {$loan->loan_no} เป็น " . number_format($approvedAmount, 2) . " บาท {$calc['installments']} งวด และสร้างตารางงวดใหม่เรียบร้อยแล้ว");
+        }
 
         $msg = $disburseNow
             ? "อนุมัติและจ่ายเงินยืม {$loan->loan_no} จำนวน " . number_format($approvedAmount, 2) . ' บาท พร้อมบันทึกลงสมุดบัญชีเรียบร้อยแล้ว'
             : "อนุมัติคำขอยืม {$loan->loan_no} จำนวน " . number_format($approvedAmount, 2) . ' บาท เรียบร้อยแล้ว (รอจ่ายเงิน)';
 
         return back()->with('success', $msg);
+    }
+
+    /**
+     * แก้ไขคำขอยืม (ผู้รับผิดชอบ) — ช่องที่แก้ได้ขึ้นกับสถานะ
+     * - รอพิจารณา: แก้ได้ทุกช่องของคำขอ (ยอดขอยืม/จำนวนงวด/วันที่ คำนวณดอกเบี้ยใหม่)
+     * - อนุมัติรอจ่าย: แก้ข้อมูลทั่วไป ส่วนยอด/งวด/ดอกเบี้ย ให้แก้ผ่านปุ่ม "แก้เงื่อนไขอนุมัติ"
+     * - จ่ายเงินแล้ว (กำลังยืม/คืนบางส่วน/คืนครบ): แก้ได้เฉพาะข้อมูลทั่วไป ยอดเงินห้ามแก้
+     */
+    public function update(Request $request, int $id)
+    {
+        $loan = WelfareLoan::findOrFail($id);
+
+        if (in_array($loan->status, [WelfareLoan::STATUS_REJECTED, WelfareLoan::STATUS_CANCELLED], true)) {
+            return back()->with('error', 'รายการนี้ปิดสถานะไปแล้ว แก้ไขไม่ได้');
+        }
+
+        $rules = [
+            'borrower_position'   => 'nullable|string|max:200',
+            'borrower_department' => 'nullable|string|max:200',
+            'borrower_phone'      => 'nullable|string|max:30',
+            'guarantor_name'      => 'nullable|string|max:200',
+            'guarantor_position'  => 'nullable|string|max:200',
+            'purpose'             => 'required|string|max:1000',
+            'repayment_note'      => 'nullable|string|max:255',
+            'note'                => 'nullable|string|max:1000',
+        ];
+        $isPending = $loan->status === WelfareLoan::STATUS_PENDING;
+        $plan = $isPending ? $this->applyLoanPlan($request, 'requested_amount') : null;
+        if ($isPending) {
+            $maxInst = max(1, (int) WelfareSetting::getValue('max_installments', 12));
+            $rules += [
+                'borrower_name'    => 'required|string|max:200',
+                'requested_amount' => 'required|numeric|min:1',
+                'installments'     => $plan ? 'required|integer|min:1' : "required|integer|min:1|max:{$maxInst}",
+                'loan_date'        => 'required|date',
+                'due_date'         => 'nullable|date|after_or_equal:loan_date',
+            ];
+        }
+        $validated = $request->validate($rules);
+
+        if ($isPending) {
+            $calc = $plan ? self::planCalc($plan) : WelfareLoan::calculateInterest(
+                (float) $validated['requested_amount'],
+                (bool) $loan->has_interest,
+                (string) $loan->interest_type,
+                (float) $loan->interest_rate,
+                (int) $validated['installments'],
+                (float) $loan->interest_amount
+            );
+            $validated['requested_amount'] = round((float) $validated['requested_amount'], 2);
+            $validated = array_merge($validated, \Illuminate\Support\Arr::only($calc, [
+                'has_interest', 'interest_type', 'interest_rate', 'interest_amount', 'total_payable', 'installment_amount', 'installments',
+            ]));
+            $validated['due_date'] = $validated['due_date'] ?? null;
+        }
+
+        $loan->update($validated);
+
+        return back()->with('success', "แก้ไขคำขอยืม {$loan->loan_no} เรียบร้อยแล้ว");
     }
 
     /**
@@ -364,6 +454,7 @@ class WelfareLoanController extends Controller
 
         $validated = $request->validate([
             'account_id'  => 'required|exists:welfare_accounts,id',
+            'interest_account_id' => 'nullable|exists:welfare_accounts,id',
             'paid_amount' => 'required|numeric|min:0.01',
             'tx_date'     => 'required|date',
             'tx_time'     => 'nullable|string|max:8',
@@ -449,23 +540,13 @@ class WelfareLoanController extends Controller
                 $instText = " งวดที่ {$firstInstallmentNo}/{$loan->installments}";
             }
 
-            $title = "รับคืนเงินยืม {$loan->loan_no} ({$loan->borrower_name}){$instText}";
-
-            WelfareTransaction::create([
-                'account_id'       => $validated['account_id'],
-                'category_id'      => $repayCategory?->id,
-                'loan_id'          => $loan->id,
-                'tx_date'          => $validated['tx_date'],
-                'tx_time'          => WelfareController::normalizeTime($validated['tx_time'] ?? null),
-                'tx_type'          => 'income',
-                'amount'           => $paidAmount,
-                'principal_amount' => $principalPart,
-                'interest_part'    => $interestPart,
-                'installment_no'   => $firstInstallmentNo,
-                'title'            => $title,
-                'ref_no'           => $validated['ref_no'] ?? $loan->loan_no,
-                'note'             => $validated['note'] ?? null,
-                'created_by'       => auth()->id(),
+            // แยกลงบัญชี: เงินต้น -> สมุดเงินยืม, ดอกเบี้ย -> บัญชีที่เลือก (หมวดดอกเบี้ยเงินยืมสวัสดิการ)
+            $this->recordRepaymentSplit($loan, $validated, $paidAmount, $interestPart, [
+                'category_id'    => $repayCategory?->id,
+                'installment_no' => $firstInstallmentNo,
+                'title'          => "รับคืนเงินยืม {$loan->loan_no} ({$loan->borrower_name}){$instText}",
+                'interest_title' => "รับดอกเบี้ยเงินยืม {$loan->loan_no} ({$loan->borrower_name}){$instText}",
+                'note'           => $validated['note'] ?? null,
             ]);
 
             $totalPayable = $loan->effectiveTotalPayable();
@@ -509,6 +590,7 @@ class WelfareLoanController extends Controller
 
         $validated = $request->validate([
             'account_id'        => 'required|exists:welfare_accounts,id',
+            'interest_account_id' => 'nullable|exists:welfare_accounts,id',
             'tx_date'           => 'required|date',
             'tx_time'           => 'nullable|string|max:8',
             'interest_discount' => 'nullable|numeric|min:0',
@@ -530,20 +612,17 @@ class WelfareLoanController extends Controller
 
             if ($netPayoff > 0) {
                 $discountText = $discount > 0 ? ' (ลดดอกเบี้ยปิดบัญชี ' . number_format($discount, 2) . ' บ.)' : '';
-                WelfareTransaction::create([
-                    'account_id'       => $validated['account_id'],
-                    'category_id'      => $repayCategory?->id,
-                    'loan_id'          => $loan->id,
-                    'tx_date'          => $validated['tx_date'],
-                    'tx_time'          => WelfareController::normalizeTime($validated['tx_time'] ?? null),
-                    'tx_type'          => 'income',
-                    'amount'           => $netPayoff,
-                    'principal_amount' => $netPayoff,
-                    'interest_part'    => 0,
-                    'title'            => "ปิดบัญชีเงินยืม {$loan->loan_no} ({$loan->borrower_name}){$discountText}",
-                    'ref_no'           => $validated['ref_no'] ?? $loan->loan_no,
-                    'note'             => $validated['note'] ?? 'ปิดบัญชีเงินยืมทั้งหมด',
-                    'created_by'       => auth()->id(),
+                // ดอกเบี้ยคงเหลือ = ดอกเบี้ยทั้งสัญญา - ส่วนลด - ดอกเบี้ยที่รับไปแล้ว
+                $interestPaid = (float) $loan->transactions()->where('tx_type', 'income')->sum('interest_part');
+                $interestLeft = max(0.0, round((float) $loan->interest_amount - (float) $loan->interest_discount - $interestPaid - $discount, 2));
+                $interestLeft = min($interestLeft, $netPayoff);
+
+                $this->recordRepaymentSplit($loan, $validated, $netPayoff, $interestLeft, [
+                    'category_id'    => $repayCategory?->id,
+                    'installment_no' => null,
+                    'title'          => "ปิดบัญชีเงินยืม {$loan->loan_no} ({$loan->borrower_name}){$discountText}",
+                    'interest_title' => "ปิดบัญชีเงินยืม {$loan->loan_no} - ดอกเบี้ย ({$loan->borrower_name})",
+                    'note'           => $validated['note'] ?? 'ปิดบัญชีเงินยืมทั้งหมด',
                 ]);
             }
 
@@ -573,6 +652,211 @@ class WelfareLoanController extends Controller
     }
 
     /**
+     * บันทึกรับเงินจากผู้ยืมลงบัญชี แยกเป็น 2 รายการในชุดเดียวกัน (repayment_batch)
+     * - เงินต้น -> บัญชีเงินยืมที่เลือก (หมวดรับคืนเงินยืม)
+     * - ดอกเบี้ย -> บัญชีรับดอกเบี้ยที่เลือก (ค่าเริ่มต้น = สมุดบัญชีรับ-จ่ายหลัก) หมวดดอกเบี้ยเงินยืมสวัสดิการ
+     */
+    private function recordRepaymentSplit(WelfareLoan $loan, array $validated, float $totalAmount, float $interestPart, array $meta): void
+    {
+        $interestPart = max(0.0, min(round($interestPart, 2), round($totalAmount, 2)));
+        $principalPart = round($totalAmount - $interestPart, 2);
+        $batch = 'RP-' . now()->format('ymdHis') . '-' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
+        $common = [
+            'loan_id'         => $loan->id,
+            'tx_date'         => $validated['tx_date'],
+            'tx_time'         => WelfareController::normalizeTime($validated['tx_time'] ?? null),
+            'tx_type'         => 'income',
+            'installment_no'  => $meta['installment_no'],
+            'repayment_batch' => $batch,
+            'ref_no'          => $validated['ref_no'] ?? $loan->loan_no,
+            'note'            => $meta['note'],
+            'created_by'      => auth()->id(),
+        ];
+
+        if ($principalPart > 0) {
+            WelfareTransaction::create($common + [
+                'account_id'       => $validated['account_id'],
+                'category_id'      => $meta['category_id'],
+                'amount'           => $principalPart,
+                'principal_amount' => $principalPart,
+                'interest_part'    => 0,
+                'title'            => $meta['title'],
+            ]);
+        }
+
+        if ($interestPart > 0) {
+            $interestAccountId = $validated['interest_account_id']
+                ?? WelfareAccount::ensureDefaultAccount(WelfareAccount::SCOPE_GENERAL)->id;
+            WelfareTransaction::create($common + [
+                'account_id'       => $interestAccountId,
+                'category_id'      => WelfareCategory::getSystemCategory(WelfareCategory::CODE_LOAN_INTEREST)?->id,
+                'amount'           => $interestPart,
+                'principal_amount' => 0,
+                'interest_part'    => $interestPart,
+                'title'            => $meta['interest_title'],
+            ]);
+        }
+    }
+
+    /**
+     * ถ้าผู้ใช้เลือกแผนเงินยืม ให้ใช้ยอด/จำนวนงวดของแผนจาก server (ไม่เชื่อค่าที่ส่งมาจาก client)
+     */
+    private function applyLoanPlan(Request $request, string $amountField): ?array
+    {
+        $planId = trim((string) $request->input('loan_plan', ''));
+        if ($planId === '') {
+            // ตั้งค่า "บังคับเลือกแผนเงินยืม" -> ไม่อนุญาตกำหนดเอง
+            if (WelfareSetting::getValue('require_loan_plan', '0') === '1' && !empty(WelfareSetting::loanPlans(true))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'loan_plan' => 'กรุณาเลือกแผนเงินยืม (ระบบตั้งค่าให้บังคับเลือกแผน)',
+                ]);
+            }
+
+            return null;
+        }
+
+        $plan = WelfareSetting::findLoanPlan($planId);
+        if ($plan === null) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'loan_plan' => 'ไม่พบแผนเงินยืมที่เลือก หรือแผนถูกปิดใช้งานแล้ว',
+            ]);
+        }
+
+        $request->merge([
+            $amountField   => $plan['amount'],
+            'installments' => $plan['installments'],
+        ]);
+
+        return $plan;
+    }
+
+    private static function planCalc(array $plan): array
+    {
+        return WelfareLoan::calculateInterest(
+            (float) $plan['amount'],
+            $plan['interest_amount'] > 0,
+            WelfareLoan::INTEREST_FIXED_LAST,
+            0.0,
+            (int) $plan['installments'],
+            (float) $plan['interest_amount']
+        );
+    }
+
+    /**
+     * ยกเลิกการรับคืนเงินยืมครั้งล่าสุด (กรณีบันทึกผิด) หรือยกเลิกการปิดบัญชี
+     * - ลบรายการรับคืนในสมุดบัญชี (soft delete + เก็บประวัติ)
+     * - คำนวณยอดคืนและสถานะงวดใหม่จากรายการรับคืนที่เหลืออยู่
+     */
+    public function undoLastRepayment(Request $request, int $id)
+    {
+        $loan = WelfareLoan::findOrFail($id);
+
+        if (!in_array($loan->status, [WelfareLoan::STATUS_PARTIAL, WelfareLoan::STATUS_RETURNED], true)) {
+            return back()->with('error', 'ยกเลิกการรับคืนได้เฉพาะรายการที่มีการรับคืนเงินแล้วเท่านั้น');
+        }
+
+        $validated = $request->validate([
+            'undo_reason' => 'required|string|max:1000',
+        ]);
+
+        $incomeTxs = $loan->transactions()->where('tx_type', 'income')->orderBy('id')->get();
+        $lastTx = $incomeTxs->last();
+        $wasClosed = (bool) $loan->closed_early;
+
+        // รับคืน 1 ครั้งอาจมี 2 รายการ (เงินต้น + ดอกเบี้ย) ที่ใช้ repayment_batch เดียวกัน
+        $targetTxs = collect();
+        if ($lastTx) {
+            $targetTxs = $lastTx->repayment_batch
+                ? $incomeTxs->where('repayment_batch', $lastTx->repayment_batch)->values()
+                : collect([$lastTx]);
+        }
+        // ปิดบัญชีที่ส่วนลดครอบคลุมยอดทั้งหมดจะไม่มีรายการรับเงิน จึงหา "รายการปิดบัญชี" จากชื่อรายการ
+        if ($wasClosed && !$targetTxs->contains(fn ($tx) => str_starts_with($tx->title, 'ปิดบัญชีเงินยืม'))) {
+            $targetTxs = collect();
+        }
+
+        if (!$wasClosed && $targetTxs->isEmpty()) {
+            return back()->with('error', 'ไม่พบรายการรับคืนเงินของใบยืมนี้');
+        }
+
+        DB::transaction(function () use ($loan, $incomeTxs, $targetTxs, $wasClosed, $validated) {
+            foreach ($targetTxs as $targetTx) {
+                // เก็บเหตุผลไว้ในรายการก่อนลบ (ประวัติการลบจะบันทึกค่านี้ไว้)
+                $targetTx->note = trim(($targetTx->note ? $targetTx->note . ' | ' : '') . 'ยกเลิกการรับคืน: ' . $validated['undo_reason']);
+                $targetTx->saveQuietly();
+                $targetTx->delete();
+            }
+
+            if ($wasClosed) {
+                // ส่วนลดดอกเบี้ยมีที่มาจากการปิดบัญชีเท่านั้น จึงคืนค่าเป็น 0
+                $loan->interest_discount = 0;
+                $loan->closed_early = false;
+            }
+
+            $targetIds = $targetTxs->pluck('id')->all();
+            $remainingTxs = $incomeTxs->reject(fn ($tx) => in_array($tx->id, $targetIds, true));
+            $this->rebuildInstallmentProgress($loan, $remainingTxs);
+
+            $returned = round((float) $remainingTxs->sum('amount'), 2);
+            $loan->returned_amount = $returned;
+            $fullyReturned = $returned > 0 && ($loan->effectiveTotalPayable() - $returned) <= 0.005;
+            $loan->status = $returned <= 0
+                ? WelfareLoan::STATUS_BORROWED
+                : ($fullyReturned ? WelfareLoan::STATUS_RETURNED : WelfareLoan::STATUS_PARTIAL);
+            $loan->returned_at = $fullyReturned ? $loan->returned_at : null;
+            $loan->save();
+        });
+
+        $what = $wasClosed ? 'การปิดบัญชี' : 'การรับคืนเงิน ' . number_format((float) $targetTxs->sum('amount'), 2) . ' บาท';
+
+        return back()->with('success', "ยกเลิก{$what} ของ {$loan->loan_no} เรียบร้อยแล้ว ยอดค้างชำระคงเหลือ " . number_format($loan->fresh()->remainingBalance(), 2) . ' บาท');
+    }
+
+    /**
+     * รีเซ็ตตารางงวด แล้วไล่ตัดยอดจากรายการรับคืนที่เหลือตามลำดับ (ตรรกะเดียวกับ repay)
+     */
+    private function rebuildInstallmentProgress(WelfareLoan $loan, $repaymentTxs): void
+    {
+        $rows = $loan->installmentRows()->orderBy('installment_no')->get();
+        if ($rows->isEmpty()) {
+            return;
+        }
+
+        foreach ($rows as $row) {
+            $row->paid_amount = 0;
+            $row->status = WelfareLoanInstallment::STATUS_PENDING;
+            $row->paid_date = null;
+            if ($row->note === 'ปิดบัญชีทั้งหมด') {
+                $row->note = null;
+            }
+        }
+
+        foreach ($repaymentTxs as $tx) {
+            $left = round((float) $tx->amount, 2);
+            foreach ($rows as $row) {
+                if ($left <= 0.005) {
+                    break;
+                }
+                $rowRemain = $row->remainingAmount();
+                if ($rowRemain <= 0) {
+                    continue;
+                }
+                $apply = min($left, $rowRemain);
+                $newPaid = round((float) $row->paid_amount + $apply, 2);
+                $isRowDone = ((float) $row->total_due - $newPaid) <= 0.005;
+                $row->paid_amount = $isRowDone ? (float) $row->total_due : $newPaid;
+                $row->status = $isRowDone ? WelfareLoanInstallment::STATUS_PAID : WelfareLoanInstallment::STATUS_PARTIAL;
+                if ($isRowDone) {
+                    $row->paid_date = $tx->tx_date;
+                }
+                $left = round($left - $apply, 2);
+            }
+        }
+
+        $rows->each->save();
+    }
+
+    /**
      * ยกเลิกรายการยืมโดยผู้รับผิดชอบ (ถ้ายังไม่เคยรับคืนจะคืนรายการบัญชีให้ด้วย)
      */
     public function cancel(Request $request, int $id)
@@ -594,7 +878,8 @@ class WelfareLoanController extends Controller
         DB::transaction(function () use ($loan, $validated) {
             // Remove linked disbursement transaction if loan had been disbursed with zero repayments
             if ($loan->status === WelfareLoan::STATUS_BORROWED) {
-                $loan->transactions()->where('tx_type', 'expense')->delete();
+                // ลบทีละรายการเพื่อให้ soft delete + บันทึกประวัติทำงาน
+                $loan->transactions()->where('tx_type', 'expense')->get()->each->delete();
             }
 
             $loan->update([
@@ -669,6 +954,7 @@ class WelfareLoanController extends Controller
      */
     public function storeMyLoan(Request $request)
     {
+        $plan = $this->applyLoanPlan($request, 'requested_amount');
         $user = auth()->user();
         $settings = WelfareSetting::allMap();
         $maxInst = max(1, (int) ($settings['max_installments'] ?? 12));
@@ -681,7 +967,7 @@ class WelfareLoanController extends Controller
             'guarantor_name'      => 'nullable|string|max:200',
             'guarantor_position'  => 'nullable|string|max:200',
             'requested_amount'    => 'required|numeric|min:1',
-            'installments'        => "nullable|integer|min:1|max:{$maxInst}",
+            'installments'        => $plan ? 'nullable|integer|min:1' : "nullable|integer|min:1|max:{$maxInst}",
             'due_date'            => 'nullable|date|after_or_equal:today',
             'purpose'             => 'required|string|max:1000',
             'repayment_note'      => 'nullable|string|max:255',
@@ -699,6 +985,10 @@ class WelfareLoanController extends Controller
             $interestRate,
             $installments
         );
+        if ($plan) {
+            $calc = self::planCalc($plan);
+            $validated['repayment_note'] = ($validated['repayment_note'] ?? null) ?: $plan['name'];
+        }
 
         $defaultAccount = WelfareAccount::ensureDefaultAccount(WelfareAccount::SCOPE_LOAN);
         $cid = trim((string) $user->username);

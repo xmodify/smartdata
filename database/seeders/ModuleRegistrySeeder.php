@@ -212,8 +212,8 @@ class ModuleRegistrySeeder extends Seeder
                     ['code' => 'welfare.loans', 'group_label' => 'สำหรับผู้รับผิดชอบ', 'name' => 'จัดการคำขอยืม-คืนเงิน', 'icon' => 'fas fa-money-check-dollar', 'route_name' => 'welfare.loans', 'active_pattern' => 'welfare.loans*', 'has_crud' => true, 'sort_order' => 11],
 
                     ['code' => 'welfare.index', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีรับ-จ่าย', 'icon' => 'fas fa-book-open', 'route_name' => 'welfare.index', 'active_pattern' => 'welfare.index', 'has_crud' => true, 'sort_order' => 20],
-                    ['code' => 'welfare.loan_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินยืม', 'icon' => 'fas fa-vault', 'route_name' => 'welfare.loan_book', 'active_pattern' => 'welfare.loan_book', 'has_crud' => true, 'sort_order' => 21],
-                    ['code' => 'welfare.cash_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินสด', 'icon' => 'fas fa-wallet', 'route_name' => 'welfare.cash_book', 'active_pattern' => 'welfare.cash_book', 'has_crud' => true, 'sort_order' => 22],
+                    ['code' => 'welfare.loan_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินยืม', 'icon' => 'fas fa-vault', 'route_name' => 'welfare.loan_book', 'active_pattern' => 'welfare.loan_book', 'has_crud' => true, 'sort_order' => 22],
+                    ['code' => 'welfare.cash_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินสด', 'icon' => 'fas fa-wallet', 'route_name' => 'welfare.cash_book', 'active_pattern' => 'welfare.cash_book', 'has_crud' => true, 'sort_order' => 21],
 
                     ['code' => 'welfare.settings', 'group_label' => 'ตั้งค่า', 'name' => 'ตั้งค่าระบบ', 'icon' => 'fas fa-sliders', 'route_name' => 'welfare.settings', 'active_pattern' => 'welfare.settings*', 'has_crud' => true, 'sort_order' => 30],
                 ],

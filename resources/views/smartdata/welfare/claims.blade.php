@@ -59,6 +59,24 @@
 
         <form action="{{ route('welfare.claims') }}" method="GET" class="welfare-filter-controls m-0">
             <input type="hidden" name="status" value="{{ $status_filter }}">
+            <div class="input-group input-group-sm shadow-sm welfare-budget-group">
+                <span class="input-group-text bg-white" style="color:#0f766e;"><i class="fas fa-tags"></i></span>
+                <select class="form-select" name="claim_type" style="font-size:0.8rem;" title="ประเภทการเบิก">
+                    <option value="all" {{ $type_filter === 'all' ? 'selected' : '' }}>ทุกประเภทการเบิก</option>
+                    @foreach(\App\Models\WelfareClaim::typeLabels() as $tKey => $tLabel)
+                        <option value="{{ $tKey }}" {{ $type_filter === $tKey ? 'selected' : '' }}>{{ $tLabel }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="input-group input-group-sm shadow-sm welfare-budget-group">
+                <span class="input-group-text bg-white" style="color:#0f766e;"><i class="fas fa-rotate-left"></i></span>
+                <select class="form-select" name="return_status" style="font-size:0.8rem;" title="สถานะการคืนเงิน (เบิกแบบต้องคืน)">
+                    <option value="all" {{ $return_filter === 'all' ? 'selected' : '' }}>ทุกสถานะการคืน</option>
+                    @foreach(\App\Models\WelfareClaim::returnStatusLabels() as $rKey => $rLabel)
+                        <option value="{{ $rKey }}" {{ $return_filter === $rKey ? 'selected' : '' }}>{{ $rLabel }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="input-group input-group-sm shadow-sm welfare-date-group">
                 <span class="input-group-text bg-white border-end-0" style="color:#0f766e;"><i class="fas fa-calendar-alt"></i></span>
                 <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0" value="{{ $start_date }}" style="font-size:0.8rem;">
@@ -84,36 +102,50 @@
 
     {{-- KPI Cards --}}
     <div class="row g-3 mb-3">
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-md-4 col-xl-2">
             <div class="welfare-kpi-card shadow-sm p-3 h-100">
                 <div class="text-muted small fw-semibold">รอพิจารณา</div>
                 <div class="fs-4 fw-bold text-warning mt-1">{{ $stats['pending'] }} <span class="fs-6 fw-normal text-muted">คำขอ</span></div>
             </div>
         </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-md-4 col-xl-2">
             <div class="welfare-kpi-card shadow-sm p-3 h-100">
                 <div class="text-muted small fw-semibold">อนุมัติแล้วรอจ่าย</div>
                 <div class="fs-4 fw-bold text-info mt-1">{{ $stats['approved'] }} <span class="fs-6 fw-normal text-muted">คำขอ</span></div>
             </div>
         </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-md-4 col-xl-2">
             <div class="welfare-kpi-card shadow-sm p-3 h-100">
                 <div class="text-muted small fw-semibold">จ่ายเบิกแล้ว ({{ $stats['paid_count'] }} รายการ)</div>
                 <div class="fs-4 fw-bold text-success mt-1">{{ number_format($stats['paid_total'], 2) }} <span class="fs-6 fw-normal text-muted">บาท</span></div>
             </div>
         </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-md-4 col-xl-2">
             <div class="welfare-kpi-card shadow-sm p-3 h-100">
                 <div class="text-muted small fw-semibold">ไม่อนุมัติ</div>
                 <div class="fs-4 fw-bold text-danger mt-1">{{ $stats['rejected'] }} <span class="fs-6 fw-normal text-muted">คำขอ</span></div>
             </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="welfare-kpi-card shadow-sm p-3 h-100">
+                <div class="text-muted small fw-semibold">เบิกจ่ายขาด ({{ $stats['outright_count'] }} รายการ)</div>
+                <div class="fs-4 fw-bold mt-1" style="color:#0f766e;">{{ number_format($stats['outright_total'], 2) }} <span class="fs-6 fw-normal text-muted">บาท</span></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="{{ route('welfare.claims', ['start_date' => $start_date, 'end_date' => $end_date, 'budget_year' => $budget_year, 'claim_type' => 'refundable']) }}" class="text-decoration-none">
+                <div class="welfare-kpi-card shadow-sm p-3 h-100" style="border-left:4px solid #dc3545;">
+                    <div class="text-muted small fw-semibold">เบิกแบบต้องคืน ค้างคืน ({{ $stats['refund_outstanding_count'] }} รายการ)</div>
+                    <div class="fs-4 fw-bold text-danger mt-1">{{ number_format($stats['refund_outstanding_total'], 2) }} <span class="fs-6 fw-normal text-muted">บาท</span></div>
+                </div>
+            </a>
         </div>
     </div>
 
     {{-- Filter Chips --}}
     <div class="welfare-chip-strip mb-3">
         @php
-            $baseParams = ['start_date' => $start_date, 'end_date' => $end_date, 'budget_year' => $budget_year];
+            $baseParams = ['start_date' => $start_date, 'end_date' => $end_date, 'budget_year' => $budget_year, 'claim_type' => $type_filter, 'return_status' => $return_filter];
             $chips = [
                 'all'      => ['label' => 'ทั้งหมด', 'icon' => 'fa-layer-group'],
                 'pending'  => ['label' => 'รอพิจารณา (' . $stats['pending'] . ')', 'icon' => 'fa-hourglass-half'],
@@ -155,7 +187,19 @@
                                     'requester_name'   => $claim->requester_name,
                                     'requested_amount' => (float) $claim->requested_amount,
                                     'approved_amount'  => $claim->approved_amount !== null ? (float) $claim->approved_amount : (float) $claim->requested_amount,
+                                    'status'               => $claim->status,
+                                    'category_id'          => $claim->category_id,
+                                    'requester_position'   => $claim->requester_position,
+                                    'requester_department' => $claim->requester_department,
+                                    'requester_phone'      => $claim->requester_phone,
+                                    'claim_date'           => $claim->claim_date?->format('Y-m-d'),
+                                    'purpose'              => $claim->purpose,
+                                    'note'                 => $claim->note,
+                                    'claim_type'           => $claim->claim_type ?: 'outright',
+                                    'returned_amount'      => (float) $claim->returned_amount,
+                                    'outstanding'          => $claim->outstandingReturn(),
                                 ];
+                                $returnStatus = $claim->returnStatus();
                             @endphp
                             <tr>
                                 <td data-order="{{ $claim->claim_date->format('Y-m-d') }}-{{ $claim->id }}">
@@ -173,6 +217,11 @@
                                     </div>
                                 </td>
                                 <td>
+                                    @if($claim->isRefundable())
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 mb-1"><i class="fas fa-rotate-left me-1"></i>เบิกแบบต้องคืน</span>
+                                    @elseif(in_array($claim->status, ['approved', 'paid'], true))
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 mb-1">เบิกจ่ายขาด</span>
+                                    @endif
                                     <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 mb-1">
                                         {{ $claim->category?->name ?? 'เบิกสวัสดิการทั่วไป' }}
                                     </span>
@@ -185,6 +234,12 @@
                                     </div>
                                     @if($claim->paid_date)
                                         <div class="text-success" style="font-size:0.72rem;">จ่าย: {{ DateThai($claim->paid_date->format('Y-m-d')) }}</div>
+                                    @endif
+                                    @if($returnStatus)
+                                        <div class="text-success" style="font-size:0.72rem;">คืนแล้ว: {{ number_format((float) $claim->returned_amount, 2) }}</div>
+                                        @if($claim->outstandingReturn() > 0)
+                                            <div class="text-danger fw-semibold" style="font-size:0.72rem;">ค้างคืน: {{ number_format($claim->outstandingReturn(), 2) }}</div>
+                                        @endif
                                     @endif
                                 </td>
                                 <td class="text-center">
@@ -201,6 +256,11 @@
                                             <span class="badge bg-light text-muted border" style="font-size:0.68rem;">ยังไม่ลงสมุดบัญชี</span>
                                         @endif
                                     </div>
+                                    @if($returnStatus)
+                                        <div class="mt-1">
+                                            <span class="badge {{ $claim->returnStatusBadgeClass() }}" style="font-size:0.68rem;">{{ $claim->returnStatusLabel() }}</span>
+                                        </div>
+                                    @endif
                                     @if($claim->status === 'rejected' && $claim->approval_note)
                                         <div class="text-danger mt-1" style="font-size:0.7rem;" title="{{ $claim->approval_note }}">
                                             {{ \Illuminate\Support\Str::limit($claim->approval_note, 28) }}
@@ -229,6 +289,24 @@
                                                 <i class="fas fa-book-medical me-1"></i>ลงรายจ่ายเข้าสมุดบัญชี
                                             </button>
                                         @endif
+                                        @if($canEdit && $returnStatus && $claim->outstandingReturn() > 0)
+                                            <button type="button" class="btn btn-warning btn-sm py-0.5 px-2"
+                                                    onclick='openReturnClaimModal(@json($claimPayload))' title="บันทึกรับคืนเงิน (เบิกแบบต้องคืน)">
+                                                <i class="fas fa-hand-holding-dollar me-1"></i>รับคืนเงิน
+                                            </button>
+                                        @endif
+                                        @if($canEdit && $returnStatus && (float) $claim->returned_amount > 0)
+                                            <button type="button" class="btn btn-outline-warning btn-sm py-0.5 px-2"
+                                                    onclick='openUndoReturnModal(@json($claimPayload))' title="ยกเลิกการรับคืนครั้งล่าสุด">
+                                                <i class="fas fa-rotate-left"></i>
+                                            </button>
+                                        @endif
+                                        @if($canEdit && in_array($claim->status, ['pending', 'approved', 'paid'], true))
+                                            <button type="button" class="btn btn-outline-primary btn-sm py-0.5 px-2"
+                                                    onclick='openEditClaimModal(@json($claimPayload))' title="แก้ไขคำขอเบิก">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        @endif
                                         @if($canDelete && in_array($claim->status, ['pending', 'approved', 'paid'], true))
                                             <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2"
                                                     onclick='openCancelClaimModal(@json($claimPayload))' title="ยกเลิก">
@@ -242,6 +320,92 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal: แก้ไขคำขอเบิก (ช่องที่แก้ได้ขึ้นกับสถานะ) --}}
+<div class="modal fade" id="editClaimModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-primary"><i class="fas fa-pen me-2"></i>แก้ไขคำขอเบิก <span id="editClaimNo"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editClaimForm" method="POST">
+                @csrf
+                @method('PUT')
+                <div class="modal-body">
+                    <div class="alert alert-light border small py-2 mb-3" id="editClaimHint"></div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6 ec-pending">
+                            <label class="form-label small fw-semibold">ชื่อ-สกุล ผู้ขอเบิก <span class="text-danger">*</span></label>
+                            <input type="text" name="requester_name" id="ec_requester_name" class="form-control" required>
+                        </div>
+                        <div class="col-12 col-md-6 ec-locked">
+                            <label class="form-label small fw-semibold">ชื่อ-สกุล ผู้ขอเบิก</label>
+                            <input type="text" id="ec_requester_name_ro" class="form-control" readonly disabled>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">ตำแหน่ง</label>
+                            <input type="text" name="requester_position" id="ec_requester_position" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">กลุ่มงาน / แผนก</label>
+                            <input type="text" name="requester_department" id="ec_requester_department" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">เบอร์โทรศัพท์</label>
+                            <input type="text" name="requester_phone" id="ec_requester_phone" class="form-control">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">ประเภทสวัสดิการที่เบิก</label>
+                            <select name="category_id" id="ec_category_id" class="form-select">
+                                <option value="">-- เลือกประเภท --</option>
+                                @foreach($claimCategories as $cat)
+                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6 ec-typed">
+                            <label class="form-label small fw-semibold">ประเภทการเบิก</label>
+                            <select name="claim_type" id="ec_claim_type" class="form-select">
+                                <option value="outright">เบิกจ่ายขาด</option>
+                                <option value="refundable">เบิกแบบต้องคืน</option>
+                            </select>
+                            <div class="form-text small text-danger" id="ec_claim_type_lock" style="display:none;">มีการรับคืนเงินแล้ว เปลี่ยนประเภทไม่ได้</div>
+                        </div>
+                        <div class="col-6 col-md-3 ec-pending">
+                            <label class="form-label small fw-semibold">จำนวนเงินขอเบิก <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="1" name="requested_amount" id="ec_requested_amount" class="form-control fw-bold" required>
+                        </div>
+                        <div class="col-6 col-md-3 ec-pending">
+                            <label class="form-label small fw-semibold">วันที่ยื่นขอเบิก <span class="text-danger">*</span></label>
+                            <input type="text" name="claim_date" id="ec_claim_date" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3 ec-approved">
+                            <label class="form-label small fw-semibold">ยอดอนุมัติ (บาท) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="1" name="approved_amount" id="ec_approved_amount" class="form-control fw-bold" required>
+                        </div>
+                        <div class="col-12 col-md-9 ec-approved">
+                            <label class="form-label small fw-semibold">เหตุผลการแก้ยอดอนุมัติ <span class="text-muted fw-normal">(ต้องระบุเมื่อเปลี่ยนยอด)</span></label>
+                            <input type="text" name="edit_reason" id="ec_edit_reason" class="form-control" placeholder="เช่น ผอ. อนุมัติปรับยอดตามระเบียบ">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">รายละเอียด / เหตุผลการขอเบิก <span class="text-danger">*</span></label>
+                            <textarea name="purpose" id="ec_purpose" rows="2" class="form-control" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">หมายเหตุ</label>
+                            <input type="text" name="note" id="ec_note" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary px-4">บันทึกการแก้ไข</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -306,14 +470,6 @@
                             <input type="text" name="claim_date" id="create_claim_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">บัญชีรับ-จ่ายสวัสดิการ</label>
-                            <select name="account_id" class="form-select">
-                                @foreach($accounts as $acc)
-                                    <option value="{{ $acc->id }}" {{ $acc->is_default ? 'selected' : '' }}>{{ $acc->account_name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-12">
                             <label class="form-label small fw-semibold">รายละเอียด / เหตุผลการขอเบิก <span class="text-danger">*</span></label>
                             <textarea name="purpose" rows="2" class="form-control" required placeholder="เช่น เบิกค่าเยี่ยมไข้ผู้ป่วยใน / เบิกค่าสวัสดิการคลอดบุตร / พวงหรีดช่วยงานฌาปนกิจ"></textarea>
                         </div>
@@ -355,6 +511,19 @@
                                     <option value="{{ $acc->id }}">{{ $acc->account_name }}</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold d-block">ประเภทการเบิก <span class="text-danger">*</span></label>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="claim_type" id="approve_type_outright" value="outright" checked>
+                                    <label class="form-check-label small" for="approve_type_outright"><strong>เบิกจ่ายขาด</strong> <span class="text-muted">(ไม่ต้องคืน)</span></label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="claim_type" id="approve_type_refundable" value="refundable">
+                                    <label class="form-check-label small" for="approve_type_refundable"><strong class="text-danger">เบิกแบบต้องคืน</strong> <span class="text-muted">(คืนเต็มจำนวน ไม่มีดอกเบี้ย)</span></label>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-semibold">หมายเหตุการอนุมัติ</label>
@@ -417,6 +586,19 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold d-block">ประเภทการเบิก <span class="text-danger">*</span></label>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="claim_type" id="pay_type_outright" value="outright" checked>
+                                    <label class="form-check-label small" for="pay_type_outright"><strong>เบิกจ่ายขาด</strong> <span class="text-muted">(ไม่ต้องคืน)</span></label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="claim_type" id="pay_type_refundable" value="refundable">
+                                    <label class="form-check-label small" for="pay_type_refundable"><strong class="text-danger">เบิกแบบต้องคืน</strong> <span class="text-muted">(คืนเต็มจำนวน ไม่มีดอกเบี้ย)</span></label>
+                                </div>
+                            </div>
+                        </div>
                         <div class="col-6">
                             <label class="form-label small fw-semibold">วันที่จ่ายเงิน</label>
                             <input type="text" name="paid_date" id="pay_claim_date" class="form-control" value="{{ date('Y-m-d') }}" required>
@@ -434,6 +616,86 @@
                 <div class="modal-footer border-0 pt-0">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
                     <button type="submit" class="btn btn-primary px-4">ยืนยันลงรายจ่ายเข้าสมุดบัญชี</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Modal: รับคืนเงิน (เบิกแบบต้องคืน) --}}
+<div class="modal fade" id="returnClaimModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-warning-emphasis"><i class="fas fa-hand-holding-dollar me-2"></i>รับคืนเงินเบิกแบบต้องคืน <span id="returnClaimNo"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="returnClaimForm" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-warning border-0 small mb-3">
+                        ผู้เบิก: <strong id="returnClaimRequester"></strong><br>
+                        ยอดเบิก <strong id="returnClaimTotal"></strong> · คืนแล้ว <strong id="returnClaimReturned"></strong> · ค้างคืน <strong class="text-danger" id="returnClaimOutstanding"></strong> บาท
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold">จำนวนเงินที่รับคืน (บาท) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="amount" id="return_claim_amount" class="form-control fw-bold" required>
+                            <div class="form-text small">คืนบางส่วนได้ คืนครั้งต่อไปจนครบ</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold">รับเงินเข้าบัญชี <span class="text-danger">*</span></label>
+                            <select name="account_id" id="return_claim_account" class="form-select" required>
+                                @foreach($accounts as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->account_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">วันที่รับคืน <span class="text-danger">*</span></label>
+                            <input type="text" name="tx_date" id="return_claim_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">เวลา</label>
+                            <input type="time" name="tx_time" class="form-control" value="{{ date('H:i') }}">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold">เลขที่อ้างอิง / ใบเสร็จ</label>
+                            <input type="text" name="ref_no" class="form-control">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold">หมายเหตุ</label>
+                            <input type="text" name="note" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-warning px-4">บันทึกรับคืนเงิน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Modal: ยกเลิกการรับคืนครั้งล่าสุด --}}
+<div class="modal fade" id="undoReturnModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius:16px;">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-danger">ยกเลิกการรับคืนเงินครั้งล่าสุด <span id="undoReturnNo"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="undoReturnForm" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-light border small">รายการรับคืนล่าสุดจะถูกลบออกจากสมุดบัญชี (ดูย้อนหลังได้ที่ "ประวัติแก้ไข/ลบ")</div>
+                    <label class="form-label small fw-semibold">เหตุผล <span class="text-danger">*</span></label>
+                    <input type="text" name="reason" class="form-control" required placeholder="เช่น บันทึกยอดผิด">
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ปิด</button>
+                    <button type="submit" class="btn btn-danger px-4">ยืนยันยกเลิกการรับคืน</button>
                 </div>
             </form>
         </div>
@@ -498,7 +760,30 @@
 @include('smartdata.welfare.partials._flatpickr_thai')
 @include('smartdata.welfare.partials._staff_search_js')
 <script>
-let clStartPicker, clEndPicker, clCreatePicker, clApprovePaidPicker, clPayPicker;
+let clStartPicker, clEndPicker, clCreatePicker, clApprovePaidPicker, clPayPicker, clEditDatePicker, clReturnPicker;
+function setClaimTypeRadio(prefix, type) {
+    document.getElementById(prefix + '_type_' + (type === 'refundable' ? 'refundable' : 'outright')).checked = true;
+}
+function openReturnClaimModal(c) {
+    document.getElementById('returnClaimForm').action = `{{ route('welfare.claims.return', ':id') }}`.replace(':id', c.id);
+    document.getElementById('returnClaimNo').textContent = c.claim_no;
+    document.getElementById('returnClaimRequester').textContent = c.requester_name;
+    document.getElementById('returnClaimTotal').textContent = fmtB(c.approved_amount);
+    document.getElementById('returnClaimReturned').textContent = fmtB(c.returned_amount);
+    document.getElementById('returnClaimOutstanding').textContent = fmtB(c.outstanding);
+    const amt = document.getElementById('return_claim_amount');
+    amt.value = c.outstanding;
+    amt.max = c.outstanding;
+    if (c.account_id) document.getElementById('return_claim_account').value = c.account_id;
+    if (clReturnPicker) clReturnPicker.setDate(new Date(), true);
+    new bootstrap.Modal(document.getElementById('returnClaimModal')).show();
+}
+function openUndoReturnModal(c) {
+    document.getElementById('undoReturnForm').action = `{{ route('welfare.claims.undo_return', ':id') }}`.replace(':id', c.id);
+    document.getElementById('undoReturnNo').textContent = c.claim_no;
+    document.querySelector('#undoReturnForm input[name="reason"]').value = '';
+    new bootstrap.Modal(document.getElementById('undoReturnModal')).show();
+}
 const fmtB = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function openCreateClaimModal() {
@@ -518,6 +803,7 @@ function openApproveClaimModal(c) {
     document.getElementById('approve_claim_amount').value = c.requested_amount;
     if (c.account_id) document.getElementById('approve_claim_account').value = c.account_id;
     document.getElementById('approve_claim_pay_now').checked = true;
+    setClaimTypeRadio('approve', c.claim_type);
     toggleClaimPayBox();
     if (clApprovePaidPicker) clApprovePaidPicker.setDate(new Date(), true);
     new bootstrap.Modal(document.getElementById('approveClaimModal')).show();
@@ -528,6 +814,7 @@ function openPayClaimModal(c) {
     document.getElementById('payClaimRequester').textContent = c.requester_name;
     document.getElementById('payClaimAmount').textContent = fmtB(c.approved_amount);
     if (c.account_id) document.getElementById('pay_claim_account').value = c.account_id;
+    setClaimTypeRadio('pay', c.claim_type);
     if (clPayPicker) clPayPicker.setDate(new Date(), true);
     new bootstrap.Modal(document.getElementById('payClaimModal')).show();
 }
@@ -535,6 +822,48 @@ function openRejectClaimModal(c) {
     document.getElementById('rejectClaimForm').action = `{{ route('welfare.claims.reject', ':id') }}`.replace(':id', c.id);
     document.getElementById('rejectClaimNo').textContent = c.claim_no;
     new bootstrap.Modal(document.getElementById('rejectClaimModal')).show();
+}
+function openEditClaimModal(c) {
+    const form = document.getElementById('editClaimForm');
+    form.action = `{{ route('welfare.claims.update', ':id') }}`.replace(':id', c.id);
+    document.getElementById('editClaimNo').textContent = c.claim_no;
+
+    // แสดง/ปิดช่องตามสถานะ (ช่องที่ซ่อนจะ disabled เพื่อไม่ส่งค่าไป server)
+    const show = { 'ec-pending': c.status === 'pending', 'ec-approved': c.status === 'approved', 'ec-locked': c.status !== 'pending' };
+    Object.entries(show).forEach(([cls, visible]) => {
+        form.querySelectorAll('.' + cls).forEach(el => {
+            el.style.display = visible ? '' : 'none';
+            el.querySelectorAll('input, select, textarea').forEach(i => { if (i.id !== 'ec_requester_name_ro') i.disabled = !visible; });
+        });
+    });
+    const hints = {
+        pending: 'รอพิจารณา: แก้ไขได้ทุกช่อง',
+        approved: 'อนุมัติรอจ่าย: แก้ยอดอนุมัติได้ (ต้องระบุเหตุผลเมื่อเปลี่ยนยอด) ยอดขอเบิกและวันที่ยื่นแก้ไม่ได้',
+        paid: 'จ่ายเงินแล้ว: แก้ได้เฉพาะข้อมูลผู้ขอ ประเภท และรายละเอียด (ชื่อรายการในสมุดบัญชีจะปรับตาม) ถ้ายอดเงินผิดให้ยกเลิกคำขอแล้วสร้างใหม่',
+    };
+    document.getElementById('editClaimHint').textContent = hints[c.status] || '';
+
+    document.getElementById('ec_requester_name').value = c.requester_name || '';
+    document.getElementById('ec_requester_name_ro').value = c.requester_name || '';
+    document.getElementById('ec_requester_position').value = c.requester_position || '';
+    document.getElementById('ec_requester_department').value = c.requester_department || '';
+    document.getElementById('ec_requester_phone').value = c.requester_phone || '';
+    document.getElementById('ec_category_id').value = c.category_id || '';
+    const typeSel = document.getElementById('ec_claim_type');
+    const typeBox = typeSel.closest('.ec-typed');
+    const typed = c.status !== 'pending'; // คำขอรอพิจารณายังไม่กำหนดประเภท (กำหนดตอนอนุมัติ)
+    typeBox.style.display = typed ? '' : 'none';
+    typeSel.value = c.claim_type || 'outright';
+    const typeLocked = Number(c.returned_amount || 0) > 0;
+    typeSel.disabled = !typed || typeLocked;
+    document.getElementById('ec_claim_type_lock').style.display = typeLocked ? '' : 'none';
+    document.getElementById('ec_requested_amount').value = c.requested_amount;
+    document.getElementById('ec_approved_amount').value = c.approved_amount;
+    document.getElementById('ec_edit_reason').value = '';
+    document.getElementById('ec_purpose').value = c.purpose || '';
+    document.getElementById('ec_note').value = c.note || '';
+    if (clEditDatePicker && c.claim_date) clEditDatePicker.setDate(c.claim_date, true);
+    new bootstrap.Modal(document.getElementById('editClaimModal')).show();
 }
 function openCancelClaimModal(c) {
     document.getElementById('cancelClaimForm').action = `{{ route('welfare.claims.cancel', ':id') }}`.replace(':id', c.id);
@@ -548,6 +877,8 @@ $(document).ready(function() {
     clCreatePicker = makeWelfareThaiPicker('#create_claim_date');
     clApprovePaidPicker = makeWelfareThaiPicker('#approve_claim_paid_date');
     clPayPicker = makeWelfareThaiPicker('#pay_claim_date');
+    clEditDatePicker = makeWelfareThaiPicker('#ec_claim_date');
+    clReturnPicker = makeWelfareThaiPicker('#return_claim_date');
 
     $('select[name="budget_year"]').on('change', function() {
         const y = parseInt($(this).val(), 10);
@@ -577,7 +908,8 @@ $(document).ready(function() {
             extend: 'excelHtml5',
             text: '<i class="fa-solid fa-file-excel"></i> Excel',
             className: 'btn btn-success',
-            title: 'ทะเบียนเบิกสวัสดิการ_ปีงบ_{{ $budget_year }}'
+            title: 'ทะเบียนเบิกสวัสดิการ_ปีงบ_{{ $budget_year }}{{ $type_filter !== 'all' ? '_' . \App\Models\WelfareClaim::typeLabels()[$type_filter] : '' }}{{ $return_filter !== 'all' ? '_' . \App\Models\WelfareClaim::returnStatusLabels()[$return_filter] : '' }}',
+            exportOptions: { columns: [0, 1, 2, 3, 4] }
         }],
         order: [[0, 'desc']],
         language: {

@@ -41,6 +41,9 @@
 
             <div class="d-flex flex-wrap align-items-center gap-2">
                 @include('smartdata.welfare.partials._notification_bell')
+                <a href="{{ route('welfare.transaction_logs', ['scope' => $scope]) }}" class="btn btn-sm btn-outline-secondary fw-semibold px-3" style="border-radius:9px;" title="ประวัติการแก้ไข/ลบรายการ และกู้คืนรายการที่ลบ">
+                    <i class="fas fa-clock-rotate-left me-1"></i> ประวัติแก้ไข/ลบ
+                </a>
                 @if(auth()->user()->canModule('welfare.loan_book', 'create'))
                     <button type="button" class="btn btn-sm text-white fw-semibold px-3 shadow-sm"
                             style="background:#6d28d9; border-radius:9px;"
@@ -373,12 +376,7 @@
                             </div>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">บัญชีเงินยืม <span class="text-danger">*</span></label>
-                            <select name="account_id" id="lb_edit_account_id" class="form-select" required>
-                                @foreach($accounts as $acc)
-                                    <option value="{{ $acc->id }}">{{ $acc->account_name }}</option>
-                                @endforeach
-                            </select>
+                            @include('smartdata.welfare.partials._edit_account_select', ['selectId' => 'lb_edit_account_id', 'label' => 'บัญชี'])
                         </div>
                         <div class="col-7">
                             <label class="form-label small fw-semibold">วันที่ทำรายการ <span class="text-danger">*</span></label>

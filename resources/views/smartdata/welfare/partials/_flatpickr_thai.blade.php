@@ -65,10 +65,18 @@ function makeWelfareThaiPicker(selector, extraOptions = {}) {
     }, extraOptions));
 }
 
-function calcWelfareInterestJS(principal, hasInterest, interestType, rate, installments) {
+function calcWelfareInterestJS(principal, hasInterest, interestType, rate, installments, fixedAmount = 0) {
     principal = Math.max(0, parseFloat(principal) || 0);
     installments = Math.max(1, parseInt(installments, 10) || 1);
     rate = Math.max(0, parseFloat(rate) || 0);
+
+    // ดอกเบี้ยจำนวนตายตัว ชำระงวดสุดท้าย (แผนเงินยืม รพ.)
+    if (hasInterest && interestType === 'fixed_amount_last') {
+        const fixedInt = Math.round(Math.max(0, parseFloat(fixedAmount) || 0) * 100) / 100;
+        const per = Math.floor((principal / installments) * 100) / 100;
+        const last = Math.round((principal - per * (installments - 1) + fixedInt) * 100) / 100;
+        return { principal, interest: fixedInt, total: Math.round((principal + fixedInt) * 100) / 100, perInst: per, lastInst: last, installments };
+    }
 
     let interest = 0;
     if (hasInterest && rate > 0 && interestType !== 'none') {

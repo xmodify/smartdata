@@ -4730,6 +4730,13 @@
                 "default": null,
                 "extra": ""
             },
+            "repayment_batch": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "title": {
                 "type": "varchar",
                 "length": 255,
@@ -4766,6 +4773,13 @@
                 "extra": ""
             },
             "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
                 "type": "timestamp",
                 "length": null,
                 "nullable": true,
@@ -4809,6 +4823,13 @@
                 "unique": false,
                 "primary": false
             },
+            "welfare_transactions_transfer_group_index": {
+                "columns": [
+                    "transfer_group"
+                ],
+                "unique": false,
+                "primary": false
+            },
             "welfare_transactions_tx_date_index": {
                 "columns": [
                     "tx_date"
@@ -4823,9 +4844,9 @@
                 "unique": false,
                 "primary": false
             },
-            "welfare_transactions_transfer_group_index": {
+            "welfare_transactions_repayment_batch_index": {
                 "columns": [
-                    "transfer_group"
+                    "repayment_batch"
                 ],
                 "unique": false,
                 "primary": false
@@ -5189,6 +5210,27 @@
                 "default": "pending",
                 "extra": ""
             },
+            "claim_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "outright",
+                "extra": ""
+            },
+            "returned_amount": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "returned_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "requested_by_self": {
                 "type": "tinyint",
                 "length": 1,
@@ -5330,6 +5372,13 @@
                 ],
                 "unique": false,
                 "primary": false
+            },
+            "welfare_claims_claim_type_index": {
+                "columns": [
+                    "claim_type"
+                ],
+                "unique": false,
+                "primary": false
             }
         }
     },
@@ -5466,6 +5515,96 @@
             "welfare_loan_installments_status_index": {
                 "columns": [
                     "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "welfare_transaction_logs": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "transaction_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "action": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "old_values": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "new_values": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_transaction_logs_transaction_id_index": {
+                "columns": [
+                    "transaction_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transaction_logs_action_index": {
+                "columns": [
+                    "action"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transaction_logs_user_id_index": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_transaction_logs_created_at_index": {
+                "columns": [
+                    "created_at"
                 ],
                 "unique": false,
                 "primary": false
