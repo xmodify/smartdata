@@ -17,7 +17,6 @@ class ModuleAgentRegistry
      * @var array<string, class-string<ModuleAgentInterface>>
      */
     protected array $agentClasses = [
-        'global' => GlobalAgent::class,
         'hosxp' => HosxpAgent::class,
         'hr_payroll' => HrPayrollAgent::class,
         'warehouse' => WarehouseAgent::class,
@@ -36,12 +35,23 @@ class ModuleAgentRegistry
     protected ?array $sysModulesByCode = null;
 
     /**
-     * Resolve an agent by module code (falls back to GlobalAgent if unknown).
+     * มีดองกี้ประจำโมดูลนี้หรือไม่ (1 โมดูลหลัก = 1 ดองกี้ — ไม่มีดองกี้กลาง)
      */
-    public function resolve(?string $moduleCode): ModuleAgentInterface
+    public function has(?string $moduleCode): bool
     {
-        $code = trim((string) $moduleCode) ?: 'global';
-        $class = $this->agentClasses[$code] ?? GlobalAgent::class;
+        return isset($this->agentClasses[trim((string) $moduleCode)]);
+    }
+
+    /**
+     * Resolve the module's own agent, or null when the module has no Donkey (no global fallback).
+     */
+    public function resolve(?string $moduleCode): ?ModuleAgentInterface
+    {
+        $code = trim((string) $moduleCode);
+        if (!isset($this->agentClasses[$code])) {
+            return null;
+        }
+        $class = $this->agentClasses[$code];
 
         /** @var ModuleAgentInterface $agent */
         $agent = app($class);
@@ -51,7 +61,7 @@ class ModuleAgentRegistry
     }
 
     /**
-     * Return all concrete module agents (excluding 'global').
+     * Return all module agents.
      *
      * @return array<string, ModuleAgentInterface>
      */
@@ -59,9 +69,6 @@ class ModuleAgentRegistry
     {
         $result = [];
         foreach ($this->agentClasses as $code => $class) {
-            if ($code === 'global') {
-                continue;
-            }
             $result[$code] = $this->resolve($code);
         }
         return $result;
@@ -74,10 +81,6 @@ class ModuleAgentRegistry
      */
     public function detectCrossModuleTarget(string $question, ModuleAgentInterface $currentAgent): ?array
     {
-        if ($currentAgent->isGlobal()) {
-            return null;
-        }
-
         $currentScore = $currentAgent->matchScore($question);
         $bestAgent = null;
         $bestScore = 0;
@@ -119,27 +122,6 @@ class ModuleAgentRegistry
         return null;
     }
 
-    /**
-     * Collect union of allowed tables across given module codes (for GlobalAgent RBAC).
-     *
-     * @param array<int, string> $moduleCodes
-     * @return array<int, string>
-     */
-    public function allowedTablesForModules(array $moduleCodes, ?string $connection = null): array
-    {
-        $tables = [];
-        foreach ($moduleCodes as $code) {
-            if (!isset($this->agentClasses[$code]) || $code === 'global') {
-                continue;
-            }
-            $agent = $this->resolve($code);
-            if ($connection !== null && $agent->targetDb() !== $connection) {
-                continue;
-            }
-            $tables = array_merge($tables, $agent->allowedTables());
-        }
-        return array_values(array_unique($tables));
-    }
 
     /**
      * Build a compact directory list of all SmartData modules for LLM scope guidance.
@@ -155,10 +137,6 @@ class ModuleAgentRegistry
 
     protected function getSysModule(string $code): ?SysModule
     {
-        if ($code === 'global') {
-            return null;
-        }
-
         if ($this->sysModulesByCode === null) {
             $this->sysModulesByCode = [];
             try {

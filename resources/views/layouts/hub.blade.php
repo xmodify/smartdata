@@ -139,6 +139,7 @@
         });
     </script>
 
+    @include('layouts.partials._date_thai_js')
     @stack('scripts')
 </body>
 

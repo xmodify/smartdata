@@ -77,7 +77,7 @@
                 <i class="fas fa-house"></i>
             </a>
 
-            @if(\App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot())
+            @if(\App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot() && app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->has($moduleCode))
                 <a href="{{ route('ai.chat', ['module' => $moduleCode]) }}"
                    class="sd-ai-btn d-none d-lg-inline-flex {{ request()->routeIs('ai.chat*') ? 'active' : '' }}"
                    title="เปิด ดองกี้ AI Copilot ประจำโมดูล {{ $moduleShortName }}">

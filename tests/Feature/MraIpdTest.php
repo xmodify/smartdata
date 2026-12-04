@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MraAudit;
 use App\Models\MraCriteria;
+use App\Models\MraSection;
 use App\Models\User;
 use App\Services\Mra\MraHosxpService;
 use App\Services\Mra\MraScoringService;
@@ -53,61 +54,132 @@ class MraIpdTest extends TestCase
         ]);
     }
 
-    /** ประเมินทุกข้อ: กลุ่ม 1 ผ่านทั้งหมด ยกเว้น 1 ข้อไม่ผ่าน, กลุ่ม 2 NA */
+    /**
+     * เคสมาตรฐานตามคู่มือ: 7 เรื่องบังคับประเมินรายข้อ (ผ่านทั้งหมด ยกเว้น DS_DX ข้อ 1 ไม่ผ่าน)
+     * ใช้ NA ในข้อที่คู่มืออนุญาต (DS_DX ข้อ 2,3,4,7 และ PE ข้อ 4) · 5 เรื่องที่ไม่บังคับ = NA ทั้งเรื่อง
+     * → คะแนนเต็มต่ำสุด 56 ตามคู่มือ, ได้ 55
+     */
     private function results(): array
     {
         $results = [];
-        $failed = false;
-        foreach (MraCriteria::type('ipd')->ordered()->get() as $c) {
-            $r = $c->is_required_all ? 'pass' : 'na';
-            if ($c->is_required_all && !$failed) {
+        foreach (MraCriteria::type('ipd')->active()->ordered()->get() as $c) {
+            if (!$c->is_required_all) {
+                continue;
+            }
+            $r = $c->allow_na ? 'na' : 'pass';
+            if ($c->section_code === 'DS_DX' && $c->item_no === 1) {
                 $r = 'fail';
-                $failed = true;
             }
             $results[$c->id] = ['result' => $r];
         }
         return $results;
     }
 
-    public function test_seeder_creates_12_sections_of_9_items(): void
+    private function sectionInputs(array $override = []): array
     {
-        $this->assertSame(108, MraCriteria::type('ipd')->count());
-        $this->assertSame(7, MraCriteria::type('ipd')->where('is_required_all', true)->distinct()->count('section_code'));
+        $inputs = [];
+        foreach (MraSection::type('ipd')->get() as $s) {
+            $inputs[$s->section_code] = ['status' => $s->is_required_all ? 'assessed' : 'na'];
+        }
+        return array_replace_recursive($inputs, $override);
     }
 
-    /** ปุ่มอัปเกรดบน production ใช้ syncJsonSeeds — ต้องได้เกณฑ์ครบโดยไม่ต้องรัน MraCriteriaSeeder */
-    public function test_production_json_seed_sync_creates_criteria(): void
+    private function score(array $results, array $sections): array
+    {
+        return app(MraScoringService::class)->scoreCompleteness(
+            MraCriteria::type('ipd')->active()->ordered()->get(),
+            $results,
+            $sections,
+            MraSection::type('ipd')->active()->get()->keyBy('section_code'),
+        );
+    }
+
+    private function resultFor(string $section, int $itemNo): int
+    {
+        return MraCriteria::type('ipd')->where('section_code', $section)->where('item_no', $itemNo)->value('id');
+    }
+
+    public function test_seeder_matches_manual_structure(): void
+    {
+        $this->assertSame(12, MraSection::type('ipd')->count());
+        $this->assertSame(106, MraCriteria::type('ipd')->active()->count());          // 11 เรื่อง × 9 + DS_OTHER 7
+        $this->assertSame(7, MraCriteria::type('ipd')->active()->where('section_code', 'DS_OTHER')->count());
+        $this->assertSame(7, MraSection::type('ipd')->where('is_required_all', true)->count());
+        $this->assertSame(12, (int) MraSection::type('ipd')->where('section_code', 'NURSE')->value('section_order'));
+        $this->assertSame(1, (int) MraSection::type('ipd')->where('section_code', 'NURSE')->value('max_deduct'));
+        $this->assertSame(3, (int) MraCriteria::type('ipd')->where('section_code', 'PE')->where('item_no', 4)->value('na_requires_item'));
+    }
+
+    /** ปุ่มอัปเกรดบน production ใช้ syncJsonSeeds — ต้องได้เกณฑ์ครบ และอัปเดตถ้อยคำเดิมได้ */
+    public function test_production_json_seed_sync_creates_and_updates_criteria(): void
     {
         MraCriteria::query()->delete();
+        MraSection::query()->delete();
 
         (new \Database\Seeders\DatabaseSeeder())->syncJsonSeeds();
-        $this->assertSame(108, MraCriteria::type('ipd')->count());
+        $this->assertSame(106, MraCriteria::type('ipd')->active()->count());
+        $this->assertSame(12, MraSection::type('ipd')->count());
 
-        // รันซ้ำต้องไม่เพิ่มแถวซ้ำ
+        // ถ้อยคำเก่าบน production ต้องถูกอัปเดต และรันซ้ำต้องไม่เพิ่มแถวซ้ำ
+        MraCriteria::type('ipd')->where('section_code', 'DS_DX')->where('item_no', 1)->update(['item_label' => 'old']);
         (new \Database\Seeders\DatabaseSeeder())->syncJsonSeeds();
+        $this->assertStringContainsString('clinical term',
+            MraCriteria::type('ipd')->where('section_code', 'DS_DX')->where('item_no', 1)->value('item_label'));
         $this->assertSame(108, MraCriteria::type('ipd')->count());
     }
 
-    public function test_completeness_score_excludes_na_sections(): void
+    public function test_minimum_full_score_is_56(): void
     {
-        $score = app(MraScoringService::class)->scoreCompleteness(
-            MraCriteria::type('ipd')->active()->ordered()->get(), $this->results()
-        );
+        $score = $this->score($this->results(), $this->sectionInputs());
 
-        $this->assertSame(63, $score['full_score']);   // 7 เรื่อง × 9
-        $this->assertSame(62, $score['sum_score']);
-        $this->assertEqualsWithDelta(98.41, $score['percent_score'], 0.01);
+        $this->assertSame(56, $score['full_score']);
+        $this->assertSame(55, $score['sum_score']);
+        $this->assertEqualsWithDelta(98.21, $score['percent_score'], 0.01);
+        $this->assertCount(12, $score['sections']);
     }
 
-    public function test_required_section_cannot_be_all_na(): void
+    public function test_missing_and_no_score_zero_but_count_full(): void
+    {
+        $score = $this->score($this->results(), $this->sectionInputs([
+            'CONSENT' => ['status' => 'missing'],
+            'OPNOTE'  => ['status' => 'no'],
+        ]));
+
+        $this->assertSame(56 + 9, $score['full_score']);   // Operative note (No) นับคะแนนเต็ม 9
+        $this->assertSame(55 - 9, $score['sum_score']);    // Informed consent (Missing) ได้ 0
+    }
+
+    public function test_nurses_note_deduction(): void
+    {
+        $score = $this->score($this->results(), $this->sectionInputs(['NURSE' => ['deduct' => 1]]));
+
+        $this->assertSame(54, $score['sum_score']);
+        $nurse = collect($score['sections'])->firstWhere('section_code', 'NURSE');
+        $this->assertSame([9, 1, 8], [$nurse['raw_score'], $nurse['deduct'], $nurse['score']]);
+    }
+
+    public function test_required_section_cannot_be_na(): void
+    {
+        $this->expectException(ValidationException::class);
+        $this->score($this->results(), $this->sectionInputs(['NURSE' => ['status' => 'na']]));
+    }
+
+    public function test_na_only_allowed_where_manual_permits(): void
     {
         $results = $this->results();
-        foreach (MraCriteria::type('ipd')->where('section_code', 'NURSE')->get() as $c) {
-            $results[$c->id] = ['result' => 'na'];
-        }
+        $results[$this->resultFor('DS_DX', 9)] = ['result' => 'na'];   // ลายมือชื่อแพทย์ — ห้าม NA
 
         $this->expectException(ValidationException::class);
-        app(MraScoringService::class)->scoreCompleteness(MraCriteria::type('ipd')->active()->get(), $results);
+        $this->score($results, $this->sectionInputs());
+    }
+
+    public function test_physical_exam_item4_na_requires_item3_pass(): void
+    {
+        $results = $this->results();
+        $results[$this->resultFor('PE', 3)] = ['result' => 'fail'];
+
+        $this->expectException(ValidationException::class);
+        $this->score($results, $this->sectionInputs());
     }
 
     public function test_coding_score(): void
@@ -135,6 +207,9 @@ class MraIpdTest extends TestCase
         $this->actingAs($admin)->post('/mra/ipd', [
             'an' => '690000001',
             'results' => $this->results(),
+            'sections' => $this->sectionInputs(),
+            'overall_finding' => 'issue',
+            'overall_note' => 'Discharge summary ไม่สมบูรณ์',
             'codes' => [['code_type' => 'pdx', 'original_code' => 'J189', 'result' => 'correct']],
             'return' => 1,
             'returned_to' => 'นพ.ทดสอบ',
@@ -143,17 +218,42 @@ class MraIpdTest extends TestCase
 
         $audit = MraAudit::first();
         $this->assertSame('returned', $audit->correction_status);
-        $this->assertSame(63, (int) $audit->full_score);
-        $this->assertSame(108, $audit->details()->count());
+        $this->assertSame(56, (int) $audit->full_score);
+        $this->assertSame(55, (int) $audit->sum_score);
+        $this->assertSame(61, $audit->details()->count());   // รายข้อของ 7 เรื่องที่ประเมิน
+        $this->assertSame(12, $audit->sections()->count());
+        $this->assertSame('issue', $audit->overall_finding);
         $this->assertSame(1, $audit->codes()->count());
         $this->assertEquals(100.0, $audit->code_percent);
 
         $this->actingAs($admin)->put("/mra/ipd/{$audit->id}/corrected")->assertRedirect();
         $this->assertSame('corrected', $audit->fresh()->correction_status);
+
+        // เปิดผลเดิมกลับมาแก้ไขได้ และหน้ารายการแสดง Top 5 จากผลรายเรื่อง
+        $this->actingAs($admin)->get('/mra/ipd/form/690000001')->assertStatus(200)->assertSee('Overall finding');
+        $this->actingAs($admin)->get('/mra/ipd')->assertStatus(200)->assertSee('Discharge summary: Diagnosis, Operation');
+    }
+
+    public function test_overall_finding_is_required(): void
+    {
+        $this->actingAs($this->admin())->post('/mra/ipd', [
+            'an' => '690000001',
+            'results' => $this->results(),
+            'sections' => $this->sectionInputs(),
+        ])->assertSessionHasErrors('overall_finding');
+        $this->assertSame(0, MraAudit::count());
+    }
+
+    public function test_manual_page_is_accessible(): void
+    {
+        $this->actingAs($this->admin())->get('/mra/manual')
+            ->assertStatus(200)
+            ->assertSee('คู่มือการใช้งานระบบ Audit เวชระเบียน');
     }
 
     public function test_guest_is_redirected(): void
     {
         $this->get('/mra/ipd')->assertRedirect();
+        $this->get('/mra/manual')->assertRedirect();
     }
 }

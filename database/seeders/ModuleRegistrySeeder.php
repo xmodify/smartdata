@@ -267,6 +267,7 @@ class ModuleRegistrySeeder extends Seeder
                 'sub_modules' => [
                     ['code' => 'mra.opd', 'group_label' => 'ประเมินเวชระเบียน', 'name' => 'Audit ผู้ป่วยนอก (OPD)', 'icon' => 'fas fa-hospital-user', 'route_name' => 'mra.opd', 'active_pattern' => 'mra.opd*', 'has_crud' => true, 'sort_order' => 1],
                     ['code' => 'mra.ipd', 'group_label' => 'ประเมินเวชระเบียน', 'name' => 'Audit ผู้ป่วยใน (IPD)', 'icon' => 'fas fa-bed-pulse', 'route_name' => 'mra.ipd', 'active_pattern' => 'mra.ipd*', 'has_crud' => true, 'sort_order' => 2],
+                    ['code' => 'mra.manual', 'group_label' => 'ประเมินเวชระเบียน', 'name' => 'คู่มือการใช้งาน', 'icon' => 'fas fa-book-open', 'route_name' => 'mra.manual', 'active_pattern' => 'mra.manual*', 'has_crud' => false, 'sort_order' => 3],
                 ],
             ],
 

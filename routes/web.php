@@ -561,6 +561,9 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/{audit}/corrected', [$c, 'markCorrected'])->middleware('module.access:mra.ipd,edit')->name('mra.ipd.corrected');
         Route::delete('/{audit}', [$c, 'destroy'])->middleware('module.access:mra.ipd,delete')->name('mra.ipd.destroy');
     });
+    Route::view('/mra/manual', 'smartdata.mra.manual')
+        ->middleware('module.access:mra.manual,view')
+        ->name('mra.manual');
 
     // ─── Module-Aware AI Copilot (Embedded Across All Modules) ────────
     Route::prefix('ai')->group(function () {
@@ -651,9 +654,6 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/knowledge/{id}', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'destroy'])->name('admin.ai.knowledge.destroy');
             Route::post('/knowledge/test-search', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'testSearch'])->name('admin.ai.knowledge.test_search');
 
-            Route::post('/knowledge/categories', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'storeCategory'])->name('admin.ai.knowledge.categories.store');
-            Route::put('/knowledge/categories/{id}', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'updateCategory'])->name('admin.ai.knowledge.categories.update');
-            Route::delete('/knowledge/categories/{id}', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'destroyCategory'])->name('admin.ai.knowledge.categories.destroy');
         });
 
         // License System (Super Admin only - verified in Controller + PermissionService)

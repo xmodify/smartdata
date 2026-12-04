@@ -22,15 +22,15 @@ class ChatOrchestrator
     }
 
     /**
-     * Resolve active agent for a user, enforcing module RBAC.
+     * Resolve the module's own Donkey for a user, enforcing module RBAC.
+     * Returns null when no module is given, the module has no Donkey, or the user lacks access
+     * (1 main module = 1 isolated Donkey — there is no global fallback).
      */
-    public function resolveAgentForUser(User $user, ?string $requestedModuleCode): ModuleAgentInterface
+    public function resolveAgentForUser(User $user, ?string $requestedModuleCode): ?ModuleAgentInterface
     {
-        $allowedCodes = PermissionService::getAccessibleModuleCodes($user);
-        $code = trim((string) $requestedModuleCode) ?: 'global';
-
-        if ($code !== 'global' && !in_array($code, $allowedCodes, true)) {
-            $code = 'global';
+        $code = trim((string) $requestedModuleCode);
+        if ($code === '' || !in_array($code, PermissionService::getAccessibleModuleCodes($user), true)) {
+            return null;
         }
 
         return $this->registry->resolve($code);
@@ -43,19 +43,24 @@ class ChatOrchestrator
         User $user,
         string $sessionUuid,
         string $messageText,
-        ?string $requestedModuleCode = 'global',
+        ?string $requestedModuleCode = null,
         string $mode = 'smart',
         string $targetDb = 'auto',
         ?int $docId = null
     ): array {
         $allowedModuleCodes = PermissionService::getAccessibleModuleCodes($user);
         $agent = $this->resolveAgentForUser($user, $requestedModuleCode);
+        if ($agent === null) {
+            return [
+                'success' => false,
+                'mode' => 'general',
+                'content' => 'ดองกี้ทำงานแยกตามโมดูลหลัก กรุณาเปิดดองกี้จากหน้าโมดูลที่คุณมีสิทธิ์ใช้งานครับ 🙏',
+            ];
+        }
         $moduleCode = $agent->code();
 
-        // In concrete modules, lock target DB to module's configured DB
-        $effectiveRequestedDb = $agent->isGlobal()
-            ? $targetDb
-            : ($agent->targetDb() ?: 'auto');
+        // Lock target DB to the module's configured DB
+        $effectiveRequestedDb = $agent->targetDb() ?: 'auto';
 
         $sessionAttrs = [
             'title' => mb_substr($messageText, 0, 35) . (mb_strlen($messageText) > 35 ? '...' : ''),
@@ -148,6 +153,15 @@ class ChatOrchestrator
             );
         }
 
+        // คำถามทั่วไป: ลองค้นคลังความรู้ของโมดูลก่อน (เอกสารโมดูลนี้ + ส่วนกลาง) — เจอท่อนที่ถึงเกณฑ์ค่อยตอบจากเอกสาร
+        if (empty($routeResult['skip_rag'])
+            && $this->ragService->hasSearchableChunks($agent->code(), $allowedModuleCodes)) {
+            $ragResult = $this->ragService->searchAndAnswer($messageText, null, $agent->code(), $allowedModuleCodes);
+            if (!empty($ragResult['sources'])) {
+                return $this->saveRagAnswer($session, $agent, $ragResult);
+            }
+        }
+
         return $this->handleGeneralIntent($session, $agent);
     }
 
@@ -235,13 +249,7 @@ class ChatOrchestrator
         $lastSqlMsg = $recentMessages->where('message_type', 'sql_query')->last();
         $previousDb = $lastSqlMsg?->target_db ?? ($session->target_db !== 'auto' ? $session->target_db : null);
 
-        $effectiveTargetDb = $agent->isGlobal()
-            ? $targetDb
-            : ($agent->targetDb() ?: 'auto');
-
-        if ($agent->isGlobal() && $effectiveTargetDb === 'auto') {
-            $effectiveTargetDb = $this->sqlService->resolveTargetDatabase('auto', $messageText, $previousDb);
-        }
+        $effectiveTargetDb = $agent->targetDb() ?: 'auto';
 
         // RBAC Data Access Guardrail for SQL Databases
         if ($user->role !== 'admin') {
@@ -269,9 +277,7 @@ class ChatOrchestrator
         }
 
         // Determine strict Table Whitelist
-        $allowedTables = $agent->isGlobal()
-            ? $this->registry->allowedTablesForModules($allowedModuleCodes, $effectiveTargetDb)
-            : $agent->allowedTables();
+        $allowedTables = $agent->allowedTables();
 
         $sqlHistory = [];
         foreach ($recentMessages->take(-4) as $m) {
@@ -359,6 +365,14 @@ class ChatOrchestrator
             $allowedModuleCodes
         );
 
+        return $this->saveRagAnswer($session, $agent, $ragResult);
+    }
+
+    /**
+     * บันทึกและส่งคำตอบที่มาจากคลังความรู้
+     */
+    protected function saveRagAnswer(AiChatSession $session, ModuleAgentInterface $agent, array $ragResult): array
+    {
         AiChatMessage::create([
             'session_id' => $session->id,
             'role' => 'assistant',
@@ -393,11 +407,9 @@ class ChatOrchestrator
             ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content])
             ->toArray();
 
-        $systemPrompt = $agent->systemPrompt();
-        if (!$agent->isGlobal()) {
-            $systemPrompt .= "\n\nรายชื่อโมดูลทั้งหมดในระบบ SmartData (ใช้อ้างอิงเมื่อต้องแนะนำให้ผู้ใช้สลับไปโมดูลอื่นที่เกี่ยวข้องเท่านั้น):\n"
-                . $this->registry->moduleDirectorySummary();
-        }
+        $systemPrompt = $agent->systemPrompt()
+            . "\n\nรายชื่อโมดูลทั้งหมดในระบบ SmartData (ใช้อ้างอิงเมื่อต้องแนะนำให้ผู้ใช้สลับไปโมดูลอื่นที่เกี่ยวข้องเท่านั้น):\n"
+            . $this->registry->moduleDirectorySummary();
 
         array_unshift($recentMsgs, ['role' => 'system', 'content' => $systemPrompt]);
 

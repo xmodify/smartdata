@@ -3,7 +3,7 @@
     $donkeyImgUrl = file_exists(public_path('images/donkey.jpg'))
         ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg'))
         : asset('images/logo.png');
-    $aiModuleCode = $aiModuleCode ?? 'global';
+    // include เฉพาะเมื่อโมดูลมีดองกี้ประจำโมดูล (ตรวจใน layouts.module)
     $aiAgent = app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->resolve($aiModuleCode);
     $aiAgentConfig = $aiAgent->uiConfig();
     $aiModuleName = $aiModuleName ?? $aiAgentConfig['short_name'];

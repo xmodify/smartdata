@@ -30,20 +30,18 @@ class IntentRouter
 
         // 1. Greeting / meta questions about what Donkey can do -> always answer in current module's scope
         if ($this->isMetaOrGreeting($q)) {
-            return ['intent' => 'general'];
+            return ['intent' => 'general', 'skip_rag' => true];
         }
 
-        // 2. Cross-module Scope Guard (when inside a concrete module, check if the question belongs elsewhere)
-        if (!$agent->isGlobal()) {
-            $isShortFollowUp = $this->isSqlFollowUp($q, $recentMessages);
-            $crossTarget = $this->registry->detectCrossModuleTarget($text, $agent);
+        // 2. Cross-module Scope Guard (check if the question belongs to another module)
+        $isShortFollowUp = $this->isSqlFollowUp($q, $recentMessages);
+        $crossTarget = $this->registry->detectCrossModuleTarget($text, $agent);
 
-            if ($crossTarget !== null && !$isShortFollowUp) {
-                return [
-                    'intent' => 'out_of_scope',
-                    'target_agent' => $crossTarget['agent'],
-                ];
-            }
+        if ($crossTarget !== null && !$isShortFollowUp) {
+            return [
+                'intent' => 'out_of_scope',
+                'target_agent' => $crossTarget['agent'],
+            ];
         }
 
         // 3. Explicit mode override from UI
@@ -51,18 +49,22 @@ class IntentRouter
             if ($requestedMode === 'sql' && !($agent->capabilities()['sql'] ?? false)) {
                 return ['intent' => 'general'];
             }
-            return ['intent' => $requestedMode];
+            // ผู้ใช้เลือกโหมด "คุยทั่วไป" เอง → ไม่ค้นคลังก่อน
+            return ['intent' => $requestedMode, 'skip_rag' => $requestedMode === 'general'];
         }
 
         // 4. Drafting / instructional questions -> general conversation (avoid false SQL triggers)
         if ($this->isDraftingOrConceptualQuestion($q)) {
-            return ['intent' => 'general'];
+            return ['intent' => 'general', 'skip_rag' => true];
         }
 
         // 5. RAG Intent keywords (guidelines, manuals, CPG, policies)
         $ragKeywords = [
             'คู่มือ', 'ระเบียบ', 'แนวทาง', 'ขั้นตอน', 'cpg', 'เอกสาร', 'นโยบาย',
             'มาตรฐาน', 'วิธีปฏิบัติ', 'คำสั่ง', 'ข้อกำหนด', 'นิยาม', 'หนังสือสั่งการ',
+            // เรื่ององค์กร — ตอบจากเอกสาร "องค์กรส่วนกลาง" (ต้องตรวจก่อน SQL: "มีอะไรบ้าง"/"ปีนี้" จะถูกมองเป็นคำถามสถิติ)
+            'วิสัยทัศน์', 'พันธกิจ', 'ค่านิยม', 'ยุทธศาสตร์', 'เป้าประสงค์', 'ปรัชญา', 'คำขวัญ', 'อัตลักษณ์',
+            'วัฒนธรรมองค์กร', 'โครงสร้างองค์กร', 'ประวัติโรงพยาบาล', 'ประวัติ รพ', 'vision', 'mission',
         ];
         foreach ($ragKeywords as $kw) {
             if (mb_strpos($q, $kw) !== false) {
@@ -72,11 +74,6 @@ class IntentRouter
 
         // 6. SQL Intent detection (only if module supports SQL)
         if ($agent->capabilities()['sql'] ?? false) {
-            // In global mode, explicit DB selection defaults to SQL
-            if ($agent->isGlobal() && !empty($requestedTargetDb) && $requestedTargetDb !== 'auto') {
-                return ['intent' => 'sql'];
-            }
-
             // Module-specific SQL keywords
             foreach ($agent->sqlKeywords() as $kw) {
                 if ($kw !== '' && mb_strpos($q, mb_strtolower($kw)) !== false) {
@@ -96,15 +93,6 @@ class IntentRouter
             foreach ($analyticalKeywords as $kw) {
                 if (mb_strpos($q, $kw) !== false) {
                     return ['intent' => 'sql'];
-                }
-            }
-
-            // Global mode broad entity keywords
-            if ($agent->isGlobal()) {
-                foreach ($this->registry->allModuleAgents() as $modAgent) {
-                    if ($modAgent->matchScore($text) >= 3) {
-                        return ['intent' => 'sql'];
-                    }
                 }
             }
 

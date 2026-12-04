@@ -28,12 +28,18 @@ class DonkeyModuleAgentTest extends TestCase
         \App\Services\PermissionService::clearAllCaches();
     }
 
-    public function test_registry_resolves_all_12_modules_plus_global_with_isolated_ui(): void
+    public function test_registry_resolves_all_12_modules_with_isolated_ui_and_no_global_agent(): void
     {
         $registry = app(ModuleAgentRegistry::class);
 
+        // 1 โมดูลหลัก = 1 ดองกี้ — ไม่มีดองกี้กลาง และไม่ fallback เมื่อโมดูลไม่มีดองกี้
+        $this->assertNull($registry->resolve('global'));
+        $this->assertNull($registry->resolve(''));
+        $this->assertNull($registry->resolve('welfare'));
+        $this->assertFalse($registry->has('global'));
+
         $expectedCodes = [
-            'global', 'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
+            'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
             'dashboard', 'skpcard', 'lend', 'complain', 'moph_alert', 'mra', 'admin',
         ];
 
@@ -50,6 +56,26 @@ class DonkeyModuleAgentTest extends TestCase
         $allLabels = implode(' ', array_column($mophUi['quick_prompts'], 'label'));
         $this->assertStringContainsString('MOPH Alert', $allLabels);
         $this->assertStringNotContainsString('OPD', $allLabels);
+    }
+
+    /**
+     * 1 โมดูลหลัก = 1 ดองกี้ — เพิ่มโมดูลหลักใหม่แล้วลืมทำ Agent ต้องล้มที่นี่
+     * (checklist: docs/standards/donkey_ai_standard.md ข้อ 4)
+     */
+    public function test_every_main_module_has_its_own_donkey(): void
+    {
+        // โมดูลที่ยังไม่มีดองกี้ (ชั่วคราว — ต้องอยู่ในแผนข้อ 9 ของมาตรฐาน)
+        $modulesWithoutDonkeyYet = ['welfare'];
+
+        $registry = app(ModuleAgentRegistry::class);
+        $missing = SysModule::pluck('code')
+            ->reject(fn ($code) => $registry->has($code) || in_array($code, $modulesWithoutDonkeyYet, true))
+            ->values()->all();
+        $this->assertSame([], $missing, 'โมดูลหลักเหล่านี้ยังไม่มีดองกี้: ' . implode(', ', $missing));
+
+        foreach ($modulesWithoutDonkeyYet as $code) {
+            $this->assertFalse($registry->has($code), "{$code} มีดองกี้แล้ว — เอาออกจาก \$modulesWithoutDonkeyYet");
+        }
     }
 
     public function test_intent_router_detects_cross_module_questions_and_in_scope_intents(): void
@@ -179,6 +205,35 @@ class DonkeyModuleAgentTest extends TestCase
             ->assertJsonPath('recommended_module.code', 'hosxp')
             ->assertJsonPath('recommended_module.can_access', false)
             ->assertJsonPath('recommended_module.chat_url', null);
+    }
+
+    public function test_chat_requires_a_module_the_user_can_access(): void
+    {
+        AiSetting::set('copilot_enabled', 'Y');
+        $mophMod = SysModule::where('code', 'moph_alert')->firstOrFail();
+        $user = User::factory()->create([
+            'username' => 'donkey_user_c',
+            'role' => 'user',
+            'active' => 'Y',
+            'allow_copilot' => 'Y',
+        ]);
+        DB::table('sys_user_modules')->insert([['user_id' => $user->id, 'module_id' => $mophMod->id]]);
+
+        // ไม่ระบุโมดูล / โมดูลที่ไม่มีสิทธิ์ / 'global' → ไม่เปิดแชท กลับไปหน้า Hub
+        foreach ([[], ['module' => 'global'], ['module' => 'hosxp']] as $query) {
+            $this->actingAs($user)->get(route('ai.chat', $query))->assertRedirect(route('hub.index'));
+        }
+
+        foreach (['', 'global', 'hosxp'] as $code) {
+            $this->actingAs($user)->postJson(route('ai.chat.message'), [
+                'message' => 'มีอะไรบ้าง',
+                'session_uuid' => 'test-sess-nomod-' . $code,
+                'module_code' => $code,
+            ])->assertOk()->assertJsonPath('success', false);
+
+            $this->actingAs($user)->postJson(route('ai.chat.session.new'), ['module_code' => $code])
+                ->assertForbidden();
+        }
     }
 
     public function test_gb10_provider_is_resolved_by_ai_manager(): void

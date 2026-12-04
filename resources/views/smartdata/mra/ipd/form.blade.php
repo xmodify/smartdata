@@ -12,6 +12,12 @@
     .crit-table td { vertical-align:middle; font-size:.86rem; }
     .crit-table .btn-group .btn { font-size:.75rem; padding:.2rem .55rem; }
     .crit-table tr.is-na td { opacity:.55; }
+    .crit-note { font-size:.78rem; color:#64748b; margin-top:.15rem; }
+    .section-head small { font-size:.75rem; font-weight:400; }
+    .doc-guide summary { cursor:pointer; }
+    .sec-status-msg.st-na { background:#f1f5f9; color:#475569; }
+    .sec-status-msg.st-missing { background:#fffbeb; color:#92400e; }
+    .sec-status-msg.st-no { background:#fef2f2; color:#991b1b; }
     .score-sticky { position:sticky; top:70px; z-index:5; }
     .big-score { font-size:2rem; font-weight:800; }
 </style>
@@ -82,6 +88,33 @@
                 {{-- ส่วน B --}}
                 @include('smartdata.mra.ipd.partials._coding_table')
 
+                {{-- Overall finding --}}
+                @php
+                    $overall = old('overall_finding', $audit->overall_finding ?? null);
+                @endphp
+                <div class="card mra-card p-3 mb-3" id="overallCard">
+                    <h6 class="fw-bold mb-2"><i class="fa-solid fa-magnifying-glass-chart text-primary me-1"></i>ประเมินคุณภาพการบันทึกเวชระเบียนในภาพรวม (Overall finding)</h6>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="filing_nonstandard" value="1" id="chkFiling"
+                            @checked(old('filing_nonstandard', $audit->filing_nonstandard ?? false))>
+                        <label class="form-check-label" for="chkFiling">การจัดเรียงเวชระเบียนไม่เป็นไปตามมาตรฐานที่กำหนด</label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="sheet_unidentified" value="1" id="chkSheet"
+                            @checked(old('sheet_unidentified', $audit->sheet_unidentified ?? false))>
+                        <label class="form-check-label" for="chkSheet">เอกสารบางแผ่นไม่มีชื่อผู้รับบริการ HN AN ทำให้ไม่สามารถระบุได้ว่าเป็นของใคร จึงไม่สามารถทบทวนเอกสารแผ่นนั้นได้</label>
+                    </div>
+                    <div class="small fw-semibold mb-1">ผลการทบทวน <span class="text-muted fw-normal">(เลือกเพียง 1 ข้อ)</span></div>
+                    @foreach (\App\Models\MraAudit::OVERALL_LABELS as $val => $label)
+                        <div class="form-check">
+                            <input class="form-check-input overall-input" type="radio" name="overall_finding" value="{{ $val }}" id="overall-{{ $val }}" @checked($overall === $val)>
+                            <label class="form-check-label" for="overall-{{ $val }}">{{ $label }}</label>
+                        </div>
+                    @endforeach
+                    <input type="text" name="overall_note" id="overallNote" class="form-control form-control-sm mt-1 {{ $overall === 'issue' ? '' : 'd-none' }}"
+                        maxlength="500" value="{{ old('overall_note', $audit->overall_note ?? '') }}" placeholder="ระบุปัญหาที่ต้องค้นต่อ">
+                </div>
+
                 {{-- สรุป / ส่งคืน --}}
                 <div class="card mra-card p-3 mb-3">
                     <h6 class="fw-bold mb-2"><i class="fa-solid fa-flag-checkered text-success me-1"></i>สรุปผลและส่งคืนแก้ไข</h6>
@@ -149,38 +182,84 @@
         });
     }
 
-    function recalc() {
-        let sum = 0, full = 0, unanswered = 0;
+    const statusLabel = { assessed: 'ประเมิน', na: 'NA', missing: 'Missing', no: 'No' };
+    const statusMsg = {
+        na: 'ไม่มีการให้บริการนี้ — ไม่นำเรื่องนี้มาคิดคะแนน',
+        missing: 'Missing: ควรมีเอกสารแต่ไม่มีให้ตรวจ — ได้ 0 คะแนนทั้งเรื่อง (นับคะแนนเต็ม)',
+        no: 'No: มีเอกสารแต่ไม่มีการบันทึก หรือใช้ประเมินไม่ได้ตามคู่มือ — ได้ 0 คะแนนทั้งเรื่อง (นับคะแนนเต็ม)',
+    };
+    const MIN_FULL = 56;
+
+    /** คำนวณคะแนนรายเรื่องและรวม (ตรงกับ MraScoringService ฝั่ง server) */
+    function evaluate() {
+        let sum = 0, full = 0;
+        const problems = [];
         document.querySelectorAll('.section-block').forEach(sec => {
-            let sSum = 0, sFull = 0;
-            sec.querySelectorAll('tr.crit-row').forEach(row => {
-                const checked = row.querySelector('input[type=radio]:checked');
-                row.classList.toggle('is-na', checked?.value === 'na');
-                if (!checked) { unanswered++; return; }
-                if (checked.value === 'na') return;
-                sFull += 1;
-                if (checked.value === 'pass') sSum += 1;
-            });
-            sec.querySelector('.sec-score').textContent = sFull ? `${sSum}/${sFull}` : 'NA';
-            sum += sSum; full += sFull;
+            const name = sec.dataset.name;
+            const status = sec.querySelector('.sec-status-input:checked')?.value || '';
+            const rows = [...sec.querySelectorAll('tr.crit-row')];
+            const itemsBox = sec.querySelector('.sec-items');
+            const msg = sec.querySelector('.sec-status-msg');
+            itemsBox.classList.toggle('d-none', status !== 'assessed');
+            msg.className = 'sec-status-msg small rounded-3 px-3 py-2 mb-2' + (statusMsg[status] ? ` st-${status}` : ' d-none');
+            msg.textContent = statusMsg[status] || '';
+            const badge = sec.querySelector('.sec-status');
+            badge.textContent = statusLabel[status] || 'ยังไม่เลือก';
+            badge.className = 'badge sec-status ' + ({ assessed: 'bg-primary', na: 'bg-secondary', missing: 'bg-warning text-dark', no: 'bg-danger' }[status] || 'bg-light text-danger border');
+
+            let sFull = 0, sRaw = 0, deduct = 0;
+            if (!status) {
+                problems.push(`ยังไม่เลือกสถานะเอกสาร: ${name}`);
+            } else if (status === 'missing' || status === 'no') {
+                sFull = rows.length;
+            } else if (status === 'assessed') {
+                const byNo = {};
+                rows.forEach(r => byNo[r.dataset.itemNo] = r.querySelector('input[type=radio]:checked')?.value);
+                let unanswered = 0;
+                rows.forEach(row => {
+                    const v = byNo[row.dataset.itemNo];
+                    row.classList.toggle('is-na', v === 'na');
+                    if (!v) { unanswered++; return; }
+                    if (v === 'na') {
+                        const req = row.dataset.naRequires;
+                        if (req && byNo[req] !== 'pass') problems.push(`${name} ข้อ ${row.dataset.itemNo}: ระบุ NA ได้เมื่อผ่านเกณฑ์ข้อ ${req}`);
+                        return;
+                    }
+                    sFull += 1;
+                    if (v === 'pass') sRaw += 1;
+                });
+                if (unanswered) problems.push(`${name}: ยังไม่ได้ประเมิน ${unanswered} ข้อ`);
+                const d = sec.querySelector('.sec-deduct');
+                if (d && d.checked) deduct = Math.min(parseInt(d.dataset.max || '1', 10), sRaw);
+            }
+            const sScore = sRaw - deduct;
+            sec.querySelector('.sec-score').textContent = status === 'na' ? 'NA' : (sFull ? `${sScore}/${sFull}` + (deduct ? ` (หัก ${deduct})` : '') : '-');
+            sum += sScore; full += sFull;
         });
+        return { sum, full, problems };
+    }
+
+    function recalc() {
+        const { sum, full, problems } = evaluate();
         document.getElementById('liveSum').textContent = sum;
         document.getElementById('liveFull').textContent = full;
         document.getElementById('livePct').textContent = full ? (sum / full * 100).toFixed(2) : 0;
-        document.getElementById('liveMissing').textContent = unanswered ? `ยังไม่ได้ประเมิน ${unanswered} ข้อ` : '';
+        document.getElementById('liveMissing').innerHTML = problems.length
+            ? `ยังประเมินไม่ครบ ${problems.length} รายการ` : '';
 
         const results = [...document.querySelectorAll('#codingBody select.code-result')].map(s => s.value);
         const ok = results.filter(v => v === 'correct').length;
         document.getElementById('liveCodeOk').textContent = ok;
         document.getElementById('liveCodeTotal').textContent = results.length;
         document.getElementById('liveCodePct').textContent = results.length ? (ok / results.length * 100).toFixed(2) : '-';
+
+        document.getElementById('overallNote').classList.toggle('d-none',
+            document.querySelector('.overall-input:checked')?.value !== 'issue');
     }
 
-    // ปุ่มทั้งเรื่อง
-    document.querySelectorAll('.btn-section-all').forEach(btn => btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const val = btn.dataset.value;
-        btn.closest('.section-block').querySelectorAll(`input[type=radio][value=${val}]`).forEach(r => r.checked = true);
+    // ผ่านทุกข้อในเรื่อง
+    document.querySelectorAll('.btn-section-pass').forEach(btn => btn.addEventListener('click', () => {
+        btn.closest('.section-block').querySelectorAll('input[type=radio][value=pass]').forEach(r => r.checked = true);
         recalc();
     }));
 
@@ -204,11 +283,16 @@
     document.getElementById('btnAutoNote').addEventListener('click', () => {
         const lines = [];
         document.querySelectorAll('.section-block').forEach(sec => {
+            const status = sec.querySelector('.sec-status-input:checked')?.value;
+            if (status === 'missing') { lines.push(`• ${sec.dataset.name}: ไม่มีเอกสารให้ตรวจ (Missing)`); return; }
+            if (status === 'no') { lines.push(`• ${sec.dataset.name}: มีเอกสารแต่ไม่มีการบันทึก (No)`); return; }
+            if (status !== 'assessed') return;
             const items = [];
             sec.querySelectorAll('tr.crit-row').forEach(row => {
-                const v = row.querySelector('input[type=radio]:checked')?.value;
-                if (v === 'fail' || v === 'missing') items.push(`  - ${row.dataset.label}${v === 'missing' ? ' (ไม่มีเอกสาร)' : ''}`);
+                if (row.querySelector('input[type=radio]:checked')?.value === 'fail') items.push(`  - ${row.dataset.label}`);
             });
+            const d = sec.querySelector('.sec-deduct');
+            if (d && d.checked) items.push(`  - ${d.nextElementSibling.textContent.trim()}`);
             if (items.length) lines.push(`• ${sec.dataset.name}`, ...items);
         });
         document.querySelectorAll('#codingBody tr').forEach(row => {
@@ -219,33 +303,31 @@
                 lines.push(`• รหัส ${orig || '-'} → ${exp || '-'} (${label})`);
             }
         });
+        if (document.getElementById('chkFiling').checked) lines.push('• การจัดเรียงเวชระเบียนไม่เป็นไปตามมาตรฐาน');
+        if (document.getElementById('chkSheet').checked) lines.push('• มีเอกสารที่ไม่มีชื่อผู้ป่วย/HN/AN');
         document.getElementById('returnedNote').value = lines.join('\n') || 'ไม่พบข้อที่ไม่ผ่าน';
     });
 
     form.addEventListener('submit', e => {
-        const missing = document.getElementById('liveMissing').textContent;
-        if (missing) {
-            e.preventDefault();
-            Swal.fire({ icon: 'warning', title: 'ประเมินยังไม่ครบ', text: missing });
-            return;
+        const { full, problems } = evaluate();
+        const fail = (title, html) => { e.preventDefault(); Swal.fire({ icon: 'warning', title, html }); };
+        if (problems.length) {
+            return fail('ประเมินยังไม่ครบ', `<div class="text-start small">${problems.map(p => `• ${esc(p)}`).join('<br>')}</div>`);
         }
-        // กลุ่ม 1 ห้าม NA ทั้งเรื่อง
-        for (const sec of document.querySelectorAll('.section-block[data-required="1"]')) {
-            const vals = [...sec.querySelectorAll('input[type=radio]:checked')].map(r => r.value);
-            if (vals.length && vals.every(v => v === 'na')) {
-                e.preventDefault();
-                Swal.fire({ icon: 'warning', title: 'ไม่สามารถ NA ทั้งเรื่องได้', text: `"${sec.dataset.name}" บังคับประเมินทุกราย` });
-                return;
-            }
+        if (full < MIN_FULL) {
+            return fail('คะแนนเต็มต่ำกว่าเกณฑ์', `คะแนนเต็มรวม ${full} ต้องไม่น้อยกว่า ${MIN_FULL} คะแนนตามคู่มือ — ตรวจสอบการระบุ NA`);
         }
         for (const s of document.querySelectorAll('#codingBody select.code-result')) {
-            if (!s.value) {
-                e.preventDefault();
-                Swal.fire({ icon: 'warning', title: 'กรุณาระบุผลการตรวจรหัสให้ครบทุกแถว' });
-                return;
-            }
+            if (!s.value) return fail('กรุณาระบุผลการตรวจรหัสให้ครบทุกแถว', '');
+        }
+        const overall = document.querySelector('.overall-input:checked')?.value;
+        if (!overall) return fail('กรุณาเลือก Overall finding', 'เลือกผลการทบทวนในภาพรวม 1 ข้อ');
+        if (overall === 'issue' && !document.getElementById('overallNote').value.trim()) {
+            return fail('กรุณาระบุปัญหาที่ต้องค้นต่อ', '');
         }
     });
+
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
     recalc();
 })();

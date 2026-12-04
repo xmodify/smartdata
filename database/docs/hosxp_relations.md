@@ -1,5 +1,10 @@
 # แผนผังความสัมพันธ์ตาราง HOSxP (Extracted from Project Queries)
 
+> **ฐานข้อมูล:** HOSxP XE (connection `hosxp` = Slave, **อ่านอย่างเดียว**) · ตรวจคอลัมน์ทุกรายการกับฐานจริงบนเครื่องพัฒนาเมื่อ 4 ธ.ค. 2569
+> **ข้อควรระวัง:** คอลัมน์ต่างกันตามเวอร์ชัน HOSxP — ใช้ `SHOW COLUMNS` ก่อนใช้คอลัมน์ใหม่ · ห้าม SELECT `cid` / เบอร์โทร / ที่อยู่ผู้ป่วย
+> **คอลัมน์ `vn` ที่เก็บ AN:** `referout.vn`, `lab_head.vn` ใช้เก็บ AN ในกรณีผู้ป่วยใน (JOIN `ipt.an` / `an_stat.an` ได้)
+> **ตัวอย่างคิวรีพร้อมใช้:** `database/docs/hosxp_queries/`
+
 เอกสารฉบับนี้ทำการถอดความสัมพันธ์ของตารางฐานข้อมูล HOSxP (Database Relations) จาก SQL Queries ที่เขียนใช้อยู่ใน Controller ต่างๆ ของระบบ ณ ปัจจุบัน เพื่อใช้เป็นแผนที่นำทางสำหรับ AI และนักพัฒนาในการสร้างคิวรี่และรายงานใหม่ได้อย่างแม่นยำ
 
 ---
@@ -69,10 +74,9 @@
 * **`referout` (ส่งต่อผู้ป่วยไปโรงพยาบาลอื่น)**
   * `referout.hn` -> `patient.hn` (ข้อมูลทะเบียนประวัติผู้ป่วย)
   * `referout.refer_hospcode` -> `hospcode.hospcode` (รหัสสถานพยาบาลปลายทาง)
-  * `referout.refer_cause` -> `refer_cause.refer_cause` (สาเหตุการส่งต่อ)
+  * `referout.refer_cause` -> `refer_cause.id` (สาเหตุการส่งต่อ)
   * `referout.vn` -> `vn_stat.vn` (ข้อมูลสรุปบริการผู้ป่วยนอก)
   * `referout.spclty` -> `spclty.spclty` (แผนกเฉพาะทางที่ส่ง)
-  * `referout.refer_back_status_id` -> `rpt_refer_back_status.id` (สถานะการส่งกลับข้อมูล)
 
 ---
 
@@ -86,7 +90,7 @@
   * `opitemrece.icode` -> `nondrugitems.icode` (ทะเบียนเวชภัณฑ์มิใช่ยา/ค่าบริการ/หัตถการ - ในกรณีไม่ใช่ยา)
   * `opitemrece.income` -> `income.income` (หมวดหมู่รายได้หลักทางบัญชีโรงพยาบาล)
   * `opitemrece.pttype` -> `pttype.pttype` (สิทธิการรักษาของรายการนั้น ๆ)
-  * `opitemrece.use_code` -> `drugusage.drugusage` (เชื่อมโยงเพื่อดึงวิธีใช้ยา/คำเตือนการใช้ยา)
+  * `opitemrece.drugusage` -> `drugusage.drugusage` (เชื่อมโยงเพื่อดึงวิธีใช้ยา/คำเตือนการใช้ยา)
 
 * **`drugusage` (ตาราง lookup วิธีการใช้ยา - Drug Usage Instructions)**
   * `drugusage` (รหัสวิธีใช้ยา เช่น `0001`)
@@ -126,9 +130,9 @@
 ดึงและวิเคราะห์จากตารางในฐานข้อมูล HOSxP:
 * **`lab_head` (ตารางหัวใบสั่งแล็บ)**
   * `lab_head.vn` -> `ovst.vn` (ในกรณีตรวจ OPD)
-  * `lab_head.an` -> `ipt.an` (ในกรณีตรวจ IPD)
+  * `lab_head.vn` -> `ipt.an` (กรณีตรวจ IPD — `lab_head.vn` เก็บค่า AN)
   * `lab_head.hn` -> `patient.hn`
-  * `lab_head.doctor` -> `doctor.code` (แพทย์สั่งตรวจแล็บ)
+  * `lab_head.doctor_code` -> `doctor.code` (แพทย์สั่งตรวจแล็บ)
   * `lab_head.lab_order_number` -> `lab_order.lab_order_number` (เชื่อมโยงไปผลตรวจแล็บรายตัว)
 
 * **`lab_order` (ตารางผลแล็บรายรายการ)**
@@ -340,8 +344,321 @@
   * `regdate` (วันที่ขึ้นทะเบียนโรคเรื้อรัง)
   * `discharge` (สถานะจำหน่ายออกจากทะเบียนโรคเรื้อรังชุมชน: `Y` = จำหน่ายแล้ว เช่น ย้ายที่อยู่หรือเสียชีวิต)
 
+---
 
+<!-- AUTO:BEGIN — สร้างจากการสแกนโค้ด app/ และตรวจกับฐาน HOSxP จริง ห้ามแก้ด้วยมือ -->
+## ภาคผนวก A: ความสัมพันธ์ทั้งหมดที่โค้ดใช้จริง (ตรวจกับฐานจริงแล้ว)
 
+สแกนเงื่อนไข JOIN / WHERE `a.col = b.col` จากโค้ดใน `app/` แล้วตรวจว่าทั้งสองคอลัมน์มีอยู่จริงในฐาน HOSxP ของเครื่องพัฒนา (142 ความสัมพันธ์ · ตรวจเมื่อ 4 ธ.ค. 2569) — เรียงตามตารางด้านซ้าย (ตัวอักษร)
 
+* **`allergy_result`**
+  * `allergy_result.allergy_result_id` = `opd_allergy.allergy_result_id` — `PharController`
+* **`allergy_seriousness`**
+  * `allergy_seriousness.seriousness_id` = `opd_allergy.seriousness_id` — `PharController`
+* **`an_stat`**
+  * `an_stat.an` = `ipt.an` — `DiagnosisController`, `HosxpContextService`, `IcuController`, `IpdController`, `LrController`, `MraHosxpService` +2
+  * `an_stat.an` = `referout.vn` — `DiagnosisController`, `ReferController`
+  * `an_stat.pdx` = `icd101.code` — `HosxpContextService`, `IcuController`, `IpdController`, `LrController`, `PharController`, `StatsController`
+  * `an_stat.an` = `opitemrece.an` — `LabController`, `PharController`
+* **`bedno`**
+  * `bedno.roomno` = `roomno.roomno` — `OverviewController`, `ServiceController`
+* **`clinic`**
+  * `clinic.clinic` = `oapp.clinic` — `OappController`, `OpdController`, `ServiceController`
+  * `clinic.clinic` = `clinicmember.clinic` — `DiagnosisController`, `NcdController`, `ReferController`
+* **`clinic_member_status`**
+  * `clinic_member_status.clinic_member_status_id` = `clinicmember.clinic_member_status_id` — `NcdController`
+* **`clinicmember`**
+  * `clinicmember.hn` = `referout.hn` — `DiagnosisController`, `ReferController`
+  * `clinicmember.hn` = `patient.hn` — `NcdController`
+  * `clinicmember.doctor` = `doctor.code` — `NcdController`
+  * `clinicmember.send_to_pcu_hcode` = `hospcode.hospcode` — `NcdController`
+  * `clinicmember.hn` = `vn_stat.hn` — `NcdController`
+  * `clinicmember.hn` = `referin.hn` — `ReferController`
+* **`dchtype`**
+  * `dchtype.dchtype` = `ipt.dchtype` — `IcuController`, `IpdController`
+* **`death`**
+  * `death.hn` = `patient.hn` — `AopodService`, `DeathController`
+  * `death.death_cause` = `rpt_504_name.id` — `DeathController`
+  * `death.death_diag_1` = `icd101.code` — `DeathController`
+* **`doctor`**
+  * `doctor.code` = `vn_stat.dx_doctor` — `ErController`, `OpdController`
+  * `doctor.position_id` = `doctor_position.id` — `ErController`
+  * `doctor.code` = `er_regist.er_doctor` — `ErController`
+  * `doctor.code` = `lab_head.doctor_code` — `LabController`
+  * `doctor.code` = `opitemrece.doctor` — `LabController`, `PharController`
+  * `doctor.code` = `oapp.doctor` — `OpdController`
+  * `doctor.code` = `operation_team.doctor` — `OperationController`
+  * `doctor.spclty` = `spclty.spclty` — `OperationController`
+  * `doctor.code` = `ipt.admdoctor` — `OverviewController`
+  * `doctor.code` = `ipt.dch_doctor` — `MraHosxpService`
+* **`drugitems`**
+  * `drugitems.icode` = `med_error.icode` — `IncidentController`
+  * `drugitems.icode` = `opitemrece.icode` — `HosxpContextService`, `OverviewController`, `PharController`
+* **`drugitems_property_list`**
+  * `drugitems_property_list.icode` = `opitemrece.icode` — `PharController`
+* **`drugusage`**
+  * `drugusage.drugusage` = `opitemrece.drugusage` — `PharController`
+* **`dtmain`**
+  * `dtmain.vn` = `ovst.vn` — `ServiceController`
+* **`er_emergency_type`**
+  * `er_emergency_type.er_emergency_type` = `er_regist.er_emergency_type` — `ErController`
+* **`er_oper_code`**
+  * `er_oper_code.er_oper_code` = `er_regist_oper.er_oper_code` — `ErController`
+* **`er_regist`**
+  * `er_regist.vn` = `ovst.vn` — `ErController`, `OverviewController`, `ServiceController`
+  * `er_regist.vn` = `vn_stat.vn` — `ErController`
+  * `er_regist.vn` = `opitemrece.vn` — `PharController`
+* **`health_med_service`**
+  * `health_med_service.vn` = `ovst.vn` — `ServiceController`
+* **`hospcode`**
+  * `hospcode.hospcode` = `referout.refer_hospcode` — `DiagnosisController`, `ReferController`
+  * `hospcode.hospcode` = `patient.hcode` — `NcdController`
+  * `hospcode.hospcode` = `referin.refer_hospcode` — `ReferController`
+* **`icd101`**
+  * `icd101.code` = `vn_stat.pdx` — `DentController`, `ErController`, `HmedController`, `LabController`, `PcuController`, `PharController` +2
+  * `icd101.code` = `iptdiag.icd10` — `IpdController`, `MraHosxpService`
+  * `icd101.code` = `referout.pdx` — `ReferController`
+* **`icd9cm1`**
+  * `icd9cm1.code` = `iptoprt.icd9` — `IcuController`, `MraHosxpService`
+  * `icd9cm1.code` = `operation_detail.icdcode` — `OperationController`
+* **`income`**
+  * `income.income` = `nondrugitems.income` — `HosxpSettingController`
+  * `income.income` = `opitemrece.income` — `HosxpContextService`
+* **`ipd_nurse_note`**
+  * `ipd_nurse_note.an` = `ipt.an` — `IpdController`
+* **`ipt`**
+  * `ipt.ward` = `ward.ward` — `IpdWaitDchSummaryController`, `MraHosxpService`, `PharController`
+  * `ipt.an` = `iptdiag.an` — `AuditEmrController`, `HosxpContextService`, `IpdController`, `IpdWaitDchSummaryController`, `ServiceController`
+  * `ipt.an` = `ipt_doctor_list.an` — `IpdWaitDchSummaryController`
+  * `ipt.an` = `ipt_doctor_diag.an` — `AuditEmrController`, `IpdWaitDchSummaryController`, `ServiceController`
+  * `ipt.an` = `ovst.an` — `ErController`
+  * `ipt.vn` = `referin.vn` — `IpdController`, `LrController`, `ReferController`
+  * `ipt.an` = `referout.vn` — `IpdController`, `LrController`, `ReferController`
+  * `ipt.hn` = `patient.hn` — `IpdController`, `MraHosxpService`, `OverviewController`, `PharController`, `ReferController`
+  * `ipt.an` = `ipt_pregnancy.an` — `LrController`
+  * `ipt.an` = `iptadm.an` — `OverviewController`
+  * `ipt.pttype` = `pttype.pttype` — `OverviewController`, `PharController`
+  * `ipt.an` = `opitemrece.an` — `PharController`
+  * `ipt.an` = `lab_head.vn` — `PharController`
+  * `ipt.an` = `ipt_pttype.an` — `PhysicController`
+* **`ipt_pregnancy`**
+  * `ipt_pregnancy.deliver_type` = `ipt_pregnancy_deliver_type.id` — `LrController`
+* **`ipt_pttype`**
+  * `ipt_pttype.an` = `opitemrece.an` — `CtScanController`
+  * `ipt_pttype.pttype` = `opitemrece.pttype` — `CtScanController`
+  * `ipt_pttype.pttype` = `pttype.pttype` — `PhysicController`
+* **`kskdepartment`**
+  * `kskdepartment.depcode` = `oapp.depcode` — `OpdController`
+  * `kskdepartment.depcode` = `ovst.main_dep` — `OverviewController`, `QueueController`
+  * `kskdepartment.depcode` = `opitemrece.dep_code` — `PharController`
+  * `kskdepartment.depcode` = `ovst.cur_dep` — `QueueController`
+* **`lab_head`**
+  * `lab_head.vn` = `opitemrece.vn` — `LabController`
+  * `lab_head.lab_order_number` = `lab_order.lab_order_number` — `HosxpContextService`, `LabController`, `PharController`
+  * `lab_head.vn` = `vn_stat.vn` — `LabController`
+  * `lab_head.hn` = `patient.hn` — `LabController`
+  * `lab_head.vn` = `ovst.vn` — `PharController`
+* **`lab_items`**
+  * `lab_items.lab_items_code` = `lab_order.lab_items_code` — `HosxpContextService`, `LabController`
+* **`med_error`**
+  * `med_error.med_error_process_type_id` = `med_error_process_type.med_error_process_type_id` — `IncidentController`
+  * `med_error.med_error_risk_type_id` = `med_error_risk_type.med_error_risk_type_id` — `IncidentController`
+* **`name506`**
+  * `name506.code` = `surveil_member.code506` — `StatsController`
+* **`nondrugitems`**
+  * `nondrugitems.icode` = `opitemrece.icode` — `CtScanController`, `DentController`, `HmedController`, `PhysicController`
+* **`opd_allergy`**
+  * `opd_allergy.hn` = `patient.hn` — `PharController`
+* **`opd_dep_queue`**
+  * `opd_dep_queue.vn` = `ovst.vn` — `OverviewController`
+  * `opd_dep_queue.depcode` = `ovst.cur_dep` — `OverviewController`
+* **`opd_ill_history`**
+  * `opd_ill_history.hn` = `referout.hn` — `DiagnosisController`, `ReferController`
+  * `opd_ill_history.hn` = `referin.hn` — `ReferController`
+* **`opd_qs_slot`**
+  * `opd_qs_slot.vn` = `ovst.vn` — `QueueController`
+* **`opdscreen`**
+  * `opdscreen.vn` = `ovst.vn` — `DiagnosisController`, `ErController`
+* **`opdscreen_bp`**
+  * `opdscreen_bp.vn` = `ovst.vn` — `ServiceController`
+* **`opduser`**
+  * `opduser.loginname` = `opitemrece.staff` — `PharController`
+* **`operation_anes`**
+  * `operation_anes.technique_id` = `operation_anes_technique.technique_id` — `OperationController`
+  * `operation_anes.anes_type_id` = `operation_anes_type.anes_type_id` — `OperationController`
+  * `operation_anes.operation_id` = `operation_list.operation_id` — `OperationController`
+* **`operation_anes_oper`**
+  * `operation_anes_oper.operation_anes_oper_id` = `operation_anes_oper_list.operation_anes_oper_id` — `OperationController`
+* **`operation_anes_oper_list`**
+  * `operation_anes_oper_list.operation_id` = `operation_list.operation_id` — `OperationController`
+* **`operation_anes_physical_status`**
+  * `operation_anes_physical_status.operation_anes_physical_status_id` = `operation_list.operation_anes_physical_status_id` — `OperationController`
+* **`operation_detail`**
+  * `operation_detail.operation_item_id` = `operation_item.operation_item_id` — `OperationController`
+  * `operation_detail.operation_id` = `operation_list.operation_id` — `OperationController`
+* **`operation_emergency`**
+  * `operation_emergency.emergency_id` = `operation_list.emergency_id` — `OperationController`
+* **`operation_list`**
+  * `operation_list.hn` = `patient.hn` — `OperationController`
+  * `operation_list.room_id` = `operation_room.room_id` — `OperationController`
+  * `operation_list.operation_type_id` = `operation_type.operation_type_id` — `OperationController`
+  * `operation_list.status_id` = `operation_status.status_id` — `OperationController`
+  * `operation_list.operation_list_anes_type_id` = `operation_list_anes_type.operation_list_anes_type_id` — `OperationController`
+  * `operation_list.operation_id` = `operation_team.operation_id` — `OperationController`
+  * `operation_list.spclty` = `spclty.spclty` — `OperationController`
+* **`opitemrece`**
+  * `opitemrece.hn` = `patient.hn` — `CtScanController`, `LabController`, `PharController`
+  * `opitemrece.vn` = `visit_pttype.vn` — `CtScanController`
+  * `opitemrece.pttype` = `visit_pttype.pttype` — `CtScanController`
+  * `opitemrece.pttype` = `pttype.pttype` — `CtScanController`, `PharController`
+  * `opitemrece.icode` = `s_drugitems.icode` — `CtScanController`
+  * `opitemrece.vn` = `ovst.vn` — `DentController`, `HmedController`, `PharController`, `PhysicController`
+  * `opitemrece.vn` = `vn_stat.vn` — `LabController`, `NcdController`
+  * `opitemrece.sp_use` = `sp_use.sp_use` — `PharController`
+* **`ovst`**
+  * `ovst.hn` = `patient.hn` — `DentController`, `ErController`, `HmedController`, `OverviewController`, `PharController`, `PhysicController` +1
+  * `ovst.vn` = `vn_stat.vn` — `DiagnosisController`, `ErController`, `HosxpContextService`, `PharController`
+  * `ovst.vn` = `referout.vn` — `DiagnosisController`, `ErController`, `ReferController`, `ServiceController`
+  * `ovst.pttype` = `pttype.pttype` — `ErController`, `OverviewController`, `PharController`
+  * `ovst.vn` = `ovstdiag.vn` — `ErController`
+  * `ovst.vn` = `referin.vn` — `ReferController`, `ServiceController`
+  * `ovst.vn` = `physic_list.vn` — `ServiceController`
+  * `ovst.vn` = `person_anc_service.vn` — `ServiceController`
+* **`patient`**
+  * `patient.hn` = `referout.hn` — `DiagnosisController`, `ReferController`
+  * `patient.pttype` = `pttype.pttype` — `NcdController`
+  * `patient.sex` = `sex.code` — `NcdController`
+  * `patient.hn` = `referin.hn` — `ReferController`
+  * `patient.hn` = `surveil_member.hn` — `StatsController`
+  * `patient.chwpart` = `thaiaddress.chwpart` — `LendController`
+  * `patient.amppart` = `thaiaddress.amppart` — `LendController`
+  * `patient.tmbpart` = `thaiaddress.tmbpart` — `LendController`
+* **`person`**
+  * `person.patient_hn` = `vn_stat.hn` — `PcuController`
+  * `person.village_id` = `village.village_id` — `PcuController`
+* **`provis_instype`**
+  * `provis_instype.code` = `pttype.nhso_code` — `HosxpSettingController`
+* **`pttype`**
+  * `pttype.pttype_price_group_id` = `pttype_price_group.pttype_price_group_id` — `HosxpSettingController`
+  * `pttype.pttype` = `vn_stat.pttype` — `LabController`, `NcdController`, `OpdController`
+  * `pttype.pttype` = `visit_pttype.pttype` — `OpdController`
+* **`referin`**
+  * `referin.vn` = `vn_stat.vn` — `ReferController`
+* **`referout`**
+  * `referout.vn` = `vn_stat.vn` — `DiagnosisController`, `ReferController`
+* **`visit_pttype`**
+  * `visit_pttype.vn` = `vn_stat.vn` — `NcdController`, `OpdController`
 
+## ภาคผนวก B: ตาราง HOSxP ที่โค้ดใช้ และไฟล์ที่ใช้
 
+| ตาราง | ไฟล์ที่ใช้ |
+|---|---|
+| `allergy_result` | `PharController` |
+| `allergy_seriousness` | `PharController` |
+| `an_stat` | `DiagnosisController`, `HosxpContextService`, `IcuController`, `IncidentController`, `IpdController`, `LabController`, `LrController`, `MraHosxpService` +3 |
+| `bedno` | `OverviewController`, `ServiceController` |
+| `clinic` | `DiagnosisController`, `HosxpContextService`, `NcdController`, `OappController`, `OpdController`, `ReferController`, `ServiceController` |
+| `clinic_member_status` | `NcdController` |
+| `clinicmember` | `DiagnosisController`, `NcdController`, `ReferController` |
+| `dchstts` | `IcuController` |
+| `dchtype` | `IcuController`, `IpdController` |
+| `death` | `AopodService`, `DeathController` |
+| `doctor` | `DiagnosisController`, `ErController`, `HosxpContextService`, `HosxpSettingController`, `IcuController`, `IpdWaitDchSummaryController`, `LabController`, `MraHosxpService` +6 |
+| `doctor_operation` | `ErController`, `LabController`, `OverviewController` |
+| `doctor_position` | `ErController` |
+| `drugitems` | `HosxpContextService`, `HosxpSettingController`, `IncidentController`, `OverviewController`, `PharController` |
+| `drugitems_property` | `PharController` |
+| `drugitems_property_list` | `PharController` |
+| `drugitems_ref_code` | `PharController` |
+| `drugusage` | `PharController` |
+| `dtmain` | `DentController`, `HosxpContextService`, `ServiceController` |
+| `er_emergency_type` | `ErController` |
+| `er_oper_code` | `ErController` |
+| `er_regist` | `ErController`, `IncidentController`, `OpdController`, `OverviewController`, `PharController`, `ServiceController` |
+| `er_regist_oper` | `ErController` |
+| `health_med_service` | `HmedController`, `HosxpContextService`, `ServiceController` |
+| `hospcode` | `DiagnosisController`, `NcdController`, `ReferController` |
+| `icd101` | `AopodService`, `DeathController`, `DentController`, `ErController`, `HmedController`, `HosxpContextService`, `HosxpSettingController`, `IcuController` +9 |
+| `icd9cm1` | `HosxpSettingController`, `IcuController`, `MraHosxpService`, `OperationController` |
+| `income` | `HosxpContextService`, `HosxpSettingController` |
+| `ipd_nurse_note` | `IpdController`, `MraHosxpService` |
+| `ipt` | `AuditEmrController`, `DiagnosisController`, `ErController`, `HosxpContextService`, `IcuController`, `IncidentController`, `IpdController`, `IpdWaitDchSummaryController` +8 |
+| `ipt_doctor_diag` | `AuditEmrController`, `HosxpContextService`, `IpdWaitDchSummaryController`, `MraHosxpService`, `ServiceController` |
+| `ipt_doctor_list` | `IpdWaitDchSummaryController` |
+| `ipt_order_no` | `PharController` |
+| `ipt_pregnancy` | `LrController` |
+| `ipt_pregnancy_deliver_type` | `LrController` |
+| `ipt_pttype` | `CtScanController`, `PhysicController` |
+| `iptadm` | `HosxpContextService`, `OverviewController` |
+| `iptbedmove` | `IcuController`, `IpdController` |
+| `iptdiag` | `AuditEmrController`, `DiagnosisController`, `HosxpContextService`, `IpdController`, `IpdWaitDchSummaryController`, `LabController`, `MraHosxpService`, `ServiceController` |
+| `iptoprt` | `IcuController`, `LabController`, `MraHosxpService` |
+| `kskdepartment` | `OpdController`, `OverviewController`, `PharController`, `QueueController` |
+| `lab_head` | `HosxpContextService`, `LabController`, `OverviewController`, `PharController` |
+| `lab_items` | `HosxpContextService`, `HosxpSettingController`, `LabController` |
+| `lab_order` | `HosxpContextService`, `LabController`, `PharController` |
+| `med_error` | `IncidentController` |
+| `med_error_process_type` | `IncidentController` |
+| `med_error_risk_type` | `IncidentController` |
+| `name506` | `StatsController` |
+| `nondrugitems` | `CtScanController`, `DentController`, `HmedController`, `HosxpSettingController`, `OpdController`, `PhysicController` |
+| `oapp` | `OappController`, `OpdController`, `ServiceController` |
+| `opd_allergy` | `PharController` |
+| `opd_dep_queue` | `OverviewController` |
+| `opd_ill_history` | `DiagnosisController`, `ReferController` |
+| `opd_qs_room_sub_queue` | `QueueController` |
+| `opd_qs_slot` | `QueueController` |
+| `opdconfig` | `OverviewController` |
+| `opdscreen` | `DiagnosisController`, `ErController` |
+| `opdscreen_bp` | `ServiceController` |
+| `opduser` | `PharController` |
+| `operation_anes` | `OperationController` |
+| `operation_anes_oper` | `OperationController` |
+| `operation_anes_oper_list` | `OperationController` |
+| `operation_anes_physical_status` | `OperationController` |
+| `operation_anes_technique` | `OperationController` |
+| `operation_anes_type` | `OperationController` |
+| `operation_detail` | `OperationController` |
+| `operation_emergency` | `OperationController` |
+| `operation_item` | `OperationController` |
+| `operation_list` | `OperationController` |
+| `operation_list_anes_type` | `OperationController` |
+| `operation_room` | `OperationController` |
+| `operation_status` | `OperationController` |
+| `operation_team` | `OperationController` |
+| `operation_type` | `OperationController` |
+| `opitemrece` | `CtScanController`, `DentController`, `HmedController`, `HosxpContextService`, `IncidentController`, `LabController`, `NcdController`, `OpdController` +4 |
+| `ovst` | `DentController`, `DiagnosisController`, `ErController`, `HmedController`, `HosxpContextService`, `IncidentController`, `OpdController`, `OverviewController` +6 |
+| `ovst_service_time` | `OpdController`, `OverviewController` |
+| `ovstdiag` | `DiagnosisController`, `ErController`, `LabController` |
+| `ovstist` | `DiagnosisController` |
+| `patient` | `AopodService`, `CtScanController`, `DeathController`, `DentController`, `DiagnosisController`, `ErController`, `HmedController`, `IcuController` +13 |
+| `person` | `PcuController` |
+| `person_anc_service` | `ServiceController` |
+| `physic_list` | `HosxpContextService`, `PhysicController`, `ServiceController` |
+| `physic_plan` | `PhysicController` |
+| `provis_instype` | `HosxpSettingController` |
+| `pttype` | `CtScanController`, `DentController`, `DiagnosisController`, `ErController`, `HmedController`, `HosxpContextService`, `HosxpSettingController`, `IcuController` +6 |
+| `pttype_price_group` | `HosxpSettingController` |
+| `referin` | `IcuController`, `IpdController`, `LrController`, `OverviewController`, `ReferController`, `ServiceController` |
+| `referout` | `DiagnosisController`, `ErController`, `IcuController`, `IncidentController`, `IpdController`, `LrController`, `OverviewController`, `ReferController` +1 |
+| `roomno` | `OverviewController`, `ServiceController` |
+| `rpt_504_code` | `ErController`, `PcuController`, `StatsController` |
+| `rpt_504_name` | `AopodService`, `DeathController`, `ErController`, `PcuController`, `StatsController` |
+| `rpt_505_code` | `StatsController` |
+| `rpt_505_name` | `StatsController` |
+| `rx_stat` | `OpdController`, `OverviewController` |
+| `s_drugitems` | `CtScanController` |
+| `sex` | `NcdController` |
+| `sp_use` | `PharController` |
+| `spclty` | `OperationController` |
+| `surveil_member` | `StatsController` |
+| `system_backup_log` | `BackupController` |
+| `thaiaddress` | `LendController` |
+| `village` | `PcuController` |
+| `visit_pttype` | `CtScanController`, `DentController`, `HmedController`, `NcdController`, `OpdController`, `PhysicController` |
+| `vn_stat` | `DentController`, `DiagnosisController`, `ErController`, `HmedController`, `HosxpContextService`, `LabController`, `NcdController`, `OpdController` +5 |
+| `ward` | `HosxpContextService`, `IcuController`, `IpdWaitDchSummaryController`, `MraHosxpService`, `OverviewController`, `PharController` |
+| `xray_items` | `CtScanController` |
+| `xray_report` | `OverviewController` |
+<!-- AUTO:END -->

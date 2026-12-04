@@ -30,12 +30,12 @@ class ChatController extends Controller
     public function index(Request $request)
     {
         if (!AiSetting::isCopilotEnabled()) {
-            return redirect()->route('ai.knowledge.index')
+            return redirect()->route('hub.index')
                 ->with('warning', 'ระบบ SmartData Copilot ปิดให้บริการชั่วคราวโดยผู้ดูแลระบบ');
         }
 
         if (!auth()->check() || !auth()->user()->hasAccessCopilot()) {
-            return redirect()->route('ai.knowledge.index')
+            return redirect()->route('hub.index')
                 ->with('warning', 'คุณไม่มีสิทธิ์เข้าใช้งานระบบ SmartData Copilot กรุณาติดต่อผู้ดูแลระบบ');
         }
 
@@ -58,33 +58,35 @@ class ChatController extends Controller
             }
         }
 
+        // 1 โมดูลหลัก = 1 ดองกี้ — ไม่มีดองกี้กลาง: ต้องเปิดจากโมดูลที่มีดองกี้และผู้ใช้มีสิทธิ์
         $activeAgent = $this->orchestrator->resolveAgentForUser($user, $requestedModule);
+        if ($activeAgent === null) {
+            return redirect()->route('hub.index')
+                ->with('warning', 'ดองกี้ทำงานแยกตามโมดูลหลัก กรุณาเปิดดองกี้จากหน้าโมดูลที่ต้องการครับ');
+        }
         $activeModuleCode = $activeAgent->code();
         $agentConfig = $activeAgent->uiConfig();
-        $activeModule = $activeModuleCode !== 'global'
-            ? SysModule::where('code', $activeModuleCode)->first()
-            : null;
+        $activeModule = SysModule::where('code', $activeModuleCode)->first();
 
         // Build accessible module switcher list for header dropdown
         $accessibleAgents = [];
         foreach ($allowedModuleCodes as $code) {
-            $modAgent = $this->registry->resolve($code);
-            if (!$modAgent->isGlobal()) {
+            if ($modAgent = $this->registry->resolve($code)) {
                 $accessibleAgents[] = $modAgent->uiConfig();
             }
         }
 
-        // Scope chat history to active module (global shows all sessions)
+        // Scope chat history to active module
         $hasSessionModuleCol = Schema::hasColumn('ai_chat_sessions', 'module_code');
         $sessionsQuery = AiChatSession::where('user_id', $userId)
             ->orderBy('updated_at', 'desc');
-        if ($hasSessionModuleCol && $activeModuleCode !== 'global') {
+        if ($hasSessionModuleCol) {
             $sessionsQuery->where('module_code', $activeModuleCode);
         }
         $sessions = $sessionsQuery->take(25)->get();
 
         $currentSession = $requestedSession;
-        if ($currentSession && $hasSessionModuleCol && $activeModuleCode !== 'global' && $currentSession->module_code !== $activeModuleCode) {
+        if ($currentSession && $hasSessionModuleCol && $currentSession->module_code !== $activeModuleCode) {
             $currentSession = null;
         }
 
@@ -114,9 +116,8 @@ class ChatController extends Controller
 
         $docsQuery = AiKnowledgeDoc::where('status', 'indexed')->select(['id', 'title']);
         if (Schema::hasColumn('ai_knowledge_docs', 'module_code')) {
-            $scopeCodes = $activeModuleCode !== 'global'
-                ? ['global', $activeModuleCode]
-                : array_values(array_unique(array_merge(['global'], $allowedModuleCodes)));
+            // เอกสารของโมดูลนี้ + เอกสารกลางของ รพ. (module_code = 'global')
+            $scopeCodes = ['global', $activeModuleCode];
             $docsQuery->where(function ($q) use ($scopeCodes) {
                 $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
             });
@@ -166,7 +167,7 @@ class ChatController extends Controller
         $mode = (string) $request->input('mode', 'smart');
         $targetDb = (string) $request->input('target_db', 'auto');
         $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
-        $requestedModuleCode = trim((string) $request->input('module_code', 'global')) ?: 'global';
+        $requestedModuleCode = trim((string) $request->input('module_code', ''));
 
         // 1. User Anti-Spam / In-Flight Lock
         $userLock = Cache::lock("copilot_user_active_{$userId}", 45);
@@ -239,10 +240,11 @@ class ChatController extends Controller
         }
 
         $user = auth()->user();
-        $agent = $this->orchestrator->resolveAgentForUser($user, $request->input('module_code', 'global'));
-        $targetDb = $agent->isGlobal()
-            ? (string) $request->input('target_db', 'auto')
-            : ($agent->targetDb() ?: 'auto');
+        $agent = $this->orchestrator->resolveAgentForUser($user, $request->input('module_code'));
+        if ($agent === null) {
+            return response()->json(['success' => false, 'content' => 'กรุณาเปิดดองกี้จากหน้าโมดูลที่คุณมีสิทธิ์ใช้งาน'], 403);
+        }
+        $targetDb = $agent->targetDb() ?: 'auto';
 
         $data = [
             'user_id' => $user->id,

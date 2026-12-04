@@ -1,0 +1,111 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AiKnowledgeDoc;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\ModuleRegistrySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * คลังความรู้ดองกี้: ขอบเขต = โมดูลที่มีดองกี้ + องค์กรส่วนกลาง, หมวดหมู่ = ประเภทเอกสาร
+ */
+class AiKnowledgeScopeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.url' => 'http://localhost']);
+        \Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
+        $this->seed(ModuleRegistrySeeder::class);
+        \App\Services\PermissionService::clearAllCaches();
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['username' => 'kb_admin', 'role' => 'admin', 'active' => 'Y']);
+    }
+
+    public function test_categories_are_a_seed_managed_standard(): void
+    {
+        // production ที่มีหมวดเดิมแต่คำอธิบายเก่า → ปุ่มอัปเกรดต้องเติมหมวดที่ขาดและอัปเดตคำอธิบายจาก JSON
+        DB::table('ai_knowledge_categories')->insert(['name' => 'แนวทางการรักษา CPG', 'description' => 'เก่า', 'color' => '#000000', 'icon' => 'fa-folder']);
+        (new DatabaseSeeder())->syncJsonSeeds();
+
+        $rows = DB::table('ai_knowledge_categories')->get()->keyBy('name');
+        foreach (['แนวทางการรักษา CPG', 'ระเบียบ / ประกาศ / คำสั่ง', 'คู่มือการใช้งานระบบ', 'SOP / WI', 'เกณฑ์ / ตัวชี้วัด', 'นโยบาย / แผนยุทธศาสตร์'] as $n) {
+            $this->assertTrue($rows->has($n), "ขาดหมวด {$n}");
+        }
+        $this->assertCount(6, $rows);
+        $this->assertNotSame('เก่า', $rows['แนวทางการรักษา CPG']->description);
+
+        // ไม่มีหน้า/route จัดการหมวดหมู่แล้ว
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.ai.knowledge.categories.store'));
+        $this->actingAs($this->admin())->get(route('admin.ai.knowledge'))->assertOk()->assertDontSee('จัดการหมวดหมู่');
+    }
+
+    public function test_upload_requires_a_valid_donkey_module_scope(): void
+    {
+        Storage::fake('public');
+        (new DatabaseSeeder())->syncJsonSeeds();
+        $admin = $this->admin();
+        $base = [
+            'title' => 'คู่มือทดสอบ',
+            'category' => 'คู่มือการใช้งานระบบ',
+            'document' => UploadedFile::fake()->create('manual.txt', 1, 'text/plain'),
+        ];
+
+        // ไม่เลือก / โมดูลที่ไม่มีดองกี้ / ค่าเพี้ยน → ไม่ผ่าน
+        foreach ([null, 'welfare', 'not_a_module'] as $code) {
+            $this->actingAs($admin)
+                ->post(route('admin.ai.knowledge.upload'), $base + ($code ? ['module_code' => $code] : []))
+                ->assertSessionHasErrors('module_code');
+        }
+        // หมวดหมู่ที่ไม่มีในมาตรฐาน → ไม่ผ่าน
+        $this->actingAs($admin)
+            ->post(route('admin.ai.knowledge.upload'), array_merge($base, ['module_code' => 'mra', 'category' => 'หมวดที่ไม่มี']))
+            ->assertSessionHasErrors('category');
+        $this->assertSame(0, AiKnowledgeDoc::count());
+
+        // โมดูลที่มีดองกี้ / ส่วนกลาง → ผ่าน
+        foreach (['mra', 'global'] as $code) {
+            $this->actingAs($admin)
+                ->post(route('admin.ai.knowledge.upload'), array_merge($base, [
+                    'module_code' => $code,
+                    'document' => UploadedFile::fake()->create("{$code}.txt", 1, 'text/plain'),
+                ]))
+                ->assertSessionHasNoErrors();
+        }
+        $this->assertEqualsCanonicalizing(['mra', 'global'], AiKnowledgeDoc::pluck('module_code')->all());
+    }
+
+    public function test_index_shows_per_module_stats_and_filters(): void
+    {
+        $admin = $this->admin();
+        foreach (['mra' => 'indexed', 'hosxp' => 'unindexed'] as $code => $status) {
+            AiKnowledgeDoc::create([
+                'title' => "doc-{$code}", 'category' => 'คู่มือการใช้งานระบบ', 'filename' => "{$code}.txt",
+                'file_path' => "knowledge/{$code}.txt", 'file_size' => 10, 'file_type' => 'txt',
+                'status' => $status, 'uploaded_by' => $admin->id, 'module_code' => $code,
+            ]);
+        }
+
+        $all = $this->actingAs($admin)->get(route('admin.ai.knowledge'))->assertOk();
+        $stats = $all->viewData('moduleStats');
+        $this->assertSame(['total' => 1, 'indexed' => 1], $stats['mra']);
+        $this->assertSame(['total' => 1, 'indexed' => 0], $stats['hosxp']);
+        $this->assertSame(['total' => 0, 'indexed' => 0], $stats['global']);
+        $this->assertFalse($stats->has('welfare'), 'โมดูลที่ไม่มีดองกี้ต้องไม่เป็นขอบเขตความรู้');
+        $all->assertSee('ความรู้ของดองกี้แต่ละโมดูล');
+
+        $filtered = $this->actingAs($admin)->get(route('admin.ai.knowledge', ['module' => 'mra']))->assertOk();
+        $this->assertSame(['doc-mra'], $filtered->viewData('docs')->pluck('title')->all());
+    }
+}

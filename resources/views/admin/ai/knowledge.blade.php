@@ -2,6 +2,44 @@
 
 @section('title', 'จัดการคลังความรู้ AI (RAG & Vector) - SmartData')
 
+@push('styles')
+<style>
+    .kb-module-strip .kb-chip {
+        display: inline-flex; align-items: center; gap: .25rem;
+        padding: .35rem .75rem; border-radius: 999px; border: 1px solid #e2e8f0;
+        background: #fff; color: #334155; font-size: .82rem; text-decoration: none;
+    }
+    .kb-module-strip .kb-chip:hover { border-color: #94a3b8; }
+    .kb-module-strip .kb-chip.active { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .kb-module-strip .kb-chip.active i { color: #fff !important; }
+    .kb-module-strip .kb-chip-empty:not(.active) { border-style: dashed; border-color: #fca5a5; background: #fff7f7; }
+    .kb-chip-count { font-weight: 700; font-size: .75rem; opacity: .8; margin-left: .15rem; }
+    /* Upload modal */
+    .kb-upload .kb-label { font-weight: 600; color: #1e293b; font-size: .9rem; margin-bottom: .35rem; }
+    .kb-upload .kb-input { border: 1px solid #cbd5e1; border-radius: .6rem; padding: .6rem .8rem; font-size: 1rem; background: #fff; }
+    .kb-upload .kb-input:focus { border-color: #198754; box-shadow: 0 0 0 .2rem rgba(25,135,84,.15); }
+    .kb-upload .form-text { font-size: .8rem; color: #64748b; }
+    .kb-drop {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
+        width: 100%; padding: 1.75rem 1rem; border: 2px dashed #cbd5e1; border-radius: 1rem;
+        background: #f8fafc; cursor: pointer; text-align: center; transition: border-color .15s, background .15s;
+    }
+    .kb-drop:hover, .kb-drop.dragover { border-color: #198754; background: #f0fdf4; }
+    .kb-drop.has-file { border-style: solid; border-color: #198754; background: #f0fdf4; }
+    .kb-drop-icon { font-size: 2rem; color: #94a3b8; }
+    .kb-drop.has-file .kb-drop-icon { color: #198754; }
+    .kb-drop-title { font-weight: 600; color: #1e293b; word-break: break-all; }
+    .kb-drop-hint { font-size: .8rem; color: #64748b; }
+    .kb-drop.is-invalid { border-color: #dc3545; background: #fff5f5; }
+    .kb-drop.is-invalid .kb-drop-hint { color: #dc3545; font-weight: 600; }
+    @media (max-width: 767.98px) {
+        .kb-module-strip { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+        .kb-module-strip::-webkit-scrollbar { display: none; }
+        .kb-module-strip .kb-chip { flex: 0 0 auto; }
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="container-fluid py-4">
     <!-- Header -->
@@ -19,9 +57,6 @@
             <p class="text-muted small mb-0">อัปโหลดคู่มือมาตรฐาน CPG, SOP, วิสัยทัศน์และนโยบายโรงพยาบาล แยกตามโมดูลเพื่อฝึกสอนดองกี้ AI Copilot (พร้อมรองรับ DGX Spark)</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#categoryModal">
-                <i class="fas fa-tags me-1"></i> จัดการหมวดหมู่ ({{ $categories->count() }})
-            </button>
             <button type="button" class="btn btn-outline-info rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#testSearchModal">
                 <i class="fas fa-search me-1"></i> ทดสอบสืบค้น Vector
             </button>
@@ -110,11 +145,39 @@
         </div>
     </div>
 
+    <!-- Knowledge per Donkey module (1 main module = 1 Donkey) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-brain text-primary me-2"></i>ความรู้ของดองกี้แต่ละโมดูล</h6>
+                <span class="small text-muted">ดองกี้ในแต่ละโมดูลค้นเฉพาะเอกสารของโมดูลนั้น + องค์กรส่วนกลาง · ตัวเลข = แปลง Vector แล้ว / ทั้งหมด</span>
+            </div>
+            <div class="kb-module-strip d-flex flex-wrap gap-2">
+                <a href="{{ route('admin.ai.knowledge') }}" class="kb-chip {{ $filterModule === '' ? 'active' : '' }}">
+                    <i class="fas fa-layer-group me-1"></i>ทั้งหมด <span class="kb-chip-count">{{ $stats['indexed_docs'] }}/{{ $stats['total_docs'] }}</span>
+                </a>
+                @foreach($moduleStats as $code => $ms)
+                    @php $mod = $moduleMap->get($code); @endphp
+                    <a href="{{ route('admin.ai.knowledge', ['module' => $code]) }}"
+                       class="kb-chip {{ $filterModule === $code ? 'active' : '' }} {{ $ms['indexed'] === 0 ? 'kb-chip-empty' : '' }}"
+                       title="{{ $ms['indexed'] === 0 ? 'ดองกี้โมดูลนี้ยังไม่มีความรู้ที่ใช้ค้นได้' : '' }}">
+                        @if($mod)
+                            <i class="{{ $mod->icon }} me-1" style="color: {{ $mod->color }}"></i>{{ $mod->short_name ?: $mod->name }}
+                        @else
+                            <i class="fas fa-globe me-1"></i>องค์กรส่วนกลาง
+                        @endif
+                        <span class="kb-chip-count">{{ $ms['indexed'] }}/{{ $ms['total'] }}</span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
     <!-- Documents Table Card -->
     <div class="card border-0 shadow-sm rounded-4">
-        <div class="card-header bg-white border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white border-0 pt-4 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h5 class="fw-bold mb-0 text-dark">
-                <i class="fas fa-folder-open text-primary me-2"></i>รายการเอกสารความรู้ทั้งหมด
+                <i class="fas fa-folder-open text-primary me-2"></i>รายการเอกสารความรู้{{ $filterModule === '' ? 'ทั้งหมด' : ' — ' . ($moduleMap->get($filterModule)->name ?? 'องค์กรส่วนกลาง') }}
             </h5>
             <span class="text-muted small">จัดเก็บที่ <code>storage/app/public/knowledge/</code></span>
         </div>
@@ -246,203 +309,76 @@
 
 <!-- Upload Modal -->
 <div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-success text-white border-0 rounded-top-4">
-                <h5 class="modal-title fw-bold" id="uploadModalLabel">
-                    <i class="fas fa-cloud-upload-alt me-2"></i>อัปโหลดเอกสารเข้าคลังความรู้ AI
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content border-0 shadow-lg rounded-4 kb-upload">
+            <div class="modal-header border-0 px-4 pt-4 pb-2">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="uploadModalLabel">
+                        <i class="fas fa-cloud-upload-alt text-success me-2"></i>อัปโหลดเอกสารเข้าคลังความรู้
+                    </h5>
+                    <div class="text-muted small mt-1">ดองกี้จะใช้เอกสารนี้ตอบคำถามในโมดูลที่เลือก</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
             </div>
             <form action="{{ route('admin.ai.knowledge.upload') }}" method="POST" enctype="multipart/form-data">
                 @csrf
-                <div class="modal-body p-4">
+                <div class="modal-body px-4 pb-2">
+                    {{-- 1. ไฟล์ --}}
+                    <label for="kb_file" class="kb-drop mb-4" id="kb_drop">
+                        <input type="file" name="document" id="kb_file" class="visually-hidden" accept=".pdf,.docx,.txt,.md">
+                        <i class="fas fa-file-arrow-up kb-drop-icon"></i>
+                        <div class="kb-drop-title" id="kb_drop_title">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง</div>
+                        <div class="kb-drop-hint" id="kb_drop_hint">PDF, DOCX, TXT, MD · ไม่เกิน 50 MB</div>
+                    </label>
+
+                    {{-- 2. ชื่อเอกสาร --}}
                     <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">ชื่อเอกสาร / แนวทางปฏิบัติ</label>
-                        <input type="text" name="title" class="form-control bg-light border-0 shadow-sm" placeholder="เช่น CPG แนวทางการรักษาโรคหลอดเลือดสมอง (Stroke) 2568" required>
+                        <label for="kb_title" class="form-label kb-label">ชื่อเอกสาร <span class="text-danger">*</span></label>
+                        <input type="text" name="title" id="kb_title" class="form-control kb-input" placeholder="เช่น CPG โรคหลอดเลือดสมอง (Stroke) 2568" required>
                     </div>
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label class="form-label fw-bold small text-muted mb-0">หมวดหมู่เอกสาร *</label>
-                            <a href="javascript:void(0)" class="small text-decoration-none text-success fw-bold" onclick="openCategoryModalFromUpload()">
-                                <i class="fas fa-cog me-1"></i> จัดการหมวดหมู่
-                            </a>
+
+                    {{-- 3. ใช้กับดองกี้โมดูล + ประเภทเอกสาร --}}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="kb_module" class="form-label kb-label">ใช้กับดองกี้โมดูล <span class="text-danger">*</span></label>
+                            {{-- ต้องเลือกเอง (ไม่ตั้งค่าเริ่มต้นเป็นส่วนกลาง) — ถ้ากำลังกรองโมดูลอยู่ เลือกโมดูลนั้นให้ --}}
+                            <select name="module_code" id="kb_module" class="form-select kb-input" required>
+                                <option value="" disabled {{ $filterModule === '' ? 'selected' : '' }}>เลือกโมดูล</option>
+                                @foreach($modules as $mod)
+                                    <option value="{{ $mod->code }}" @selected($filterModule === $mod->code)>{{ $mod->name }}</option>
+                                @endforeach
+                                <option value="global" @selected($filterModule === 'global')>องค์กรส่วนกลาง (ทุกโมดูล)</option>
+                            </select>
+                            <div class="form-text">เลือก "ส่วนกลาง" เฉพาะนโยบาย/วิสัยทัศน์ที่ใช้ทั้ง รพ.</div>
                         </div>
-                        <select name="category" id="upload_category_select" class="form-select bg-light border-0 shadow-sm" required>
-                            <option value="" disabled selected>-- เลือกหมวดหมู่เอกสาร --</option>
-                            @foreach($categories as $cat)
-                                <option value="{{ $cat->name }}">{{ $cat->name }}</option>
-                            @endforeach
-                        </select>
+                        <div class="col-md-6">
+                            <label for="upload_category_select" class="form-label kb-label">ประเภทเอกสาร <span class="text-danger">*</span></label>
+                            <select name="category" id="upload_category_select" class="form-select kb-input" required>
+                                <option value="" disabled selected>เลือกประเภท</option>
+                                @foreach($categories as $cat)
+                                    <option value="{{ $cat->name }}" title="{{ $cat->description }}">{{ $cat->name }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text" id="kb_cat_desc">&nbsp;</div>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">ขอบเขตโมดูลสำหรับฝึกสอน AI *</label>
-                        <select name="module_code" class="form-select bg-light border-0 shadow-sm" required>
-                            <option value="global" selected>🌐 องค์กรส่วนกลาง (Global — นโยบาย/วิสัยทัศน์/ทิศทาง รพ. ใช้ร่วมกันทุกโมดูล)</option>
-                            @foreach($modules as $mod)
-                                <option value="{{ $mod->code }}">{{ $mod->name }} ({{ $mod->code }})</option>
-                            @endforeach
-                        </select>
-                        <small class="text-muted">ดองกี้ AI ในแต่ละโมดูลจะดึงเอกสาร "องค์กรส่วนกลาง" + เอกสารที่ผูกกับโมดูลนั้นมาตอบคำถาม</small>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">เลือกไฟล์เอกสาร (PDF, DOCX, TXT, MD)</label>
-                        <input type="file" name="document" class="form-control bg-light border-0 shadow-sm" accept=".pdf,.docx,.txt,.md" required>
-                        <small class="text-muted">ขนาดไม่เกิน 50 MB ระบบจะจัดเก็บไฟล์ต้นฉบับไว้ให้ผู้ใช้เปิดอ่านและดาวน์โหลดได้</small>
-                    </div>
-                    <div class="form-check form-switch p-3 bg-light rounded-3 mt-4">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" name="embed_immediately" id="embed_immediately" value="1" checked>
-                        <label class="form-check-label fw-bold text-dark" for="embed_immediately">
-                            <i class="fas fa-magic text-warning me-1"></i> แปลงเป็น Vector Embedding ทันที
-                        </label>
-                        <div class="small text-muted mt-1">หากเลือก ระบบจะตัดข้อความเป็น Chunks และเรียกโมเดลสร้าง Vector บันทึกลง MySQL ทันที</div>
+
+                    {{-- 4. แปลง Vector --}}
+                    <div class="form-check form-switch mt-3 mb-2">
+                        <input class="form-check-input" type="checkbox" name="embed_immediately" id="embed_immediately" value="1" checked>
+                        <label class="form-check-label" for="embed_immediately">แปลงเป็น Vector ทันทีหลังอัปโหลด <span class="text-muted small">(ปิดไว้ได้ แล้วกดแปลงภายหลัง)</span></label>
                     </div>
                 </div>
-                <div class="modal-footer border-0 bg-light rounded-bottom-4">
-                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">ยกเลิก</button>
-                    <button type="submit" class="btn btn-success rounded-pill px-4 shadow">
-                        <i class="fas fa-upload me-1"></i> เริ่มอัปโหลด
+                <div class="modal-footer border-0 px-4 pb-4 pt-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4">
+                        <i class="fas fa-upload me-1"></i> อัปโหลด
                     </button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<!-- Manage Categories Modal -->
-<div class="modal fade" id="categoryModal" tabindex="-1" aria-labelledby="categoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-success text-white border-0 rounded-top-4">
-                <h5 class="modal-title fw-bold" id="categoryModalLabel">
-                    <i class="fas fa-tags me-2"></i>จัดการหมวดหมู่เอกสารคลังความรู้ AI
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-4">
-                <!-- Add New Category Card -->
-                <div class="card border-0 bg-light rounded-4 p-3 mb-4">
-                    <h6 class="fw-bold text-dark mb-2">
-                        <i class="fas fa-plus-circle text-success me-1"></i> เพิ่มหมวดหมู่เอกสารใหม่
-                    </h6>
-                    <form action="{{ route('admin.ai.knowledge.categories.store') }}" method="POST">
-                        @csrf
-                        <div class="row g-2 align-items-center">
-                            <div class="col-md-5">
-                                <input type="text" name="name" class="form-control border-0 shadow-sm" placeholder="ชื่อหมวดหมู่ เช่น แนวทางการรักษา CPG *" required>
-                            </div>
-                            <div class="col-md-5">
-                                <input type="text" name="description" class="form-control border-0 shadow-sm" placeholder="คำอธิบาย (ถ้ามี)">
-                            </div>
-                            <div class="col-md-2">
-                                <button type="submit" class="btn btn-success rounded-pill w-100 shadow-sm">
-                                    <i class="fas fa-plus me-1"></i> บันทึก
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Existing Categories Table -->
-                <h6 class="fw-bold text-dark mb-3">
-                    <i class="fas fa-list me-1 text-primary"></i> รายการหมวดหมู่ทั้งหมด ({{ $categories->count() }})
-                </h6>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ชื่อหมวดหมู่</th>
-                                <th>คำอธิบาย</th>
-                                <th class="text-center">จำนวนเอกสาร</th>
-                                <th class="text-end">การจัดการ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($categories as $cat)
-                            <tr>
-                                <td>
-                                    <span class="badge px-2 py-1 rounded-pill" style="background-color: {{ $cat->color ?? '#10b981' }}; color: #fff; font-size: 0.85rem;">
-                                        <i class="fas {{ $cat->icon ?? 'fa-folder' }} me-1"></i> {{ $cat->name }}
-                                    </span>
-                                </td>
-                                <td class="text-muted small">
-                                    {{ $cat->description ?: '-' }}
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge bg-light text-dark border">
-                                        {{ $cat->docs_count ?? 0 }} เล่ม
-                                    </span>
-                                </td>
-                                <td class="text-end">
-                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 me-1" 
-                                            onclick="openEditCategoryModal({{ $cat->id }}, '{{ addslashes($cat->name) }}', '{{ addslashes($cat->description ?? '') }}', '{{ $cat->color ?? '#10b981' }}')">
-                                        <i class="fas fa-edit"></i> แก้ไข
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1" 
-                                            onclick="confirmDeleteCategory({{ $cat->id }}, '{{ addslashes($cat->name) }}', {{ $cat->docs_count ?? 0 }})">
-                                        <i class="fas fa-trash"></i> ลบ
-                                    </button>
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="4" class="text-center text-muted py-4">ยังไม่มีหมวดหมู่เอกสาร</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer border-0 bg-light rounded-bottom-4">
-                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">ปิด</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Edit Category Modal -->
-<div class="modal fade" id="editCategoryModal" tabindex="-1" aria-labelledby="editCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-primary text-white border-0 rounded-top-4">
-                <h5 class="modal-title fw-bold" id="editCategoryModalLabel">
-                    <i class="fas fa-edit me-2"></i>แก้ไขหมวดหมู่เอกสาร
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="editCategoryForm" method="POST">
-                @csrf
-                @method('PUT')
-                <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">ชื่อหมวดหมู่ *</label>
-                        <input type="text" name="name" id="edit_category_name" class="form-control bg-light border-0 shadow-sm" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">คำอธิบาย</label>
-                        <input type="text" name="description" id="edit_category_description" class="form-control bg-light border-0 shadow-sm">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">สีหมวดหมู่</label>
-                        <input type="color" name="color" id="edit_category_color" class="form-control form-control-color border-0 shadow-sm" value="#10b981">
-                    </div>
-                </div>
-                <div class="modal-footer border-0 bg-light rounded-bottom-4">
-                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">ยกเลิก</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 shadow">
-                        <i class="fas fa-save me-1"></i> บันทึกการแก้ไข
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Hidden Delete Category Form -->
-<form id="deleteCategoryForm" method="POST" style="display: none;">
-    @csrf
-    @method('DELETE')
-</form>
 
 <!-- Test Search Modal -->
 <div class="modal fade" id="testSearchModal" tabindex="-1" aria-labelledby="testSearchModalLabel" aria-hidden="true">
@@ -474,59 +410,48 @@
 
 @push('scripts')
 <script>
-function openCategoryModalFromUpload() {
-    const uploadModalEl = document.getElementById('uploadModal');
-    const uploadModal = bootstrap.Modal.getInstance(uploadModalEl);
-    if (uploadModal) {
-        uploadModal.hide();
-    }
-    const catModal = new bootstrap.Modal(document.getElementById('categoryModal'));
-    catModal.show();
-}
+// Upload modal: แสดงไฟล์ที่เลือก, เติมชื่อเอกสารจากชื่อไฟล์, ลากวาง, คำอธิบายประเภทเอกสาร
+(function () {
+    const drop = document.getElementById('kb_drop');
+    const file = document.getElementById('kb_file');
+    const title = document.getElementById('kb_title');
+    const cat = document.getElementById('upload_category_select');
+    const catDesc = document.getElementById('kb_cat_desc');
+    if (!drop || !file) return;
 
-function openEditCategoryModal(id, name, desc, color) {
-    document.getElementById('edit_category_name').value = name;
-    document.getElementById('edit_category_description').value = desc;
-    document.getElementById('edit_category_color').value = color || '#10b981';
-    document.getElementById('editCategoryForm').action = `{{ url('admin/ai/knowledge/categories') }}/${id}`;
-    
-    const catModalEl = document.getElementById('categoryModal');
-    const catModal = bootstrap.Modal.getInstance(catModalEl);
-    if (catModal) catModal.hide();
-
-    const editModal = new bootstrap.Modal(document.getElementById('editCategoryModal'));
-    editModal.show();
-}
-
-function confirmDeleteCategory(id, name, docsCount) {
-    if (docsCount > 0) {
-        Swal.fire({
-            title: 'ไม่สามารถลบหมวดหมู่นี้ได้',
-            html: `หมวดหมู่ <strong>"${name}"</strong> มีเอกสารผูกอยู่ <strong>${docsCount} เล่ม</strong><br><small class="text-danger">กรุณาย้ายหรือลบเอกสารในหมวดนี้ก่อนทำการลบหมวดหมู่</small>`,
-            icon: 'warning',
-            confirmButtonColor: '#0d6efd',
-            confirmButtonText: 'รับทราบ'
-        });
-        return;
-    }
-
-    Swal.fire({
-        title: 'ยืนยันการลบหมวดหมู่?',
-        html: `ต้องการลบหมวดหมู่ <strong>"${name}"</strong> ใช่หรือไม่?`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#dc3545',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: '<i class="fas fa-trash me-1"></i> ลบหมวดหมู่',
-        cancelButtonText: 'ยกเลิก'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            const form = document.getElementById('deleteCategoryForm');
-            form.action = `{{ url('admin/ai/knowledge/categories') }}/${id}`;
-            form.submit();
+    const showFile = () => {
+        const f = file.files[0];
+        drop.classList.toggle('has-file', !!f);
+        document.getElementById('kb_drop_title').textContent = f ? f.name : 'คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง';
+        document.getElementById('kb_drop_hint').textContent = f
+            ? (f.size / 1048576).toFixed(2) + ' MB · คลิกเพื่อเปลี่ยนไฟล์'
+            : 'PDF, DOCX, TXT, MD · ไม่เกิน 50 MB';
+        if (f && title && !title.value.trim()) {
+            title.value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ');
+        }
+    };
+    file.addEventListener('change', showFile);
+    // ช่องไฟล์ถูกซ่อน — ถ้ายังไม่เลือกไฟล์ ให้ไฮไลต์กล่องแทน bubble ของเบราว์เซอร์
+    drop.closest('form').addEventListener('submit', e => {
+        if (!file.files.length) {
+            e.preventDefault();
+            drop.classList.add('is-invalid');
+            document.getElementById('kb_drop_hint').textContent = 'กรุณาเลือกไฟล์เอกสาร';
         }
     });
-}
+    file.addEventListener('change', () => drop.classList.remove('is-invalid'));
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
+    drop.addEventListener('drop', e => {
+        if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; showFile(); }
+    });
+    if (cat && catDesc) {
+        cat.addEventListener('change', () => {
+            catDesc.textContent = cat.selectedOptions[0]?.title || '\u00a0';
+        });
+    }
+})();
+
 function confirmDelete(btn, title) {
     Swal.fire({
         title: 'ยืนยันการลบเอกสาร?',

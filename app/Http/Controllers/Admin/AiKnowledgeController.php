@@ -22,13 +22,13 @@ class AiKnowledgeController extends Controller
         $this->ragService = $ragService;
     }
 
-    public function index()
+    public function index(Request $request)
     {
         if (auth()->user()->role !== 'admin') {
             abort(403);
         }
 
-        $docs = AiKnowledgeDoc::withCount('chunks')
+        $allDocs = AiKnowledgeDoc::withCount('chunks')
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -36,21 +36,49 @@ class AiKnowledgeController extends Controller
             ->orderBy('name', 'asc')
             ->get();
 
-        $modules = \Illuminate\Support\Facades\Schema::hasTable('sys_modules')
-            ? \App\Models\SysModule::where('is_active', true)->orderBy('sort_order')->get()
-            : collect();
-
+        // ขอบเขตความรู้ = โมดูลที่มีดองกี้ประจำโมดูล (1 โมดูลหลัก = 1 ดองกี้) + องค์กรส่วนกลาง
+        $modules = $this->knowledgeModules();
         $moduleMap = $modules->keyBy('code');
 
+        // จำนวนเอกสารต่อขอบเขต — ใช้ดูว่าดองกี้โมดูลไหนยังไม่มีความรู้
+        $scopeOf = fn ($doc) => $doc->module_code ?: 'global';
+        $moduleStats = collect(['global' => null])->merge($moduleMap)->map(function ($mod, $code) use ($allDocs, $scopeOf) {
+            $docs = $allDocs->filter(fn ($d) => $scopeOf($d) === $code);
+            return ['total' => $docs->count(), 'indexed' => $docs->where('status', 'indexed')->count()];
+        });
+
+        $filterModule = (string) $request->query('module', '');
+        $docs = $filterModule !== '' && $moduleStats->has($filterModule)
+            ? $allDocs->filter(fn ($d) => $scopeOf($d) === $filterModule)->values()
+            : $allDocs;
+        if (!$moduleStats->has($filterModule)) {
+            $filterModule = '';
+        }
+
         $stats = [
-            'total_docs' => $docs->count(),
-            'indexed_docs' => $docs->where('status', 'indexed')->count(),
+            'total_docs' => $allDocs->count(),
+            'indexed_docs' => $allDocs->where('status', 'indexed')->count(),
             'total_chunks' => AiKnowledgeChunk::count(),
             'total_categories' => $categories->count(),
             'active_provider' => AiManager::getActiveProvider()->getProviderName()
         ];
 
-        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap'));
+        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule'));
+    }
+
+    /**
+     * โมดูลที่เลือกเป็นขอบเขตความรู้ได้ = sys_modules ที่ active และมีดองกี้ประจำโมดูล
+     */
+    protected function knowledgeModules()
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('sys_modules')) {
+            return collect();
+        }
+        $registry = app(\App\Services\Ai\Modules\ModuleAgentRegistry::class);
+
+        return \App\Models\SysModule::where('is_active', true)->orderBy('sort_order')->get()
+            ->filter(fn ($m) => $registry->has($m->code))
+            ->values();
     }
 
     public function upload(Request $request)
@@ -61,12 +89,16 @@ class AiKnowledgeController extends Controller
 
         $request->validate([
             'title' => 'required|string|max:255',
-            'category' => 'required|string|max:100',
-            'module_code' => 'nullable|string|max:50',
+            // หมวดหมู่ = มาตรฐานกลางจาก default_seeds.json (ไม่มีหน้าจัดการ) — ต้องเป็นหมวดที่มีในตาราง
+            'category' => ['required', 'string', \Illuminate\Validation\Rule::exists('ai_knowledge_categories', 'name')],
+            'module_code' => ['required', \Illuminate\Validation\Rule::in($this->knowledgeModules()->pluck('code')->push('global')->all())],
             'document' => 'required|file|max:51200|mimes:pdf,docx,txt,md',
         ], [
             'title.required' => 'กรุณากรอกชื่อเอกสาร',
             'category.required' => 'กรุณาระบุหมวดหมู่',
+            'category.exists' => 'หมวดหมู่ไม่ถูกต้อง',
+            'module_code.required' => 'กรุณาเลือกขอบเขตโมดูล',
+            'module_code.in' => 'ขอบเขตโมดูลไม่ถูกต้อง (ต้องเป็นองค์กรส่วนกลาง หรือโมดูลที่มีดองกี้)',
             'document.required' => 'กรุณาเลือกไฟล์เอกสาร',
             'document.max' => 'ขนาดไฟล์ต้องไม่เกิน 50 MB',
             'document.mimes' => 'รองรับเฉพาะไฟล์ PDF, DOCX, TXT, MD เท่านั้น',
@@ -94,7 +126,7 @@ class AiKnowledgeController extends Controller
             ];
 
             if (\Illuminate\Support\Facades\Schema::hasColumn('ai_knowledge_docs', 'module_code')) {
-                $docData['module_code'] = $request->input('module_code') ?: 'global';
+                $docData['module_code'] = $request->input('module_code');
             }
 
             $doc = AiKnowledgeDoc::create($docData);
@@ -187,131 +219,5 @@ class AiKnowledgeController extends Controller
 
         $result = $this->ragService->searchAndAnswer($query);
         return response()->json($result);
-    }
-
-    /**
-     * Store a new document category.
-     */
-    public function storeCategory(Request $request)
-    {
-        if (auth()->user()->role !== 'admin') {
-            abort(403);
-        }
-
-        $request->validate([
-            'name' => 'required|string|max:191|unique:ai_knowledge_categories,name',
-            'description' => 'nullable|string|max:255',
-            'color' => 'nullable|string|max:50',
-            'icon' => 'nullable|string|max:50',
-        ], [
-            'name.required' => 'กรุณากรอกชื่อหมวดหมู่',
-            'name.unique' => 'มีหมวดหมู่นี้ในระบบแล้ว',
-            'name.max' => 'ชื่อหมวดหมู่ต้องไม่เกิน 191 ตัวอักษร',
-        ]);
-
-        $category = AiKnowledgeCategory::create([
-            'name' => trim($request->input('name')),
-            'description' => trim($request->input('description', '')),
-            'color' => $request->input('color', '#10b981') ?: '#10b981',
-            'icon' => $request->input('icon', 'fa-folder') ?: 'fa-folder',
-        ]);
-
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => "เพิ่มหมวดหมู่ \"{$category->name}\" สำเร็จ",
-                'category' => $category
-            ]);
-        }
-
-        return redirect()->route('admin.ai.knowledge')
-            ->with('success', "เพิ่มหมวดหมู่ \"{$category->name}\" สำเร็จเรียบร้อย");
-    }
-
-    /**
-     * Update an existing document category.
-     */
-    public function updateCategory(Request $request, int $id)
-    {
-        if (auth()->user()->role !== 'admin') {
-            abort(403);
-        }
-
-        $category = AiKnowledgeCategory::findOrFail($id);
-
-        $request->validate([
-            'name' => 'required|string|max:191|unique:ai_knowledge_categories,name,' . $id,
-            'description' => 'nullable|string|max:255',
-            'color' => 'nullable|string|max:50',
-            'icon' => 'nullable|string|max:50',
-        ], [
-            'name.required' => 'กรุณากรอกชื่อหมวดหมู่',
-            'name.unique' => 'มีชื่อหมวดหมู่นี้ในระบบแล้ว',
-            'name.max' => 'ชื่อหมวดหมู่ต้องไม่เกิน 191 ตัวอักษร',
-        ]);
-
-        $oldName = $category->name;
-        $newName = trim($request->input('name'));
-
-        $category->update([
-            'name' => $newName,
-            'description' => trim($request->input('description', '')),
-            'color' => $request->input('color', '#10b981') ?: '#10b981',
-            'icon' => $request->input('icon', 'fa-folder') ?: 'fa-folder',
-        ]);
-
-        // If category name changed, update all existing documents with this category
-        if ($oldName !== $newName) {
-            AiKnowledgeDoc::where('category', $oldName)->update(['category' => $newName]);
-        }
-
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => "แก้ไขหมวดหมู่ \"{$category->name}\" สำเร็จ",
-                'category' => $category
-            ]);
-        }
-
-        return redirect()->route('admin.ai.knowledge')
-            ->with('success', "แก้ไขหมวดหมู่ \"{$category->name}\" สำเร็จเรียบร้อย");
-    }
-
-    /**
-     * Delete a document category.
-     */
-    public function destroyCategory(int $id)
-    {
-        if (auth()->user()->role !== 'admin') {
-            abort(403);
-        }
-
-        $category = AiKnowledgeCategory::findOrFail($id);
-        $docsCount = AiKnowledgeDoc::where('category', $category->name)->count();
-
-        if ($docsCount > 0) {
-            if (request()->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "ไม่สามารถลบหมวดหมู่ \"{$category->name}\" ได้ เนื่องจากมีเอกสารใช้งานอยู่ {$docsCount} เล่ม กรุณาย้ายหรือลบเอกสารก่อน"
-                ], 422);
-            }
-
-            return redirect()->route('admin.ai.knowledge')
-                ->with('error', "ไม่สามารถลบหมวดหมู่ \"{$category->name}\" ได้ เนื่องจากมีเอกสารใช้งานอยู่ {$docsCount} เล่ม กรุณาย้ายหรือลบเอกสารก่อน");
-        }
-
-        $catName = $category->name;
-        $category->delete();
-
-        if (request()->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => "ลบหมวดหมู่ \"{$catName}\" เรียบร้อยแล้ว"
-            ]);
-        }
-
-        return redirect()->route('admin.ai.knowledge')
-            ->with('success', "ลบหมวดหมู่ \"{$catName}\" เรียบร้อยแล้ว");
     }
 }

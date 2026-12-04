@@ -5669,6 +5669,27 @@
                 "default": null,
                 "extra": ""
             },
+            "item_note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "allow_na": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "na_requires_item": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "max_score": {
                 "type": "tinyint",
                 "length": 3,
@@ -5925,6 +5946,34 @@
             "remark": {
                 "type": "text",
                 "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "filing_nonstandard": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "sheet_unidentified": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "overall_finding": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "overall_note": {
+                "type": "varchar",
+                "length": 500,
                 "nullable": true,
                 "default": null,
                 "extra": ""
@@ -6201,6 +6250,216 @@
             "mra_audit_codes_audit_id_foreign": {
                 "columns": [
                     "audit_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "mra_sections": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "audit_type": {
+                "type": "varchar",
+                "length": 10,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "section_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "section_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "section_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "section_desc": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_required_all": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "max_deduct": {
+                "type": "tinyint",
+                "length": 3,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "deduct_label": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "doc_guide": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "active": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "Y",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "mra_sections_uniq": {
+                "columns": [
+                    "audit_type",
+                    "section_code"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "mra_audit_sections": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "audit_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "section_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 10,
+                "nullable": false,
+                "default": "assessed",
+                "extra": ""
+            },
+            "full_score": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "raw_score": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "deduct": {
+                "type": "tinyint",
+                "length": 3,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "score": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "remark": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "mra_audit_sections_audit_id_section_code_index": {
+                "columns": [
+                    "audit_id",
+                    "section_code"
                 ],
                 "unique": false,
                 "primary": false

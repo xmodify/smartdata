@@ -67,6 +67,17 @@ return new class extends Migration
             });
         }
 
+        if (!Schema::hasTable('ai_knowledge_categories')) {
+            Schema::create('ai_knowledge_categories', function (Blueprint $table) {
+                $table->id();
+                $table->string('name', 191)->unique()->comment('ชื่อหมวดหมู่ = ประเภทเอกสาร (CPG, ระเบียบ, คู่มือ, SOP ...) — ขอบเขตโมดูลใช้ ai_knowledge_docs.module_code');
+                $table->string('description', 255)->nullable()->comment('คำอธิบายหมวดหมู่');
+                $table->string('color', 50)->nullable()->default('#10b981')->comment('สีป้าย');
+                $table->string('icon', 50)->nullable()->default('fa-folder')->comment('ไอคอน Font Awesome');
+                $table->timestamps();
+            });
+        }
+
         if (!Schema::hasTable('ai_knowledge_chunks')) {
             Schema::create('ai_knowledge_chunks', function (Blueprint $table) {
                 $table->id();
@@ -87,6 +98,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('ai_knowledge_chunks');
+        Schema::dropIfExists('ai_knowledge_categories');
         Schema::dropIfExists('ai_knowledge_docs');
         Schema::dropIfExists('ai_chat_messages');
         Schema::dropIfExists('ai_chat_sessions');

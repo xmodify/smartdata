@@ -1404,7 +1404,8 @@
     </script>
 
     @auth
-        @if(\App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot() && !request()->routeIs('ai.chat*'))
+        @if(\App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot() && !request()->routeIs('ai.chat*')
+            && app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->has($moduleCode))
             @include('ai.partials._floating_widget', [
                 'aiModuleCode' => $moduleCode,
                 'aiModuleName' => $moduleName,
@@ -1412,6 +1413,7 @@
         @endif
     @endauth
 
+    @include('layouts.partials._date_thai_js')
     @stack('scripts')
 </body>
 

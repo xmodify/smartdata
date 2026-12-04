@@ -5,8 +5,7 @@
 @section('content')
 @php
     $donkeyImgUrl = file_exists(public_path('images/donkey.jpg')) ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg')) : asset('images/logo.png');
-    $activeModuleCode = $activeModuleCode ?? 'global';
-    $agentConfig = $agentConfig ?? app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->resolve($activeModuleCode)->uiConfig();
+    // ChatController::index() ส่ง $activeModuleCode / $agentConfig ของดองกี้ประจำโมดูลมาเสมอ (ไม่มีดองกี้กลาง)
     $accessibleAgents = $accessibleAgents ?? [];
     $prefillQuery = $prefillQuery ?? '';
     $chatAccent = $agentConfig['accent'] ?? '#094a88';
@@ -97,13 +96,6 @@
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end p-2 shadow-lg border-0 rounded-4" style="min-width: 260px; max-height: 360px; overflow-y: auto; font-size: 0.84rem;" aria-labelledby="moduleSwitcherDropdown">
                                 <li><h6 class="dropdown-header text-muted small fw-bold">สลับขอบเขตดองกี้ประจำโมดูล</h6></li>
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2 {{ $activeModuleCode === 'global' ? 'active' : '' }}" href="{{ route('ai.chat', ['module' => 'global']) }}">
-                                        <i class="fas fa-sparkles fa-fw"></i>
-                                        <span>ภาพรวมระบบ (Global)</span>
-                                    </a>
-                                </li>
-                                <li><hr class="dropdown-divider my-1"></li>
                                 @foreach($accessibleAgents as $modItem)
                                 <li>
                                     <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2 {{ $activeModuleCode === $modItem['code'] ? 'active' : '' }}" href="{{ route('ai.chat', ['module' => $modItem['code']]) }}">
@@ -115,27 +107,7 @@
                             </ul>
                         </div>
 
-                        <!-- Hospital Knowledge Library Direct Link -->
-                        <a href="{{ route('ai.knowledge.index') }}" class="btn btn-outline-info btn-sm rounded-pill px-2 px-md-3 shadow-xs text-dark" title="เปิดห้องสมุดคลังความรู้ CPG & ระเบียบปฏิบัติ">
-                            <i class="fas fa-book-medical text-info"></i><span class="d-none d-sm-inline ms-1">คลังความรู้</span>
-                        </a>
-
-                        @if($activeModuleCode === 'global')
-                        <!-- Target Database Selector Dropdown (Global mode only) -->
-                        <div class="dropdown">
-                            <button class="btn btn-light btn-sm rounded-pill px-2 px-md-3 text-secondary border shadow-xs dropdown-toggle" type="button" id="targetDbDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-database me-1 text-primary"></i> <span id="currentDbLabel">ฐานข้อมูล: ตรวจหาอัตโนมัติ</span>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end p-2 shadow-lg border-0 rounded-4" id="targetDbDropdownMenu" style="min-width: 250px; font-size: 0.85rem;" aria-labelledby="targetDbDropdown">
-                                <li><h6 class="dropdown-header text-muted small fw-bold">เลือกฐานข้อมูลเป้าหมาย</h6></li>
-                                <li><a class="dropdown-item rounded-3 py-2 cursor-pointer active" href="javascript:void(0)" onclick="selectTargetDb('auto', 'ตรวจหาอัตโนมัติ', this)"><i class="fas fa-magic text-primary me-2"></i> <strong>ตรวจหาอัตโนมัติ (Auto)</strong> <span class="badge bg-primary-subtle text-primary ms-1" style="font-size: 0.68rem;">แนะนำ</span></a></li>
-                                <li><a class="dropdown-item rounded-3 py-2 cursor-pointer" href="javascript:void(0)" onclick="selectTargetDb('hosxp', 'HOSxP (คนไข้)', this)"><i class="fas fa-hospital text-danger me-2"></i> <strong>HOSxP</strong> (เวชระเบียน/คนไข้)</a></li>
-                                <li><a class="dropdown-item rounded-3 py-2 cursor-pointer" href="javascript:void(0)" onclick="selectTargetDb('backoffice', 'Backoffice', this)"><i class="fas fa-building text-warning me-2"></i> <strong>Backoffice</strong> (พัสดุ/บุคคล)</a></li>
-                                <li><a class="dropdown-item rounded-3 py-2 cursor-pointer" href="javascript:void(0)" onclick="selectTargetDb('mysql', 'SmartData', this)"><i class="fas fa-cog text-secondary me-2"></i> <strong>SmartData</strong> (ระบบภายใน)</a></li>
-                            </ul>
-                        </div>
-                        @endif
-                        <input type="hidden" id="target_db" value="{{ $activeModuleCode === 'global' ? 'auto' : ($agentConfig['target_db'] ?: 'auto') }}">
+                        <input type="hidden" id="target_db" value="{{ $agentConfig['target_db'] ?: 'auto' }}">
                         <input type="hidden" name="chat_mode" id="mode_smart" value="smart">
                     </div>
                 </div>
@@ -607,33 +579,10 @@ function handleChatSubmit(e) {
     return false;
 }
 
-function selectTargetDb(dbValue, label, el) {
-    const dbInput = document.getElementById('target_db');
-    if (dbInput) dbInput.value = dbValue;
-    const lbl = document.getElementById('currentDbLabel');
-    if (lbl) lbl.innerText = 'ฐานข้อมูล: ' + label;
-    if (el) {
-        document.querySelectorAll('#targetDbDropdownMenu .dropdown-item').forEach(item => item.classList.remove('active'));
-        el.classList.add('active');
-    }
-}
-
 function sendQuickPrompt(promptText, modeOrDbChoice = null) {
+    // ฐานข้อมูลถูกล็อกตามดองกี้ของโมดูล — รับเฉพาะโหมดคำตอบ
     if (modeOrDbChoice && ['smart', 'sql', 'rag', 'general'].includes(modeOrDbChoice)) {
         window.nextChatMode = modeOrDbChoice;
-    } else if (modeOrDbChoice) {
-        const dbLabels = {
-            'auto': 'ตรวจหาอัตโนมัติ',
-            'hosxp': 'HOSxP (คนไข้)',
-            'backoffice': 'Backoffice',
-            'mysql': 'SmartData'
-        };
-        const dbInput = document.getElementById('target_db');
-        if (dbInput) dbInput.value = modeOrDbChoice;
-        const lbl = document.getElementById('currentDbLabel');
-        if (lbl && dbLabels[modeOrDbChoice]) {
-            lbl.innerText = 'ฐานข้อมูล: ' + dbLabels[modeOrDbChoice];
-        }
     }
     document.getElementById('messageInput').value = promptText;
     document.getElementById('chatForm').dispatchEvent(new Event('submit'));

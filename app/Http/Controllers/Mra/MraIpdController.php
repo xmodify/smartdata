@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mra;
 use App\Http\Controllers\Controller;
 use App\Models\MraAudit;
 use App\Models\MraCriteria;
+use App\Models\MraSection;
 use App\Services\Mra\MraHosxpService;
 use App\Services\Mra\MraScoringService;
 use Illuminate\Http\Request;
@@ -52,22 +53,25 @@ class MraIpdController extends Controller
             'returned'      => $returned->count(),
         ];
 
-        // เรื่องที่ตกบ่อย (สัดส่วนข้อ fail/missing ต่อข้อที่ประเมิน)
+        // เรื่องที่ตกบ่อย: สัดส่วนคะแนนที่เสีย (รวม Missing/No และการหักคะแนน) ต่อคะแนนเต็มของเรื่อง
         $topFail = collect();
         if ($audits->isNotEmpty()) {
-            $topFail = DB::table('mra_audit_details as d')
-                ->join('mra_criteria as c', 'c.id', '=', 'd.criteria_id')
-                ->whereIn('d.audit_id', $audits->pluck('id'))
-                ->where('d.result', '<>', 'na')
-                ->groupBy('c.section_code', 'c.section_name')
-                ->selectRaw("c.section_name,
-                    SUM(CASE WHEN d.result IN ('fail','missing') THEN 1 ELSE 0 END) AS fail_count,
-                    COUNT(*) AS total_count")
+            $topFail = DB::table('mra_audit_sections as s')
+                ->leftJoin('mra_sections as m', function ($j) {
+                    $j->on('m.section_code', '=', 's.section_code')->where('m.audit_type', '=', 'ipd');
+                })
+                ->whereIn('s.audit_id', $audits->pluck('id'))
+                ->where('s.full_score', '>', 0)
+                ->groupBy('s.section_code', 'm.section_name')
+                ->selectRaw('COALESCE(m.section_name, s.section_code) AS section_name,
+                    SUM(s.full_score - s.score) AS fail_count,
+                    SUM(s.full_score) AS total_count')
                 ->get()
                 ->map(function ($r) {
                     $r->fail_rate = $r->total_count ? round($r->fail_count / $r->total_count * 100, 1) : 0;
                     return $r;
                 })
+                ->filter(fn ($r) => $r->fail_count > 0)
                 ->sortByDesc('fail_rate')
                 ->take(5)
                 ->values();
@@ -171,11 +175,12 @@ class MraIpdController extends Controller
         $data = $this->hosxp->getIpdCase($an);
         abort_if(!$data, 404, 'ไม่พบ AN นี้ใน HOSxP');
 
-        $audit = MraAudit::ipd()->where('an', $an)->with(['details', 'codes'])->latest('id')->first();
+        $audit = MraAudit::ipd()->where('an', $an)->with(['details', 'sections', 'codes'])->latest('id')->first();
         $criteria = MraCriteria::type('ipd')->active()->ordered()->get();
         abort_if($criteria->isEmpty(), 500, 'ยังไม่มีเกณฑ์ IPD — รัน php artisan db:seed --class=MraCriteriaSeeder');
 
         $existing = $audit ? $audit->details->keyBy('criteria_id') : collect();
+        $existingSections = $audit ? $audit->sections->keyBy('section_code') : collect();
 
         // รหัสเริ่มต้นสำหรับ Coding Audit (จากผลเดิม หรือจาก HOSxP)
         if ($audit && $audit->codes->isNotEmpty()) {
@@ -202,7 +207,9 @@ class MraIpdController extends Controller
             'procs'    => $data['procs'],
             'precheck' => $data['precheck'],
             'sections' => $criteria->groupBy('section_code'),
+            'sectionMeta' => $this->sectionMeta(),
             'existing' => $existing,
+            'existingSections' => $existingSections,
             'codes'    => $codes,
             'audit'    => $audit,
         ]);
@@ -273,7 +280,12 @@ class MraIpdController extends Controller
     private function saveAudit(MraAudit $audit, Request $request): void
     {
         $request->validate([
-            'results'       => 'required|array',
+            'results'       => 'nullable|array',
+            'sections'      => 'nullable|array',
+            'filing_nonstandard' => 'nullable|boolean',
+            'sheet_unidentified' => 'nullable|boolean',
+            'overall_finding' => 'required|in:' . implode(',', array_keys(MraAudit::OVERALL_LABELS)),
+            'overall_note'  => 'nullable|required_if:overall_finding,issue|string|max:500',
             'codes'         => 'nullable|array',
             'adjrw_after'   => 'nullable|numeric|min:0',
             'remark'        => 'nullable|string|max:2000',
@@ -283,10 +295,17 @@ class MraIpdController extends Controller
         ], [
             'returned_to.required_if'   => 'กรุณาระบุผู้รับการส่งคืน',
             'returned_note.required_if' => 'กรุณาระบุข้อความแจ้งแก้ไข',
+            'overall_finding.required'  => 'กรุณาเลือกผลการประเมินในภาพรวม (Overall finding)',
+            'overall_note.required_if'  => 'กรุณาระบุปัญหาที่ต้องค้นต่อ',
         ]);
 
         $criteria = MraCriteria::type('ipd')->active()->ordered()->get();
-        $score = $this->scoring->scoreCompleteness($criteria, $request->input('results', []));
+        $score = $this->scoring->scoreCompleteness(
+            $criteria,
+            $request->input('results', []),
+            $request->input('sections', []),
+            $this->sectionMeta(),
+        );
         $coding = $this->scoring->scoreCoding(array_values($request->input('codes', [])));
 
         $isReturn = $request->boolean('return');
@@ -301,6 +320,10 @@ class MraIpdController extends Controller
                 'code_percent'  => $coding['code_percent'],
                 'adjrw_after'   => $request->input('adjrw_after'),
                 'remark'        => $request->input('remark'),
+                'filing_nonstandard' => $request->boolean('filing_nonstandard'),
+                'sheet_unidentified' => $request->boolean('sheet_unidentified'),
+                'overall_finding' => $request->input('overall_finding'),
+                'overall_note'  => $request->input('overall_finding') === 'issue' ? $request->input('overall_note') : null,
             ]);
 
             if ($isReturn) {
@@ -325,9 +348,17 @@ class MraIpdController extends Controller
             $audit->details()->delete();
             $audit->details()->createMany($score['details']);
 
+            $audit->sections()->delete();
+            $audit->sections()->createMany($score['sections']);
+
             $audit->codes()->delete();
             $audit->codes()->createMany($coding['codes']);
         });
+    }
+
+    private function sectionMeta()
+    {
+        return MraSection::type('ipd')->active()->ordered()->get()->keyBy('section_code');
     }
 
     private function filters(Request $request): array

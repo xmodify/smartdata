@@ -99,6 +99,35 @@ class VectorRagService
     }
 
     /**
+     * จำกัดการค้นให้อยู่ในเอกสารของโมดูลนี้ (ถ้ามีสิทธิ์) + เอกสารกลางของ รพ. — ไม่ค้นข้ามโมดูล
+     */
+    protected function applyModuleScope($chunkQuery, ?string $moduleCode, ?array $allowedModuleCodes): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('ai_knowledge_docs', 'module_code')) {
+            return;
+        }
+        $scopeCodes = ['global'];
+        if ($moduleCode && $moduleCode !== 'global'
+            && ($allowedModuleCodes === null || in_array($moduleCode, $allowedModuleCodes, true))) {
+            $scopeCodes[] = $moduleCode;
+        }
+        $chunkQuery->whereHas('document', function ($q) use ($scopeCodes) {
+            $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
+        });
+    }
+
+    /**
+     * มีท่อนเอกสารที่แปลง Vector แล้วในขอบเขตของโมดูลนี้หรือไม่ (เช็กก่อนเรียก embed เพื่อไม่เสียค่าเรียกโมเดลเปล่า ๆ)
+     */
+    public function hasSearchableChunks(?string $moduleCode, ?array $allowedModuleCodes = null): bool
+    {
+        $query = AiKnowledgeChunk::query()->whereNotNull('embedding');
+        $this->applyModuleScope($query, $moduleCode, $allowedModuleCodes);
+
+        return $query->exists();
+    }
+
+    /**
      * Search knowledge base using Vector Cosine Similarity and generate an answer.
      * Supports module-scoped RAG (global hospital policies + current module docs) and RBAC guardrails.
      */
@@ -126,26 +155,10 @@ class VectorRagService
         $query = AiKnowledgeChunk::with('document')
             ->whereNotNull('embedding');
 
+        // ขอบเขตโมดูลบังคับเสมอ — แม้ระบุ doc_id มา ก็ค้นได้เฉพาะเอกสารของโมดูลนี้/ส่วนกลาง
+        $this->applyModuleScope($query, $moduleCode, $allowedModuleCodes);
         if ($specificDocId) {
             $query->where('doc_id', $specificDocId);
-        } else {
-            $hasModuleCol = \Illuminate\Support\Facades\Schema::hasColumn('ai_knowledge_docs', 'module_code');
-            if ($hasModuleCol) {
-                if ($moduleCode && $moduleCode !== 'global') {
-                    $scopeCodes = ['global', $moduleCode];
-                    if ($allowedModuleCodes !== null && !in_array($moduleCode, $allowedModuleCodes, true)) {
-                        $scopeCodes = ['global'];
-                    }
-                    $query->whereHas('document', function ($q) use ($scopeCodes) {
-                        $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
-                    });
-                } elseif ($allowedModuleCodes !== null) {
-                    $scopeCodes = array_values(array_unique(array_merge(['global'], $allowedModuleCodes)));
-                    $query->whereHas('document', function ($q) use ($scopeCodes) {
-                        $q->whereIn('module_code', $scopeCodes)->orWhereNull('module_code');
-                    });
-                }
-            }
         }
 
         $allChunks = $query->get();

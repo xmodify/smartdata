@@ -316,12 +316,69 @@
     ],
     "ai_knowledge_categories": [
         {
-            "match_by": ["name"],
+            "match_by": [
+                "name"
+            ],
             "data": {
                 "name": "แนวทางการรักษา CPG",
                 "description": "แนวทางเวชปฏิบัติ Clinical Practice Guidelines การรักษาโรคต่างๆ",
                 "color": "#10b981",
                 "icon": "fa-book-medical"
+            }
+        },
+        {
+            "match_by": [
+                "name"
+            ],
+            "data": {
+                "name": "ระเบียบ / ประกาศ / คำสั่ง",
+                "description": "ระเบียบ ประกาศ คำสั่ง หนังสือสั่งการ ของ รพ. / กระทรวง / สปสช.",
+                "color": "#ef4444",
+                "icon": "fa-gavel"
+            }
+        },
+        {
+            "match_by": [
+                "name"
+            ],
+            "data": {
+                "name": "คู่มือการใช้งานระบบ",
+                "description": "คู่มือการใช้งานโปรแกรมและขั้นตอนการทำงานในระบบ",
+                "color": "#3b82f6",
+                "icon": "fa-book-open"
+            }
+        },
+        {
+            "match_by": [
+                "name"
+            ],
+            "data": {
+                "name": "SOP / WI",
+                "description": "ขั้นตอนการปฏิบัติงานมาตรฐาน (SOP) และวิธีปฏิบัติงาน (WI)",
+                "color": "#8b5cf6",
+                "icon": "fa-list-check"
+            }
+        },
+        {
+            "match_by": [
+                "name"
+            ],
+            "data": {
+                "name": "เกณฑ์ / ตัวชี้วัด",
+                "description": "เกณฑ์การประเมิน ตัวชี้วัด (KPI) และนิยามข้อมูล",
+                "color": "#f59e0b",
+                "icon": "fa-chart-line"
+            }
+        },
+        {
+            "match_by": [
+                "name"
+            ],
+            "data": {
+                "name": "นโยบาย / แผนยุทธศาสตร์",
+                "description": "นโยบาย วิสัยทัศน์ พันธกิจ และแผนยุทธศาสตร์ของโรงพยาบาล",
+                "color": "#0ea5e9",
+                "icon": "fa-flag"
             }
         }
     ]

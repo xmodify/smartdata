@@ -97,7 +97,9 @@ class DatabaseSeeder extends Seeder
                     // SAFE-BY-DEFAULT POLICY:
                     // Only explicit master/dictionary lookup tables are allowed to update reference data.
                     // All other tables (configurations, user data, transactions, and ANY future tables) are strictly INSERT-ONLY if not exist.
-                    $masterReferenceTables = ['budget_year', 'lookup_hospcode', 'icd10'];
+                    $masterReferenceTables = ['budget_year', 'lookup_hospcode', 'icd10', 'mra_sections', 'mra_criteria', 'ai_knowledge_categories'];
+                    // mra_sections / mra_criteria: เกณฑ์ตามคู่มือ MRA สปสช. — ต้องอัปเดตถ้อยคำ/ลำดับ/active บน production ได้
+                    // ai_knowledge_categories: ประเภทเอกสารคลังความรู้ดองกี้ — มาตรฐานกลาง แก้ได้ที่ default_seeds.json เท่านั้น (ไม่มีหน้าจัดการ)
                     $isMasterTable = in_array($table, $masterReferenceTables);
 
                     $existing = DB::table($table)->where($matchCondition)->first();

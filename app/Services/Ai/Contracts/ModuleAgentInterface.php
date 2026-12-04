@@ -7,14 +7,10 @@ use App\Models\SysModule;
 interface ModuleAgentInterface
 {
     /**
-     * Module code matching sys_modules.code (or 'global').
+     * Module code matching sys_modules.code.
      */
     public function code(): string;
 
-    /**
-     * Whether this agent represents the cross-module global concierge.
-     */
-    public function isGlobal(): bool;
 
     /**
      * Attach the SysModule DB record if available (for dynamic name, color, route, prompt overrides).

@@ -18,11 +18,33 @@ return new class extends Migration
                 $table->boolean('is_required_all')->default(true)->comment('1=บังคับประเมินทุกราย (ห้าม NA ทั้งเรื่อง)');
                 $table->unsignedSmallInteger('item_no')->comment('ลำดับข้อ');
                 $table->string('item_label', 500)->comment('ข้อความเกณฑ์');
+                $table->text('item_note')->nullable()->comment('คำอธิบาย/ข้อยกเว้นตามคู่มือ');
+                $table->boolean('allow_na')->default(false)->comment('1=ข้อนี้ให้ NA ได้ตามคู่มือ');
+                $table->unsignedSmallInteger('na_requires_item')->nullable()->comment('NA ได้เมื่อข้อลำดับนี้ผ่าน');
                 $table->unsignedTinyInteger('max_score')->default(1)->comment('คะแนนเต็มต่อข้อ');
                 $table->char('active', 1)->default('Y')->comment('Y=ใช้งาน N=ปิด');
                 $table->timestamps();
 
                 $table->unique(['audit_type', 'section_code', 'item_no'], 'mra_criteria_uniq');
+            });
+        }
+
+        if (!Schema::hasTable('mra_sections')) {
+            Schema::create('mra_sections', function (Blueprint $table) {
+                $table->id();
+                $table->string('audit_type', 10)->comment('ipd / opd');
+                $table->string('section_code', 30)->comment('รหัสเรื่อง/หมวด (Content)');
+                $table->unsignedSmallInteger('section_order')->default(0)->comment('ลำดับตามแบบฟอร์ม');
+                $table->string('section_name')->comment('ชื่อเรื่อง');
+                $table->string('section_desc', 500)->nullable()->comment('คำอธิบายภาษาไทย');
+                $table->boolean('is_required_all')->default(true)->comment('1=ประเมินทุกราย (ห้าม NA ทั้งเรื่อง)');
+                $table->unsignedTinyInteger('max_deduct')->default(0)->comment('หักคะแนนได้สูงสุด (เช่น Nurses note = 1)');
+                $table->string('deduct_label')->nullable()->comment('เงื่อนไขการหักคะแนน');
+                $table->text('doc_guide')->nullable()->comment('เอกสารที่ใช้ประเมิน / กรณีระบุ No');
+                $table->char('active', 1)->default('Y')->comment('Y=ใช้งาน N=ปิด');
+                $table->timestamps();
+
+                $table->unique(['audit_type', 'section_code'], 'mra_sections_uniq');
             });
         }
 
@@ -70,6 +92,12 @@ return new class extends Migration
 
                 $table->text('remark')->nullable()->comment('หมายเหตุ');
 
+                // ประเมินในภาพรวม (Overall finding)
+                $table->boolean('filing_nonstandard')->default(false)->comment('การจัดเรียงเวชระเบียนไม่เป็นไปตามมาตรฐาน');
+                $table->boolean('sheet_unidentified')->default(false)->comment('มีเอกสารที่ไม่มีชื่อผู้ป่วย/HN/AN');
+                $table->string('overall_finding', 20)->nullable()->comment('inadequate / no_issue / issue');
+                $table->string('overall_note', 500)->nullable()->comment('ระบุปัญหา (กรณี issue)');
+
                 // การส่งคืนแก้ไข
                 $table->string('correction_status', 20)->default('none')->comment('none / returned / corrected');
                 $table->string('returned_to')->nullable()->comment('ส่งคืนให้ (แพทย์/พยาบาล/ทีมรหัส)');
@@ -94,8 +122,25 @@ return new class extends Migration
                 $table->foreignId('audit_id')->constrained('mra_audits')->cascadeOnDelete();
                 $table->foreignId('criteria_id')->constrained('mra_criteria');
                 $table->string('section_code', 30)->comment('รหัสเรื่อง');
-                $table->string('result', 10)->comment('pass / fail / missing / na');
+                $table->string('result', 10)->comment('pass / fail / na');
                 $table->unsignedTinyInteger('score')->default(0);
+                $table->string('remark', 500)->nullable();
+                $table->timestamps();
+
+                $table->index(['audit_id', 'section_code']);
+            });
+        }
+
+        if (!Schema::hasTable('mra_audit_sections')) {
+            Schema::create('mra_audit_sections', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('audit_id')->constrained('mra_audits')->cascadeOnDelete();
+                $table->string('section_code', 30)->comment('รหัสเรื่อง');
+                $table->string('status', 10)->default('assessed')->comment('assessed / na / missing / no');
+                $table->unsignedSmallInteger('full_score')->default(0)->comment('คะแนนเต็มของเรื่อง');
+                $table->unsignedSmallInteger('raw_score')->default(0)->comment('คะแนนก่อนหัก');
+                $table->unsignedTinyInteger('deduct')->default(0)->comment('คะแนนที่หัก');
+                $table->unsignedSmallInteger('score')->default(0)->comment('คะแนนที่ได้');
                 $table->string('remark', 500)->nullable();
                 $table->timestamps();
 
@@ -120,8 +165,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('mra_audit_codes');
+        Schema::dropIfExists('mra_audit_sections');
         Schema::dropIfExists('mra_audit_details');
         Schema::dropIfExists('mra_audits');
+        Schema::dropIfExists('mra_sections');
         Schema::dropIfExists('mra_criteria');
     }
 };

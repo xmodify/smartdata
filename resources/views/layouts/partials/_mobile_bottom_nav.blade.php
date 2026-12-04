@@ -1,6 +1,8 @@
 @auth
 @php
-    $canCopilot = \App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot();
+    // ปุ่มดองกี้แสดงเฉพาะโมดูลที่มีดองกี้ประจำโมดูล (ไม่มีดองกี้กลาง)
+    $canCopilot = \App\Models\AiSetting::isCopilotEnabled() && auth()->user()->hasAccessCopilot()
+        && app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->has($moduleCode);
     $isAiPage = request()->routeIs('ai.chat*');
     $donkeyAvatarUrl = file_exists(public_path('images/donkey.jpg'))
         ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg'))

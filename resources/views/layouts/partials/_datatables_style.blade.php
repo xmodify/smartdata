@@ -1,5 +1,5 @@
 {{--
-    SmartData DataTables Standard Style (database/docs/datatables_standard.md)
+    SmartData DataTables Standard Style (docs/standards/datatables_standard.md)
     โหลดอัตโนมัติจาก layouts.module และ layouts.hub — ห้ามคัดลอก CSS ชุดนี้ไปใส่ในหน้าอีก
     ถ้าหน้าไหนต้องการต่างจากมาตรฐาน ให้เขียน override เฉพาะจุดใน @push('styles') ของหน้านั้น
 --}}

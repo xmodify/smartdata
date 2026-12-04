@@ -151,3 +151,27 @@ $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
 @endpush
 ```
 
+
+---
+
+## 5. การแสดงวันที่ไทยในตาราง
+
+รูปแบบมาตรฐาน: **`26 พ.ย. 2569`** (วัน เดือนย่อไทย ปี พ.ศ.) — ถ้ามีเวลาต่อท้าย `26 พ.ย. 2569 14:05`, ไม่มีค่าแสดง `-`
+ต้องแสดงวันที่ไทย แต่ **เรียงลำดับด้วยวันที่จริง (Y-m-d)** เสมอ — ห้ามให้ DataTables เรียงจากข้อความไทย
+
+### 5.1 ตารางที่สร้างจาก Blade (ข้อมูลอยู่ใน HTML)
+ใช้ helper `DateThai()` (`app/Helpers/helpers.php`) คู่กับ `data-order`:
+```blade
+<td data-order="{{ $row->dchdate }}">{{ DateThai($row->dchdate) }}</td>
+```
+
+### 5.2 ตารางที่โหลดข้อมูลด้วย AJAX / JavaScript
+ใช้ฟังก์ชันกลาง `sdDtDateThai` (โหลดอัตโนมัติจาก `layouts/partials/_date_thai_js.blade.php` ผ่าน `layouts.module` / `layouts.hub`) — **ห้ามเขียนฟังก์ชันแปลงวันที่ไทยเองในหน้า**:
+```javascript
+columns: [
+    { data: 'dchdate', render: sdDtDateThai },   // แสดงไทย · เรียง/ค้นหาด้วยค่าเดิม
+],
+```
+ถ้าต้องแปลงนอก DataTables ใช้ `sdDateThai(value)` ซึ่งให้ผลเหมือน `DateThai()` ฝั่ง PHP
+
+ตัวอย่าง: `resources/views/smartdata/mra/ipd/index.blade.php` (แท็บ "เคสที่ตรวจแล้ว" = แบบ 5.1, แท็บ "สุ่ม / ค้นหาเคส" = แบบ 5.2)

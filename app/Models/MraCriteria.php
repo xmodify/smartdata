@@ -10,11 +10,14 @@ class MraCriteria extends Model
 
     protected $fillable = [
         'audit_type', 'section_code', 'section_name', 'section_order',
-        'is_required_all', 'item_no', 'item_label', 'max_score', 'active',
+        'is_required_all', 'item_no', 'item_label', 'item_note', 'allow_na', 'na_requires_item',
+        'max_score', 'active',
     ];
 
     protected $casts = [
-        'is_required_all' => 'boolean',
+        'is_required_all'  => 'boolean',
+        'allow_na'         => 'boolean',
+        'na_requires_item' => 'integer',
     ];
 
     public function scopeActive($query)

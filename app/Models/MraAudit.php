@@ -15,6 +15,7 @@ class MraAudit extends Model
         'full_score', 'sum_score', 'percent_score',
         'code_total', 'code_correct', 'code_percent',
         'remark',
+        'filing_nonstandard', 'sheet_unidentified', 'overall_finding', 'overall_note',
         'correction_status', 'returned_to', 'returned_note', 'returned_at', 'corrected_at',
     ];
 
@@ -28,6 +29,15 @@ class MraAudit extends Model
         'code_percent'  => 'float',
         'adjrw'         => 'float',
         'adjrw_after'   => 'float',
+        'filing_nonstandard' => 'boolean',
+        'sheet_unidentified' => 'boolean',
+    ];
+
+    /** Overall finding ตามแบบฟอร์ม MRA (เลือกเพียง 1 ข้อ) */
+    public const OVERALL_LABELS = [
+        'inadequate' => 'Documentation inadequate for meaningful review (ข้อมูลไม่เพียงพอสำหรับการทบทวน)',
+        'no_issue'   => 'No significant medical record issue identified (ไม่มีปัญหาสำคัญจากการทบทวน)',
+        'issue'      => 'Certain issues in question specify (มีปัญหาจากการทบทวนที่ต้องค้นต่อ)',
     ];
 
     public const CORRECTION_LABELS = [
@@ -39,6 +49,11 @@ class MraAudit extends Model
     public function details()
     {
         return $this->hasMany(MraAuditDetail::class, 'audit_id');
+    }
+
+    public function sections()
+    {
+        return $this->hasMany(MraAuditSection::class, 'audit_id');
     }
 
     public function codes()

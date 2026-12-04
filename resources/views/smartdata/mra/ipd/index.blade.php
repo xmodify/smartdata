@@ -216,9 +216,9 @@
                 <table class="table table-hover align-middle table-mra mb-0" style="width: 100%" id="tableSearch">
                     <thead><tr>
                         <th>AN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>Admit</th><th>D/C</th><th>LOS</th>
-                        <th>วอร์ด</th><th>แพทย์</th><th>PDX</th><th>AdjRW</th><th></th>
+                        <th>วอร์ด</th><th>แพทย์</th><th>PDX</th><th>AdjRW</th><th class="no-export"></th>
                     </tr></thead>
-                    <tbody><tr><td colspan="11" class="text-center text-muted">เลือกเงื่อนไขแล้วกด ค้นหา หรือ สุ่มเคส</td></tr></tbody>
+                    <tbody></tbody>
                 </table>
             </div>
         </div>
@@ -272,7 +272,7 @@
 <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
 <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
 <script>
-// ── ปฏิทิน พ.ศ. ตามมาตรฐาน database/docs/date_picker_standard.md ──
+// ── ปฏิทิน พ.ศ. ตามมาตรฐาน docs/standards/date_picker_standard.md ──
 $(document).ready(function () {
     if (typeof flatpickr === 'undefined') return;
     const yearOffset = 543;
@@ -343,30 +343,56 @@ $(function () {
         $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
     });
 
-    function loadCases(url) {
-        const tbody = $('#tableSearch tbody');
-        tbody.html('<tr><td colspan="11" class="text-center"><span class="spinner-border spinner-border-sm"></span> กำลังดึงข้อมูลจาก HOSxP...</td></tr>');
+    const searchHint = 'เลือกเงื่อนไขแล้วกด ค้นหา หรือ สุ่มเคส';
+
+    const searchTable = $('#tableSearch').DataTable({
+        dom: dtDom,
+        language: { ...dtLang, emptyTable: searchHint },
+        buttons: excelBtn('รายการเคสผู้ป่วยใน (HOSxP)'),
+        order: [[4, 'desc']],
+        pageLength: 25,
+        columns: [
+            { data: 'an', render: d => esc(d) },
+            { data: 'hn', render: d => esc(d) },
+            { data: 'patient_name', render: d => esc(d) },
+            { data: 'regdate', render: sdDtDateThai },
+            { data: 'dchdate', render: sdDtDateThai },
+            { data: 'los', className: 'text-center', render: d => esc(d) },
+            { data: 'ward_name', render: d => esc(d) },
+            { data: 'doctor_name', render: d => esc(d) },
+            { data: 'pdx', render: d => esc(d) },
+            { data: 'adjrw', className: 'text-end', render: d => esc(d) },
+            { data: null, orderable: false, searchable: false, className: 'text-nowrap no-export',
+              render: r => {
+                  const url = formUrl.replace(':an', encodeURIComponent(r.an));
+                  return r.audit_id
+                      ? `<a class="btn btn-sm btn-outline-success" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`
+                      : `<a class="btn btn-sm btn-primary" href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
+              } },
+        ],
+    });
+
+    function loadCases(url, isRandom) {
+        const $btns = $('#btnSearch, #btnRandom').prop('disabled', true);
+        searchTable.clear();
+        searchTable.settings()[0].oLanguage.sEmptyTable = '<span class="spinner-border spinner-border-sm"></span> กำลังดึงข้อมูลจาก HOSxP...';
+        searchTable.draw();
         $.getJSON(url, $('#searchForm').serialize())
             .done(res => {
-                if (!res.data.length) {
-                    tbody.html('<tr><td colspan="11" class="text-center text-muted">ไม่พบเคส</td></tr>');
-                    return;
-                }
-                tbody.html(res.data.map(r => `
-                    <tr>
-                        <td>${esc(r.an)}</td><td>${esc(r.hn)}</td><td>${esc(r.patient_name)}</td>
-                        <td>${esc(r.regdate)}</td><td>${esc(r.dchdate)}</td><td>${esc(r.los)}</td>
-                        <td>${esc(r.ward_name)}</td><td>${esc(r.doctor_name)}</td><td>${esc(r.pdx)}</td><td>${esc(r.adjrw)}</td>
-                        <td class="text-nowrap">${r.audit_id
-                            ? `<a class="btn btn-sm btn-outline-success" href="${formUrl.replace(':an', encodeURIComponent(r.an))}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`
-                            : `<a class="btn btn-sm btn-primary" href="${formUrl.replace(':an', encodeURIComponent(r.an))}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`}
-                        </td>
-                    </tr>`).join(''));
+                searchTable.settings()[0].oLanguage.sEmptyTable = 'ไม่พบเคส';
+                // ผลสุ่ม: คงลำดับที่สุ่มได้ / ผลค้นหา: เรียงตามวันจำหน่ายล่าสุด
+                searchTable.order(isRandom ? [] : [[4, 'desc']]);
+                searchTable.rows.add(res.data).draw();
             })
-            .fail(xhr => tbody.html(`<tr><td colspan="11" class="text-center text-danger">${esc(xhr.responseJSON?.message || 'เกิดข้อผิดพลาด')}</td></tr>`));
+            .fail(xhr => {
+                searchTable.settings()[0].oLanguage.sEmptyTable =
+                    `<span class="text-danger">${esc(xhr.responseJSON?.message || 'เกิดข้อผิดพลาด')}</span>`;
+                searchTable.draw();
+            })
+            .always(() => $btns.prop('disabled', false));
     }
-    $('#btnSearch').on('click', () => loadCases(`{{ route('mra.ipd.search') }}`));
-    $('#btnRandom').on('click', () => loadCases(`{{ route('mra.ipd.random') }}`));
+    $('#btnSearch').on('click', () => loadCases(`{{ route('mra.ipd.search') }}`, false));
+    $('#btnRandom').on('click', () => loadCases(`{{ route('mra.ipd.random') }}`, true));
 
     $(document).on('click', '.btn-copy', function () {
         navigator.clipboard.writeText($(this).data('text')).then(() =>

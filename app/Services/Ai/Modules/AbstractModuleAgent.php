@@ -16,11 +16,6 @@ abstract class AbstractModuleAgent implements ModuleAgentInterface
         return $clone;
     }
 
-    public function isGlobal(): bool
-    {
-        return false;
-    }
-
     public function displayName(): string
     {
         return $this->sysModule?->name ?: $this->defaultName();

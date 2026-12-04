@@ -1,4 +1,222 @@
 {
+    "mra_sections": [
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "DS_DX",
+                "section_order": 1,
+                "section_name": "Discharge summary: Diagnosis, Operation",
+                "section_desc": "เนื้อหาข้อมูลทางสถิติและการแพทย์",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้แบบบันทึกสรุปการจำหน่าย (Discharge summary) ที่บันทึกด้วยลายมือแพทย์ผู้รับผิดชอบในการรักษา (เวชระเบียนอิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้สรุป)\n• ระบุ No: สรุปโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม และไม่มีแพทย์ลงนามรับรอง (approval)\n• ไม่นำข้อความมาประเมิน: สรุปด้วยดินสอ สรุปด้วยรหัส (ICD) สรุปหลายลายมือ หรือแก้ไขโดยไม่ลงลายมือชื่อกำกับ ณ ตำแหน่งที่แก้ไข\n• ผู้ไม่มีใบอนุญาตฯ สรุป แล้วแพทย์ผู้รักษามาแก้ไข ต้องลงลายมือชื่อกำกับทุกตำแหน่งที่แก้ไข",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "DS_OTHER",
+                "section_order": 2,
+                "section_name": "Discharge summary: Others",
+                "section_desc": "เนื้อหาอื่นๆ ของใบสรุปการจำหน่ายและส่วนประกอบอื่นๆ",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้แบบบันทึกสรุปการจำหน่าย (Discharge summary) ที่บันทึกด้วยลายมือแพทย์ผู้รับผิดชอบในการรักษา (เวชระเบียนอิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้สรุป)\n• ระบุ No: สรุปโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม และไม่มีแพทย์ลงนามรับรอง (approval)\n• ไม่นำข้อความมาประเมิน: สรุปด้วยดินสอ สรุปด้วยรหัส (ICD) สรุปหลายลายมือ หรือแก้ไขโดยไม่ลงลายมือชื่อกำกับ ณ ตำแหน่งที่แก้ไข\n• ผู้ไม่มีใบอนุญาตฯ สรุป แล้วแพทย์ผู้รักษามาแก้ไข ต้องลงลายมือชื่อกำกับทุกตำแหน่งที่แก้ไข",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_order": 3,
+                "section_name": "Informed consent",
+                "section_desc": "บันทึกการรับทราบและยินยอมรับการรักษา หรือทำหัตถการ",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้ใบรับทราบและยินยอมรับการรักษาหรือทำหัตถการ (informed consent) ของผู้ป่วยและญาติ\n• ระบุ No: ไม่ระบุชื่อและนามสกุลผู้ป่วย (ระบุไม่ได้ว่าเป็นของผู้ป่วยรายใด) หรือไม่ระบุชื่อและนามสกุลของผู้ให้คำอธิบาย หรือของผู้รับทราบข้อมูล\n• มีหลายกิจกรรมหรือหลายใบ ให้เลือกประเมินใบที่เกี่ยวข้องกับการทำหัตถการที่สำคัญที่สุดในการรักษาครั้งนี้ (เช่น ใบยินยอมทำหัตถการสำคัญกว่าใบยินยอมเข้ารับการรักษาในโรงพยาบาล)",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_order": 4,
+                "section_name": "History",
+                "section_desc": "บันทึกการซักประวัติโดยแพทย์",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกแรกรับโดยแพทย์ เฉพาะส่วนที่แพทย์เป็นผู้บันทึก (นักศึกษาแพทย์/บุคลากรอื่นบันทึกแทน ต้องมีแพทย์ผู้รักษาลงนามกำกับ; อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• ระบุ No: บันทึกโดยไม่มีลายมือชื่อแพทย์ที่ระบุได้ว่าเป็นผู้ใด หรือบันทึกโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม\n• มีหลายใบและ/หรือแพทย์หลายคนบันทึก ให้ยึดใบที่บันทึกโดยแพทย์ผู้รับผิดชอบผู้ป่วย",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_order": 5,
+                "section_name": "Physical exam",
+                "section_desc": "บันทึกการตรวจร่างกายโดยแพทย์",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกแรกรับโดยแพทย์ เฉพาะส่วนที่แพทย์เป็นผู้บันทึก (นักศึกษาแพทย์/บุคลากรอื่นบันทึกแทน ต้องมีแพทย์ผู้รักษาลงนามกำกับ; อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• ระบุ No: บันทึกโดยไม่มีลายมือชื่อแพทย์ที่ระบุได้ว่าเป็นผู้ใด หรือบันทึกโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม\n• มีหลายใบและ/หรือแพทย์หลายคนบันทึก ให้ยึดใบที่บันทึกโดยแพทย์ผู้รับผิดชอบผู้ป่วย",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_order": 6,
+                "section_name": "Progress note",
+                "section_desc": "บันทึกความก้าวหน้าการดำเนินโรคโดยแพทย์ และบันทึกคำสั่งการรักษาของแพทย์ (Progress notes และ Doctor's order sheet)",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• เกณฑ์ข้อ 1–8 ใช้ progress note ที่บันทึกโดยแพทย์ หรือลงนามกำกับโดยแพทย์ผู้รักษา (วันแรกอนุโลมให้ใช้บันทึกการซักประวัติและตรวจร่างกายแรกรับได้)\n• เกณฑ์ข้อ 9 ใช้เอกสาร doctor's order ของแพทย์\n• ระบุ No: บันทึกโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม ยกเว้นมีการลงลายมือชื่อกำกับโดยแพทย์ผู้รับผิดชอบที่ระบุได้ว่าเป็นผู้ใด (อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_order": 7,
+                "section_name": "Consultation record",
+                "section_desc": "บันทึกการปรึกษาโรคระหว่างแผนกหรือกลุ่มงานของแพทย์",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกการส่งปรึกษา บันทึกการรับการปรึกษา คำสั่งการรักษา และบันทึกความก้าวหน้าของอาการ เมื่อมีการขอปรึกษา (consult) ระหว่างแพทย์ต่อแพทย์ต่างแผนก รวมทั้งทันตแพทย์ (ไม่นับการปรึกษาเภสัชกร พยาบาล หรือเจ้าหน้าที่เฉพาะด้านอื่นๆ)\n• โรงพยาบาลชุมชนที่ไม่มีการแบ่งแผนก ไม่ต้องประเมินใบนี้ (NA)\n• มีหลายใบ ให้ใช้ใบที่มีความสมบูรณ์น้อยที่สุด",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_order": 8,
+                "section_name": "Anesthetic record",
+                "section_desc": "บันทึกทางวิสัญญีวิทยา",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ประเมินเมื่อมีการระงับความรู้สึกแบบ general anesthesia, spinal block, epidural block หรือ regional block — กรณี local block ไม่ต้องประเมิน (NA)\n• ใช้บันทึกการตรวจเยี่ยมก่อนและหลังการให้ยาระงับความรู้สึก บันทึกการให้ยาระงับความรู้สึก และบันทึกการเฝ้าระวังหลังผ่าตัด (recovery unit)",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_order": 9,
+                "section_name": "Operative note",
+                "section_desc": "บันทึกการทำผ่าตัด หรือการทำหัตถการ",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกการผ่าตัดหรือการทำหัตถการโดยแพทย์ผู้ทำหัตถการนั้น — มีหลายใบที่สมบูรณ์ต่างกัน ให้ใช้คะแนนจากใบที่มีความสมบูรณ์น้อยที่สุด\n• ต้องประเมิน: major OR procedure (ทั้งในและนอกห้องผ่าตัด) และ non-OR procedure ที่ effected Thai DRGs ที่ทำในห้องผ่าตัด (รวมห้องส่องกล้องและห้องสวนหัวใจ) — non-OR procedure ที่ทำนอกห้องผ่าตัด ไม่ต้องประเมิน\n• แบบพิมพ์สำเร็จรูปหรือ check block ใช้ประเมินได้เมื่อแพทย์ผู้ทำหัตถการลงนาม (อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• ระบุ No: ไม่มีลายมือชื่อแพทย์ผู้ทำหัตถการที่ระบุได้ว่าเป็นผู้ใด / ไม่มีรายละเอียดสิ่งที่ตรวจพบและวิธีการทำหัตถการในตำแหน่ง operative description / แบบพิมพ์สำเร็จรูปที่ไม่มีการลงนามของแพทย์ผู้ทำหัตถการ",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_order": 10,
+                "section_name": "Labour record",
+                "section_desc": "บันทึกการติดตามเฝ้าระวังก่อนคลอด ระหว่างคลอด และหลังคลอด",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกการติดตามเฝ้าระวังก่อนคลอด บันทึกการคลอด และบันทึกการติดตามเฝ้าระวังหลังคลอด รวมกรณีการผ่าตัดคลอด (caesarean section)\n• ประเมินเฉพาะกรณีที่มีการคลอดในโรงพยาบาล",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_order": 11,
+                "section_name": "Rehabilitation record",
+                "section_desc": "บันทึกการให้การฟื้นฟูสมรรถภาพ หรือการทำกายภาพบำบัด",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกการให้การฟื้นฟูสมรรถภาพ หรือกายภาพบำบัด หรือกิจกรรมบำบัด หรืออรรถบำบัด (speech therapy)\n• มีหลายใบ ให้เลือกประเมินเอกสารที่มีความละเอียดน้อยที่สุด",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_order": 12,
+                "section_name": "Nurses' note",
+                "section_desc": "บันทึกการพยาบาล",
+                "is_required_all": 1,
+                "max_deduct": 1,
+                "deduct_label": "บันทึกไม่ต่อเนื่องทุกวันและทุกเวร (หัก 1 คะแนน)",
+                "doc_guide": "• เอกสารหลัก: ใบบันทึกการพยาบาล (nurses' note)\n• เอกสารประกอบ: บันทึกทางการพยาบาลอื่นๆ (ใบประเมินสมรรถนะแรกรับ, medication administration record, graphic sheet) และบันทึกของสหวิชาชีพ (doctor's order, progress note, OPD card, ผลตรวจทางห้องปฏิบัติการ, SOS score)\n• บันทึกโดยนักศึกษาพยาบาลใช้ประเมินไม่ได้ ยกเว้นพยาบาลวิชาชีพลงลายมือชื่อกำกับและระบุได้ว่าเป็นผู้ใด (อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• หัก 1 คะแนนจากคะแนนที่ได้ ในกรณีบันทึกไม่ต่อเนื่องทุกวันและทุกเวร",
+                "active": "Y"
+            }
+        }
+    ],
     "mra_criteria": [
         {
             "match_by": [
@@ -13,7 +231,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 1,
-                "item_label": "บันทึก Principal diagnosis (PDx) ถูกต้อง เหมาะสม สอดคล้องกับข้อมูลในเวชระเบียน",
+                "item_label": "สรุปการวินิจฉัยโรคหลัก (principal diagnosis) เป็นคำวินิจฉัยโรค (clinical term) ไม่ใช่คำวินิจฉัยตามการให้รหัส ICD-10 สอดคล้องกับข้อมูลในเวชระเบียน และมีเพียงโรคเดียว",
+                "item_note": "ตัวอย่างคำวินิจฉัยตามการให้รหัส ICD-10 (ไม่ผ่าน): \"D64.8 Other specified anaemias\", \"J20.9 Acute bronchitis, unspecified\"",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -31,7 +252,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 2,
-                "item_label": "บันทึก Comorbidity ครบถ้วน (ถ้ามี)",
+                "item_label": "สรุปการวินิจฉัยโรคร่วม (comorbidity) โรคแทรก (complication) เป็นคำวินิจฉัยโรค (clinical term) สอดคล้องกับข้อมูลในเวชระเบียน และสรุปสาเหตุการบาดเจ็บหรือเป็นพิษ (external cause) ถ้ามี",
+                "item_note": "ใช้ภาษาไทยได้เฉพาะส่วน external cause · ไม่มีโรคร่วม โรคแทรก และสาเหตุการบาดเจ็บ ให้ระบุ NA",
+                "allow_na": 1,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -49,7 +273,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 3,
-                "item_label": "บันทึก Complication ครบถ้วน (ถ้ามี)",
+                "item_label": "สรุปการทำหัตถการและ/หรือการผ่าตัด (procedure/operation) ถูกต้องและครบถ้วนตรงกับข้อมูลในเวชระเบียน",
+                "item_note": "ไม่มีการทำหัตถการหรือการผ่าตัด ให้ระบุ NA",
+                "allow_na": 1,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -67,7 +294,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 4,
-                "item_label": "บันทึก Other diagnosis ครบถ้วน (ถ้ามี)",
+                "item_label": "บันทึกวันเดือนปี และเวลาที่เริ่มต้นและสิ้นสุดของการทำหัตถการในห้องผ่าตัด (operating room procedure) ทุกครั้ง",
+                "item_note": "ไม่มีการทำหัตถการหรือการผ่าตัด ให้ระบุ NA",
+                "allow_na": 1,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -85,7 +315,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 5,
-                "item_label": "บันทึก External cause of injury (ถ้ามี)",
+                "item_label": "ไม่ใช้ตัวย่อในการสรุป principal diagnosis, comorbidity, complication, external cause การทำหัตถการและ/หรือการผ่าตัด และสรุปด้วยลายมือที่สามารถอ่านออกได้",
+                "item_note": "กรณีจำเป็นต้องใช้ตัวย่อ ใช้ได้เฉพาะตัวย่อที่อ้างอิงตาม WHO ICD-10 และ ICD-9-CM",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -103,7 +336,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 6,
-                "item_label": "บันทึก Operating room procedure ครบถ้วน (ถ้ามี)",
+                "item_label": "สรุปข้อมูล clinical summary โดยสังเขปครบทุกข้อ: (1) สาเหตุหรือปัญหาที่ผู้ป่วยแรกรับหรือการวินิจฉัยโรคเมื่อสิ้นสุดการรักษา (2) การส่งตรวจที่สำคัญและเกี่ยวข้อง (ถ้ามี) (3) การรักษาและผลการรักษาที่จำเป็น (4) แผนการรักษาฟื้นฟูและสร้างเสริมสุขภาพหลังจำหน่าย (ถ้ามี) (5) Home medication",
+                "item_note": "clinical summary อาจอยู่ในส่วนใดส่วนหนึ่งของเวชระเบียนก็ได้",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -121,7 +357,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 7,
-                "item_label": "บันทึก Non-OR procedure ที่สำคัญครบถ้วน (ถ้ามี)",
+                "item_label": "สรุปสาเหตุการตายให้สอดคล้องกับข้อมูลในเวชระเบียน",
+                "item_note": "ผู้ป่วยไม่เสียชีวิต ให้ระบุ NA",
+                "allow_na": 1,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -139,7 +378,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 8,
-                "item_label": "ไม่ใช้ตัวย่อที่ไม่เป็นสากล และอ่านออกได้ชัดเจน",
+                "item_label": "สรุป discharge status และ discharge type ถูกต้องตรงกับข้อมูลในเวชระเบียน",
+                "item_note": "discharge type เป็น \"by transfer\" ต้องระบุชื่อสถานพยาบาลที่ส่งต่อ",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -157,7 +399,10 @@
                 "section_order": 1,
                 "is_required_all": 1,
                 "item_no": 9,
-                "item_label": "ลงลายมือชื่อแพทย์ผู้สรุปที่อ่านออกได้ หรือระบุชื่อแพทย์ชัดเจน",
+                "item_label": "มีการลงลายมือชื่อแพทย์ผู้รับผิดชอบในการรักษา หรือแพทย์ผู้สรุป โดยระบุชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม",
+                "item_note": "เวชระเบียนอิเล็กทรอนิกส์ต้องสืบค้นในระบบ log in ได้ว่าแพทย์ผู้ใดเป็นผู้สรุป",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -175,7 +420,10 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 1,
-                "item_label": "ข้อมูลผู้ป่วย (ชื่อ-สกุล, HN, AN) ถูกต้องครบถ้วน",
+                "item_label": "มีข้อมูลชื่อ นามสกุล เพศ (หรือคำนำหน้าชื่อ เช่น นาย นาง) และอายุ (หรือวัน เดือน ปีเกิด) ของผู้ป่วย ถูกต้องครบถ้วน",
+                "item_note": "ไม่ทราบวัน เดือนเกิด อนุโลมให้มีเฉพาะปี พ.ศ. ได้ · ไม่ทราบว่าผู้ป่วยเป็นใครและสืบค้นไม่ได้ ให้ระบุ \"ชายหรือหญิงไม่ทราบชื่อ\"",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -193,7 +441,10 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 2,
-                "item_label": "วันที่ admit และวันที่ discharge ถูกต้อง",
+                "item_label": "มีข้อมูลเลขประจำตัวประชาชนของผู้ป่วย หรือเลขที่ใบต่างด้าว",
+                "item_note": "คนต่างด้าวที่เกิดในไทยแต่ขึ้นทะเบียนไม่ได้ ระบุ \"ไม่มีเลขที่บัตร\" · ชาวต่างชาติ ระบุเลขที่หนังสือเดินทาง · ผู้ป่วยไม่รู้สึกตัว ระบุ \"ไม่รู้สึกตัว\" · เสียชีวิตและไม่พบหลักฐาน ระบุ \"เสียชีวิตและไม่พบหลักฐาน\"",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -211,7 +462,10 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 3,
-                "item_label": "บันทึก Discharge status ถูกต้อง",
+                "item_label": "มีข้อมูลที่อยู่ปัจจุบันของผู้ป่วย",
+                "item_note": "ผู้ป่วยไม่รู้สึกตัว ระบุ \"ไม่รู้สึกตัว\" · เสียชีวิตและไม่พบหลักฐาน ระบุ \"เสียชีวิตและไม่พบหลักฐาน\" · ซักประวัติไม่ได้ ระบุ \"ซักประวัติไม่ได้\"",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -229,7 +483,10 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 4,
-                "item_label": "บันทึก Discharge type ถูกต้อง",
+                "item_label": "มีข้อมูลชื่อโรงพยาบาล HN และ AN ถูกต้องตรงกับข้อมูลที่ปรากฏทุกแห่งในเวชระเบียน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -247,7 +504,10 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 5,
-                "item_label": "สรุปผลการตรวจทางห้องปฏิบัติการ/การตรวจพิเศษที่สำคัญ",
+                "item_label": "มีข้อมูลวัน เดือน ปี และเวลาที่ admit และวัน เดือน ปี และเวลาที่ discharge ถูกต้องตรงกับข้อมูลในเวชระเบียน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -265,7 +525,10 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 6,
-                "item_label": "สรุปการรักษาที่ได้รับ (Treatment / Course in hospital)",
+                "item_label": "มีข้อมูลจำนวนวันที่อยู่ในโรงพยาบาล (LOS: length of stay) และจำนวนวันที่ลากลับบ้านระหว่างอยู่ในโรงพยาบาล (total leave days) ถูกต้องตรงกับข้อมูลในเวชระเบียน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -283,7 +546,1900 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 7,
-                "item_label": "บันทึกยาและคำแนะนำเมื่อกลับบ้าน (Home medication / Advice)",
+                "item_label": "มีข้อมูลชื่อ นามสกุล ผู้ให้รหัสโรค และข้อมูลชื่อ นามสกุล ผู้ให้รหัสหัตถการ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีการบันทึกชื่อ และนามสกุล ผู้ป่วยถูกต้องชัดเจน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีลายมือชื่อผู้ให้คำอธิบาย (โดยระบุชื่อ นามสกุล และตำแหน่ง) เกี่ยวกับการรักษาพยาบาล ก่อนการลงลายมือชื่อยินยอมรับการรักษา หรือปฏิเสธการรักษา",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีลายมือชื่อหรือลายพิมพ์นิ้วมือ (ระบุว่าเป็นของใครและใช้นิ้วใด) ชื่อ และนามสกุล ของผู้รับทราบข้อมูลและยินยอมให้ทำการรักษาหรือหัตถการ",
+                "item_note": "อายุน้อยกว่า 18 ปี (ยกเว้นสมรสตามกฎหมาย) หรือสติสัมปชัญญะไม่สมบูรณ์ ให้มีผู้ลงนามยินยอมโดยระบุชื่อ นามสกุล และความสัมพันธ์กับผู้ป่วย · ยกเว้น (1) ภาวะฉุกเฉินหรือสติสัมปชัญญะไม่สมบูรณ์ที่อาจเป็นอันตรายต่อชีวิต ให้การรักษาได้ทันทีโดยไม่ต้องได้รับความยินยอม (2) อายุน้อยกว่า 18 ปีมาคนเดียวด้วยภาวะฉุกเฉิน ให้ความยินยอมด้วยตนเองได้ โดยระบุว่ามาคนเดียว และควรให้ผู้ปกครองลงนามรับทราบภายหลังพร้อมวันเดือนปีและเวลา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีลายมือชื่อ หรือลายพิมพ์นิ้วมือของพยานฝ่ายผู้ป่วย 1 คน โดยระบุชื่อ นามสกุล และความสัมพันธ์กับผู้ป่วยอย่างชัดเจน",
+                "item_note": "ลายพิมพ์นิ้วมือต้องระบุว่าเป็นของใครและใช้นิ้วใด · มาคนเดียว ต้องระบุว่า \"มาคนเดียว\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "มีลายมือชื่อพยานฝ่ายเจ้าหน้าที่โรงพยาบาล 1 คน โดยระบุชื่อ นามสกุล และตำแหน่ง โดยต้องไม่เป็นบุคคลเดียวกันกับผู้ให้คำอธิบาย",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีข้อมูลรายละเอียดเหตุผล หรือความจำเป็นในการเข้ารับการรักษา วิธีการรักษาหรือหัตถการ การใช้ยาระงับความรู้สึก ที่สอดคล้องกับสภาพปัญหาของผู้ป่วย ที่แจ้งแก่ผู้ป่วยและญาติรับทราบ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีข้อมูลรายละเอียดเกี่ยวกับทางเลือก ข้อดี ข้อเสียของทางเลือกในการรักษาที่แจ้งแก่ผู้ป่วยและญาติรับทราบ (สอดคล้องกับเกณฑ์ข้อที่ 6)",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 8,
+                "item_label": "มีข้อมูลรายละเอียดเกี่ยวกับระยะเวลาในการรักษา ผลการรักษา ความเสี่ยง และภาวะแทรกซ้อนที่อาจเกิดขึ้น (สอดคล้องกับเกณฑ์ข้อที่ 6)",
+                "item_note": "เขียนเพียงว่า \"ได้อธิบายให้ผู้ป่วยรับทราบถึงผลดี ผลเสียของการผ่าตัดแล้ว\" ไม่ถือว่ามีข้อมูลรายละเอียดเนื้อหาที่แจ้งแก่ผู้ป่วยและญาติ",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 9,
+                "item_label": "มีการบันทึกระบุวันเดือนปี และเวลา ที่รับทราบและยินยอมให้ทำการรักษา",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "บันทึก chief complaint: อาการและระยะเวลา หรือปัญหาที่ผู้ป่วยต้องมาโรงพยาบาล",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "บันทึก present illness ในส่วน 5W 2H (what, where, when, why, who, how, how many) โดยต้องมีอย่างน้อย 3 ข้อ",
+                "item_note": "ผู้ป่วยไม่รู้สึกตัว/ซักประวัติไม่ได้ ต้องบันทึกว่า \"ไม่รู้สึกตัว\" หรือ \"ซักประวัติไม่ได้\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "บันทึก present illness ในส่วนการรักษาที่ได้มาแล้ว หรือประวัติการรักษาที่ผ่านมา (รวมถึงการรับประทานยาเองจากบ้าน หรือการจัดการ การดูแลตนเองอื่นๆ ที่เกี่ยวข้องก่อนมาโรงพยาบาล)",
+                "item_note": "ไม่ได้รักษาที่ใดมาก่อน ต้องระบุว่า \"ไม่ได้รักษาจากที่ใด\" · ผู้ป่วยไม่รู้สึกตัว/ซักประวัติไม่ได้ ต้องบันทึกว่า \"ไม่รู้สึกตัว\" หรือ \"ซักประวัติไม่ได้\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "บันทึก past illness ที่สำคัญและเกี่ยวข้องกับปัญหาที่มา หรือสอดคล้องกับปัญหาที่สงสัย",
+                "item_note": "ไม่มี past illness ต้องระบุว่าไม่มี · ผู้ป่วยไม่รู้สึกตัว/ซักประวัติไม่ได้ ต้องบันทึกว่า \"ไม่รู้สึกตัว\" หรือ \"ซักประวัติไม่ได้\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "บันทึกประวัติการแพ้ยาและประวัติการแพ้อื่นๆ พร้อมระบุชื่อยา และสิ่งที่แพ้",
+                "item_note": "ไม่ทราบชื่อยาหรือสิ่งที่แพ้ ต้องระบุ \"ไม่ทราบ\" · ไม่มีประวัติการแพ้ ต้องระบุ \"ไม่มีประวัติการแพ้ยาและการแพ้อื่นๆ\" หรือข้อความอื่นที่แสดงว่ามีการซักประวัติและไม่พบประวัติการแพ้",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "บันทึกประวัติอื่นๆ: family history หรือ personal history หรือ social history หรือประวัติการทำงานที่เกี่ยวข้อง หรือสอดคล้องกับปัญหาที่มาในครั้งนี้",
+                "item_note": "ผู้หญิงอายุ 11–60 ปี ต้องบันทึกประวัติประจำเดือน · เด็ก 0–14 ปี ต้องบันทึกประวัติ vaccination และ growth development",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "บันทึกการซักประวัติการเจ็บป่วยของระบบร่างกายอื่นๆ (review of system) ทุกระบบ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 8,
+                "item_label": "มีการบันทึกด้วยลายมือชื่อแพทย์ โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม (ในกรณีที่แยกใบกับ physical examination)",
+                "item_note": "บันทึกผ่านระบบคอมพิวเตอร์ต้องสืบค้นในระบบ log in ได้ว่าแพทย์ผู้ใดเป็นผู้บันทึก โดยไม่ต้องลงลายมือชื่อใหม่",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "HISTORY",
+                "section_name": "History",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 9,
+                "item_label": "ระบุแหล่งที่มาของข้อมูล เช่น ประวัติได้จากตัวผู้ป่วยเองหรือญาติ หรือประวัติเก่าจากเอกสารในเวชระเบียนหรือเอกสารใบส่งต่อ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีการบันทึก vital signs: temperature, pulse rate, respiration rate และ blood pressure",
+                "item_note": "blood pressure ยกเว้นในเด็กเล็กอายุน้อยกว่า 5 ปี โดยพิจารณาตามสภาพปัญหาของผู้ป่วย",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีบันทึกน้ำหนักทุกราย และส่วนสูงในกรณีที่กำหนด",
+                "item_note": "เด็ก บันทึกส่วนสูงทุกราย · ผู้ใหญ่ บันทึกส่วนสูงเมื่อจำเป็นต้องใช้ค่า BMI หรือ BSA ในการวางแผนการรักษา เช่น รายที่ต้องให้ยาเคมีบำบัด · ชั่งน้ำหนักและวัดส่วนสูงไม่ได้ ต้องระบุเหตุผลที่เหมาะสม",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีการบันทึกการตรวจร่างกายจากการ ดู คลำ เคาะ ฟัง ที่นำไปสู่การวินิจฉัยที่สอดคล้องกับ chief complaint ซึ่งมิใช่เขียนแค่คำว่า \"ปกติ\" หรือเขียนว่า \"WNL\"",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีการบันทึกโดยการวาดรูปหรือแสดงกราฟิก สิ่งที่ตรวจพบความผิดปกติที่ถูกต้อง",
+                "item_note": "ตรวจไม่พบความผิดปกติ หรือความผิดปกตินั้นแสดงกราฟิกไม่ได้ ให้ระบุ NA โดยต้องได้คะแนนในเกณฑ์ข้อ 3",
+                "allow_na": 1,
+                "na_requires_item": 3,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "มีการบันทึกการตรวจร่างกายทุกระบบ ซึ่งมิใช่เขียนแค่คำว่า \"ปกติ\" หรือเขียนว่า \"ทุกระบบ WNL\"",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีการสรุปปัญหาของผู้ป่วย ที่เข้ารับการรักษาในครั้งนี้ (problem list)",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีการสรุปวินิจฉัยขั้นต้น (provisional diagnosis) ที่สอดคล้องกับประวัติ และ/หรือผลการตรวจร่างกาย",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 8,
+                "item_label": "มีการบันทึกรายละเอียดแผนการรักษาในการ admit ครั้งนี้",
+                "item_note": "บันทึกเพียงว่า \"admit\" ถือว่าไม่ผ่านเกณฑ์ข้อนี้",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PE",
+                "section_name": "Physical exam",
+                "section_order": 5,
+                "is_required_all": 1,
+                "item_no": 9,
+                "item_label": "มีการบันทึกลายมือชื่อแพทย์ที่รับผิดชอบในการตรวจร่างกาย โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม (ในกรณีที่แยกใบกับ history)",
+                "item_note": "บันทึกผ่านระบบคอมพิวเตอร์ต้องสืบค้นในระบบ log in ได้ว่าแพทย์ผู้ใดเป็นผู้บันทึก โดยไม่ต้องลงลายมือชื่อใหม่",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีการลงวันเดือนปี และเวลา ทุกครั้งที่บันทึก progress note",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีการบันทึกทุกวันใน 3 วันแรก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีการบันทึกเนื้อหาครอบคลุม S O A P (subjective, objective, assessment, plan) ใน 3 วันแรก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีการบันทึกทุกครั้งที่มีการเปลี่ยนแปลงอาการ หรือการรักษา หรือให้ยา หรือมีการทำ invasive procedure หรือเปลี่ยนแปลงแพทย์ผู้ดูแล",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "บันทึกเนื้อหาครอบคลุม S O A P ทุกครั้งที่มีการเปลี่ยนแปลงอาการ หรือการรักษา หรือให้ยา หรือมีการทำ invasive procedure หรือเปลี่ยนแปลงแพทย์ผู้ดูแล",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีการบันทึกการแปลผล investigation ที่สำคัญ และมีการวินิจฉัยร่วมกับการวางแผนการรักษาเมื่อผล investigation ผิดปกติ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีการบันทึก progress note ลงตรงตำแหน่งที่หน่วยบริการกำหนดให้บันทึก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 8,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์ที่รับผิดชอบในการบันทึก progress note โดยสามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": "เวชระเบียนอิเล็กทรอนิกส์ต้องสืบค้นในระบบ log in ได้ว่าผู้ใดเป็นผู้บันทึก (ไม่ต้องลงลายมือชื่อใหม่)",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "PROGRESS",
+                "section_name": "Progress note",
+                "section_order": 6,
+                "is_required_all": 1,
+                "item_no": 9,
+                "item_label": "การลงวันเดือนปีและเวลา พร้อมลงนามกำกับในใบคำสั่งการรักษา (ทั้งกรณี order for one day และ continue) ทุกครั้งที่มีการสั่งการรักษา โดยสามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": "นักศึกษาแพทย์ หรือพยาบาลวิชาชีพที่รับคำสั่ง (รคส.) หรือการสั่งการรักษาทางช่องทางอื่น เช่น แอปพลิเคชันไลน์ ต้องมีการลงนามกำกับโดยแพทย์ผู้รักษาทุกครั้งที่สั่งการรักษา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีบันทึกวันเดือนปี เวลา ความจำเป็นรีบด่วน และหน่วยงานที่ขอปรึกษา",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีการบันทึกขอปรึกษา โดยระบุปัญหาที่ต้องการปรึกษาที่ชัดเจน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึกประวัติการตรวจร่างกายและการรักษาโดยย่อ ของแพทย์ผู้ขอปรึกษา",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้และลงลายมือชื่อแพทย์ผู้ขอปรึกษา โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม",
+                "item_note": "ไม่มีการลงลายมือชื่อแพทย์ผู้ขอปรึกษา จะไม่ได้คะแนนในเกณฑ์ข้อ 1–4 · อิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้บันทึก รวมทั้งระบุเลขที่ใบอนุญาตฯ",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกผลการตรวจประเมินเพิ่มเติมและคำวินิจฉัยของผู้รับปรึกษา",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึกความเห็น หรือแผนการรักษา หรือการให้คำแนะนำ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีบันทึก วัน เดือน ปี และเวลา ที่ผู้รับปรึกษามาตรวจผู้ป่วย",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 8,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์ผู้ให้คำปรึกษา โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม",
+                "item_note": "ไม่มีการลงลายมือชื่อแพทย์ผู้ให้คำปรึกษา จะไม่ได้คะแนนในเกณฑ์ข้อ 5–8 · อิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้บันทึก รวมทั้งระบุเลขที่ใบอนุญาตฯ",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "CONSULT",
+                "section_name": "Consultation record",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 9,
+                "item_label": "แพทย์ผู้ให้คำปรึกษา บันทึกผลการให้คำปรึกษาลงตรงตำแหน่งที่หน่วยบริการกำหนด",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึก status ผู้ป่วยก่อนให้ยาระงับความรู้สึก และวิธีให้ยาระงับความรู้สึก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีบันทึกโรคก่อนผ่าตัด ซึ่งต้องสอดคล้องกับการวินิจฉัยของแพทย์",
+                "item_note": "หากข้อมูลขัดแย้งกัน ถือว่าไม่ผ่านเกณฑ์",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึกชนิดและชื่อการผ่าตัด ซึ่งต้องสอดคล้องกับการผ่าตัดของแพทย์",
+                "item_note": "หากข้อมูลขัดแย้งกัน ถือว่าไม่ผ่านเกณฑ์",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกก่อนการผ่าตัด (pre-anesthetic evaluation) โดยทีมวิสัญญี มีการระบุประวัติการได้รับยาระงับความรู้สึกก่อนหน้า (ถ้ามี)",
+                "item_note": "ยกเว้น (1) ผู้ป่วยเข้า admit ในวันเดียวกับวันที่เข้ารับการผ่าตัด (2) ผู้ป่วยฉุกเฉิน สามารถบันทึกการตรวจเยี่ยมวันเดียวกับวันที่ผ่าตัดได้",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกสัญญาณชีพและบันทึกการติดตามเฝ้าระวัง ระหว่างดมยาอย่างเหมาะสมทุก 5 นาที",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึก intake, output, blood loss, total intake และ total output",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีบันทึกการดูแลผู้ป่วยหลังสิ้นสุดการผ่าตัด 1 ชั่วโมง (recovery room) ตามมาตรฐานราชวิทยาลัยวิสัญญีแพทย์ โดยทีมวิสัญญี",
+                "item_note": "ผู้ป่วย on endotracheal tube และส่งต่อเข้ารับการรักษาในตึกผู้ป่วย ให้ระบุ NA",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 8,
+                "item_label": "มีบันทึกการดูแลผู้ป่วยหลังการผ่าตัด (post anesthetic round) โดยทีมวิสัญญี และต้องระบุปัญหาจากการได้ยาระงับความรู้สึกในครั้งนี้",
+                "item_note": "หากไม่มีปัญหา ต้องระบุ \"ไม่พบปัญหา\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "ANES",
+                "section_name": "Anesthetic record",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 9,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้และระบุ ชื่อ นามสกุล วิสัญญีแพทย์/พยาบาลที่รับผิดชอบ",
+                "item_note": "อิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าวิสัญญีแพทย์/พยาบาลผู้ใดเป็นผู้บันทึก",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึกข้อมูลผู้ป่วยถูกต้อง ครบถ้วน ประกอบด้วย ชื่อ สกุล อายุ HN AN เพศ เป็นต้น",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีบันทึกการวินิจฉัยโรคก่อนทำหัตถการ (pre-operative diagnosis) และหลังทำหัตถการ (post-operative diagnosis)",
+                "item_note": "ใช้ตัวย่อได้เฉพาะที่ปรากฏในหนังสือ ICD-10 · post-operative diagnosis ต้องบันทึกเป็นชื่อโรคที่แพทย์วินิจฉัย ไม่สามารถใช้ \"same\" หรือเครื่องหมาย \"ปีกกา\" หรือ \"------------\" หรืออื่นๆ",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึกชื่อการทำหัตถการ ถูกต้อง ครบถ้วน สอดคล้องกับวิธีการทำหัตถการนั้น",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกรายละเอียดสิ่งที่ตรวจพบ สอดคล้องกับ post-operative diagnosis",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกรายละเอียดวิธีการทำหัตถการ ประกอบด้วย position, incision, สิ่งที่ตัดออก เป็นต้น รวมถึงการส่งชิ้นเนื้อเพื่อส่งตรวจ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึกภาวะแทรกซ้อน และจำนวนเลือดที่สูญเสียระหว่างผ่าตัด (สามารถใช้คำว่า minimal blood loss ได้)",
+                "item_note": "ไม่มีภาวะดังกล่าว ต้องระบุ \"ไม่มี\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีบันทึกวัน เวลา ที่เริ่มต้นและสิ้นสุดการทำหัตถการ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 8,
+                "item_label": "มีบันทึก ชื่อ-นามสกุล คณะผู้ร่วมทำหัตถการ ได้แก่ แพทย์ วิสัญญี และ scrub nurse เป็นต้น และวิธีการให้ยาระงับความรู้สึก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 9,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์ผู้ทำหัตถการ โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม",
+                "item_note": "อิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้บันทึก รวมทั้งระบุเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "บันทึกการประเมินผู้คลอดแรกรับในส่วนของประวัติ: obstetric history (gravida, parity, abortion, live, LMP, EDC, gestational age), ANC history, complication, risk monitoring และการตรวจร่างกายโดยแพทย์หรือพยาบาล",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "การประเมินผู้คลอดระยะรอคลอด สอดคล้องตามสภาพผู้คลอด: วันเดือนปี เวลา ชีพจร ความดันโลหิต progress of labour (uterine contraction, cervical dilatation and effacement, membrane), fetal assessment (fetal heart sound, station), complication",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึกวันที่ ระยะเวลา การคลอดแต่ละ stage",
+                "item_note": "elective caesarean section ไม่ต้องประเมิน ให้ระบุ NA",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกหัตถการ วิธีการคลอด ข้อบ่งชี้ในการทำสูติศาสตร์หัตถการ ภาวะแทรกซ้อน และการระงับความรู้สึก (ถ้ามี) การทำ episiotomy ตามสภาพและสอดคล้องกับปัญหาของผู้คลอด",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกคำสั่ง และบันทึกการให้ยาในระยะก่อน ระหว่าง และหลังคลอด",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึก วันเดือนปี และเวลาที่ทารกคลอด เพศ น้ำหนัก และความยาวของทารก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีบันทึกการประเมินมารดาระยะหลังคลอด ในส่วน: placenta checked, complication ในระยะหลังคลอด, blood loss, vital signs และสภาพคนไข้ก่อนย้ายออกจากห้องคลอด หรือหลังคลอด 2 ชั่วโมง",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 8,
+                "item_label": "มีบันทึกการประเมินทารก Apgar score (1 นาที 5 นาที และ 10 นาที) ประเมินสภาพทารกเบื้องต้น (initial assessment) และประเมินภาวะแทรกซ้อน",
+                "item_note": "หากไม่มีภาวะแทรกซ้อน ต้องระบุ \"ไม่มี\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "LABOUR",
+                "section_name": "Labour record",
+                "section_order": 10,
+                "is_required_all": 0,
+                "item_no": 9,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้และลงลายมือชื่อแพทย์ หรือพยาบาลวิชาชีพผู้ทำคลอด โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อและนามสกุล",
+                "item_note": "อิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์หรือพยาบาลผู้บันทึกการทำคลอดเป็นผู้ใด",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีบันทึกการซักประวัติอาการสำคัญ ประวัติปัจจุบัน และประวัติอดีตที่เกี่ยวข้องกับปัญหาที่ต้องการฟื้นฟูสมรรถภาพ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีบันทึกการตรวจร่างกายในส่วนที่เกี่ยวข้อง สอดคล้องกับปัญหาที่ต้องการฟื้นฟูสมรรถภาพ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึกการวินิจฉัยโรคที่สอดคล้อง หรือการวินิจฉัยทางกายภาพบำบัด และมีบันทึกสรุปปัญหาที่ต้องการฟื้นฟูสมรรถภาพ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกเป้าหมายในการฟื้นฟูสมรรถภาพ การวางแผนในการฟื้นฟูสมรรถภาพ ชนิดของการบำบัดหรือหัตถการ ข้อห้ามและข้อควรระวัง",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกการรักษาที่ให้ในแต่ละครั้ง โดยระบุอวัยวะหรือตำแหน่งที่ทำการบำบัด และระยะเวลาที่ใช้",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึกการประเมินผลการให้บริการ และความก้าวหน้าของการฟื้นฟูสมรรถภาพตามเป้าหมายที่ได้ตั้งไว้",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีบันทึกสรุปผลการให้บริการฟื้นฟูสมรรถภาพ และแผนการจำหน่ายผู้ป่วย",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 8,
+                "item_label": "มีบันทึกรายละเอียดการให้ home program หรือการให้คำแนะนำในการปฏิบัติตัว (patient and family education) หรือแผนการดูแลต่อเนื่อง",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "REHAB",
+                "section_name": "Rehabilitation record",
+                "section_order": 11,
+                "is_required_all": 0,
+                "item_no": 9,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้และลงลายมือชื่อแพทย์เวชศาสตร์ฟื้นฟูและเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม หรือนักกายภาพบำบัดให้ระบุชื่อ สกุล และตำแหน่ง โดยสามารถระบุได้ว่าเป็นผู้ใด ทุกครั้งที่มีการบำบัด",
+                "item_note": "อิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์เวชศาสตร์ฟื้นฟูหรือนักกายภาพบำบัดผู้บันทึกเป็นผู้ใด",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "การประเมินแรกรับ: บันทึกอาการสำคัญ (อาการหลัก 1–2 อาการ ตามด้วยระยะเวลาที่เกิด) ประวัติการเจ็บป่วยปัจจุบันและอดีตที่เกี่ยวข้อง และอาการผู้ป่วยแรกรับครอบคลุมตามสภาวะของผู้ป่วย พร้อมระบุเวลาแรกรับไว้ในความดูแล",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "การระบุปัญหาทางการพยาบาล: ระบุปัญหาการพยาบาลที่สำคัญสอดคล้องกับอาการ อาการแสดงด้านร่างกาย และ/หรือด้านจิตใจ อารมณ์ สังคม และจิตวิญญาณ ตั้งแต่แรกรับจนกระทั่งจำหน่าย",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "กิจกรรมการพยาบาล (nursing intervention): ระบุกิจกรรมการพยาบาลที่ครอบคลุมอาการแสดงหรือปัญหาที่สำคัญตามสภาวะของผู้ป่วย และมีการประเมินซ้ำตามช่วงเวลาที่เหมาะสม",
+                "item_note": "ประเมินซ้ำ: ระบุอาการ/อาการแสดงที่ผิดปกติ รุนแรงขึ้น หรือบ่งชี้ภาวะแทรกซ้อนอย่างทันเหตุการณ์ (early detection) และตัดสินใจรายงานแพทย์เหมาะสมทันเวลา · และ/หรือ ระบุกิจกรรมที่ตอบสนองต่อการตรวจเยี่ยมร่วมกับทีมสุขภาพ (ถ้ามี)",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "การประเมินผลการตอบสนองต่อการรักษาพยาบาล: บันทึกการเปลี่ยนแปลงของการเจ็บป่วยที่ตอบสนองต่อกิจกรรมการพยาบาล หรือการรักษาของแพทย์",
+                "item_note": "บันทึกการตรวจหรือการรักษาที่สำคัญ (ถ้ามี) เช่น การเจาะปอด การผ่าตัด โดยบันทึกวันเดือนปี เวลา อาการก่อน ขณะ และหลังทำ ตลอดจนผลที่ได้",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "การให้ข้อมูลระหว่างการรักษาพยาบาล: บันทึกการให้ข้อมูลที่จำเป็นและการช่วยเหลือด้านร่างกาย และ/หรือด้านอารมณ์ จิตใจ และคำปรึกษาที่เหมาะสมสอดคล้องกับปัญหา ความต้องการของผู้ป่วย/ครอบครัว",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "การเตรียมความพร้อมผู้ป่วยเพื่อการดูแลต่อเนื่องที่บ้าน (discharge plan): บันทึกอาการ ปัญหาสำคัญ หรือความต้องการของผู้ป่วยที่อาจเกิดขึ้นหลังจำหน่าย และบันทึกการให้ข้อมูล/การช่วยเหลือให้เกิดการเรียนรู้เพื่อดูแลตนเอง",
+                "item_note": "บันทึกข้อมูลที่สะท้อนความก้าวหน้าในการเรียนรู้ และ/หรือ การฝึกทักษะของผู้ป่วย/ครอบครัว",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "การประสานการดูแลต่อเนื่อง: ระบุปัญหา ความต้องการ ข้อมูลอาการของผู้ป่วยที่ต้องได้รับการดูแลต่อเนื่อง ทั้งในโรงพยาบาลและในเครือข่าย/ชุมชน",
+                "item_note": "บันทึกการนัดหมายผู้ป่วยกลับมารับการรักษาต่อเนื่องเมื่อมีข้อบ่งชี้ รวมทั้งแนวทางการช่วยเหลือและให้คำปรึกษาแก่ผู้ป่วยที่ออกจากโรงพยาบาลตามความเหมาะสม (ถ้ามี)",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 8,
+                "item_label": "การจำหน่ายผู้ป่วย: สรุปอาการ อาการแสดงและสัญญาณชีพ รวมทั้งผลการประเมินความพร้อมของผู้ป่วย และ/หรือผู้ดูแลก่อนจำหน่าย",
+                "item_note": "ระบุกิจกรรมการพยาบาลที่สอดคล้องกับอาการก่อนจำหน่าย เช่น คำแนะนำก่อนกลับบ้าน การดูแลต่อเนื่อง การนัดตรวจครั้งต่อไป (ถ้ามี) · ระบุข้อมูลผู้ป่วยเพื่อส่งต่อสถานบริการหรือหน่วยงานที่เกี่ยวข้อง (ถ้ามี)",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "ipd",
+                "section_code": "NURSE",
+                "section_name": "Nurses' note",
+                "section_order": 12,
+                "is_required_all": 1,
+                "item_no": 9,
+                "item_label": "การบันทึกวันเดือนปี เวลา และการลงลายมือชื่อ: ระบุวันเดือนปีและเวลาแรกรับ ระหว่างการดูแล (ทุกเหตุการณ์ คำสั่งการรักษา และใบบันทึกการให้ยา) และก่อนจำหน่าย บันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อและนามสกุลของพยาบาลวิชาชีพผู้บันทึกทุกครั้ง",
+                "item_note": "ใบบันทึกการให้ยา (medication administration record) ลงเฉพาะชื่อ ไม่ต้องระบุนามสกุลได้ (อนุโลมให้ผ่านเกณฑ์)",
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
                 "active": "Y"
             }
@@ -301,9 +2457,12 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 8,
-                "item_label": "บันทึกการนัดหมาย/การส่งต่อ (Follow up / Refer)",
+                "item_label": "(ยกเลิก — คู่มือ MRA 2563 กำหนด Discharge summary: Others ไว้ 7 ข้อ)",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
                 "max_score": 1,
-                "active": "Y"
+                "active": "N"
             }
         },
         {
@@ -319,1629 +2478,12 @@
                 "section_order": 2,
                 "is_required_all": 1,
                 "item_no": 9,
-                "item_label": "สรุปภายในระยะเวลาที่กำหนด และลงลายมือชื่อแพทย์",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 1,
-                "item_label": "มีหนังสือยินยอมรับการรักษาทั่วไป (General consent)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 2,
-                "item_label": "ระบุชื่อ-สกุลผู้ป่วย HN/AN ถูกต้อง",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 3,
-                "item_label": "ระบุชื่อการรักษา/หัตถการที่ยินยอม (กรณีหัตถการเฉพาะ)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 4,
-                "item_label": "มีบันทึกการให้ข้อมูลความเสี่ยง/ภาวะแทรกซ้อน/ทางเลือก",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 5,
-                "item_label": "ผู้ป่วยหรือผู้มีอำนาจตามกฎหมายลงลายมือชื่อ ระบุความสัมพันธ์ (กรณีไม่ใช่ผู้ป่วย)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 6,
-                "item_label": "มีพยานลงลายมือชื่อ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 7,
-                "item_label": "ระบุวันที่ และเวลาที่ลงนาม",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 8,
-                "item_label": "ผู้ให้ข้อมูล (แพทย์/บุคลากร) ลงลายมือชื่อ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSENT",
-                "section_name": "Informed consent",
-                "section_order": 3,
-                "is_required_all": 1,
-                "item_no": 9,
-                "item_label": "ลงนามก่อนการรักษา/หัตถการ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 1,
-                "item_label": "Chief complaint และระยะเวลา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 2,
-                "item_label": "Present illness ครบถ้วน สอดคล้องกับอาการสำคัญ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 3,
-                "item_label": "Past history",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 4,
-                "item_label": "ประวัติการแพ้ยา/การแพ้อื่น ๆ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 5,
-                "item_label": "Family history (ที่เกี่ยวข้อง)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 6,
-                "item_label": "Personal / Social history (สูบบุหรี่ ดื่มสุรา ฯลฯ)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 7,
-                "item_label": "ประวัติการใช้ยาปัจจุบัน",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 8,
-                "item_label": "ประวัติประจำเดือน/การตั้งครรภ์ (หญิงวัยเจริญพันธุ์)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "HISTORY",
-                "section_name": "History record",
-                "section_order": 4,
-                "is_required_all": 1,
-                "item_no": 9,
-                "item_label": "บันทึกภายใน 24 ชั่วโมงหลัง admit และลงลายมือชื่อแพทย์",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 1,
-                "item_label": "Vital signs ครบถ้วน",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 2,
-                "item_label": "General appearance",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 3,
-                "item_label": "การตรวจ HEENT",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 4,
-                "item_label": "การตรวจ Heart และ Lungs",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 5,
-                "item_label": "การตรวจ Abdomen",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 6,
-                "item_label": "การตรวจ Extremities / Neurological",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 7,
-                "item_label": "การตรวจระบบที่สัมพันธ์กับปัญหาหลักอย่างละเอียด",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 8,
-                "item_label": "Provisional diagnosis / Problem list",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PE",
-                "section_name": "Physical exam record",
-                "section_order": 5,
-                "is_required_all": 1,
-                "item_no": 9,
-                "item_label": "บันทึกภายใน 24 ชั่วโมงหลัง admit และลงลายมือชื่อแพทย์",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 1,
-                "item_label": "บันทึก Progress note แรกรับ (Admission note)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 2,
-                "item_label": "บันทึก Progress note อย่างสม่ำเสมอตามสภาวะผู้ป่วย",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 3,
-                "item_label": "บันทึกอาการ/ปัญหา การประเมิน และแผนการรักษา (SOAP)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 4,
-                "item_label": "บันทึกเมื่อมีการเปลี่ยนแปลงอาการสำคัญหรือการรักษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 5,
-                "item_label": "บันทึกผลการตรวจทางห้องปฏิบัติการที่ผิดปกติและการแปลผล",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 6,
-                "item_label": "Doctor’s order ระบุวันที่ เวลา ชัดเจน",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 7,
-                "item_label": "Doctor’s order ยาระบุชื่อยา ขนาด วิธีให้ ความถี่ ครบถ้วน",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 8,
-                "item_label": "ลงลายมือชื่อแพทย์ทุก order / verbal order ได้รับการรับรอง",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "PROGRESS",
-                "section_name": "Progress note & Doctor’s order",
-                "section_order": 6,
-                "is_required_all": 1,
-                "item_no": 9,
-                "item_label": "บันทึก Discharge note / แผนการจำหน่าย",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 1,
-                "item_label": "บันทึกการประเมินแรกรับ (Nursing assessment)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 2,
-                "item_label": "ระบุข้อวินิจฉัยทางการพยาบาล/ปัญหาสอดคล้องกับสภาวะผู้ป่วย",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 3,
-                "item_label": "บันทึกกิจกรรมการพยาบาลสอดคล้องกับปัญหา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 4,
-                "item_label": "บันทึกการประเมินผลการพยาบาล",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 5,
-                "item_label": "บันทึกสัญญาณชีพตามแผนการรักษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 6,
-                "item_label": "บันทึกเหตุการณ์สำคัญ/การเปลี่ยนแปลงอาการและการรายงานแพทย์",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 7,
-                "item_label": "บันทึกการให้ความรู้/วางแผนจำหน่าย (D-METHOD)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 8,
-                "item_label": "บันทึกต่อเนื่องทุกเวร",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "NURSE",
-                "section_name": "Nurses’ note",
-                "section_order": 7,
-                "is_required_all": 1,
-                "item_no": 9,
-                "item_label": "ลงลายมือชื่อและวันเวลาทุกครั้ง",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 1,
-                "item_label": "ระบุวันที่ เวลา ที่ขอคำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 2,
-                "item_label": "ระบุแผนก/แพทย์ที่ขอคำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 3,
-                "item_label": "ระบุเหตุผลการขอคำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 4,
-                "item_label": "สรุปประวัติและปัญหาของผู้ป่วยโดยย่อ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 5,
-                "item_label": "ลงลายมือชื่อแพทย์ผู้ขอคำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 6,
-                "item_label": "ระบุวันที่ เวลา ที่ให้คำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 7,
-                "item_label": "บันทึกผลการตรวจ/ความเห็นของผู้ให้คำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 8,
-                "item_label": "บันทึกคำแนะนำ/แผนการรักษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "CONSULT",
-                "section_name": "Consultation record",
-                "section_order": 8,
-                "is_required_all": 0,
-                "item_no": 9,
-                "item_label": "ลงลายมือชื่อแพทย์ผู้ให้คำปรึกษา",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 1,
-                "item_label": "บันทึก Pre-anesthetic evaluation",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 2,
-                "item_label": "ระบุ ASA class",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 3,
-                "item_label": "ระบุชนิดของการระงับความรู้สึก",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 4,
-                "item_label": "บันทึกยาระงับความรู้สึกและยาอื่น ๆ ที่ใช้ (ขนาด เวลา)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 5,
-                "item_label": "บันทึกสัญญาณชีพระหว่างผ่าตัดอย่างต่อเนื่อง",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 6,
-                "item_label": "บันทึกสารน้ำ เลือด และสิ่งที่เสียไป (Intake/Output)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 7,
-                "item_label": "บันทึกภาวะแทรกซ้อนระหว่างระงับความรู้สึก (ถ้ามี)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 8,
-                "item_label": "บันทึก Post-anesthetic care / Recovery room",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "ANES",
-                "section_name": "Anesthetic record",
-                "section_order": 9,
-                "is_required_all": 0,
-                "item_no": 9,
-                "item_label": "ลงลายมือชื่อวิสัญญีแพทย์/วิสัญญีพยาบาล",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 1,
-                "item_label": "ระบุวันที่ เวลาเริ่ม-เสร็จการผ่าตัด",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 2,
-                "item_label": "ระบุชื่อศัลยแพทย์ ผู้ช่วย และวิสัญญี",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 3,
-                "item_label": "Pre-operative diagnosis",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 4,
-                "item_label": "Post-operative diagnosis",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 5,
-                "item_label": "ชื่อการผ่าตัด/หัตถการ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 6,
-                "item_label": "บันทึก Operative finding",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 7,
-                "item_label": "บันทึกขั้นตอนการผ่าตัด (Procedure)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 8,
-                "item_label": "บันทึก Blood loss / Specimen / ภาวะแทรกซ้อน",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "OPNOTE",
-                "section_name": "Operative note",
-                "section_order": 10,
-                "is_required_all": 0,
-                "item_no": 9,
-                "item_label": "บันทึกภายในเวลาที่กำหนดและลงลายมือชื่อศัลยแพทย์",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 1,
-                "item_label": "บันทึกประวัติการฝากครรภ์ / GPAL / GA",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 2,
-                "item_label": "บันทึกการตรวจครรภ์แรกรับ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 3,
-                "item_label": "บันทึกความก้าวหน้าการคลอด (Partograph)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 4,
-                "item_label": "บันทึก FHS และการหดรัดตัวของมดลูก",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 5,
-                "item_label": "บันทึกวิธีการคลอด วันที่ เวลาคลอด",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 6,
-                "item_label": "บันทึกข้อมูลทารก (เพศ น้ำหนัก APGAR score)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 7,
-                "item_label": "บันทึกรก การเสียเลือด และการเย็บซ่อมฝีเย็บ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 8,
-                "item_label": "บันทึกภาวะแทรกซ้อนมารดา/ทารก (ถ้ามี)",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "LABOUR",
-                "section_name": "Labour record",
-                "section_order": 11,
-                "is_required_all": 0,
-                "item_no": 9,
-                "item_label": "ลงลายมือชื่อผู้ทำคลอด",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 1,
-                "item_label": "มีคำสั่ง/การส่งปรึกษาเวชกรรมฟื้นฟู",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 2,
-                "item_label": "บันทึกการประเมินสภาพผู้ป่วยแรกรับ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 3,
-                "item_label": "ระบุปัญหา/เป้าหมายการฟื้นฟู",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 4,
-                "item_label": "ระบุแผนการฟื้นฟู",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 5,
-                "item_label": "บันทึกการให้การฟื้นฟูแต่ละครั้ง",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 6,
-                "item_label": "บันทึกการประเมินผลการฟื้นฟู",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 7,
-                "item_label": "บันทึกการให้คำแนะนำผู้ป่วย/ญาติ",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 8,
-                "item_label": "บันทึกแผนการฟื้นฟูต่อเนื่องเมื่อจำหน่าย",
-                "max_score": 1,
-                "active": "Y"
-            }
-        },
-        {
-            "match_by": [
-                "audit_type",
-                "section_code",
-                "item_no"
-            ],
-            "data": {
-                "audit_type": "ipd",
-                "section_code": "REHAB",
-                "section_name": "Rehabilitation record",
-                "section_order": 12,
-                "is_required_all": 0,
-                "item_no": 9,
-                "item_label": "ลงลายมือชื่อผู้บันทึกและวันเวลา",
-                "max_score": 1,
-                "active": "Y"
+                "item_label": "(ยกเลิก — คู่มือ MRA 2563 กำหนด Discharge summary: Others ไว้ 7 ข้อ)",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "N"
             }
         }
     ]

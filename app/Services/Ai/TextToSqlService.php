@@ -116,7 +116,7 @@ class TextToSqlService
             }
         }
 
-        $isScopedModule = $agent !== null && !$agent->isGlobal();
+        $isScopedModule = $agent !== null;
 
         $connection = ($isScopedModule && $agent->targetDb())
             ? $agent->targetDb()
@@ -513,7 +513,7 @@ Schema ข้อมูลที่สามารถใช้ได้:
         $isSecondColMeasure = !empty($secondCol) && $isMeasureCol($secondCol) && !$isCodeCol($secondCol);
 
         // Generate smart follow-up suggestions (prefer active module agent hints)
-        $followUpHints = ($agent !== null && !$agent->isGlobal())
+        $followUpHints = $agent !== null
             ? $agent->followUpHints($question, $sql)
             : [];
         $sqlLower = mb_strtolower($sql);

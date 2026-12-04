@@ -16,10 +16,6 @@
 
 ## ข้อเพิ่มเติมสำหรับ Claude
 
-- **ก่อนสร้างหน้า/ตาราง/โมดูลใหม่** ให้อ่านมาตรฐานใน `database/docs/` ที่เกี่ยวข้องก่อนเสมอ (`date_picker_standard.md`, `datatables_standard.md`) และดูโมดูลที่มีอยู่เป็นแบบอย่าง (เช่น `lend`, `welfare`)
-- **DataTables:** CSS มาตรฐานโหลดอัตโนมัติจาก `layouts/partials/_datatables_style.blade.php` — **ห้ามคัดลอก CSS ชุดนี้ลงในหน้า**; หน้าใหม่ใส่แค่ไฟล์ JS/CSS ของ vendor + ค่า `dom`/`language`/ปุ่ม Excel ตาม `datatables_standard.md` ข้อ 3 (ต้นแบบ: `hosxp/stats/top20_opd.blade.php`); ธีมสีโมดูลให้ override เฉพาะ property ที่ต่าง
-- **HOSxP เป็น Read-Only** — ใช้ `DB::connection('hosxp')` แบบ raw SQL + `?` bindings, ห้าม SELECT `cid` / เบอร์โทร / ที่อยู่ผู้ป่วย; ใช้ connection `hosxp` (slave) เสมอ — `hosxp_master` สงวนไว้สำหรับตรวจ replication (`MophNotify/ReplicationController`) เท่านั้น
-- **คอลัมน์ HOSxP ต่างกันตามเวอร์ชัน** — ตรวจด้วย `SHOW COLUMNS` ก่อนใช้คอลัมน์ที่ไม่เคยมีในโค้ดเดิม เช่น `adjrw` / `drg` อยู่ที่ `ipt` (ไม่ใช่ `an_stat`)
-- **ตาราง `budget_year` ไม่มีในฐานทดสอบ (sqlite)** — โค้ดที่อ่าน `budget_year` ต้องมีค่าสำรองเมื่อ `!Schema::hasTable('budget_year')` ไม่เช่นนั้น `ModulePermissionTest` จะล้ม
-- **รันสคริปต์ทดสอบกับข้อมูลจริง** ห้ามใช้ `php artisan tinker <file>` แบบไม่โต้ตอบ (ค้างรอ input) — ให้ bootstrap Laravel ผ่านสคริปต์ PHP แยก
-- เอกสารออกแบบโมดูล Audit เวชระเบียน: `docs/MRA_AUDIT_DESIGN.md`
+- **ก่อนสร้างหน้า/ตาราง/โมดูลใหม่** ให้อ่านมาตรฐานใน `docs/standards/` ที่เกี่ยวข้องก่อนเสมอ (`date_picker_standard.md`, `datatables_standard.md`, `donkey_ai_standard.md`) และดูโมดูลที่มีอยู่เป็นแบบอย่าง (เช่น `lend`, `welfare`; DataTables ต้นแบบ `hosxp/stats/top20_opd.blade.php`)
+- กฎฐานข้อมูลภายนอก/PDPA และเอกสาร `database/docs/` อยู่ใน GEMINI.md ข้อ 5 · กฎดองกี้อยู่ใน GEMINI.md ข้อ 6
+- เอกสารออกแบบโมดูล Audit เวชระเบียน: `docs/mra/design.md` — เกณฑ์ต้องตรงกับคู่มือ `docs/mra/nhso_mra_guideline_2563.pdf` (สปสช. 2563; ข้อความไทยใน PDF ดึงเป็นข้อความไม่ได้ ต้อง render เป็นภาพ)

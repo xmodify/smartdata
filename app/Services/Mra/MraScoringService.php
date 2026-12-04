@@ -12,66 +12,131 @@ use Illuminate\Validation\ValidationException;
  */
 class MraScoringService
 {
-    public const RESULTS = ['pass', 'fail', 'missing', 'na'];
+    public const RESULTS = ['pass', 'fail', 'na'];
+    public const SECTION_STATUSES = ['assessed', 'na', 'missing', 'no'];
     public const CODE_RESULTS = ['correct', 'wrong', 'under', 'over'];
 
+    /** คะแนนเต็มขั้นต่ำตามคู่มือ MRA สปสช. 2563 */
+    public const MIN_FULL_SCORE = ['ipd' => 56];
+
     /**
+     * คิดคะแนนความสมบูรณ์ตามคู่มือ MRA (สปสช. 2563)
+     *  - สถานะรายเรื่อง: assessed = ประเมินรายข้อ | na = ไม่มีบริการ (เฉพาะเรื่องที่ไม่บังคับ)
+     *    | missing = ไม่มีเอกสารให้ตรวจ | no = มีเอกสารแต่ไม่มีการบันทึก (missing/no ได้ 0 แต่นับคะแนนเต็ม)
+     *  - รายข้อ: pass = 1, fail = 0, na = ไม่นับคะแนนเต็ม (เฉพาะข้อที่คู่มือระบุให้ NA ได้)
+     *  - หักคะแนนรายเรื่อง (เช่น Nurses' note หัก 1 เมื่อบันทึกไม่ต่อเนื่องทุกวันทุกเวร)
+     *
      * @param Collection<MraCriteria> $criteria เกณฑ์ที่ active ของ audit_type นั้น
+     * @param Collection $sections mra_sections keyBy section_code (อาจว่างได้)
      * @param array $results [criteria_id => ['result' => ..., 'remark' => ...]]
-     * @return array{details: array, full_score: int, sum_score: int, percent_score: float}
+     * @param array $sectionInputs [section_code => ['status' => ..., 'deduct' => 0|1, 'remark' => ...]]
+     * @return array{details: array, sections: array, full_score: int, sum_score: int, percent_score: float}
      */
-    public function scoreCompleteness(Collection $criteria, array $results): array
+    public function scoreCompleteness(Collection $criteria, array $results, array $sectionInputs = [], ?Collection $sections = null): array
     {
         $details = [];
+        $sectionRows = [];
         $errors = [];
+        $sections ??= collect();
+        $auditType = $criteria->first()->audit_type ?? null;
 
         foreach ($criteria->groupBy('section_code') as $sectionCode => $items) {
-            $sectionResults = [];
-            foreach ($items as $c) {
-                $result = $results[$c->id]['result'] ?? null;
-                if (!in_array($result, self::RESULTS, true)) {
-                    $errors["results.{$c->id}"] = "กรุณาประเมินให้ครบ: {$c->section_name} ข้อ {$c->item_no}";
-                    continue;
-                }
-                $sectionResults[] = $result;
-                $details[] = [
-                    'criteria_id'  => $c->id,
-                    'section_code' => $sectionCode,
-                    'result'       => $result,
-                    'score'        => $result === 'pass' ? (int) $c->max_score : 0,
-                    'remark'       => $results[$c->id]['remark'] ?? null,
-                ];
+            $first = $items->first();
+            $meta = $sections->get($sectionCode);
+            $name = $meta->section_name ?? $first->section_name;
+            $required = (bool) ($meta->is_required_all ?? $first->is_required_all);
+            $maxDeduct = (int) ($meta->max_deduct ?? 0);
+
+            $input = $sectionInputs[$sectionCode] ?? [];
+            $status = $input['status'] ?? 'assessed';
+            if (!in_array($status, self::SECTION_STATUSES, true)) {
+                $errors["sections.{$sectionCode}.status"] = "สถานะเรื่อง \"{$name}\" ไม่ถูกต้อง";
+                continue;
+            }
+            if ($status === 'na' && $required) {
+                $errors["sections.{$sectionCode}.status"] = "เรื่อง \"{$name}\" บังคับประเมินทุกราย ห้ามเป็น NA ทั้งเรื่อง";
+                continue;
             }
 
-            $first = $items->first();
-            $allNa = $sectionResults && count(array_filter($sectionResults, fn ($r) => $r !== 'na')) === 0;
-            if ($first->is_required_all && $allNa) {
-                $errors["section.{$sectionCode}"] = "เรื่อง \"{$first->section_name}\" บังคับประเมินทุกราย ห้ามเป็น NA ทั้งเรื่อง";
+            $full = 0;
+            $raw = 0;
+            $deduct = 0;
+
+            if ($status === 'missing' || $status === 'no') {
+                $full = (int) $items->sum('max_score');
+            } elseif ($status === 'assessed') {
+                $byItemNo = [];
+                foreach ($items as $c) {
+                    $byItemNo[$c->item_no] = $results[$c->id]['result'] ?? null;
+                }
+
+                foreach ($items as $c) {
+                    $result = $byItemNo[$c->item_no];
+                    if (!in_array($result, self::RESULTS, true)) {
+                        $errors["results.{$c->id}"] = "กรุณาประเมินให้ครบ: {$name} ข้อ {$c->item_no}";
+                        continue;
+                    }
+                    if ($result === 'na') {
+                        if (!$c->allow_na) {
+                            $errors["results.{$c->id}"] = "{$name} ข้อ {$c->item_no} คู่มือไม่อนุญาตให้ระบุ NA";
+                            continue;
+                        }
+                        if ($c->na_requires_item && ($byItemNo[$c->na_requires_item] ?? null) !== 'pass') {
+                            $errors["results.{$c->id}"] = "{$name} ข้อ {$c->item_no} ระบุ NA ได้เมื่อผ่านเกณฑ์ข้อ {$c->na_requires_item} เท่านั้น";
+                            continue;
+                        }
+                    }
+
+                    $score = $result === 'pass' ? (int) $c->max_score : 0;
+                    if ($result !== 'na') {
+                        $full += (int) $c->max_score;
+                        $raw += $score;
+                    }
+                    $details[] = [
+                        'criteria_id'  => $c->id,
+                        'section_code' => $sectionCode,
+                        'result'       => $result,
+                        'score'        => $score,
+                        'remark'       => $results[$c->id]['remark'] ?? null,
+                    ];
+                }
+
+                if ($maxDeduct > 0 && !empty($input['deduct'])) {
+                    $deduct = min($maxDeduct, $raw);
+                }
             }
+
+            $sectionRows[] = [
+                'section_code' => $sectionCode,
+                'status'       => $status,
+                'full_score'   => $full,
+                'raw_score'    => $raw,
+                'deduct'       => $deduct,
+                'score'        => $raw - $deduct,
+                'remark'       => $input['remark'] ?? null,
+            ];
         }
 
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
 
-        // คะแนนเต็ม = ผลรวม max_score ของเรื่องที่ไม่ใช่ NA ทั้งเรื่อง
-        // ข้อที่เป็น NA ภายในเรื่องที่ประเมิน ไม่นำมาคิดคะแนนเต็มเช่นกัน
-        $full = 0;
-        $sum = 0;
-        $maxById = $criteria->pluck('max_score', 'id');
-        foreach ($details as $d) {
-            if ($d['result'] === 'na') {
-                continue;
-            }
-            $full += (int) $maxById[$d['criteria_id']];
-            $sum += $d['score'];
+        $fullScore = array_sum(array_column($sectionRows, 'full_score'));
+        $sumScore = array_sum(array_column($sectionRows, 'score'));
+
+        $min = self::MIN_FULL_SCORE[$auditType] ?? 0;
+        if ($fullScore < $min) {
+            throw ValidationException::withMessages([
+                'full_score' => "คะแนนเต็มรวม {$fullScore} คะแนน ต่ำกว่าขั้นต่ำตามคู่มือ ({$min} คะแนน) — ตรวจสอบการระบุ NA",
+            ]);
         }
 
         return [
             'details'       => $details,
-            'full_score'    => $full,
-            'sum_score'     => $sum,
-            'percent_score' => $full > 0 ? round($sum / $full * 100, 2) : 0,
+            'sections'      => $sectionRows,
+            'full_score'    => $fullScore,
+            'sum_score'     => $sumScore,
+            'percent_score' => $fullScore > 0 ? round($sumScore / $fullScore * 100, 2) : 0,
         ];
     }
 
