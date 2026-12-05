@@ -14,10 +14,24 @@ use Log;
 class VectorRagService
 {
     protected LlmProviderInterface $provider;
+    protected bool $useCustomProvider = false;
 
     public function __construct(?LlmProviderInterface $provider = null)
     {
+        $this->useCustomProvider = $provider !== null;
         $this->provider = $provider ?? AiManager::getActiveProvider();
+    }
+
+    /**
+     * Generate an embedding vector: prefers Go ai-service (/v1/embed -> hospital-embed) unless a custom provider was injected.
+     */
+    protected function embedText(string $text): array
+    {
+        if (!$this->useCustomProvider) {
+            return app(GoAiClient::class)->embed($text);
+        }
+
+        return $this->provider->embed($text);
     }
 
     /**
@@ -53,8 +67,8 @@ class VectorRagService
             $sampleDim = null;
 
             foreach ($chunks as $idx => $chunkContent) {
-                // Call embedding API
-                $vector = $this->provider->embed($chunkContent);
+                // Call embedding API (Go ai-service -> hospital-embed by default)
+                $vector = $this->embedText($chunkContent);
                 $dim = count($vector);
                 if ($sampleDim === null) {
                     $sampleDim = $dim;
@@ -72,10 +86,14 @@ class VectorRagService
                 $savedCount++;
             }
 
+            $embeddedModel = $this->useCustomProvider
+                ? $this->provider->getProviderName()
+                : (app(GoAiClient::class)->buildLlmConfig()['embed_model'] ?? 'hospital-embed');
+
             $doc->update([
                 'status' => 'indexed',
                 'chunks_count' => $savedCount,
-                'embedded_model' => $this->provider->getProviderName(),
+                'embedded_model' => $embeddedModel,
                 'error_message' => null,
             ]);
 
@@ -142,7 +160,7 @@ class VectorRagService
 
         // 1. Generate embedding for user query
         try {
-            $queryVector = $this->provider->embed($question);
+            $queryVector = $this->embedText($question);
         } catch (Exception $e) {
             return [
                 'success' => false,

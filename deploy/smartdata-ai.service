@@ -1,0 +1,25 @@
+[Unit]
+Description=SmartData Go AI Microservice (Donkey Engine -> LiteLLM -> Acer GX10)
+After=network.target mariadb.service mysqld.service httpd.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=smartdata-ai
+Group=smartdata-ai
+WorkingDirectory=/opt/smartdata-ai
+EnvironmentFile=/etc/smartdata-ai.env
+ExecStart=/opt/smartdata-ai/smartdata-ai -env /etc/smartdata-ai.env
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65535
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/
+
+[Install]
+WantedBy=multi-user.target

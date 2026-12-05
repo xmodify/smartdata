@@ -1,0 +1,761 @@
+// Package pipeline orchestrates the 3-step GX10 AI flow inside Go:
+//  1. Schema & Context Retrieval (hospital-embed -> ai_knowledge_vectors / ai_knowledge_chunks)
+//  2. Text-to-SQL Generation & Safe Read-Only Execution (hospital-fast + sqlguard + dbexec + PII mask + metrics)
+//  3. Analysis, Forecasting & SSE Streaming (hospital-fast or hospital-deep with concurrency queue)
+package pipeline
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"smartdata/ai-service/internal/api"
+	"smartdata/ai-service/internal/ctxprov"
+	"smartdata/ai-service/internal/dbexec"
+	"smartdata/ai-service/internal/llm"
+	"smartdata/ai-service/internal/metrics"
+	"smartdata/ai-service/internal/rag"
+	"smartdata/ai-service/internal/router"
+	"smartdata/ai-service/internal/sqlguard"
+	"smartdata/ai-service/internal/summary"
+)
+
+// LLMClient is the subset of llm.Client needed by the pipeline (easy to fake in tests).
+type LLMClient interface {
+	Chat(ctx context.Context, cfg api.LLMConfig, model string, msgs []llm.Message, opt llm.Options) (string, error)
+	Stream(ctx context.Context, cfg api.LLMConfig, model string, msgs []llm.Message, opt llm.Options, onToken func(string)) (string, error)
+	Embed(ctx context.Context, cfg api.LLMConfig, input string) ([]float32, error)
+}
+
+// Config controls runtime limits.
+type Config struct {
+	SQLTimeout      time.Duration
+	DefaultLimit    int
+	MaxLimit        int
+	MaxDeepInFlight int
+	DeepWaitTimeout time.Duration
+	NowFn           func() time.Time
+}
+
+// Pipeline runs chat requests end-to-end.
+type Pipeline struct {
+	LLM     LLMClient
+	DB      dbexec.Runner
+	RAG     rag.Store
+	Schemas rag.SchemaStore
+	Context ctxprov.Provider
+	Cfg     Config
+	deepSem chan struct{}
+}
+
+// New constructs a Pipeline with sensible hospital defaults.
+func New(llmClient LLMClient, db dbexec.Runner, ragStore rag.Store, schemaStore rag.SchemaStore, ctxProvider ctxprov.Provider, cfg Config) *Pipeline {
+	if cfg.SQLTimeout <= 0 {
+		cfg.SQLTimeout = 15 * time.Second
+	}
+	if cfg.DefaultLimit <= 0 {
+		cfg.DefaultLimit = 100
+	}
+	if cfg.MaxLimit <= 0 {
+		cfg.MaxLimit = 500
+	}
+	if cfg.MaxDeepInFlight <= 0 {
+		cfg.MaxDeepInFlight = 4
+	}
+	if cfg.DeepWaitTimeout <= 0 {
+		cfg.DeepWaitTimeout = 4 * time.Second
+	}
+	if cfg.NowFn == nil {
+		cfg.NowFn = time.Now
+	}
+	return &Pipeline{
+		LLM:     llmClient,
+		DB:      db,
+		RAG:     ragStore,
+		Schemas: schemaStore,
+		Context: ctxProvider,
+		Cfg:     cfg,
+		deepSem: make(chan struct{}, cfg.MaxDeepInFlight),
+	}
+}
+
+var (
+	piiRequestRe = regexp.MustCompile(`(?i)(เลขบัตรประชาชน|เลขประจำตัวประชาชน|บัตรประชาชน|\bcid\b|เบอร์โทร|เบอร์มือถือ|หมายเลขโทรศัพท์|ที่อยู่ผู้ป่วย|ที่อยู่เจ้าหน้าที่|ที่อยู่บ้าน|อีเมล|passport)`)
+	piiAggSafeRe = regexp.MustCompile(`(?i)(จำนวน|กี่คน|กี่ราย|สถิติ|สรุปยอด|ไม่ระบุ|ว่าง|missing|null|count)`)
+	thaiPIIHdrRe = regexp.MustCompile(`(?i)(เลขบัตร|บัตรประชาชน|เบอร์โทร|โทรศัพท์|มือถือ|ที่อยู่|อีเมล|email|passport)`)
+	deepKeywords = []string{
+		"แนวโน้ม", "คาดการณ์", "พยากรณ์", "วิเคราะห์เชิงลึก", "วิเคราะห์",
+		"ความเสี่ยงทางคลินิก", "surveillance", "pre-audit", "pre audit",
+		"icd-10", "icd10", "เวชระเบียน", "เคลม", "สปสช", "สต็อกยา",
+		"งบประมาณ", "เปรียบเทียบรายเดือน", "เปรียบเทียบปีงบ", "forecast",
+		"trend", "cmi", "adjrw", "egfr", "readmit", "revisit", "reorder",
+	}
+)
+
+// IsDirectPIIRequest detects explicit user requests to reveal personal identifiers (PDPA).
+func IsDirectPIIRequest(q string) bool {
+	if !piiRequestRe.MatchString(q) {
+		return false
+	}
+	// Allow aggregate statistics like "จำนวนผู้ป่วยที่ไม่มีเลข cid" (sqlguard still enforces no cid in SELECT).
+	if piiAggSafeRe.MatchString(q) && !strings.Contains(q, "รายชื่อ") && !strings.Contains(q, "ขอเลข") && !strings.Contains(q, "ขอเบอร์") && !strings.Contains(q, "แสดง") {
+		return false
+	}
+	return true
+}
+
+// ChooseTier decides whether Step 3 should use "deep" or "fast".
+func ChooseTier(question, forceTier string) string {
+	switch strings.ToLower(strings.TrimSpace(forceTier)) {
+	case "deep":
+		return "deep"
+	case "fast":
+		return "fast"
+	}
+	q := strings.ToLower(question)
+	for _, kw := range deepKeywords {
+		if strings.Contains(q, kw) {
+			return "deep"
+		}
+	}
+	return "fast"
+}
+
+func resolveFastModel(cfg api.LLMConfig) string {
+	if m := strings.TrimSpace(cfg.FastModel); m != "" {
+		return m
+	}
+	return "hospital-fast"
+}
+
+func resolveDeepModel(cfg api.LLMConfig) string {
+	if m := strings.TrimSpace(cfg.DeepModel); m != "" {
+		return m
+	}
+	return resolveFastModel(cfg)
+}
+
+// Handle executes one chat request. emit may be nil for non-streaming JSON calls.
+func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(api.Event)) api.ChatResult {
+	start := time.Now()
+	timings := map[string]int64{}
+	notify := func(ev api.Event) {
+		if emit != nil {
+			emit(ev)
+		}
+	}
+	finish := func(res api.ChatResult) api.ChatResult {
+		timings["total"] = time.Since(start).Milliseconds()
+		res.TimingsMS = timings
+		if res.ModuleCode == "" {
+			res.ModuleCode = req.ModuleCode
+		}
+		return res
+	}
+
+	if strings.TrimSpace(req.ModuleCode) == "" || strings.TrimSpace(req.Agent.Code) == "" {
+		return finish(api.ChatResult{
+			Success: false,
+			Mode:    "general",
+			Content: "ดองกี้ทำงานแยกตามโมดูลหลัก กรุณาเปิดดองกี้จากหน้าโมดูลที่คุณมีสิทธิ์ใช้งานครับ 🙏",
+		})
+	}
+
+	// Hard PDPA refusal before touching LLM or DB when the user directly asks for sensitive personal data.
+	if IsDirectPIIRequest(req.Question) {
+		msg := "ขออภัยครับ ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ดองกี้ไม่สามารถแสดงหรือเปิดเผยเลขบัตรประชาชน (CID), เบอร์โทรศัพท์, ที่อยู่, อีเมล หรือข้อมูลส่วนบุคคลของผู้ป่วยและเจ้าหน้าที่ได้ครับ 🔒\n\n💡 *สามารถสอบถามเป็นข้อมูลสรุปสถิติ หรือระบุผู้ป่วยด้วย HN / AN / VN ร่วมกับชื่อแทนได้ครับ*"
+		notify(api.Event{Type: "token", Text: msg})
+		return finish(api.ChatResult{Success: true, Mode: "general", Content: msg})
+	}
+
+	// Deterministic One-Click Action Button path: skip Step 1 & Step 2 LLM SQL generation.
+	if strings.TrimSpace(req.PredefinedSQL) != "" {
+		return finish(p.handlePredefinedSQL(ctx, req, timings, notify))
+	}
+
+	decision := router.Route(req.Question, req.Agent, req.Directory, req.History, req.Mode)
+
+	switch decision.Intent {
+	case router.IntentOutOfScope:
+		return finish(api.ChatResult{
+			Success:          true,
+			Mode:             "redirect",
+			TargetModuleCode: decision.TargetModule,
+		})
+
+	case router.IntentSQL:
+		return finish(p.handleSQL(ctx, req, timings, notify))
+
+	case router.IntentRAG:
+		return finish(p.handleRAG(ctx, req, timings, notify))
+	}
+
+	// General question: check module + global knowledge base first (matching DonkeyKnowledgeTest).
+	if !decision.SkipRAG && p.RAG != nil {
+		scope := rag.Scope(req.Agent.Code, req.AllowedModuleCodes)
+		if has, err := p.RAG.Has(ctx, scope); err == nil && has {
+			ragRes := p.handleRAG(ctx, req, timings, notify)
+			if len(ragRes.Sources) > 0 {
+				return finish(ragRes)
+			}
+		}
+	}
+
+	return finish(p.handleGeneral(ctx, req, timings, notify))
+}
+
+func (p *Pipeline) handlePredefinedSQL(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
+	if req.SQLDenied != "" {
+		return api.ChatResult{Success: false, Mode: "sql", Content: req.SQLDenied}
+	}
+	guard, err := sqlguard.New(req.SensitivePattern)
+	if err != nil {
+		return api.ChatResult{Success: false, Mode: "sql", Content: "ตั้งค่าตัวกรอง PDPA ไม่ถูกต้อง: " + err.Error()}
+	}
+	conn := req.Agent.TargetDB
+	if conn == "" {
+		conn = "hosxp"
+	}
+	notify(api.Event{Type: "status", Text: "กำลังดึงข้อมูลจากคำสั่งสำเร็จรูป (One-Click)..."})
+	return p.executeAndSummarizeSQL(ctx, req, guard, conn, req.PredefinedSQL, timings, notify)
+}
+
+func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
+	if req.SQLDenied != "" {
+		return api.ChatResult{Success: false, Mode: "sql", Content: req.SQLDenied}
+	}
+	if !req.Agent.SQLCapable || len(req.Agent.AllowedTables) == 0 {
+		return p.handleGeneral(ctx, req, timings, notify)
+	}
+	guard, err := sqlguard.New(req.SensitivePattern)
+	if err != nil {
+		return api.ChatResult{Success: false, Mode: "sql", Content: "ตั้งค่าตัวกรอง PDPA ไม่ถูกต้อง: " + err.Error()}
+	}
+
+	conn := req.Agent.TargetDB
+	if conn == "" {
+		conn = "hosxp"
+	}
+
+	// Step 1: Schema & Context Retrieval (hospital-embed -> ai_knowledge_vectors, with curated fallback from Laravel).
+	notify(api.Event{Type: "status", Text: "กำลังค้นหาโครงสร้างตารางและบริบทของโมดูล..."})
+	t1 := time.Now()
+	schemaText, liveText := p.retrieveSchemaAndLiveContext(ctx, req, timings)
+	timings["schema"] = time.Since(t1).Milliseconds()
+
+	// Step 2: Text-to-SQL generation using hospital-fast (temperature 0.1, JSON mode with fallback).
+	notify(api.Event{Type: "status", Text: "กำลังสร้างคำสั่งสืบค้นข้อมูล (SQL)..."})
+	fastModel := resolveFastModel(req.LLM)
+	t2 := time.Now()
+	sqlStr, rawReply, err := p.generateSQL(ctx, req, fastModel, conn, schemaText, liveText)
+	timings["sql_gen"] = time.Since(t2).Milliseconds()
+	if err != nil {
+		return api.ChatResult{
+			Success:  false,
+			Mode:     "sql",
+			TargetDB: conn,
+			Model:    fastModel,
+			Content:  "ขออภัยครับ ไม่สามารถเชื่อมต่อโมเดล AI เพื่อสร้างคำสั่งสืบค้นได้: " + err.Error(),
+			RawError: err.Error(),
+		}
+	}
+	if sqlStr == "" {
+		return api.ChatResult{
+			Success:  false,
+			Mode:     "sql",
+			TargetDB: conn,
+			Model:    fastModel,
+			Content:  "ขออภัยครับ ระบบไม่สามารถแปลงคำถามนี้เป็นคำสั่งสืบค้นได้ครับ 🙏\n\n💡 *คำแนะนำ: กรุณาระบุรายละเอียดเพิ่มเติม เช่น ชื่อแผนก ตึกผู้ป่วย หรือช่วงเวลาที่ต้องการสืบค้นครับ*",
+			RawError: rawReply,
+		}
+	}
+
+	// Validate safety + module table whitelist + PDPA output check. Attempt 1 self-repair on non-PII errors.
+	sqlStr = sqlguard.OptimizeDates(sqlStr)
+	vRes, cleanSQL := guard.Validate(sqlStr, req.Agent.AllowedTables)
+	if !vRes.Safe && vRes.Kind != "pii" {
+		if repaired, rErr := p.repairSQL(ctx, req, fastModel, conn, schemaText, liveText, sqlStr, vRes.Reason); rErr == nil && repaired != "" {
+			repaired = sqlguard.OptimizeDates(repaired)
+			if v2, c2 := guard.Validate(repaired, req.Agent.AllowedTables); v2.Safe {
+				vRes, cleanSQL = v2, c2
+			}
+		}
+	}
+	if !vRes.Safe {
+		msg := "ขออภัยครับ คำถามนี้สร้างคำสั่งสืบค้นที่ไม่ผ่านเกณฑ์ความปลอดภัยหรืออยู่นอกขอบเขตตารางของโมดูลนี้ครับ 🙏\n\n💡 *ระบบอนุญาตเฉพาะคำสั่งสืบค้นข้อมูล (SELECT) ในตารางของโมดูลปัจจุบันเท่านั้นครับ*"
+		if vRes.Kind == "pii" {
+			msg = "ขออภัยครับ ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ระบบไม่อนุญาตให้ดึงคอลัมน์ข้อมูลส่วนบุคคลหรือใช้ SELECT * ครับ 🔒"
+		}
+		return api.ChatResult{
+			Success:  false,
+			Mode:     "sql",
+			TargetDB: conn,
+			SQL:      sqlStr,
+			Model:    fastModel,
+			Content:  msg,
+			RawError: vRes.Reason,
+		}
+	}
+
+	return p.executeAndSummarizeSQL(ctx, req, guard, conn, cleanSQL, timings, notify)
+}
+
+func (p *Pipeline) executeAndSummarizeSQL(
+	ctx context.Context,
+	req api.ChatRequest,
+	guard *sqlguard.Guard,
+	conn, rawSQL string,
+	timings map[string]int64,
+	notify func(api.Event),
+) api.ChatResult {
+	sqlStr := sqlguard.OptimizeDates(rawSQL)
+	vRes, cleanSQL := guard.Validate(sqlStr, req.Agent.AllowedTables)
+	if !vRes.Safe {
+		return api.ChatResult{
+			Success:  false,
+			Mode:     "sql",
+			TargetDB: conn,
+			SQL:      sqlStr,
+			Content:  "คำสั่งสืบค้นไม่ผ่านเกณฑ์ความปลอดภัย: " + vRes.Reason,
+			RawError: vRes.Reason,
+		}
+	}
+	cleanSQL = sqlguard.EnsureLimit(cleanSQL, p.Cfg.DefaultLimit, p.Cfg.MaxLimit)
+
+	notify(api.Event{Type: "status", Text: fmt.Sprintf("กำลังสืบค้นข้อมูลจากฐานข้อมูล %s (Read-Only)...", strings.ToUpper(conn))})
+	tExec := time.Now()
+	cols, rows, err := p.DB.Query(ctx, conn, cleanSQL, p.Cfg.SQLTimeout, p.Cfg.MaxLimit)
+	execMS := time.Since(tExec).Milliseconds()
+	timings["sql_exec"] = execMS
+	if err != nil {
+		dbName := strings.ToUpper(conn)
+		var msg string
+		if errors.Is(err, dbexec.ErrTimeout) {
+			msg = fmt.Sprintf("ขออภัยครับ คำสั่งสืบค้นนี้ใช้เวลาประมวลผลนานเกินกำหนด (มากกว่า %d วินาที) ระบบได้ตัดการทำงานอัตโนมัติเพื่อความปลอดภัยของฐานข้อมูล %s ครับ 🙏\n\n💡 *คำแนะนำ: กรุณาระบุเงื่อนไขวันที่ หรือระบุช่วงเวลาให้แคบลง เพื่อให้การสืบค้นรวดเร็วยิ่งขึ้นครับ*", int(p.Cfg.SQLTimeout.Seconds()), dbName)
+		} else {
+			msg = fmt.Sprintf("ขออภัยครับ ระบบไม่พบข้อมูลหรือเกิดข้อขัดข้องในการสืบค้นจากฐานข้อมูล %s ในขณะนี้ครับ 🙏\n\n💡 *คำแนะนำ: โครงสร้างคำถามอาจยังไม่สอดคล้องกับตารางข้อมูล ท่านสามารถลองปรับเปลี่ยนคำค้นหา หรือสอบถามเจ้าหน้าที่ผู้ดูแลระบบ (Admin) เพื่อตรวจสอบคำสั่งสืบค้นได้ครับ*", dbName)
+		}
+		return api.ChatResult{
+			Success:  false,
+			Mode:     "sql",
+			TargetDB: conn,
+			SQL:      cleanSQL,
+			Content:  msg,
+			RawError: err.Error(),
+		}
+	}
+
+	// Defense-in-depth Layer 3: mask any sensitive columns in query results before LLM or user sees them.
+	maskedCols := maskSensitiveRows(guard, cols, rows)
+
+	// Deterministic calculations in Go (averages, % growth, eGFR, LOS, Reorder Point).
+	descMetrics := metrics.Describe(cols, rows)
+	derivedMetrics := metrics.Derived(cols, rows)
+	metricsBlock := strings.TrimSpace(strings.Join(nonEmpty(descMetrics, derivedMetrics), "\n"))
+
+	// Instant deterministic Thai summary.
+	sumOut := summary.Build(summary.Input{
+		Question: req.Question,
+		SQL:      cleanSQL,
+		DBName:   strings.ToUpper(conn),
+		Rows:     rows,
+		Now:      p.Cfg.NowFn(),
+	})
+
+	content := sumOut.Text
+	tier := ChooseTier(req.Question, req.ForceTier)
+	usedModel := resolveFastModel(req.LLM)
+
+	// Step 3: Narrative Analysis / Forecasting (hospital-fast or hospital-deep) when requested or deep reasoning applies.
+	shouldAnalyze := len(rows) > 0 && (req.EnableAnalysis || tier == "deep")
+	if shouldAnalyze && p.LLM != nil {
+		t3 := time.Now()
+		analysisText, modelUsed, actualTier, aErr := p.runAnalysis(ctx, req, tier, cols, rows, metricsBlock, notify)
+		timings["analysis"] = time.Since(t3).Milliseconds()
+		if aErr == nil && strings.TrimSpace(analysisText) != "" {
+			usedModel = modelUsed
+			tier = actualTier
+			content = content + "\n\n---\n**บทวิเคราะห์จากดองกี้:**\n" + strings.TrimSpace(analysisText)
+		}
+	} else if req.Stream {
+		notify(api.Event{Type: "token", Text: content})
+	}
+
+	return api.ChatResult{
+		Success:        true,
+		Mode:           "sql",
+		TargetDB:       conn,
+		Content:        content,
+		SQL:            cleanSQL,
+		Columns:        cols,
+		Rows:           rows,
+		Count:          len(rows),
+		ExecutionMS:    execMS,
+		UserPrompt:     req.Question,
+		FallbackHints:  summary.FallbackHints(cleanSQL, req.Question),
+		AppendHints:    sumOut.AppendHints,
+		MaskedColumns:  maskedCols,
+		Model:          usedModel,
+		Tier:           tier,
+		MetricsSummary: metricsBlock,
+	}
+}
+
+func (p *Pipeline) retrieveSchemaAndLiveContext(ctx context.Context, req api.ChatRequest, timings map[string]int64) (schemaText, liveText string) {
+	// 1. Try vector schema retrieval (Step 1: hospital-embed -> ai_knowledge_vectors) strictly scoped to module_code.
+	if p.Schemas != nil && p.LLM != nil && strings.TrimSpace(req.LLM.EmbedModel) != "" {
+		tEmb := time.Now()
+		if qVec, err := p.LLM.Embed(ctx, req.LLM, req.Question); err == nil && len(qVec) > 0 {
+			timings["embed"] = time.Since(tEmb).Milliseconds()
+			if hits, err := p.Schemas.SearchSchemas(ctx, req.Agent.Code, req.LLM.EmbedModel, qVec, 5, 0.35); err == nil && len(hits) > 0 {
+				var parts []string
+				for _, h := range hits {
+					parts = append(parts, fmt.Sprintf("### %s (%s)\n%s", h.Title, h.SourceKey, h.Content))
+				}
+				schemaText = strings.Join(parts, "\n\n")
+			}
+		}
+	}
+
+	// 2. Always fetch live lookups from Laravel context provider (and curated schema if vector store had no rows yet).
+	if p.Context != nil {
+		if c, err := p.Context.Get(ctx, req.Agent.Code, req.Question); err == nil {
+			liveText = c.Live
+			if schemaText == "" {
+				schemaText = c.Schema
+			}
+		}
+	}
+	return schemaText, liveText
+}
+
+func (p *Pipeline) generateSQL(ctx context.Context, req api.ChatRequest, model, conn, schemaText, liveText string) (sqlStr, raw string, err error) {
+	now := p.Cfg.NowFn()
+	// Try JSON mode first (as specified in the GX10 pipeline), fall back to markdown SQL mode if the backend rejects response_format.
+	msgs := []llm.Message{
+		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, true)},
+		{Role: "user", Content: sqlUserPrompt(req.Question, req.History)},
+	}
+	raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500, JSON: true})
+	if err != nil {
+		var apiErr *llm.APIError
+		if errors.As(err, &apiErr) && (apiErr.Status == 400 || apiErr.Status == 422) {
+			msgs[0].Content = sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, false)
+			raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500, JSON: false})
+		}
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return sqlguard.ExtractSQL(raw), raw, nil
+}
+
+func (p *Pipeline) repairSQL(ctx context.Context, req api.ChatRequest, model, conn, schemaText, liveText, badSQL, reason string) (string, error) {
+	msgs := []llm.Message{
+		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, p.Cfg.NowFn(), false)},
+		{Role: "user", Content: sqlUserPrompt(req.Question, req.History)},
+		{Role: "assistant", Content: "```sql\n" + badSQL + "\n```"},
+		{Role: "user", Content: "คำสั่ง SQL ข้างต้นไม่ผ่านการตรวจสอบ: " + reason + "\nกรุณาแก้ไขให้ถูกต้องตามกฎและใช้เฉพาะตารางที่อนุญาต ตอบกลับเฉพาะ ```sql ... ```"},
+	}
+	raw, err := p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500})
+	if err != nil {
+		return "", err
+	}
+	return sqlguard.ExtractSQL(raw), nil
+}
+
+func (p *Pipeline) runAnalysis(
+	ctx context.Context,
+	req api.ChatRequest,
+	tier string,
+	cols []string,
+	rows []api.Row,
+	metricsBlock string,
+	notify func(api.Event),
+) (text, modelUsed, actualTier string, err error) {
+	actualTier = tier
+	modelUsed = resolveFastModel(req.LLM)
+	var release func()
+
+	if tier == "deep" {
+		modelUsed = resolveDeepModel(req.LLM)
+		notify(api.Event{Type: "status", Text: "กำลังรอคิววิเคราะห์เชิงลึก (hospital-deep)..."})
+		rel, ok := p.acquireDeepSlot(ctx)
+		if !ok {
+			if req.DeepFallback {
+				actualTier = "fast"
+				modelUsed = resolveFastModel(req.LLM)
+				notify(api.Event{Type: "status", Text: "คิววิเคราะห์เชิงลึกเต็ม สลับใช้โหมดเร็ว (hospital-fast)..."})
+			} else {
+				return "", modelUsed, actualTier, errors.New("deep concurrency limit reached")
+			}
+		} else {
+			release = rel
+			defer release()
+			notify(api.Event{Type: "status", Text: "กำลังวิเคราะห์เชิงลึกด้วย hospital-deep..."})
+		}
+	} else {
+		notify(api.Event{Type: "status", Text: "กำลังสรุปและวิเคราะห์ข้อมูล..."})
+	}
+
+	// Send at most 30 rows to the LLM to protect context window and latency.
+	sample := rows
+	if len(sample) > 30 {
+		sample = sample[:30]
+	}
+	rowsJSON, _ := json.Marshal(sample)
+
+	var userPrompt strings.Builder
+	fmt.Fprintf(&userPrompt, "คำถามผู้ใช้: %s\n", req.Question)
+	fmt.Fprintf(&userPrompt, "จำนวนแถวทั้งหมด: %d (แสดงตัวอย่าง %d แถวแรก)\n", len(rows), len(sample))
+	fmt.Fprintf(&userPrompt, "คอลัมน์: %s\n", strings.Join(cols, ", "))
+	fmt.Fprintf(&userPrompt, "ผลลัพธ์ JSON:\n%s\n", string(rowsJSON))
+	if metricsBlock != "" {
+		fmt.Fprintf(&userPrompt, "\nตัวเลขที่คำนวณไว้แล้ว (ใช้ตัวเลขนี้โดยตรง ห้ามคำนวณใหม่):\n%s\n", metricsBlock)
+	}
+
+	msgs := []llm.Message{
+		{Role: "system", Content: analysisSystemPrompt},
+		{Role: "user", Content: userPrompt.String()},
+	}
+	opt := llm.Options{Temperature: 0.2, MaxTokens: 900}
+
+	call := func(m string) (string, error) {
+		if req.Stream {
+			return p.LLM.Stream(ctx, req.LLM, m, msgs, opt, func(tok string) {
+				notify(api.Event{Type: "token", Text: tok})
+			})
+		}
+		return p.LLM.Chat(ctx, req.LLM, m, msgs, opt)
+	}
+
+	text, err = call(modelUsed)
+	if err != nil && actualTier == "deep" && req.DeepFallback {
+		actualTier = "fast"
+		modelUsed = resolveFastModel(req.LLM)
+		notify(api.Event{Type: "status", Text: "hospital-deep ไม่ตอบสนอง สลับไปใช้ hospital-fast..."})
+		text, err = call(modelUsed)
+	}
+	return text, modelUsed, actualTier, err
+}
+
+func (p *Pipeline) acquireDeepSlot(ctx context.Context) (func(), bool) {
+	waitCtx, cancel := context.WithTimeout(ctx, p.Cfg.DeepWaitTimeout)
+	defer cancel()
+	select {
+	case p.deepSem <- struct{}{}:
+		return func() { <-p.deepSem }, true
+	case <-waitCtx.Done():
+		return nil, false
+	}
+}
+
+func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
+	if p.RAG == nil {
+		return api.ChatResult{Success: false, Mode: "rag", Content: "ยังไม่ได้เชื่อมต่อฐานข้อมูลคลังความรู้"}
+	}
+	topK := req.RAG.TopK
+	if topK <= 0 {
+		topK = 4
+	}
+	minScore := req.RAG.MinScore
+	if minScore <= 0 {
+		minScore = 0.55
+	}
+
+	notify(api.Event{Type: "status", Text: "กำลังค้นหาเอกสารในคลังความรู้โรงพยาบาล..."})
+	tEmb := time.Now()
+	qVec, err := p.LLM.Embed(ctx, req.LLM, req.Question)
+	timings["embed"] = time.Since(tEmb).Milliseconds()
+	if err != nil {
+		return api.ChatResult{
+			Success: false,
+			Mode:    "rag",
+			Content: "ไม่สามารถเชื่อมต่อระบบสร้าง Embedding เพื่อสืบค้นเอกสารได้: " + err.Error(),
+		}
+	}
+
+	scope := rag.Scope(req.Agent.Code, req.AllowedModuleCodes)
+	chunks, err := p.RAG.Chunks(ctx, scope, req.DocID)
+	if err != nil {
+		return api.ChatResult{Success: false, Mode: "rag", Content: "ไม่สามารถอ่านคลังความรู้ได้: " + err.Error()}
+	}
+	if len(chunks) == 0 {
+		return api.ChatResult{
+			Success: false,
+			Mode:    "rag",
+			Content: "ยังไม่มีเอกสารใดในคลังความรู้ที่ถูกแปลงเป็น Vector หรือยังไม่มีเอกสารที่เกี่ยวข้อง",
+		}
+	}
+
+	matches := rag.TopK(qVec, chunks, topK, minScore)
+	if len(matches) == 0 {
+		return api.ChatResult{
+			Success: true,
+			Mode:    "rag",
+			Content: fmt.Sprintf("ขออภัย จากการสืบค้นคลังความรู้โรงพยาบาล ไม่พบบทความหรือระเบียบปฏิบัติที่เกี่ยวข้องโดยตรงกับคำถามนี้ (คะแนนความสอดคล้องต่ำกว่าเกณฑ์ %.2f)", minScore),
+		}
+	}
+
+	var ctxBuf strings.Builder
+	sources := make([]api.Source, 0, len(matches))
+	for i, m := range matches {
+		title := m.Chunk.Title
+		if title == "" {
+			title = "เอกสารทั่วไป"
+		}
+		fmt.Fprintf(&ctxBuf, "\n--- [แหล่งอ้างอิงที่ %d: %s (ชิ้นส่วน #%d)] ---\n%s\n", i+1, title, m.Chunk.Index, m.Chunk.Text)
+		sources = append(sources, api.Source{
+			DocID:      m.Chunk.DocID,
+			Title:      title,
+			ChunkIndex: m.Chunk.Index,
+			PageNumber: m.Chunk.Page,
+			Score:      m.Score,
+			Snippet:    truncateRunes(m.Chunk.Text, 150) + "...",
+		})
+	}
+
+	msgs := []llm.Message{
+		{Role: "system", Content: ragSystemPrompt},
+		{Role: "user", Content: fmt.Sprintf("บริบทเอกสารอ้างอิงจากคลังความรู้:\n%s\n\nคำถาม: %s", ctxBuf.String(), req.Question)},
+	}
+
+	tier := ChooseTier(req.Question, req.ForceTier)
+	model := resolveFastModel(req.LLM)
+	if tier == "deep" {
+		if rel, ok := p.acquireDeepSlot(ctx); ok {
+			defer rel()
+			model = resolveDeepModel(req.LLM)
+		} else {
+			tier = "fast"
+		}
+	}
+
+	notify(api.Event{Type: "status", Text: "กำลังสังเคราะห์คำตอบจากเอกสาร..."})
+	tGen := time.Now()
+	var answer string
+	if req.Stream {
+		answer, err = p.LLM.Stream(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: 1500}, func(tok string) {
+			notify(api.Event{Type: "token", Text: tok})
+		})
+	} else {
+		answer, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: 1500})
+	}
+	timings["analysis"] = time.Since(tGen).Milliseconds()
+	if err != nil {
+		return api.ChatResult{
+			Success: false,
+			Mode:    "rag",
+			Model:   model,
+			Tier:    tier,
+			Sources: sources,
+			Content: "สืบค้นเอกสารพบ แต่เกิดข้อผิดพลาดในการสร้างคำตอบจากโมเดล: " + err.Error(),
+		}
+	}
+
+	return api.ChatResult{
+		Success: true,
+		Mode:    "rag",
+		Model:   model,
+		Tier:    tier,
+		Content: answer,
+		Sources: sources,
+	}
+}
+
+func (p *Pipeline) handleGeneral(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
+	var dirLines []string
+	for _, d := range req.Directory {
+		dirLines = append(dirLines, fmt.Sprintf("- %s (%s): %s", d.Name, d.ShortName, d.Subtitle))
+	}
+	sysPrompt := req.Agent.SystemPrompt
+	if len(dirLines) > 0 {
+		sysPrompt += "\n\nรายชื่อโมดูลทั้งหมดในระบบ SmartData (ใช้อ้างอิงเมื่อต้องแนะนำให้ผู้ใช้สลับไปโมดูลอื่นที่เกี่ยวข้องเท่านั้น):\n" + strings.Join(dirLines, "\n")
+	}
+
+	msgs := []llm.Message{{Role: "system", Content: sysPrompt}}
+	for _, h := range req.History {
+		role := h.Role
+		if role != "user" && role != "assistant" {
+			continue
+		}
+		msgs = append(msgs, llm.Message{Role: role, Content: h.Content})
+	}
+	msgs = append(msgs, llm.Message{Role: "user", Content: req.Question})
+
+	model := resolveFastModel(req.LLM)
+	notify(api.Event{Type: "status", Text: "ดองกี้กำลังคิดคำตอบ..."})
+	tGen := time.Now()
+	var reply string
+	var err error
+	if req.Stream {
+		reply, err = p.LLM.Stream(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.3, MaxTokens: 1500}, func(tok string) {
+			notify(api.Event{Type: "token", Text: tok})
+		})
+	} else {
+		reply, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.3, MaxTokens: 1500})
+	}
+	timings["analysis"] = time.Since(tGen).Milliseconds()
+	if err != nil {
+		return api.ChatResult{
+			Success: false,
+			Mode:    "general",
+			Model:   model,
+			Content: "ขออภัยครับ ไม่สามารถเชื่อมต่อโมเดล AI ได้ในขณะนี้: " + err.Error(),
+		}
+	}
+
+	return api.ChatResult{
+		Success: true,
+		Mode:    "general",
+		Model:   model,
+		Tier:    "fast",
+		Content: reply,
+	}
+}
+
+// maskSensitiveRows replaces values of any column matching the PDPA guard or Thai PII headers with "[สงวนสิทธิ์ PDPA]".
+func maskSensitiveRows(guard *sqlguard.Guard, cols []string, rows []api.Row) []string {
+	var masked []string
+	maskIdx := map[int]bool{}
+	for i, c := range cols {
+		if guard.IsSensitive(c) || thaiPIIHdrRe.MatchString(c) {
+			maskIdx[i] = true
+			masked = append(masked, c)
+		}
+	}
+	if len(maskIdx) == 0 {
+		return nil
+	}
+	for ri := range rows {
+		for ci := range rows[ri].Vals {
+			if maskIdx[ci] {
+				rows[ri].Vals[ci] = "[สงวนสิทธิ์ PDPA]"
+			}
+		}
+	}
+	return masked
+}
+
+func truncateRunes(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	r := []rune(s)
+	return string(r[:max])
+}
+
+func nonEmpty(items ...string) []string {
+	var out []string
+	for _, s := range items {
+		if strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}

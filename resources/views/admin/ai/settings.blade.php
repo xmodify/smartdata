@@ -58,366 +58,769 @@
     font-weight: 600;
     box-shadow: 0 2px 6px rgba(25, 135, 84, 0.35);
 }
+.ai-model-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ai-model-box:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+.ai-model-box .form-control,
+.ai-model-box .btn.dropdown-toggle {
+    background: #ffffff !important;
+    border: 1px solid #dbe2ea !important;
+    font-size: 0.88rem;
+}
+.ai-model-box .form-control:focus {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 0.15rem rgba(59, 130, 246, 0.12) !important;
+}
+.ai-model-desc {
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px dashed #e2e8f0;
+    font-size: 0.76rem;
+    color: #64748b;
+    line-height: 1.45;
+}
+.ai-settings-tabs {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    background: #eef2f7;
+    padding: 4px;
+    border-radius: 50rem;
+    gap: 4px;
+    scrollbar-width: none;
+}
+.ai-settings-tabs::-webkit-scrollbar { display: none; }
+.ai-settings-tabs .nav-link {
+    border-radius: 50rem;
+    color: #475569;
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 0.45rem 1.15rem;
+    white-space: nowrap;
+    border: 0;
+}
+.ai-settings-tabs .nav-link.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
 </style>
 @endpush
 
 @section('content')
-<div class="container py-4" style="max-width: 1040px;">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+@php
+    $isCopilotEnabled = ($settings['copilot_enabled'] ?? 'Y') === 'Y';
+    $rawActiveProvider = $settings['active_provider'] ?? 'gb10';
+    $activeProvider = in_array($rawActiveProvider, ['gb10', 'gemini'], true)
+        ? $rawActiveProvider
+        : ($rawActiveProvider === 'ollama' ? 'gb10' : 'gemini');
+    $gb10BaseUrl = !empty($settings['gb10_base_url']) ? $settings['gb10_base_url'] : config('ai.api_url', 'http://192.168.1.100:4000/v1');
+    $gb10ApiKey = $settings['gb10_api_key'] ?? '';
+    $gb10ModelFast = !empty($settings['gb10_model_fast']) ? $settings['gb10_model_fast'] : (!empty($settings['gb10_model']) ? $settings['gb10_model'] : config('ai.models.fast', 'hospital-fast'));
+    $gb10ModelDeep = !empty($settings['gb10_model_deep']) ? $settings['gb10_model_deep'] : config('ai.models.deep', 'hospital-deep');
+    $gb10EmbedModel = !empty($settings['gb10_embed_model']) ? $settings['gb10_embed_model'] : config('ai.models.embed', 'hospital-embed');
+    $gb10EmbedDim = !empty($settings['gb10_embed_dim']) ? $settings['gb10_embed_dim'] : '1024';
+    $geminiFast = $settings['gemini_model'] ?? 'gemini-2.0-flash';
+    $geminiDeep = $settings['gemini_deep_model'] ?? 'gemini-2.5-pro';
+    $geminiEmbed = $settings['gemini_embed_model'] ?? 'gemini-embedding-001';
+    $goAiUrl = !empty($settings['go_ai_url']) ? $settings['go_ai_url'] : config('ai.go_url', 'http://127.0.0.1:8090');
+    $goAiToken = $settings['go_ai_token'] ?? '';
+    $goDeepConcurrent = $settings['go_ai_deep_concurrent'] ?? config('ai.go_max_deep_concurrent', 4);
+    $goDeepFallback = ($settings['go_ai_deep_fallback'] ?? 'Y') !== 'N';
+    $goEnableAnalysis = ($settings['go_ai_enable_analysis'] ?? 'N') === 'Y';
+    $goStatus = $goStatus ?? ['ready' => false, 'status' => 'unknown', 'message' => '', 'install_command' => ''];
+    $lineEnabled = ($settings['line_oa_enabled'] ?? 'N') === 'Y';
+    $lineWebhookUrl = url('/api/line/webhook');
+    $lineGroups = $lineGroups ?? collect();
+    $lineUsers = $lineUsers ?? collect();
+    $donkeyModules = $donkeyModules ?? collect();
+    $activeTab = session('active_tab', request('tab', 'engine'));
+@endphp
+
+<div class="container-fluid py-4 px-3 px-md-4" style="max-width: 1120px;">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
         <div>
             <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-1">
+                <ol class="breadcrumb mb-1 small">
                     <li class="breadcrumb-item"><a href="{{ route('admin.dashboard') }}" class="text-decoration-none text-muted"><i class="fas fa-home me-1"></i>Admin</a></li>
                     <li class="breadcrumb-item active" aria-current="page">ตั้งค่า SmartData Copilot</li>
                 </ol>
             </nav>
-            <h2 class="fw-bold text-dark mb-0">
-                <i class="fas fa-robot text-primary me-2"></i>ตั้งค่า SmartData Copilot (AI Providers)
-            </h2>
-            <p class="text-muted small mb-0">กำหนดค่า AI Engine รองรับ 2 ค่ายหลัก: <strong>Acer Altos BrainSphere GB10 F1 (NVIDIA DGX / Local AI)</strong> และ <strong>Google Gemini</strong></p>
+            <h3 class="fw-bold text-dark mb-1">
+                <i class="fas fa-robot text-primary me-2"></i>ตั้งค่า SmartData Copilot (AI Engine)
+            </h3>
+            <p class="text-muted small mb-0">จัดการ 3 โมเดล (Fast / Deep / Embed), Go AI Microservice และช่องทาง LINE OA</p>
         </div>
-        <div>
-            <a href="{{ route('admin.ai.knowledge') }}" class="btn btn-outline-info rounded-pill px-3 me-2">
-                <i class="fas fa-book-medical me-1"></i> จัดการคลังความรู้ AI
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('admin.ai.knowledge') }}" class="btn btn-sm btn-outline-info rounded-pill px-3">
+                <i class="fas fa-book-medical me-1"></i> คลังความรู้ AI
             </a>
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary rounded-pill px-3">
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
                 <i class="fas fa-arrow-left me-1"></i> กลับหน้า Admin
             </a>
         </div>
     </div>
 
     @if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4" role="alert">
+    <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 rounded-3 mb-3 py-2 px-3 small" role="alert">
         <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    @endif
+    @if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 rounded-3 mb-3 py-2 px-3 small" role="alert">
+        <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
     @endif
 
-    <form action="{{ route('admin.ai.settings.update') }}" method="POST">
-        @csrf
+    <!-- Navigation Tabs -->
+    <div class="mb-4">
+        <ul class="nav ai-settings-tabs" id="aiSettingsTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link {{ $activeTab !== 'line' ? 'active' : '' }}" id="tab-engine-btn" data-bs-toggle="tab" data-bs-target="#tab-engine" type="button" role="tab">
+                    <i class="fas fa-microchip text-primary me-1"></i> AI Engine &amp; 3 โมเดล
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link {{ $activeTab === 'line' ? 'active' : '' }}" id="tab-line-btn" data-bs-toggle="tab" data-bs-target="#tab-line" type="button" role="tab">
+                    <i class="fab fa-line text-success me-1"></i> LINE OA (กลุ่ม &amp; แชต 1:1)
+                    <span class="badge rounded-pill ms-1 {{ $lineEnabled ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' }}" style="font-size: 0.72rem;">
+                        {{ $lineGroups->count() + $lineUsers->count() }}
+                    </span>
+                </button>
+            </li>
+        </ul>
+    </div>
 
-        <!-- Master Enable/Disable Switch -->
-        @php
-            $isCopilotEnabled = ($settings['copilot_enabled'] ?? 'Y') === 'Y';
-        @endphp
-        <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: {{ $isCopilotEnabled ? '#f0fdf4' : '#fef2f2' }}; border-left: 5px solid {{ $isCopilotEnabled ? '#22c55e' : '#ef4444' }} !important;">
-            <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
-                <div class="d-flex align-items-center">
-                    <div class="rounded-circle p-3 me-3 {{ $isCopilotEnabled ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }}">
-                        <i class="fas {{ $isCopilotEnabled ? 'fa-power-off' : 'fa-ban' }} fa-2x"></i>
-                    </div>
-                    <div>
-                        <h5 class="fw-bold mb-1 {{ $isCopilotEnabled ? 'text-success' : 'text-danger' }}">
-                            สถานะระบบ SmartData Copilot: {{ $isCopilotEnabled ? 'เปิดใช้งานอยู่ (Active)' : 'ปิดการใช้งานชั่วคราว (Disabled)' }}
-                        </h5>
-                        <p class="text-muted small mb-0">
-                            {{ $isCopilotEnabled ? 'ผู้ใช้งานทั่วไปสามารถเข้าถึงหน้าจอแชทและปุ่มลอย (Floating Widget) ได้ตามปกติ' : 'ระบบถูกซ่อนจากผู้ใช้งานทั่วไป และปิดการประมวลผลคำขอใหม่ชั่วคราว' }}
-                        </p>
-                    </div>
-                </div>
-                <div class="form-check form-switch ps-0">
-                    <input class="form-check-input ms-0" type="checkbox" name="copilot_enabled" id="copilot_enabled" value="Y" {{ $isCopilotEnabled ? 'checked' : '' }} style="width: 3.5rem; height: 1.8rem; cursor: pointer;">
-                </div>
-            </div>
-            <!-- Concurrency Limiter Footer -->
-            <div class="card-footer bg-light border-0 px-4 py-3 border-top">
-                <div class="row align-items-center">
-                    <div class="col-md-8">
-                        <div class="fw-bold small text-dark d-flex align-items-center">
-                            <i class="fas fa-shield-alt text-primary me-2"></i>
-                            ระบบควบคุมคิวและจำกัดคำขอพร้อมกัน (Concurrency Limiter & Server Protection)
+    <div class="tab-content" id="aiSettingsTabContent">
+        <!-- ===================== TAB 1: AI ENGINE & 3 MODELS ===================== -->
+        <div class="tab-pane fade {{ $activeTab !== 'line' ? 'show active' : '' }}" id="tab-engine" role="tabpanel">
+            <form action="{{ route('admin.ai.settings.update') }}" method="POST">
+                @csrf
+                <input type="hidden" name="form_section" value="engine">
+
+                <!-- Top Row: Master Copilot Switch + Go AI Engine (Equal Height 2 Columns) -->
+                <div class="row g-3 mb-4 align-items-stretch">
+                    <!-- Left: Copilot Master Switch & Concurrency -->
+                    <div class="col-lg-6">
+                        <div class="card border-0 shadow-sm rounded-4 h-100 d-flex flex-column" style="border-left: 4px solid {{ $isCopilotEnabled ? '#22c55e' : '#ef4444' }} !important;">
+                            <div class="card-body p-3 p-md-4 d-flex flex-column justify-content-between gap-3">
+                                <div class="d-flex justify-content-between align-items-start gap-3">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 {{ $isCopilotEnabled ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }}" style="width: 46px; height: 46px;">
+                                            <i class="fas {{ $isCopilotEnabled ? 'fa-power-off' : 'fa-ban' }} fs-5"></i>
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold text-dark">ระบบ SmartData Copilot</div>
+                                            <span class="badge rounded-pill {{ $isCopilotEnabled ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }} fw-normal">
+                                                {{ $isCopilotEnabled ? 'เปิดใช้งานอยู่ (Active)' : 'ปิดชั่วคราว (Disabled)' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" name="copilot_enabled" id="copilot_enabled" value="Y" {{ $isCopilotEnabled ? 'checked' : '' }} style="width: 3rem; height: 1.5rem; cursor: pointer;">
+                                    </div>
+                                </div>
+                                <div class="pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <div class="small text-muted">
+                                        <i class="fas fa-shield-alt text-primary me-1"></i> จำกัดคำขอพร้อมกัน (แนะนำ 3–8)
+                                    </div>
+                                    <div class="input-group input-group-sm" style="width: 155px;">
+                                        <span class="input-group-text bg-light border-0">สูงสุด</span>
+                                        <input type="number" name="copilot_max_concurrent" class="form-control text-center fw-bold text-primary bg-light border-0" min="1" max="20" value="{{ $settings['copilot_max_concurrent'] ?? 5 }}">
+                                        <span class="input-group-text bg-light border-0">คำขอ</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="text-muted small" style="font-size: 0.78rem;">
-                            จำกัดจำนวนผู้ใช้งานที่ส่งคำถาม AI และสืบค้น SQL พร้อมกันในเสี้ยววินาทีเดียวกัน เพื่อป้องกันเซิร์ฟเวอร์โรงพยาบาลและฐานข้อมูล HOSxP ทำงานหนักเกินไป (ค่าแนะนำ: 3 - 8 คำขอ)
+                    </div>
+
+                    <!-- Right: Go AI Microservice Engine -->
+                    <div class="col-lg-6">
+                        <div class="card border-0 shadow-sm rounded-4 h-100 d-flex flex-column" style="border-left: 4px solid {{ !empty($goStatus['ready']) ? '#0ea5e9' : '#f59e0b' }} !important;">
+                            <div class="card-body p-3 p-md-4 d-flex flex-column justify-content-between gap-2">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <div class="fw-bold text-dark d-flex align-items-center flex-wrap gap-2">
+                                            <span><i class="fas fa-bolt text-info me-1"></i>Go AI Microservice Engine</span>
+                                            <span id="go-status-badge" class="badge {{ !empty($goStatus['ready']) ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning' }} rounded-pill px-2 py-1 fw-normal">
+                                                @if(!empty($goStatus['ready']))
+                                                    <i class="fas fa-check-circle me-1"></i> พร้อมใช้ (v{{ $goStatus['running_version'] ?? '' }}){{ !empty($goStatus['mock_mode']) ? ' • Mock' : '' }}
+                                                @else
+                                                    <i class="fas fa-exclamation-triangle me-1"></i> {{ $goStatus['status'] === 'outdated' ? 'เวอร์ชันเก่า' : 'ยังไม่เปิดบริการ' }}
+                                                @endif
+                                            </span>
+                                        </div>
+                                        <div id="go-status-alert" class="small mt-1 {{ !empty($goStatus['ready']) ? 'text-success' : 'text-warning-emphasis' }}">
+                                            {{ $goStatus['message'] ?? '' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                                    <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="manageGoService('restart')">
+                                        <i class="fas fa-play me-1"></i> เปิด / รีสตาร์ต Go AI
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="refreshGoStatus()">
+                                        <i class="fas fa-sync-alt me-1"></i> ตรวจสอบ
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="viewGoLogs()">
+                                        <i class="fas fa-terminal me-1"></i> Log
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 ms-auto" data-bs-toggle="collapse" data-bs-target="#go-advanced-settings" aria-expanded="false">
+                                        <i class="fas fa-sliders-h me-1"></i> ขั้นสูง
+                                    </button>
+                                </div>
+                                <!-- Collapsible Go Advanced Settings -->
+                                <div class="collapse mt-2 pt-3 border-top" id="go-advanced-settings">
+                                    @if(empty($goStatus['ready']) && !empty($goStatus['install_command']))
+                                        <div class="mb-3">
+                                            <label class="form-label small fw-bold text-muted mb-1">
+                                                {{ ($goStatus['os'] ?? '') === 'Windows' ? 'คำสั่งเปิดจาก Terminal:' : 'คำสั่งติดตั้ง systemd (กรณีติด SELinux):' }}
+                                            </label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="text" id="go_install_cmd" class="form-control font-monospace bg-light" value="{{ $goStatus['install_command'] }}" readonly>
+                                                <button type="button" class="btn btn-outline-secondary" onclick="copyGoCmd()"><i class="fas fa-copy"></i></button>
+                                            </div>
+                                        </div>
+                                    @endif
+                                    <div class="row g-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold text-muted mb-1">Go Service URL</label>
+                                            <input type="text" id="go_ai_url" name="go_ai_url" value="{{ $goAiUrl }}" class="form-control form-control-sm bg-light font-monospace" placeholder="http://127.0.0.1:8090">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold text-muted mb-1">คิว Deep สูงสุด (สตรีม)</label>
+                                            <input type="number" name="go_ai_deep_concurrent" min="1" max="16" value="{{ $goDeepConcurrent }}" class="form-control form-control-sm bg-light text-center fw-bold">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small fw-bold text-muted mb-1">Internal Auth Token (เว้นว่าง = Auto-Token จาก APP_KEY)</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="password" id="go_ai_token" name="go_ai_token" value="{{ $goAiToken }}" class="form-control bg-light font-monospace" placeholder="สร้างอัตโนมัติจาก APP_KEY">
+                                                <button class="btn btn-light border" type="button" onclick="togglePassword('go_ai_token', this)"><i class="fas fa-eye"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 mt-2">
+                                            <div class="form-check form-switch small">
+                                                <input class="form-check-input" type="checkbox" name="go_ai_deep_fallback" id="go_ai_deep_fallback" value="Y" {{ $goDeepFallback ? 'checked' : '' }}>
+                                                <label class="form-check-label" for="go_ai_deep_fallback">Auto Fallback (Deep → Fast เมื่อคิวเต็ม)</label>
+                                            </div>
+                                            <div class="form-check form-switch small">
+                                                <input class="form-check-input" type="checkbox" name="go_ai_enable_analysis" id="go_ai_enable_analysis" value="Y" {{ $goEnableAnalysis ? 'checked' : '' }}>
+                                                <label class="form-check-label" for="go_ai_enable_analysis">วิเคราะห์ SQL ทุกครั้ง (ปกติเฉพาะคำถามเชิงลึก)</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <div class="col-md-4 text-md-end mt-2 mt-md-0">
-                        <div class="input-group input-group-sm ms-auto" style="max-width: 180px;">
-                            <span class="input-group-text bg-white border-secondary-subtle">สูงสุด</span>
-                            <input type="number" name="copilot_max_concurrent" class="form-control text-center fw-bold text-primary" min="1" max="20" value="{{ $settings['copilot_max_concurrent'] ?? 5 }}">
-                            <span class="input-group-text bg-white border-secondary-subtle">คำขอ</span>
+                </div>
+
+                <!-- Main Card: AI & LLM Connection (3 Equal-Height Model Boxes) -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap gap-2">
+                                <span><i class="fas fa-cog text-warning me-2"></i>ตั้งค่า AI &amp; LLM Connection</span>
+                                <span id="header_provider_badge" class="badge {{ $activeProvider === 'gb10' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary' }} rounded-pill fs-6 fw-normal px-3 py-1">
+                                    {{ $activeProvider === 'gb10' ? 'Acer Altos BrainSphere GB10 F1 (DGX)' : 'Google Gemini' }}
+                                </span>
+                            </h5>
+                            <p class="text-muted small mb-0">กำหนด Endpoint และ 3 โมเดลมาตรฐาน (Fast / Deep / Embed) สำหรับดองกี้ประจำทุกโมดูล</p>
                         </div>
+                        <button type="button" id="header_gemini_table_btn" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="openGeminiListModal()" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
+                            <i class="fas fa-list-ul me-1"></i> ดูตารางทุกโมเดล
+                        </button>
                     </div>
-                </div>
-            </div>
-        </div>
 
-        @php
-            $rawActiveProvider = $settings['active_provider'] ?? 'gemini';
-            $activeProvider = in_array($rawActiveProvider, ['gb10', 'gemini'], true)
-                ? $rawActiveProvider
-                : ($rawActiveProvider === 'ollama' ? 'gb10' : 'gemini');
-            $gb10BaseUrl = !empty($settings['gb10_base_url']) ? $settings['gb10_base_url'] : 'http://192.168.1.100:4000/v1';
-            $gb10ApiKey = $settings['gb10_api_key'] ?? '';
-            $gb10Model = !empty($settings['gb10_model']) ? $settings['gb10_model'] : 'qwen2.5-32b';
-            $gb10EmbedModel = !empty($settings['gb10_embed_model']) ? $settings['gb10_embed_model'] : 'bge-m3';
-        @endphp
-
-        <!-- Unified AI & LLM Connection Card -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-            <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                    <h5 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap gap-1">
-                        <span><i class="fas fa-cog text-warning me-2"></i>ตั้งค่า AI & LLM Connection</span>
-                        <span id="header_provider_badge" class="badge {{ $activeProvider === 'gb10' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary' }} rounded-pill ms-1 fs-6 fw-normal px-3 py-1">
-                            {{ $activeProvider === 'gb10' ? 'Acer Altos BrainSphere GB10 F1 (DGX)' : 'Google Gemini' }}
-                        </span>
-                    </h5>
-                    <p class="text-muted small mb-0">ระบบเชื่อมต่อ AI สำหรับดองกี้ประจำแต่ละโมดูล, Text-to-SQL และคลังความรู้ RAG</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <button type="button" id="header_gemini_table_btn" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="openGeminiListModal()" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
-                        <i class="fas fa-list-ul me-1"></i> ดูตารางทุกโมเดล
-                    </button>
-                </div>
-            </div>
-            <div class="card-body p-4">
-                <!-- Info Alert Banner -->
-                <div class="alert alert-info border-0 rounded-3 mb-4 py-2 px-3 small d-flex align-items-center" style="background-color: #e0f2fe; color: #0369a1;">
-                    <i class="fas fa-info-circle fs-5 me-2 text-primary"></i>
-                    <span>ปรับเปลี่ยนผู้ให้บริการ AI, Server IP (GB10 F1) หรือ API Key (Gemini) ค่าจะบันทึกไว้ในการตั้งค่าระบบ (เฉพาะ Admin)</span>
-                </div>
-
-                        <div class="row g-3">
-                            <!-- Row 1: Provider & Dynamic Base URL -->
+                    <div class="card-body p-4 pt-3">
+                        <!-- Row 1: Provider & Endpoint URL -->
+                        <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-bold small text-muted">ผู้ให้บริการ AI (AI Provider)</label>
-                                <select id="active_provider_select" name="active_provider" class="form-select bg-light border-0 shadow-sm fw-semibold text-primary py-2 fs-6" onchange="switchProvider(this.value)">
+                                <label class="form-label fw-bold small text-muted mb-1">ผู้ให้บริการ AI (AI Provider)</label>
+                                <select id="active_provider_select" name="active_provider" class="form-select bg-light border-0 shadow-sm fw-semibold text-primary py-2" onchange="switchProvider(this.value)">
                                     <option value="gb10" {{ $activeProvider === 'gb10' ? 'selected' : '' }}>1. Acer Altos BrainSphere GB10 F1 (NVIDIA DGX / Offline 100%)</option>
                                     <option value="gemini" {{ $activeProvider === 'gemini' ? 'selected' : '' }}>2. Google Gemini (Cloud API เร็ว/คุ้มค่า)</option>
                                 </select>
                                 <div class="small text-muted mt-1" id="provider_description">
                                     @if($activeProvider === 'gb10')
-                                        <span class="text-success"><i class="fas fa-microchip me-1"></i> NVIDIA Grace Blackwell GB10 (128GB Unified Memory) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>
+                                        <span class="text-success"><i class="fas fa-microchip me-1"></i> NVIDIA Grace Blackwell GB10 (128GB) • 100% Offline ในเครือข่าย รพ.</span>
                                     @else
-                                        <span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (Gemini 2.0 / 2.5 / 3.7 Flash)</span>
+                                        <span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (OpenAI-Compatible ผ่าน Go AI)</span>
                                     @endif
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <!-- GB10 F1 Base URL -->
                                 <div id="base-url-gb10" class="provider-base-url-section" style="{{ $activeProvider === 'gb10' ? '' : 'display: none;' }}">
-                                    <label class="form-label fw-bold small text-muted">GB10 F1 Endpoint URL (LiteLLM / vLLM OpenAI-Compatible)</label>
-                                    <input type="text" id="gb10_base_url" name="gb10_base_url" value="{{ $gb10BaseUrl }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="http://192.168.1.100:4000/v1">
-                                    <div class="small text-muted mt-1">
-                                        <i class="fas fa-network-wired me-1"></i> เชื่อมต่อผ่านมาตรฐาน <code>OpenAI-Compatible (/v1)</code> สำหรับ <code>LiteLLM Proxy (:4000/v1)</code>, <code>vLLM (:8000/v1)</code> หรือ <code>Altos aiGeni</code>
-                                    </div>
+                                    <label class="form-label fw-bold small text-muted mb-1">GB10 / GX10 Endpoint URL (LiteLLM OpenAI-Compatible)</label>
+                                    <input type="text" id="gb10_base_url" name="gb10_base_url" value="{{ $gb10BaseUrl }}" class="form-control bg-light border-0 shadow-sm font-monospace py-2" placeholder="http://192.168.1.100:4000/v1">
+                                    <div class="small text-muted mt-1"><i class="fas fa-network-wired me-1"></i> รองรับ LiteLLM Proxy (<code>:4000/v1</code>) หรือ vLLM (<code>:8000/v1</code>)</div>
                                 </div>
-
-                                <!-- Gemini Base URL -->
                                 <div id="base-url-gemini" class="provider-base-url-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
-                                    <label class="form-label fw-bold small text-muted">AI API Base URL (Google Cloud Official API)</label>
-                                    <input type="text" class="form-control bg-light border-0 shadow-sm font-monospace" value="https://generativelanguage.googleapis.com" readonly>
-                                    <div class="small text-success mt-1 fw-medium">
-                                        <i class="fas fa-check-circle me-1"></i> เชื่อมต่อ Google Official Cloud API โดยตรง (ไม่ต้องแก้ไข)
-                                    </div>
+                                    <label class="form-label fw-bold small text-muted mb-1">AI API Base URL (Google Cloud Official API)</label>
+                                    <input type="text" class="form-control bg-light border-0 shadow-sm font-monospace py-2" value="https://generativelanguage.googleapis.com" readonly>
+                                    <div class="small text-success mt-1"><i class="fas fa-check-circle me-1"></i> เชื่อมต่อ Google Official Cloud API โดยตรง (ไม่ต้องแก้ไข)</div>
                                 </div>
                             </div>
                         </div>
 
-                        <hr class="my-4 text-muted opacity-25">
+                        <hr class="my-3 text-muted opacity-25">
 
-                        <!-- 1. Acer Altos BrainSphere GB10 F1 Config Section -->
+                        <!-- ===== 1. Acer GX10 / GB10 F1 Config Section ===== -->
                         <div id="section-gb10" class="provider-config-section" style="{{ $activeProvider === 'gb10' ? '' : 'display: none;' }}">
                             <input type="hidden" id="gb10_api_mode" name="gb10_api_mode" value="openai">
-                            <div class="row g-3">
+                            <div class="row g-3 mb-3">
                                 <div class="col-12">
-                                    <div class="alert alert-success border-0 rounded-3 py-2 px-3 small d-flex justify-content-between align-items-center flex-wrap gap-2 mb-0" style="background-color: #f0fdf4; color: #166534;">
-                                        <div class="d-flex align-items-center">
-                                            <i class="fas fa-shield-alt fs-4 me-2 text-success"></i>
-                                            <div>
-                                                <strong>Acer Altos BrainSphere GB10 F1 (vLLM + LiteLLM • 128GB Unified Memory):</strong>
-                                                ประมวลผล 100% ภายในโรงพยาบาลผ่าน OpenAI-Compatible API (<code>/v1</code>) รองรับ Continuous Batching, Prefix Caching และคุมโควต้าแยกรายระบบด้วย API Token
-                                            </div>
-                                        </div>
-                                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 bg-white shadow-xs" onclick="fetchGb10Models()">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                                        <label class="form-label fw-bold small text-dark mb-0"><i class="fas fa-key text-success me-1"></i> API Token ของระบบ SmartData (LiteLLM Virtual Key)</label>
+                                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="fetchGb10Models()">
                                             <i class="fas fa-sync-alt me-1"></i> ดึงรายชื่อโมเดลจากเครื่อง GB10
                                         </button>
                                     </div>
-                                </div>
-
-                                <div class="col-12">
-                                    <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-key text-success me-1"></i> API Token ของระบบ SmartData (Bearer Token จาก LiteLLM / Altos aiGeni)</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light border-0"><i class="fas fa-lock text-muted"></i></span>
                                         <input type="password" id="gb10_api_key" name="gb10_api_key" value="{{ $gb10ApiKey }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="sk-smartdata-xxxxxxxx (เว้นว่างได้หากยังไม่เปิด Auth)">
                                         <button class="btn btn-light border-0" type="button" onclick="togglePassword('gb10_api_key', this)"><i class="fas fa-eye"></i></button>
                                     </div>
-                                    <small class="text-muted d-block mt-1">ใส่ Virtual API Key ที่ออกให้ SmartData จาก LiteLLM Proxy หรือ Altos aiGeni เพื่อแยกโควต้าและบันทึก Log การใช้งานจากระบบอื่นในโรงพยาบาล</small>
+                                </div>
+                            </div>
+
+                            <div class="row g-3 align-items-stretch">
+                                <!-- GB10 Box 1: Fast -->
+                                <div class="col-md-4">
+                                    <div class="ai-model-box">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fas fa-bolt text-success me-1"></i> 1. Fast Model</span>
+                                            <span class="badge bg-success-subtle text-success rounded-pill">SQL &amp; ตอบไว</span>
+                                        </div>
+                                        <input type="text" id="gb10_model_fast" name="gb10_model_fast" value="{{ $gb10ModelFast }}" class="form-control font-monospace mb-2" placeholder="hospital-fast" list="gb10_chat_models_datalist">
+                                        <input type="hidden" id="gb10_model" name="gb10_model" value="{{ $gb10ModelFast }}">
+                                        <datalist id="gb10_chat_models_datalist"></datalist>
+                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gb10-fast-pills">
+                                            <button type="button" class="gemini-pill pill-rec {{ $gb10ModelFast === 'hospital-fast' ? 'active' : '' }}" data-model="hospital-fast" onclick="selectGb10Fast('hospital-fast', this)">⭐ hospital-fast</button>
+                                            <button type="button" class="gemini-pill pill-fast {{ $gb10ModelFast === 'Qwen3.5-35B-A3B' ? 'active' : '' }}" data-model="Qwen3.5-35B-A3B" onclick="selectGb10Fast('Qwen3.5-35B-A3B', this)">Qwen3.5-35B-A3B</button>
+                                            <button type="button" class="gemini-pill {{ $gb10ModelFast === 'qwen2.5-32b' ? 'active' : '' }}" data-model="qwen2.5-32b" onclick="selectGb10Fast('qwen2.5-32b', this)">qwen2.5-32b</button>
+                                        </div>
+                                        <div class="ai-model-desc">แปลงภาษาคนเป็น SQL, สรุปข้อมูลทั่วไป และตอบคำถามหน้าด่าน</div>
+                                    </div>
                                 </div>
 
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-comment-dots text-success me-1"></i> Chat Model บนเครื่อง GB10 F1 (vLLM)</label>
-                                    <input type="text" id="gb10_model" name="gb10_model" value="{{ $gb10Model }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="qwen2.5-32b" list="gb10_chat_models_datalist">
-                                    <datalist id="gb10_chat_models_datalist"></datalist>
-                                    <div class="d-flex flex-wrap gap-1 mt-2" id="gb10-chat-pills">
-                                        <button type="button" class="gemini-pill pill-rec {{ $gb10Model === 'qwen2.5-32b' ? 'active' : '' }}" data-model="qwen2.5-32b" onclick="selectGb10Chat('qwen2.5-32b', this)">
-                                            ⭐ qwen2.5-32b (แนะนำ / เร็ว+แม่น SQL)
-                                        </button>
-                                        <button type="button" class="gemini-pill pill-rec {{ $gb10Model === 'qwen2.5-72b' ? 'active' : '' }}" data-model="qwen2.5-72b" onclick="selectGb10Chat('qwen2.5-72b', this)">
-                                            ⭐ qwen2.5-72b (ฉลาดสุด / 128GB)
-                                        </button>
-                                        <button type="button" class="gemini-pill pill-fast {{ $gb10Model === 'deepseek-r1-70b' ? 'active' : '' }}" data-model="deepseek-r1-70b" onclick="selectGb10Chat('deepseek-r1-70b', this)">
-                                            🧠 deepseek-r1-70b
-                                        </button>
-                                        <button type="button" class="gemini-pill {{ $gb10Model === 'gemma-3-27b' ? 'active' : '' }}" data-model="gemma-3-27b" onclick="selectGb10Chat('gemma-3-27b', this)">
-                                            gemma-3-27b
-                                        </button>
-                                        <button type="button" class="gemini-pill {{ $gb10Model === 'typhoon2.1-gemma3-12b' ? 'active' : '' }}" data-model="typhoon2.1-gemma3-12b" onclick="selectGb10Chat('typhoon2.1-gemma3-12b', this)">
-                                            typhoon2.1-gemma3-12b (ไทย)
-                                        </button>
+                                <!-- GB10 Box 2: Deep -->
+                                <div class="col-md-4">
+                                    <div class="ai-model-box">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fas fa-brain text-warning me-1"></i> 2. Deep Model</span>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">วิเคราะห์เชิงลึก</span>
+                                        </div>
+                                        <input type="text" id="gb10_model_deep" name="gb10_model_deep" value="{{ $gb10ModelDeep }}" class="form-control font-monospace mb-2" placeholder="hospital-deep" list="gb10_chat_models_datalist">
+                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gb10-deep-pills">
+                                            <button type="button" class="gemini-pill pill-rec {{ $gb10ModelDeep === 'hospital-deep' ? 'active' : '' }}" data-model="hospital-deep" onclick="selectGb10Deep('hospital-deep', this)">⭐ hospital-deep</button>
+                                            <button type="button" class="gemini-pill pill-fast {{ $gb10ModelDeep === 'Qwen3.5-122B-A10B' ? 'active' : '' }}" data-model="Qwen3.5-122B-A10B" onclick="selectGb10Deep('Qwen3.5-122B-A10B', this)">Qwen3.5-122B-A10B</button>
+                                            <button type="button" class="gemini-pill {{ $gb10ModelDeep === 'qwen2.5-72b' ? 'active' : '' }}" data-model="qwen2.5-72b" onclick="selectGb10Deep('qwen2.5-72b', this)">qwen2.5-72b</button>
+                                        </div>
+                                        <div class="ai-model-desc">วิเคราะห์แนวโน้ม, คาดการณ์สต็อก/งบประมาณ, IPD Surveillance และ Pre-Audit</div>
                                     </div>
-                                    <small class="text-muted d-block mt-2">ชื่อโมเดลตามที่ตั้งใน LiteLLM / vLLM (กดปุ่ม <strong>ดึงรายชื่อโมเดลจากเครื่อง GB10</strong> เพื่อดึงชื่อจริงอัตโนมัติ)</small>
                                 </div>
 
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold small text-dark mb-1"><i class="fas fa-project-diagram text-primary me-1"></i> Embedding Model (Vector RAG → เก็บใน MySQL)</label>
-                                    <input type="text" id="gb10_embed_model" name="gb10_embed_model" value="{{ $gb10EmbedModel }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="bge-m3" list="gb10_embed_models_datalist">
-                                    <datalist id="gb10_embed_models_datalist"></datalist>
-                                    <div class="d-flex flex-wrap gap-1 mt-2" id="gb10-embed-pills">
-                                        <button type="button" class="gemini-pill pill-rec {{ $gb10EmbedModel === 'bge-m3' ? 'active' : '' }}" data-model="bge-m3" onclick="selectGb10Embed('bge-m3', this)">
-                                            ⭐ bge-m3 (ภาษาไทยดีเยี่ยม / 1024 มิติ)
-                                        </button>
-                                        <button type="button" class="gemini-pill pill-fast {{ $gb10EmbedModel === 'nomic-embed-text' ? 'active' : '' }}" data-model="nomic-embed-text" onclick="selectGb10Embed('nomic-embed-text', this)">
-                                            nomic-embed-text
-                                        </button>
+                                <!-- GB10 Box 3: Embed -->
+                                <div class="col-md-4">
+                                    <div class="ai-model-box">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fas fa-project-diagram text-primary me-1"></i> 3. Embed Model</span>
+                                            <span class="badge bg-primary-subtle text-primary rounded-pill">Vector RAG</span>
+                                        </div>
+                                        <div class="input-group mb-2">
+                                            <input type="text" id="gb10_embed_model" name="gb10_embed_model" value="{{ $gb10EmbedModel }}" class="form-control font-monospace" placeholder="hospital-embed" list="gb10_embed_models_datalist">
+                                            <input type="number" id="gb10_embed_dim" name="gb10_embed_dim" value="{{ $gb10EmbedDim }}" class="form-control text-center" style="max-width: 74px;" title="มิติ Vector">
+                                        </div>
+                                        <datalist id="gb10_embed_models_datalist"></datalist>
+                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gb10-embed-pills">
+                                            <button type="button" class="gemini-pill pill-rec {{ $gb10EmbedModel === 'hospital-embed' ? 'active' : '' }}" data-model="hospital-embed" onclick="selectGb10Embed('hospital-embed', this)">⭐ hospital-embed</button>
+                                            <button type="button" class="gemini-pill pill-fast {{ $gb10EmbedModel === 'bge-m3' ? 'active' : '' }}" data-model="bge-m3" onclick="selectGb10Embed('bge-m3', this)">bge-m3</button>
+                                            <button type="button" class="gemini-pill {{ $gb10EmbedModel === 'Qwen3-Embedding-8B' ? 'active' : '' }}" data-model="Qwen3-Embedding-8B" onclick="selectGb10Embed('Qwen3-Embedding-8B', this)">Qwen3-Embed-8B</button>
+                                        </div>
+                                        <div class="ai-model-desc">ค้นหา Schema (<code>ai_knowledge_vectors</code>) และเอกสารคลังความรู้</div>
                                     </div>
-                                    <small class="text-muted d-block mt-2">ใช้แปลงข้อความเป็นตัวเลข Vector บนเครื่อง GB10 แล้วจัดเก็บในฐานข้อมูลระบบ (MySQL)</small>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- 2. Google Gemini Config Section -->
+                        <!-- ===== 2. Google Gemini Config Section ===== -->
                         <div id="section-gemini" class="provider-config-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
-                            <div class="row g-3">
-
-                            <!-- Row 2: API Key with Search Button matching Image 2 -->
-                            <div class="col-12">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label class="form-label fw-bold small text-muted mb-0">
-                                        AI API Key <span class="text-danger small">(จำเป็นสำหรับ Gemini)</span>
-                                    </label>
-                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 shadow-sm" onclick="fetchGeminiModels()">
-                                        <i class="fas fa-search me-1"></i> ค้นหาโมเดลที่ใช้งานได้
-                                    </button>
-                                </div>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light border-0"><i class="fas fa-key text-muted"></i></span>
-                                    <input type="password" id="gemini_api_key" name="gemini_api_key" value="{{ $settings['gemini_api_key'] ?? '' }}" class="form-control bg-light border-0 shadow-sm" placeholder="AIzaSy...">
-                                    <button class="btn btn-light border-0" type="button" onclick="togglePassword('gemini_api_key', this)"><i class="fas fa-eye"></i></button>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center mt-1">
-                                    <small class="text-muted">สำหรับ Gemini ขอรับ API Key ฟรีได้ที่ <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-primary text-decoration-none">Google AI Studio</a></small>
-                                    <span id="gemini-status-badge" class="text-success small fw-semibold" style="display: none;">
-                                        <i class="fas fa-check-circle me-1"></i> <span id="gemini-status-count">พบ 27 โมเดลพร้อมใช้</span>
-                                    </span>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                                        <label class="form-label fw-bold small text-dark mb-0">
+                                            <i class="fas fa-key text-primary me-1"></i> Gemini API Key <span class="text-danger small">(จำเป็นสำหรับ Gemini)</span>
+                                        </label>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span id="gemini-status-badge" class="text-success small fw-semibold" style="display: none;">
+                                                <i class="fas fa-check-circle me-1"></i> <span id="gemini-status-count"></span>
+                                            </span>
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="fetchGeminiModels()">
+                                                <i class="fas fa-search me-1"></i> ค้นหาโมเดลที่ใช้งานได้
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light border-0"><i class="fas fa-key text-muted"></i></span>
+                                        <input type="password" id="gemini_api_key" name="gemini_api_key" value="{{ $settings['gemini_api_key'] ?? '' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="AIzaSy...">
+                                        <button class="btn btn-light border-0" type="button" onclick="togglePassword('gemini_api_key', this)"><i class="fas fa-eye"></i></button>
+                                    </div>
+                                    <small class="text-muted d-block mt-1">ขอรับ API Key ได้ที่ <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-primary text-decoration-none">Google AI Studio</a></small>
                                 </div>
                             </div>
 
-                            <!-- Row 3: Chat Model & Embedding Model with Quick Pills matching Image 2 -->
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold small text-dark mb-1">
-                                    <i class="fas fa-comment-dots text-info me-1"></i> ชื่อโมเดลตอบคำถาม (Chat Model)
-                                </label>
-                                <div class="input-group">
-                                    <input type="text" id="gemini_model" name="gemini_model" value="{{ $settings['gemini_model'] ?? 'gemini-2.0-flash' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="gemini-2.0-flash" list="gemini_chat_models_datalist">
-                                    <button class="btn btn-light border-0 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        เลือกรุ่น
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end shadow border-0" id="gemini_chat_dropdown" style="max-height: 280px; overflow-y: auto;">
-                                        <li><h6 class="dropdown-header">โมเดลยอดนิยม</h6></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-3.7-flash')"><strong>gemini-3.7-flash</strong> <span class="badge bg-success-subtle text-success ms-1">แนะนำ/ฉลาดล่าสุด</span></a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-2.0-flash')"><strong>gemini-2.0-flash</strong> <span class="badge bg-primary-subtle text-primary ms-1">แนะนำ/เร็วสุด</span></a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-2.0-flash-lite')">gemini-2.0-flash-lite</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-1.5-flash')">gemini-1.5-flash</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-1.5-pro')">gemini-1.5-pro</a></li>
-                                    </ul>
+                            <div class="row g-3 align-items-stretch">
+                                <!-- Gemini Box 1: Fast -->
+                                <div class="col-md-4">
+                                    <div class="ai-model-box">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fas fa-bolt text-success me-1"></i> 1. Fast Model</span>
+                                            <span class="badge bg-success-subtle text-success rounded-pill">SQL &amp; ตอบไว</span>
+                                        </div>
+                                        <div class="input-group mb-2">
+                                            <input type="text" id="gemini_model" name="gemini_model" value="{{ $geminiFast }}" class="form-control font-monospace" placeholder="gemini-2.0-flash" list="gemini_chat_models_datalist">
+                                            <button class="btn btn-light dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="เลือกรุ่น"></button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" id="gemini_chat_dropdown" style="max-height: 260px; overflow-y: auto;">
+                                                <li><h6 class="dropdown-header">โมเดลตอบไว (Fast)</h6></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-2.5-flash')"><strong>gemini-2.5-flash</strong></a></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-2.0-flash')"><strong>gemini-2.0-flash</strong></a></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-2.0-flash-lite')">gemini-2.0-flash-lite</a></li>
+                                            </ul>
+                                        </div>
+                                        <datalist id="gemini_chat_models_datalist"></datalist>
+                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gemini-chat-pills">
+                                            <button type="button" class="gemini-pill pill-rec {{ $geminiFast === 'gemini-2.5-flash' ? 'active' : '' }}" data-model="gemini-2.5-flash" onclick="selectGeminiChatModel('gemini-2.5-flash', this)">⭐ gemini-2.5-flash</button>
+                                            <button type="button" class="gemini-pill pill-fast {{ $geminiFast === 'gemini-2.0-flash' ? 'active' : '' }}" data-model="gemini-2.0-flash" onclick="selectGeminiChatModel('gemini-2.0-flash', this)">⚡ gemini-2.0-flash</button>
+                                            <button type="button" class="gemini-pill {{ $geminiFast === 'gemini-2.0-flash-lite' ? 'active' : '' }}" data-model="gemini-2.0-flash-lite" onclick="selectGeminiChatModel('gemini-2.0-flash-lite', this)">flash-lite</button>
+                                        </div>
+                                        <div class="ai-model-desc">ใช้เขียน SQL (Text-to-SQL), สรุปทั่วไป และตอบคำถามหน้าด่าน</div>
+                                    </div>
                                 </div>
-                                <datalist id="gemini_chat_models_datalist"></datalist>
 
-                                <!-- Clickable Pill Badges matching Image 2 -->
-                                <div class="d-flex flex-wrap gap-2 mt-2" id="gemini-chat-pills">
-                                    <button type="button" class="gemini-pill pill-rec {{ ($settings['gemini_model'] ?? '') === 'gemini-3.7-flash' ? 'active' : '' }}" data-model="gemini-3.7-flash" onclick="selectGeminiChatModel('gemini-3.7-flash', this)">
-                                        ⭐ gemini-3.7-flash (แนะนำ)
-                                    </button>
-                                    <button type="button" class="gemini-pill pill-rec {{ ($settings['gemini_model'] ?? 'gemini-2.0-flash') === 'gemini-2.0-flash' ? 'active' : '' }}" data-model="gemini-2.0-flash" onclick="selectGeminiChatModel('gemini-2.0-flash', this)">
-                                        ⭐ gemini-2.0-flash (แนะนำ)
-                                    </button>
-                                    <button type="button" class="gemini-pill pill-fast {{ ($settings['gemini_model'] ?? '') === 'gemini-3.5-flash-lite' ? 'active' : '' }}" data-model="gemini-3.5-flash-lite" onclick="selectGeminiChatModel('gemini-3.5-flash-lite', this)">
-                                        ⚡ gemini-3.5-flash-lite (ตอบไว)
-                                    </button>
-                                    <button type="button" class="gemini-pill pill-fast {{ ($settings['gemini_model'] ?? '') === 'gemini-2.0-flash-lite' ? 'active' : '' }}" data-model="gemini-2.0-flash-lite" onclick="selectGeminiChatModel('gemini-2.0-flash-lite', this)">
-                                        ⚡ gemini-2.0-flash-lite (ตอบไว)
-                                    </button>
-                                    <button type="button" class="gemini-pill {{ ($settings['gemini_model'] ?? '') === 'gemini-flash-latest' ? 'active' : '' }}" data-model="gemini-flash-latest" onclick="selectGeminiChatModel('gemini-flash-latest', this)">
-                                        gemini-flash-latest
-                                    </button>
-                                    <button type="button" class="gemini-pill {{ ($settings['gemini_model'] ?? '') === 'gemini-1.5-pro' ? 'active' : '' }}" data-model="gemini-1.5-pro" onclick="selectGeminiChatModel('gemini-1.5-pro', this)">
-                                        gemini-1.5-pro
-                                    </button>
+                                <!-- Gemini Box 2: Deep -->
+                                <div class="col-md-4">
+                                    <div class="ai-model-box">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fas fa-brain text-warning me-1"></i> 2. Deep Model</span>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">วิเคราะห์เชิงลึก</span>
+                                        </div>
+                                        <div class="input-group mb-2">
+                                            <input type="text" id="gemini_deep_model" name="gemini_deep_model" value="{{ $geminiDeep }}" class="form-control font-monospace" placeholder="gemini-2.5-pro" list="gemini_chat_models_datalist">
+                                            <button class="btn btn-light dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="เลือกรุ่น"></button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="max-height: 260px; overflow-y: auto;">
+                                                <li><h6 class="dropdown-header">โมเดลวิเคราะห์เชิงลึก (Deep)</h6></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiDeepModel('gemini-2.5-pro')"><strong>gemini-2.5-pro</strong></a></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiDeepModel('gemini-2.5-flash')">gemini-2.5-flash</a></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiDeepModel('gemini-2.0-flash')">gemini-2.0-flash</a></li>
+                                            </ul>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gemini-deep-pills">
+                                            <button type="button" class="gemini-pill pill-rec {{ $geminiDeep === 'gemini-2.5-pro' ? 'active' : '' }}" data-model="gemini-2.5-pro" onclick="selectGeminiDeepModel('gemini-2.5-pro', this)">⭐ gemini-2.5-pro</button>
+                                            <button type="button" class="gemini-pill pill-fast {{ $geminiDeep === 'gemini-2.5-flash' ? 'active' : '' }}" data-model="gemini-2.5-flash" onclick="selectGeminiDeepModel('gemini-2.5-flash', this)">gemini-2.5-flash</button>
+                                            <button type="button" class="gemini-pill {{ $geminiDeep === 'gemini-2.0-flash' ? 'active' : '' }}" data-model="gemini-2.0-flash" onclick="selectGeminiDeepModel('gemini-2.0-flash', this)">gemini-2.0-flash</button>
+                                        </div>
+                                        <div class="ai-model-desc">วิเคราะห์แนวโน้ม, คาดการณ์สต็อก/งบประมาณ, IPD Surveillance และ Pre-Audit</div>
+                                    </div>
                                 </div>
-                                <small class="text-muted d-block mt-2">สำหรับค้นหาคู่มือ/ระเบียบในหน้า RAG Knowledge และถามทั่วไป</small>
+
+                                <!-- Gemini Box 3: Embed -->
+                                <div class="col-md-4">
+                                    <div class="ai-model-box">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fas fa-project-diagram text-primary me-1"></i> 3. Embed Model</span>
+                                            <span class="badge bg-primary-subtle text-primary rounded-pill">Vector RAG</span>
+                                        </div>
+                                        <div class="input-group mb-2">
+                                            <input type="text" id="gemini_embed_model" name="gemini_embed_model" value="{{ $geminiEmbed }}" class="form-control font-monospace" placeholder="gemini-embedding-001" list="gemini_embed_models_datalist">
+                                            <button class="btn btn-light dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="เลือกรุ่น"></button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" id="gemini_embed_dropdown" style="max-height: 240px; overflow-y: auto;">
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('gemini-embedding-001')"><strong>gemini-embedding-001</strong></a></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('text-embedding-004')">text-embedding-004</a></li>
+                                            </ul>
+                                        </div>
+                                        <datalist id="gemini_embed_models_datalist"></datalist>
+                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gemini-embed-pills">
+                                            <button type="button" class="gemini-pill pill-rec {{ $geminiEmbed === 'gemini-embedding-001' ? 'active' : '' }}" data-model="gemini-embedding-001" onclick="selectGeminiEmbedModel('gemini-embedding-001', this)">⭐ gemini-embedding-001</button>
+                                            <button type="button" class="gemini-pill pill-fast {{ $geminiEmbed === 'text-embedding-004' ? 'active' : '' }}" data-model="text-embedding-004" onclick="selectGeminiEmbedModel('text-embedding-004', this)">text-embedding-004</button>
+                                        </div>
+                                        <div class="ai-model-desc">แปลง Schema &amp; เอกสารเป็น Vector เพื่อค้นหาความหมาย (Semantic Search)</div>
+                                    </div>
+                                </div>
                             </div>
+                        </div>
 
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold small text-dark mb-1">
-                                    <i class="fas fa-magic text-warning me-1"></i> ชื่อโมเดลทำ Vector (Embedding Model)
-                                </label>
-                                <div class="input-group">
-                                    <input type="text" id="gemini_embed_model" name="gemini_embed_model" value="{{ $settings['gemini_embed_model'] ?? 'text-embedding-004' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="text-embedding-004" list="gemini_embed_models_datalist">
-                                    <button class="btn btn-light border-0 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        เลือกรุ่น
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end shadow border-0" id="gemini_embed_dropdown" style="max-height: 250px; overflow-y: auto;">
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('gemini-embedding-001')"><strong>gemini-embedding-001</strong></a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('text-embedding-004')"><strong>text-embedding-004</strong> (768 มิติ)</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('embedding-001')">embedding-001</a></li>
-                                    </ul>
-                                </div>
-                                <datalist id="gemini_embed_models_datalist"></datalist>
+                        <!-- Test Result Inline Alert Box -->
+                        <div id="active-test-result" class="mt-3" style="display: none;"></div>
 
-                                <!-- Clickable Pill Badges matching Image 2 -->
-                                <div class="d-flex flex-wrap gap-2 mt-2" id="gemini-embed-pills">
-                                    <button type="button" class="gemini-pill pill-rec {{ ($settings['gemini_embed_model'] ?? '') === 'gemini-embedding-001' ? 'active' : '' }}" data-model="gemini-embedding-001" onclick="selectGeminiEmbedModel('gemini-embedding-001', this)">
-                                        ⭐ gemini-embedding-001
-                                    </button>
-                                    <button type="button" class="gemini-pill pill-rec {{ ($settings['gemini_embed_model'] ?? 'text-embedding-004') === 'text-embedding-004' ? 'active' : '' }}" data-model="text-embedding-004" onclick="selectGeminiEmbedModel('text-embedding-004', this)">
-                                        ⭐ text-embedding-004 (แนะนำ)
-                                    </button>
-                                    <button type="button" class="gemini-pill {{ ($settings['gemini_embed_model'] ?? '') === 'embedding-001' ? 'active' : '' }}" data-model="embedding-001" onclick="selectGeminiEmbedModel('embedding-001', this)">
-                                        embedding-001
-                                    </button>
-                                </div>
-                                <small class="text-muted d-block mt-2">แปลงเอกสารเป็น Vector เพื่อการค้นหาความหมาย (Semantic Search)</small>
+                        <!-- Card Action Footer -->
+                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-primary rounded-pill px-4 shadow-sm" onclick="testActiveConnection()">
+                                <i class="fas fa-satellite-dish me-2"></i> ทดสอบเชื่อมต่อทันที
+                            </button>
+                            <div class="d-flex gap-2">
+                                <a href="{{ route('admin.ai.settings') }}" class="btn btn-light border rounded-pill px-4">ยกเลิก</a>
+                                <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm">
+                                    <i class="fas fa-save me-2"></i> บันทึกการตั้งค่า AI
+                                </button>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Test Result Inline Alert Box -->
-                <div id="active-test-result" class="mt-3" style="display: none;"></div>
+                <!-- Preserved Background Parameters -->
+                <input type="hidden" name="sql_default_db" value="{{ $settings['sql_default_db'] ?? 'hosxp' }}">
+                <input type="hidden" name="rag_top_k" value="{{ $settings['rag_top_k'] ?? '4' }}">
+                <input type="hidden" name="rag_min_score" value="{{ $settings['rag_min_score'] ?? '0.60' }}">
+            </form>
+        </div>
 
-                <!-- Card Action Footer -->
-                <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top flex-wrap gap-2">
-                    <button type="button" class="btn btn-outline-primary rounded-pill px-4 shadow-sm" onclick="testActiveConnection()">
-                        <i class="fas fa-satellite-dish me-2"></i> ((•)) ทดสอบเชื่อมต่อทันที
-                    </button>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('admin.ai.settings') }}" class="btn btn-secondary rounded-pill px-4">ยกเลิก</a>
-                        <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm">
-                            <i class="fas fa-save me-2"></i> บันทึกการตั้งค่า
-                        </button>
+        <!-- ===================== TAB 2: LINE OA (GROUPS & 1:1 STAFF) ===================== -->
+        <div class="tab-pane fade {{ $activeTab === 'line' ? 'show active' : '' }}" id="tab-line" role="tabpanel">
+            <!-- Card 1: LINE OA Connection Settings -->
+            <form action="{{ route('admin.ai.settings.update') }}" method="POST">
+                @csrf
+                <input type="hidden" name="form_section" value="line">
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap gap-2">
+                                <span><i class="fab fa-line text-success me-2"></i>เชื่อมต่อ LINE OA (ดองกี้ในกลุ่ม &amp; แชตส่วนตัว)</span>
+                                <span class="badge {{ $lineEnabled ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' }} rounded-pill px-3 py-1 fw-normal">
+                                    {{ $lineEnabled ? 'เปิดใช้งานอยู่' : 'ปิดใช้งาน' }}
+                                </span>
+                            </h5>
+                            <p class="text-muted small mb-0">LINE → Laravel Webhook (ตรวจลายเซ็น + สิทธิ์) → Go AI Engine (PDPA) → ตอบกลับทันที</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="testLineOaConnection()">
+                                <i class="fas fa-plug me-1"></i> ทดสอบ LINE Token
+                            </button>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" name="line_oa_enabled" id="line_oa_enabled" value="Y" {{ $lineEnabled ? 'checked' : '' }} style="width: 3rem; height: 1.5rem; cursor: pointer;">
+                            </div>
+                        </div>
                     </div>
+                    <div class="card-body p-4 pt-3">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-bold small text-muted mb-1">Webhook URL (วางใน LINE Developers Console → Messaging API)</label>
+                                <div class="input-group">
+                                    <input type="text" id="line_webhook_url" class="form-control bg-light border-0 font-monospace" value="{{ $lineWebhookUrl }}" readonly>
+                                    <button type="button" class="btn btn-light border-0" onclick="copyLineWebhook()"><i class="fas fa-copy me-1"></i>คัดลอก URL</button>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold small text-muted mb-1">Channel Secret</label>
+                                <div class="input-group">
+                                    <input type="password" id="line_channel_secret" name="line_channel_secret" value="{{ $settings['line_channel_secret'] ?? '' }}" class="form-control bg-light border-0 font-monospace" placeholder="จาก Basic settings">
+                                    <button class="btn btn-light border-0" type="button" onclick="togglePassword('line_channel_secret', this)"><i class="fas fa-eye"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label fw-bold small text-muted mb-1">Channel Access Token (Long-lived)</label>
+                                <div class="input-group">
+                                    <input type="password" id="line_channel_access_token" name="line_channel_access_token" value="{{ $settings['line_channel_access_token'] ?? '' }}" class="form-control bg-light border-0 font-monospace" placeholder="จาก Messaging API">
+                                    <button class="btn btn-light border-0" type="button" onclick="togglePassword('line_channel_access_token', this)"><i class="fas fa-eye"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold small text-muted mb-1">คำเรียกในกลุ่ม (คั่นด้วย ,)</label>
+                                <input type="text" id="line_trigger_keywords" name="line_trigger_keywords" value="{{ $settings['line_trigger_keywords'] ?? 'ดองกี้,@ดองกี้,/ai,donkey' }}" class="form-control bg-light border-0" placeholder="ดองกี้,@ดองกี้,/ai">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top flex-wrap gap-2">
+                            <small class="text-muted"><i class="fas fa-info-circle text-success me-1"></i> เชิญบอทเข้ากลุ่มแล้วพิมพ์ <code>ดองกี้ ...</code> กลุ่มจะขึ้นด้านล่างให้อัตโนมัติ ส่วนแชต 1:1 ให้ จนท. กด <strong>ผูก LINE</strong> ในหน้าแชตดองกี้</small>
+                            <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm">
+                                <i class="fas fa-save me-2"></i> บันทึกการตั้งค่า LINE OA
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Card 2: Approved LINE Groups Whitelist -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-users-cog text-success me-2"></i>กลุ่ม LINE ที่ได้รับอนุญาต (Whitelist — 1 กลุ่ม = 1 โมดูล)</h6>
+                        <small class="text-muted">ดองกี้จะตอบเฉพาะกลุ่มที่ Admin อนุมัติและระบุโมดูลแล้วเท่านั้น</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#add-line-group-form">
+                        <i class="fas fa-plus me-1"></i> เพิ่มกลุ่มด้วยตนเอง
+                    </button>
+                </div>
+                <div class="card-body px-4 pb-4 pt-2">
+                    <div class="collapse mb-3" id="add-line-group-form">
+                        <form action="{{ route('admin.ai.line_groups.store') }}" method="POST" class="p-3 bg-light rounded-3 border">
+                            @csrf
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold mb-1">LINE Group ID</label>
+                                    <input type="text" name="group_id" class="form-control form-control-sm font-monospace" placeholder="Cxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold mb-1">ชื่อกลุ่ม</label>
+                                    <input type="text" name="group_name" class="form-control form-control-sm" placeholder="เช่น กลุ่มงาน ER / บริหาร">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold mb-1">โมดูลดองกี้ประจำกลุ่ม</label>
+                                    <select name="module_code" class="form-select form-select-sm" required>
+                                        <option value="">-- เลือกโมดูล --</option>
+                                        @foreach($donkeyModules as $mod)
+                                            <option value="{{ $mod['code'] }}">{{ $mod['name'] }} ({{ $mod['code'] }})</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="hidden" name="is_active" value="1">
+                                    <button type="submit" class="btn btn-sm btn-primary w-100 rounded-pill"><i class="fas fa-check me-1"></i>เพิ่มและเปิดใช้</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    @if($lineGroups->isEmpty())
+                        <div class="text-center text-muted small py-3 bg-light rounded-3">
+                            ยังไม่มีกลุ่ม LINE เชื่อมต่อ — เชิญบอท LINE OA เข้ากลุ่มของโรงพยาบาล หรือกด <strong>เพิ่มกลุ่มด้วยตนเอง</strong> ด้านบน
+                        </div>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>กลุ่ม LINE / Group ID</th>
+                                        <th style="min-width: 210px;">โมดูลดองกี้ประจำกลุ่ม</th>
+                                        <th class="text-center">สถานะ</th>
+                                        <th class="text-center">จำนวนถาม</th>
+                                        <th class="text-end">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($lineGroups as $grp)
+                                        <tr>
+                                            <td>
+                                                <div class="fw-bold text-dark">{{ $grp->group_name ?: '(ยังไม่ระบุชื่อกลุ่ม)' }}</div>
+                                                <code class="text-muted" style="font-size: 0.72rem;">{{ $grp->group_id }}</code>
+                                            </td>
+                                            <td>
+                                                <form id="line-grp-form-{{ $grp->id }}" action="{{ route('admin.ai.line_groups.update', $grp->id) }}" method="POST" class="d-flex gap-2 align-items-center">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <select name="module_code" class="form-select form-select-sm">
+                                                        <option value="">-- ยังไม่ผูกโมดูล --</option>
+                                                        @foreach($donkeyModules as $mod)
+                                                            <option value="{{ $mod['code'] }}" {{ $grp->module_code === $mod['code'] ? 'selected' : '' }}>{{ $mod['name'] }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </form>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="form-check form-switch d-inline-block mb-0">
+                                                    <input class="form-check-input" type="checkbox" name="is_active" value="1" form="line-grp-form-{{ $grp->id }}" {{ $grp->is_active ? 'checked' : '' }}>
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-light text-dark border">{{ number_format($grp->message_count) }}</span>
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                <button type="submit" form="line-grp-form-{{ $grp->id }}" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0">
+                                                    <i class="fas fa-save me-1"></i>บันทึก
+                                                </button>
+                                                <form action="{{ route('admin.ai.line_groups.destroy', $grp->id) }}" method="POST" class="d-inline" onsubmit="return confirm('ยืนยันลบกลุ่ม LINE นี้ออกจากรายการ?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0"><i class="fas fa-trash"></i></button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <!-- Card 3: Linked Hospital Staff LINE 1:1 Users -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-user-check text-primary me-2"></i>เจ้าหน้าที่ที่ผูกบัญชี LINE ส่วนตัว (1:1 • อิงสิทธิ์ SmartData)</h6>
+                        <small class="text-muted">จนท. กดปุ่ม <strong>ผูก LINE</strong> ในหน้าแชตดองกี้เพื่อรับรหัส 6 หลัก — สิทธิ์โมดูลอิงตาม <code>sys_user_modules</code> อัตโนมัติ</small>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1">ผูกแล้ว {{ $lineUsers->count() }} คน</span>
+                </div>
+                <div class="card-body px-4 pb-4 pt-2">
+                    @if($lineUsers->isEmpty())
+                        <div class="text-center text-muted small py-3 bg-light rounded-3">
+                            ยังไม่มีเจ้าหน้าที่ผูกบัญชี LINE ส่วนตัว
+                        </div>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>เจ้าหน้าที่ (SmartData)</th>
+                                        <th>ชื่อ LINE</th>
+                                        <th>โมดูลปัจจุบัน</th>
+                                        <th class="text-center">จำนวนถาม</th>
+                                        <th class="text-center">สถานะ</th>
+                                        <th class="text-end">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($lineUsers as $lu)
+                                        <tr>
+                                            <td>
+                                                <div class="fw-bold text-dark">{{ $lu->user?->name ?? '(ไม่พบบัญชี)' }}</div>
+                                                <small class="text-muted">{{ $lu->user?->username ?? '-' }}</small>
+                                            </td>
+                                            <td>{{ $lu->line_display_name ?: '-' }}</td>
+                                            <td><code class="small">{{ $lu->active_module_code ?: '-' }}</code></td>
+                                            <td class="text-center"><span class="badge bg-light text-dark border">{{ number_format($lu->message_count) }}</span></td>
+                                            <td class="text-center">
+                                                <form action="{{ route('admin.ai.line_users.toggle', $lu->id) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <input type="hidden" name="is_active" value="{{ $lu->is_active ? '0' : '1' }}">
+                                                    <button type="submit" class="btn btn-sm {{ $lu->is_active ? 'btn-success' : 'btn-outline-secondary' }} rounded-pill px-2 py-0" style="font-size: 0.72rem;">
+                                                        {{ $lu->is_active ? 'เปิดอยู่' : 'ระงับอยู่' }}
+                                                    </button>
+                                                </form>
+                                            </td>
+                                            <td class="text-end">
+                                                <form action="{{ route('admin.ai.line_users.destroy', $lu->id) }}" method="POST" class="d-inline" onsubmit="return confirm('ยืนยันยกเลิกการผูกบัญชี LINE ของเจ้าหน้าที่คนนี้?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0"><i class="fas fa-unlink me-1"></i>ยกเลิก</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
-
-        <!-- Preserved Background Parameters -->
-        <input type="hidden" name="sql_default_db" value="{{ $settings['sql_default_db'] ?? 'hosxp' }}">
-        <input type="hidden" name="rag_top_k" value="{{ $settings['rag_top_k'] ?? '4' }}">
-        <input type="hidden" name="rag_min_score" value="{{ $settings['rag_min_score'] ?? '0.60' }}">
-    </form>
+    </div>
 </div>
 
 <!-- Gemini Models List Modal -->
@@ -555,6 +958,19 @@ function selectGeminiChatModel(modelName, btn) {
     });
 }
 
+function selectGeminiDeepModel(modelName, btn) {
+    const input = document.getElementById('gemini_deep_model');
+    if (input) input.value = modelName;
+
+    document.querySelectorAll('#gemini-deep-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    if (btn) {
+        btn.classList.add('active');
+    } else {
+        const found = document.querySelector(`#gemini-deep-pills .gemini-pill[data-model="${modelName}"]`);
+        if (found) found.classList.add('active');
+    }
+}
+
 function selectGeminiEmbedModel(modelName, btn) {
     const input = document.getElementById('gemini_embed_model');
     if (input) input.value = modelName;
@@ -577,11 +993,24 @@ function selectGeminiEmbedModel(modelName, btn) {
     });
 }
 
-function selectGb10Chat(modelName, btn) {
-    const input = document.getElementById('gb10_model');
+function selectGb10Fast(modelName, btn) {
+    const input = document.getElementById('gb10_model_fast');
+    const legacy = document.getElementById('gb10_model');
     if (input) input.value = modelName;
-    document.querySelectorAll('#gb10-chat-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    if (legacy) legacy.value = modelName;
+    document.querySelectorAll('#gb10-fast-pills .gemini-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
+}
+
+function selectGb10Deep(modelName, btn) {
+    const input = document.getElementById('gb10_model_deep');
+    if (input) input.value = modelName;
+    document.querySelectorAll('#gb10-deep-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+}
+
+function selectGb10Chat(modelName, btn) {
+    selectGb10Fast(modelName, btn);
 }
 
 function selectGb10Embed(modelName, btn) {
@@ -589,6 +1018,123 @@ function selectGb10Embed(modelName, btn) {
     if (input) input.value = modelName;
     document.querySelectorAll('#gb10-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
+}
+
+function copyGoCmd() {
+    const el = document.getElementById('go_install_cmd');
+    if (!el) return;
+    navigator.clipboard.writeText(el.value);
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'คัดลอกคำสั่งติดตั้งแล้ว', showConfirmButton: false, timer: 1600 });
+}
+
+function copyLineWebhook() {
+    const el = document.getElementById('line_webhook_url');
+    if (!el) return;
+    navigator.clipboard.writeText(el.value);
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'คัดลอก Webhook URL แล้ว', showConfirmButton: false, timer: 1600 });
+}
+
+function testLineOaConnection() {
+    const token = document.getElementById('line_channel_access_token')?.value.trim() || '';
+    Swal.fire({ title: 'กำลังตรวจสอบ LINE OA Token...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    fetch('{{ route('admin.ai.line_groups.test') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ line_channel_access_token: token })
+    })
+    .then(r => r.json())
+    .then(data => {
+        Swal.fire({
+            icon: data.success ? 'success' : 'error',
+            title: data.success ? 'เชื่อมต่อ LINE OA สำเร็จ!' : 'เชื่อมต่อไม่สำเร็จ',
+            text: data.message || ''
+        });
+    })
+    .catch(err => Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message }));
+}
+
+function renderGoStatus(st) {
+    if (!st) return;
+    const badge = document.getElementById('go-status-badge');
+    const alertBox = document.getElementById('go-status-alert');
+    if (badge) {
+        badge.className = 'badge rounded-pill px-3 py-1 fw-normal ' + (st.ready ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning');
+        badge.innerHTML = st.ready
+            ? `<i class="fas fa-check-circle me-1"></i> พร้อมใช้งาน (v${st.running_version || ''})${st.mock_mode ? ' • Mock Mode' : ''}`
+            : `<i class="fas fa-exclamation-triangle me-1"></i> ${st.status === 'outdated' ? 'เวอร์ชันเก่า' : 'ยังไม่เปิดบริการ'}`;
+    }
+    if (alertBox) {
+        alertBox.className = 'small mt-1 ' + (st.ready ? 'text-success' : 'text-warning-emphasis');
+        alertBox.textContent = st.message || '';
+    }
+}
+
+function refreshGoStatus() {
+    fetch('{{ route('admin.ai.settings.go_status') }}', { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success || !data.status) return;
+            renderGoStatus(data.status);
+        });
+}
+
+function manageGoService(action) {
+    Swal.fire({
+        title: action === 'stop' ? 'กำลังหยุด Go AI Service...' : 'กำลังเปิด / รีสตาร์ต Go AI Service...',
+        text: 'รันไบนารีตรงจากโฟลเดอร์ smartdata/bin/ และตรวจสอบ /health',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+    });
+    fetch('{{ route('admin.ai.settings.go_manage') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ action: action })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status) renderGoStatus(data.status);
+        const logHtml = data.log_tail
+            ? `<pre class="text-start bg-dark text-light p-2 rounded-3 mt-2 small" style="max-height:180px;overflow:auto;font-size:0.75rem;">${data.log_tail.replace(/</g, '&lt;')}</pre>`
+            : '';
+        Swal.fire({
+            icon: data.success ? 'success' : 'warning',
+            title: data.success ? 'ดำเนินการสำเร็จ!' : 'ไม่สามารถเปิดบริการอัตโนมัติได้',
+            html: `<div class="small">${data.message || ''}</div>${logHtml}`
+        });
+    })
+    .catch(err => {
+        Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    });
+}
+
+function viewGoLogs() {
+    fetch('{{ route('admin.ai.settings.go_manage') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ action: 'logs' })
+    })
+    .then(r => r.json())
+    .then(data => {
+        const text = (data.log || '(ยังไม่มี Log)').replace(/</g, '&lt;');
+        Swal.fire({
+            title: 'Go AI Service Log (smartdata-ai.log)',
+            width: '720px',
+            html: `<pre class="text-start bg-dark text-light p-3 rounded-3 small mb-0" style="max-height:360px;overflow:auto;font-size:0.78rem;white-space:pre-wrap;">${text}</pre>`,
+            confirmButtonText: 'ปิด'
+        });
+    });
 }
 
 function fetchGb10Models() {
@@ -632,31 +1178,42 @@ function fetchGb10Models() {
 
         const chatDl = document.getElementById('gb10_chat_models_datalist');
         const embedDl = document.getElementById('gb10_embed_models_datalist');
-        const chatPills = document.getElementById('gb10-chat-pills');
+        const fastPills = document.getElementById('gb10-fast-pills');
+        const deepPills = document.getElementById('gb10-deep-pills');
         const embedPills = document.getElementById('gb10-embed-pills');
 
         if (chatDl) chatDl.innerHTML = '';
         if (embedDl) embedDl.innerHTML = '';
 
         if (data.chat_models && data.chat_models.length > 0) {
-            if (chatPills) chatPills.innerHTML = '';
-            const curChat = document.getElementById('gb10_model')?.value.trim();
+            if (fastPills) fastPills.innerHTML = '';
+            if (deepPills) deepPills.innerHTML = '';
+            const curFast = document.getElementById('gb10_model_fast')?.value.trim();
+            const curDeep = document.getElementById('gb10_model_deep')?.value.trim();
             data.chat_models.forEach((m, idx) => {
                 if (chatDl) {
                     const opt = document.createElement('option');
                     opt.value = m.id;
                     chatDl.appendChild(opt);
                 }
-                if (chatPills && idx < 8) {
+                if (fastPills && idx < 6) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `gemini-pill pill-rec ${m.id === curChat ? 'active' : ''}`;
+                    btn.className = `gemini-pill pill-rec ${m.id === curFast ? 'active' : ''}`;
                     btn.textContent = m.name || m.id;
-                    btn.onclick = function() { selectGb10Chat(m.id, this); };
-                    chatPills.appendChild(btn);
+                    btn.onclick = function() { selectGb10Fast(m.id, this); };
+                    fastPills.appendChild(btn);
+                }
+                if (deepPills && idx < 6) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `gemini-pill pill-fast ${m.id === curDeep ? 'active' : ''}`;
+                    btn.textContent = m.name || m.id;
+                    btn.onclick = function() { selectGb10Deep(m.id, this); };
+                    deepPills.appendChild(btn);
                 }
             });
-            if (!curChat) document.getElementById('gb10_model').value = data.chat_models[0].id;
+            if (!curFast && document.getElementById('gb10_model_fast')) document.getElementById('gb10_model_fast').value = data.chat_models[0].id;
         }
 
         if (data.embed_models && data.embed_models.length > 0) {
@@ -1037,10 +1594,13 @@ function testConnection(provider) {
         gb10_base_url: document.getElementById('gb10_base_url') ? document.getElementById('gb10_base_url').value : '',
         gb10_api_mode: document.getElementById('gb10_api_mode') ? document.getElementById('gb10_api_mode').value : 'auto',
         gb10_api_key: document.getElementById('gb10_api_key') ? document.getElementById('gb10_api_key').value : '',
-        gb10_model: document.getElementById('gb10_model') ? document.getElementById('gb10_model').value : '',
+        gb10_model: document.getElementById('gb10_model_fast') ? document.getElementById('gb10_model_fast').value : '',
+        gb10_model_fast: document.getElementById('gb10_model_fast') ? document.getElementById('gb10_model_fast').value : '',
+        gb10_model_deep: document.getElementById('gb10_model_deep') ? document.getElementById('gb10_model_deep').value : '',
         gb10_embed_model: document.getElementById('gb10_embed_model') ? document.getElementById('gb10_embed_model').value : '',
         gemini_api_key: document.getElementById('gemini_api_key') ? document.getElementById('gemini_api_key').value : '',
         gemini_model: document.getElementById('gemini_model') ? document.getElementById('gemini_model').value : '',
+        gemini_deep_model: document.getElementById('gemini_deep_model') ? document.getElementById('gemini_deep_model').value : '',
         gemini_embed_model: document.getElementById('gemini_embed_model') ? document.getElementById('gemini_embed_model').value : '',
     };
 

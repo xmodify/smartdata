@@ -25,3 +25,6 @@ Route::prefix('moph-f5')->group(function () {
     Route::get('/health', [MophF5ApiController::class, 'health'])->name('api.moph_f5.health');
     Route::post('/upload', [MophF5ApiController::class, 'upload'])->middleware('throttle:60,1')->name('api.moph_f5.upload');
 });
+
+// LINE OA Webhook for Donkey AI Group Bot (verified via HMAC-SHA256 X-Line-Signature)
+Route::post('/line/webhook', [App\Http\Controllers\Ai\LineWebhookController::class, 'handle'])->name('api.line.webhook');

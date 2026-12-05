@@ -31,10 +31,11 @@ class AiManager
     {
         switch (strtolower($providerName)) {
             case 'gb10':
-                $baseUrl = AiSetting::get('gb10_base_url', 'http://192.168.1.100:4000/v1');
-                $model = AiSetting::get('gb10_model', 'qwen2.5-32b');
-                $embedModel = AiSetting::get('gb10_embed_model', 'bge-m3');
-                $apiKey = AiSetting::get('gb10_api_key', '');
+                $baseUrl = AiSetting::get('gb10_base_url', config('ai.api_url', 'http://192.168.1.100:4000/v1'));
+                $model = AiSetting::get('gb10_model_fast', '')
+                    ?: AiSetting::get('gb10_model', config('ai.models.fast', 'hospital-fast'));
+                $embedModel = AiSetting::get('gb10_embed_model', config('ai.models.embed', 'hospital-embed'));
+                $apiKey = AiSetting::get('gb10_api_key', config('ai.api_key', ''));
                 $apiMode = AiSetting::get('gb10_api_mode', 'openai');
                 return new Gb10Provider($baseUrl, $model, $embedModel, $apiKey, $apiMode);
 

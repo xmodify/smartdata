@@ -1,0 +1,31 @@
+# Example LiteLLM Proxy configuration for Acer GX10 (GB10 128GB Unified Memory)
+# SmartData & Go AI Service ONLY call the 3 stable aliases below:
+#   - hospital-embed  (Step 1: Schema & Knowledge RAG)
+#   - hospital-fast   (Step 2: Text-to-SQL & quick summaries)
+#   - hospital-deep   (Step 3: Trend analysis, forecasting, IPD surveillance, Pre-Audit)
+#
+# Swap underlying models here anytime without editing SmartData or Go code!
+
+model_list:
+  - model_name: hospital-embed
+    litellm_params:
+      model: openai/bge-m3                     # or openai/Qwen3-Embedding-8B
+      api_base: http://127.0.0.1:8001/v1
+      api_key: "EMPTY"
+
+  - model_name: hospital-fast
+    litellm_params:
+      model: openai/Qwen3.5-35B-A3B            # FP8 (~28-32 GB)
+      api_base: http://127.0.0.1:8002/v1
+      api_key: "EMPTY"
+
+  - model_name: hospital-deep
+    litellm_params:
+      model: openai/Qwen3.5-122B-A10B          # INT4 (~55-60 GB) or Qwen2.5-72B-INT4
+      api_base: http://127.0.0.1:8003/v1
+      api_key: "EMPTY"
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 180
+  num_retries: 1

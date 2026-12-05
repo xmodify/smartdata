@@ -75,3 +75,6 @@ Schedule::call(function () {
     @file_put_contents(storage_path('framework/scheduler_heartbeat.txt'), $nowStr);
 })->everyMinute();
 
+// 9. Watchdog ดูแล Go AI Microservice (smartdata-ai) ให้ทำงานอัตโนมัติ (รันตรงจาก bin/ หลัง reboot หรือหลุด)
+Schedule::command('ai:ensure-running')->everyMinute()->withoutOverlapping();
+

@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->trustProxies(at: '*');
         $middleware->validateCsrfTokens(except: [
+            '/ai-internal/*',
             '/moph-notify/*',
             '/license/verify',
             '/license/request',

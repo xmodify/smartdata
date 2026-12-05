@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\AiKnowledgeVector;
+use App\Services\Ai\GoAiClient;
+use App\Services\Ai\Modules\ModuleAgentRegistry;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Embed each module's curated table schema blocks into `ai_knowledge_vectors`
+ * using the configured `hospital-embed` alias via Go ai-service (/v1/embed).
+ */
+class IndexAiSchemasCommand extends Command
+{
+    protected $signature = 'ai:index-schemas {--module= : Index only a single module_code} {--fresh : Delete existing vectors for the target embed_model first}';
+
+    protected $description = 'สร้าง Vector ของโครงสร้างตาราง (Schema) แยกตามโมดูลลงตาราง ai_knowledge_vectors ผ่าน Go AI Service (hospital-embed)';
+
+    public function handle(ModuleAgentRegistry $registry, GoAiClient $go): int
+    {
+        if (!Schema::hasTable('ai_knowledge_vectors')) {
+            $this->error('ยังไม่มีตาราง ai_knowledge_vectors กรุณารัน php artisan migrate หรือกดอัปเกรดโครงสร้างก่อน');
+
+            return self::FAILURE;
+        }
+
+        $llm = $go->buildLlmConfig();
+        $embedModel = $llm['embed_model'];
+        $onlyModule = trim((string) $this->option('module'));
+
+        $agents = $registry->allModuleAgents();
+        if ($onlyModule !== '') {
+            if (!isset($agents[$onlyModule])) {
+                $this->error("ไม่พบโมดูลเอเจนต์: {$onlyModule}");
+
+                return self::FAILURE;
+            }
+            $agents = [$onlyModule => $agents[$onlyModule]];
+        }
+
+        $this->info("กำลังสร้าง Schema Vectors ด้วยโมเดล: {$embedModel} ผ่าน {$go->baseUrl()}");
+
+        $totalSaved = 0;
+        foreach ($agents as $code => $agent) {
+            if (empty($agent->allowedTables())) {
+                continue;
+            }
+
+            if ($this->option('fresh')) {
+                AiKnowledgeVector::where('module_code', $code)
+                    ->where('embed_model', $embedModel)
+                    ->delete();
+            }
+
+            $domain = $agent->targetDb() ?: 'hosxp';
+            $schemaText = trim($agent->schemaContext(''));
+            if ($schemaText === '') {
+                continue;
+            }
+
+            $sections = $this->splitSchemaSections($schemaText, $agent->displayName());
+            $this->line("• [{$code}] ({$domain}) — " . count($sections) . ' sections');
+
+            foreach ($sections as $idx => $sec) {
+                try {
+                    $vec = $go->embed($sec['title'] . "\n" . $sec['content']);
+                } catch (\Throwable $e) {
+                    $this->error("  ✗ {$sec['key']}: {$e->getMessage()}");
+
+                    return self::FAILURE;
+                }
+
+                AiKnowledgeVector::updateOrCreate(
+                    [
+                        'module_code' => $code,
+                        'source_key' => $sec['key'],
+                        'embed_model' => $embedModel,
+                    ],
+                    [
+                        'domain' => $domain,
+                        'title' => mb_substr($sec['title'], 0, 250),
+                        'content' => $sec['content'],
+                        'embedding' => $vec,
+                        'embedding_dim' => count($vec),
+                    ]
+                );
+                $totalSaved++;
+            }
+        }
+
+        $this->info("เสร็จสิ้น! บันทึก Schema Vectors ทั้งหมด {$totalSaved} รายการ ({$embedModel})");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Split a module's schema text into logical per-table/section blocks (~1,500 chars max).
+     *
+     * @return array<int, array{key: string, title: string, content: string}>
+     */
+    protected function splitSchemaSections(string $schemaText, string $defaultTitle): array
+    {
+        $parts = preg_split('/\n(?=(?:###|##|===|\d+\.\s*ตาราง|ตาราง\s+[a-z0-9_]+|\[))/u', $schemaText) ?: [$schemaText];
+        $sections = [];
+
+        foreach ($parts as $i => $chunk) {
+            $chunk = trim($chunk);
+            if ($chunk === '') {
+                continue;
+            }
+            $firstLine = trim(strtok($chunk, "\n") ?: $defaultTitle);
+            $title = trim(ltrim($firstLine, "#= \t"));
+            $key = 'section_' . ($i + 1);
+            if (preg_match('/\b([a-z][a-z0-9_]{2,40})\b/i', $firstLine, $m)) {
+                $key = strtolower($m[1]) . '_' . ($i + 1);
+            }
+            $sections[] = [
+                'key' => mb_substr($key, 0, 100),
+                'title' => $title ?: $defaultTitle,
+                'content' => $chunk,
+            ];
+        }
+
+        return $sections;
+    }
+}

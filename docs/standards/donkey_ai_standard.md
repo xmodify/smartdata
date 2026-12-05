@@ -36,17 +36,32 @@
 | **welfare** | **✗ ไม่มี** | mysql | ยังไม่แสดงปุ่มดองกี้ในโมดูลนี้ จนกว่าจะสร้าง `WelfareAgent` |
 | ทุกโมดูล | — | — | คลังความรู้ยังไม่มีเอกสารเลย (ส่วนที่ 5 ว่างทั้งระบบ) |
 
-## 1. สถาปัตยกรรม (ลำดับการทำงาน)
+## 1. สถาปัตยกรรม (Laravel Gateway → Go Microservice → LiteLLM → Acer GX10)
 
 ```
-ChatController → ChatOrchestrator::handleMessage()
-   ├─ ModuleAgentRegistry::resolve(module)   เลือก Agent ของโมดูล (Modules/*Agent.php) — ไม่มี = null, ไม่มี fallback
-   ├─ IntentRouter::route()                  sql | rag | general | redirect (ข้ามโมดูล)
-   ├─ sql     → TextToSqlService::query()
-   │            schemaContext() + liveContext() → LLM → extractSql → validateSqlSafety → รัน → generateSummary
-   ├─ rag     → VectorRagService::searchAndAnswer()  ค้นคลังความรู้ (ai_knowledge_*) ตาม module_code
-   └─ general → ค้นคลังของโมดูลก่อน (ถ้ามี Vector) → ไม่เจอค่อยถาม LLM provider (Gb10 / Ollama / OpenAI / Gemini — ตั้งค่าที่ ai_settings)
+Browser (SSE / JSON)
+   │
+   ▼
+Laravel (ChatController → ChatOrchestrator)
+   ├─ ตรวจ Login + สิทธิ์โมดูล (ModuleAgentRegistry::resolve) — ไม่มี fallback
+   ├─ บันทึก ai_chat_sessions / ai_chat_messages + สร้างลิงก์ Redirect ข้ามโมดูล
+   ├─ ส่ง Module Brain Pack + 3-Model Aliases ไปยัง Go ai-service (127.0.0.1:8090)
+   └─ เปิด /ai-internal/context (Bearer Token) ให้ Go ดึง schemaContext()/liveContext()
+   │
+   ▼
+Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
+   ├─ Router: ทักทาย / ข้ามโมดูล (redirect) / เอกสาร (rag) / ข้อมูล (sql) / ทั่วไป (general)
+   ├─ Hard PDPA Guard: ปฏิเสธคำขอเลขบัตรประชาชน/เบอร์โทร/ที่อยู่ตั้งแต่ต้น
+   ├─ Step 1 (hospital-embed): ค้น Schema ใน ai_knowledge_vectors (ตาม module_code) + เอกสารใน ai_knowledge_chunks
+   ├─ Step 2 (hospital-fast): Text-to-SQL (temp 0.1, JSON mode + fallback) → sqlguard (SELECT/WITH เท่านั้น, whitelist, ห้ามคอลัมน์ 🔒, ห้าม SELECT *) → รัน Read-Only บน mysql/hosxp/backoffice → Mask PII → คำนวณค่าสถิติใน Go (avg, % growth, eGFR, LOS, Reorder Point)
+   └─ Step 3 (hospital-fast / hospital-deep): วิเคราะห์/คาดการณ์ (มีคิวจำกัด deep พร้อม Auto Fallback → fast) + SSE Streaming กลับหน้าแชททันที
 ```
+
+- **3 โมเดลมาตรฐาน (Alias ใน LiteLLM — เปลี่ยนรุ่นจริงทีหลังโดยไม่แก้โค้ด):** `hospital-embed` (`AI_MODEL_EMBED`), `hospital-fast` (`AI_MODEL_FAST`), `hospital-deep` (`AI_MODEL_DEEP`)
+- **Build & Deploy (Windows Dev → AlmaLinux Production):**
+  - บน Windows รัน `powershell -ExecutionPolicy Bypass -File ai-service\build.ps1` เพื่อคอมไพล์ `bin/smartdata-ai-linux-amd64` (ไม่ต้องลง Go บนเครื่อง Production)
+  - บน AlmaLinux ระบบจะ **เปิด/รีสตาร์ต `bin/smartdata-ai-linux-amd64` ตรงจากโฟลเดอร์ smartdata อัตโนมัติ** หลัง `git pull`, ในปุ่มอัปเกรดโครงสร้าง (`StructureController::upgrade`), กดปุ่มในหน้าตั้งค่า AI, และมี Watchdog `php artisan ai:ensure-running` ใน `routes/console.php` ทุก 1 นาที (หากติด SELinux ให้รัน `sudo bash deploy/install-ai-service.sh` ครั้งเดียว)
+- **สร้าง Schema Vectors (เมื่อเชื่อมต่อ GX10 แล้ว):** รัน `php artisan ai:index-schemas`
 
 ### ลำดับการตัดสินใจของดองกี้ (เข้าเงื่อนไขขั้นแรกที่ตรง แล้วหยุดทันที)
 

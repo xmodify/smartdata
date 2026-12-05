@@ -168,6 +168,8 @@ class ChatController extends Controller
         $targetDb = (string) $request->input('target_db', 'auto');
         $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
         $requestedModuleCode = trim((string) $request->input('module_code', ''));
+        $predefinedSql = $request->filled('predefined_sql') ? (string) $request->input('predefined_sql') : null;
+        $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
 
         // 1. User Anti-Spam / In-Flight Lock
         $userLock = Cache::lock("copilot_user_active_{$userId}", 45);
@@ -215,7 +217,9 @@ class ChatController extends Controller
                 $requestedModuleCode,
                 $mode,
                 $targetDb,
-                $docId
+                $docId,
+                $predefinedSql,
+                $forceTier
             );
 
             return response()->json($result);
@@ -228,6 +232,74 @@ class ChatController extends Controller
             $slotLock?->release();
             $userLock?->release();
         }
+    }
+
+    /**
+     * Stream chat response via Server-Sent Events (text/event-stream) backed by Go ai-service.
+     */
+    public function streamMessage(Request $request)
+    {
+        $request->validate([
+            'message' => 'required|string',
+            'session_uuid' => 'required|string',
+        ]);
+
+        if (!AiSetting::isCopilotEnabled() || !auth()->check() || !auth()->user()->hasAccessCopilot()) {
+            return response()->json([
+                'success' => false,
+                'content' => 'คุณไม่มีสิทธิ์เข้าใช้งานระบบ SmartData Copilot กรุณาติดต่อผู้ดูแลระบบ',
+            ], 403);
+        }
+
+        $user = auth()->user();
+        $messageText = trim((string) $request->input('message'));
+        $sessionUuid = (string) $request->input('session_uuid');
+        $mode = (string) $request->input('mode', 'smart');
+        $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
+        $requestedModuleCode = trim((string) $request->input('module_code', ''));
+        $predefinedSql = $request->filled('predefined_sql') ? (string) $request->input('predefined_sql') : null;
+        $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
+
+        return response()->stream(function () use (
+            $user,
+            $sessionUuid,
+            $messageText,
+            $requestedModuleCode,
+            $mode,
+            $docId,
+            $predefinedSql,
+            $forceTier
+        ) {
+            @set_time_limit(180);
+            if (function_exists('apache_setenv')) {
+                @apache_setenv('no-gzip', '1');
+            }
+            @ini_set('zlib.output_compression', '0');
+
+            $this->orchestrator->streamMessage(
+                $user,
+                $sessionUuid,
+                $messageText,
+                $requestedModuleCode,
+                $mode,
+                $docId,
+                $predefinedSql,
+                $forceTier,
+                function (string $eventType, array $eventData): void {
+                    echo "event: {$eventType}\n";
+                    echo 'data: ' . json_encode($eventData, JSON_UNESCAPED_UNICODE) . "\n\n";
+                    if (ob_get_level() > 0) {
+                        @ob_flush();
+                    }
+                    flush();
+                }
+            );
+        }, 200, [
+            'Content-Type' => 'text/event-stream; charset=utf-8',
+            'Cache-Control' => 'no-cache, no-transform',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 
     /**

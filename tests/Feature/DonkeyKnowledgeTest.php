@@ -12,6 +12,7 @@ use App\Services\Ai\VectorRagService;
 use Database\Seeders\ModuleRegistrySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -83,10 +84,25 @@ class DonkeyKnowledgeTest extends TestCase
 
     public function test_general_question_uses_module_knowledge_first(): void
     {
-        $this->doc('mra', 'คู่มือ MRA');
+        $doc = $this->doc('mra', 'คู่มือ MRA');
         $user = $this->userWith(['mra']);
 
-        // ไม่มีคำว่า คู่มือ/ระเบียบ แต่โมดูลมีเอกสาร → ต้องตอบจากคลัง
+        Http::fake([
+            '*/v1/chat' => Http::response([
+                'success' => true,
+                'mode' => 'rag',
+                'content' => 'คำตอบจากเอกสาร',
+                'sources' => [[
+                    'doc_id' => $doc->id,
+                    'title' => 'คู่มือ MRA',
+                    'chunk_index' => 1,
+                    'score' => 1.0,
+                    'snippet' => 'เนื้อหา คู่มือ MRA...',
+                ]],
+            ], 200),
+        ]);
+
+        // ไม่มีคำว่า คู่มือ/ระเบียบ แต่โมดูลมีเอกสาร → Go ค้นคลังของโมดูลแล้วตอบจากคลัง
         $res = app(ChatOrchestrator::class)->handleMessage($user, 'sess-kb-1', 'Missing กับ No ต่างกันอย่างไร', 'mra');
         $this->assertSame('rag', $res['mode']);
         $this->assertSame('คู่มือ MRA', $res['sources'][0]['title']);

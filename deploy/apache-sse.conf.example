@@ -1,0 +1,9 @@
+# Example Apache configuration snippet for AlmaLinux (SmartData SSE Streaming)
+# Place inside your <VirtualHost> block if responses from /smartdata/ai/chat/stream are buffered.
+
+<Location "/smartdata/ai/chat/stream">
+    SetEnv no-gzip 1
+    SetEnv proxy-nokeepalive 0
+    # If using PHP-FPM via mod_proxy_fcgi, disable output buffering for SSE:
+    SetEnv proxy-sendchunked 1
+</Location>

@@ -82,6 +82,12 @@
                     <!-- Header Actions -->
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <button type="button"
+                                class="btn btn-outline-success btn-sm rounded-pill px-2 px-sm-3 shadow-xs"
+                                onclick="openLineLinkModal()"
+                                title="ผูกบัญชี LINE ส่วนตัวเพื่อคุยกับดองกี้บนมือถือ">
+                            <i class="fab fa-line"></i><span class="d-none d-sm-inline ms-1">ผูก LINE</span>
+                        </button>
+                        <button type="button"
                                 class="btn btn-primary btn-sm rounded-pill px-2 px-sm-3 shadow-xs d-md-none"
                                 onclick="createNewSession()"
                                 title="เริ่มการสนทนาใหม่">
@@ -528,12 +534,12 @@ function handleChatSubmit(e) {
         currentSessionUuid = 'sess-' + Math.random().toString(36).substr(2, 9);
     }
 
-    // Send AJAX request
-    fetch('{{ route('ai.chat.message') }}', {
+    // Stream SSE from Laravel -> Go AI Microservice (falls back cleanly if JSON response)
+    fetch('{{ route('ai.chat.stream') }}', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Accept': 'application/json',
+            'Accept': 'text/event-stream, application/json',
             'X-CSRF-TOKEN': '{{ csrf_token() }}'
         },
         body: JSON.stringify({
@@ -545,19 +551,69 @@ function handleChatSubmit(e) {
         })
     })
     .then(async res => {
-        let data = {};
-        try {
-            data = await res.json();
-        } catch (e) {
-            data = {
-                success: false,
-                content: 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ' + res.status + ')'
-            };
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!ct.includes('text/event-stream') || !res.body) {
+            let data = {};
+            try {
+                data = await res.json();
+            } catch (e) {
+                data = { success: false, content: 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ' + res.status + ')' };
+            }
+            if (!res.ok && !data.content) {
+                data.content = data.message || ('เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ' + res.status + ')');
+            }
+            return data;
         }
-        if (!res.ok && !data.content) {
-            data.content = data.message || ('เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ' + res.status + ')');
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buf = '';
+        let streamedText = '';
+        let finalData = null;
+
+        const updateStreamPreview = (statusText, tokenText) => {
+            const box = loadingBubble.querySelector('.assistant-bubble') || loadingBubble;
+            if (tokenText) {
+                streamedText += tokenText;
+                box.innerHTML = `<div class="message-text" style="white-space: pre-wrap;">${escapeHtml(streamedText)}<span class="opacity-50">▍</span></div>`;
+            } else if (statusText && !streamedText) {
+                box.innerHTML = `<div class="d-flex align-items-center gap-2 text-muted small"><span class="spinner-border spinner-border-sm text-primary"></span><span>${escapeHtml(statusText)}</span></div>`;
+            }
+            scrollChatToBottom();
+        };
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+
+            let idx;
+            while ((idx = buf.indexOf('\n\n')) !== -1) {
+                const rawBlock = buf.slice(0, idx);
+                buf = buf.slice(idx + 2);
+
+                let evType = 'message';
+                let dataLines = [];
+                for (const line of rawBlock.replace(/\r/g, '').split('\n')) {
+                    if (line.startsWith('event:')) evType = line.slice(6).trim();
+                    else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+                }
+                const dataStr = dataLines.join('\n');
+                if (!dataStr) continue;
+                try {
+                    const parsed = JSON.parse(dataStr);
+                    if (evType === 'status') {
+                        updateStreamPreview(parsed.text || '', '');
+                    } else if (evType === 'token') {
+                        updateStreamPreview('', parsed.text || '');
+                    } else if (evType === 'result' && parsed.data) {
+                        finalData = parsed.data;
+                    }
+                } catch (_) {}
+            }
         }
-        return data;
+
+        return finalData || { success: Boolean(streamedText), mode: 'general', content: streamedText || 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์' };
     })
     .then(data => {
         loadingBubble.remove();
@@ -1579,4 +1635,5 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 @endpush
+@include('ai.partials._line_link_modal')
 @endsection

@@ -569,6 +569,10 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('ai')->group(function () {
         Route::get('/chat', [App\Http\Controllers\Ai\ChatController::class, 'index'])->name('ai.chat');
         Route::post('/chat/message', [App\Http\Controllers\Ai\ChatController::class, 'sendMessage'])->name('ai.chat.message');
+Route::post('/chat/stream', [App\Http\Controllers\Ai\ChatController::class, 'streamMessage'])->name('ai.chat.stream');
+Route::get('/line-link/status', [App\Http\Controllers\Ai\LineLinkController::class, 'status'])->name('ai.line_link.status');
+Route::post('/line-link/generate', [App\Http\Controllers\Ai\LineLinkController::class, 'generate'])->name('ai.line_link.generate');
+Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::class, 'unlink'])->name('ai.line_link.unlink');
         Route::post('/chat/session/new', [App\Http\Controllers\Ai\ChatController::class, 'newSession'])->name('ai.chat.session.new');
         Route::match(['DELETE', 'POST'], '/chat/sessions/clear-all', [App\Http\Controllers\Ai\ChatController::class, 'clearAllSessions'])->name('ai.chat.session.clear_all');
         Route::get('/chat/session/{uuid}', [App\Http\Controllers\Ai\ChatController::class, 'loadSession'])->name('ai.chat.session.load');
@@ -646,6 +650,14 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
             Route::post('/settings/gemini-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGeminiModels'])->name('admin.ai.settings.gemini_models');
             Route::post('/settings/gb10-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGb10Models'])->name('admin.ai.settings.gb10_models');
+            Route::get('/settings/go-status', [App\Http\Controllers\Admin\AiSettingController::class, 'goStatus'])->name('admin.ai.settings.go_status');
+            Route::post('/settings/go-manage', [App\Http\Controllers\Admin\AiSettingController::class, 'manageGoService'])->name('admin.ai.settings.go_manage');
+            Route::post('/line-groups/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testLineConnection'])->name('admin.ai.line_groups.test');
+            Route::post('/line-groups', [App\Http\Controllers\Admin\AiSettingController::class, 'storeLineGroup'])->name('admin.ai.line_groups.store');
+            Route::put('/line-groups/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'updateLineGroup'])->name('admin.ai.line_groups.update');
+            Route::delete('/line-groups/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'destroyLineGroup'])->name('admin.ai.line_groups.destroy');
+            Route::put('/line-users/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'toggleLineUser'])->name('admin.ai.line_users.toggle');
+            Route::delete('/line-users/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'destroyLineUser'])->name('admin.ai.line_users.destroy');
 
             Route::get('/knowledge', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'index'])->name('admin.ai.knowledge');
             Route::post('/knowledge/upload', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'upload'])->name('admin.ai.knowledge.upload');
@@ -691,3 +703,6 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 });
+
+// Internal loopback callback from Go AI microservice (verified via GO_AI_TOKEN Bearer / loopback IP)
+Route::post('/ai-internal/context', [App\Http\Controllers\Ai\InternalContextController::class, 'show'])->name('ai.internal.context');

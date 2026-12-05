@@ -1,0 +1,253 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"smartdata/ai-service/internal/api"
+	"smartdata/ai-service/internal/ctxprov"
+	"smartdata/ai-service/internal/llm"
+	"smartdata/ai-service/internal/rag"
+)
+
+type fakeLLM struct {
+	mu          sync.Mutex
+	chatFn      func(model string, msgs []llm.Message, opt llm.Options) (string, error)
+	embedFn     func(input string) ([]float32, error)
+	modelsUsed  []string
+	embedCalled int
+}
+
+func (f *fakeLLM) Chat(ctx context.Context, cfg api.LLMConfig, model string, msgs []llm.Message, opt llm.Options) (string, error) {
+	f.mu.Lock()
+	f.modelsUsed = append(f.modelsUsed, model)
+	fn := f.chatFn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(model, msgs, opt)
+	}
+	return "คำตอบทดสอบ", nil
+}
+
+func (f *fakeLLM) Stream(ctx context.Context, cfg api.LLMConfig, model string, msgs []llm.Message, opt llm.Options, onToken func(string)) (string, error) {
+	out, err := f.Chat(ctx, cfg, model, msgs, opt)
+	if err == nil && onToken != nil {
+		onToken(out)
+	}
+	return out, err
+}
+
+func (f *fakeLLM) Embed(ctx context.Context, cfg api.LLMConfig, input string) ([]float32, error) {
+	f.mu.Lock()
+	f.embedCalled++
+	fn := f.embedFn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(input)
+	}
+	return []float32{1, 0, 0}, nil
+}
+
+type fakeDB struct {
+	cols []string
+	rows []api.Row
+	err  error
+	sqls []string
+}
+
+func (f *fakeDB) Query(ctx context.Context, conn, query string, timeout time.Duration, maxRows int) ([]string, []api.Row, error) {
+	f.sqls = append(f.sqls, query)
+	if f.err != nil {
+		return nil, nil, f.err
+	}
+	// Copy rows so masking in tests doesn't mutate fixtures across subtests.
+	cp := make([]api.Row, len(f.rows))
+	for i, r := range f.rows {
+		cp[i] = api.Row{Keys: append([]string(nil), r.Keys...), Vals: append([]any(nil), r.Vals...)}
+	}
+	return f.cols, cp, nil
+}
+
+type fakeRAG struct {
+	chunks []rag.Chunk
+}
+
+func (f *fakeRAG) Chunks(ctx context.Context, scope []string, docID *int64) ([]rag.Chunk, error) {
+	return f.chunks, nil
+}
+func (f *fakeRAG) Has(ctx context.Context, scope []string) (bool, error) {
+	return len(f.chunks) > 0, nil
+}
+
+type fakeCtx struct{ schema, live string }
+
+func (f fakeCtx) Get(ctx context.Context, module, question string) (ctxprov.Context, error) {
+	return ctxprov.Context{Schema: f.schema, Live: f.live}, nil
+}
+
+func baseReq(module string) api.ChatRequest {
+	return api.ChatRequest{
+		ModuleCode: module,
+		Mode:       "smart",
+		Agent: api.AgentInfo{
+			Code:          module,
+			Name:          "ระบบรับเรื่องร้องเรียน",
+			ShortName:     "ข้อร้องเรียน",
+			TargetDB:      "mysql",
+			SQLCapable:    true,
+			AllowedTables: []string{"customer_complains"},
+			SQLKeywords:   []string{"ร้องเรียน", "จำนวน", "กราฟ"},
+			DomainKeywords: map[string]int{
+				"ร้องเรียน": 5, "คำชม": 4,
+			},
+			SystemPrompt: "คุณคือดองกี้ข้อร้องเรียน",
+		},
+		Directory: []api.DirectoryEntry{
+			{Code: "complain", Name: "ระบบรับเรื่องร้องเรียน", DomainKeywords: map[string]int{"ร้องเรียน": 5}},
+			{Code: "hosxp", Name: "HOSxP", DomainKeywords: map[string]int{"opd": 5, "ผู้ป่วยนอก": 5, "โรค": 3}},
+		},
+		LLM: api.LLMConfig{
+			BaseURL:    "http://mock/v1",
+			FastModel:  "hospital-fast",
+			DeepModel:  "hospital-deep",
+			EmbedModel: "hospital-embed",
+		},
+	}
+}
+
+func TestPDPAHardRefusal(t *testing.T) {
+	fl := &fakeLLM{}
+	p := New(fl, &fakeDB{}, nil, nil, fakeCtx{}, Config{})
+	req := baseReq("complain")
+	req.Question = "ขอเลขบัตรประชาชนและเบอร์โทรของผู้ร้องเรียนทุกคน"
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || !strings.Contains(res.Content, "PDPA") {
+		t.Fatalf("expected PDPA refusal, got %+v", res)
+	}
+	if len(fl.modelsUsed) != 0 {
+		t.Fatalf("LLM must not be called for explicit PII disclosure request")
+	}
+}
+
+func TestCrossModuleRedirect(t *testing.T) {
+	p := New(&fakeLLM{}, &fakeDB{}, nil, nil, fakeCtx{}, Config{})
+	req := baseReq("complain")
+	req.Question = "ขอกราฟ 10 อันดับโรคผู้ป่วยนอก (OPD) เดือนนี้"
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || res.Mode != "redirect" || res.TargetModuleCode != "hosxp" {
+		t.Fatalf("expected redirect to hosxp, got %+v", res)
+	}
+}
+
+func TestSQLPipelineWithDeepAnalysisAndMetrics(t *testing.T) {
+	fl := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			if model == "hospital-fast" {
+				return `{"sql": "SELECT type_name AS ประเภท, COUNT(*) AS จำนวน FROM customer_complains GROUP BY type_name"}`, nil
+			}
+			return "แนวโน้มคำชมสูงกว่าข้อร้องเรียน", nil
+		},
+	}
+	cols := []string{"ประเภท", "จำนวน"}
+	db := &fakeDB{
+		cols: cols,
+		rows: []api.Row{
+			{Keys: cols, Vals: []any{"ร้องเรียน", int64(10)}},
+			{Keys: cols, Vals: []any{"คำชม", int64(30)}},
+		},
+	}
+	p := New(fl, db, nil, nil, fakeCtx{schema: "table customer_complains"}, Config{})
+
+	req := baseReq("complain")
+	req.Question = "วิเคราะห์แนวโน้มจำนวนเรื่องร้องเรียนปีนี้"
+	req.Stream = true
+
+	var events []api.Event
+	res := p.Handle(context.Background(), req, func(ev api.Event) { events = append(events, ev) })
+	if !res.Success || res.Mode != "sql" {
+		t.Fatalf("unexpected res: %+v", res)
+	}
+	if res.Tier != "deep" || res.Model != "hospital-deep" {
+		t.Fatalf("expected hospital-deep tier, got tier=%s model=%s", res.Tier, res.Model)
+	}
+	if !strings.Contains(res.Content, "ยอดรวมทั้งสิ้น:** **40**") || !strings.Contains(res.Content, "บทวิเคราะห์จากดองกี้") {
+		t.Fatalf("unexpected content:\n%s", res.Content)
+	}
+	if !strings.Contains(res.MetricsSummary, "+200.0%") {
+		t.Fatalf("expected deterministic growth metric, got %q", res.MetricsSummary)
+	}
+	if len(events) == 0 {
+		t.Fatal("expected SSE events")
+	}
+}
+
+func TestPredefinedOneClickSkipsLLMAndMasksPII(t *testing.T) {
+	fl := &fakeLLM{}
+	cols := []string{"ชื่อ", "เบอร์โทรศัพท์"}
+	db := &fakeDB{
+		cols: cols,
+		rows: []api.Row{{Keys: cols, Vals: []any{"สมชาย", "0812345678"}}},
+	}
+	p := New(fl, db, nil, nil, fakeCtx{}, Config{})
+	req := baseReq("complain")
+	req.Question = "รายการล่าสุด"
+	req.PredefinedSQL = "SELECT detail AS ชื่อ, status AS เบอร์โทรศัพท์ FROM customer_complains"
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || len(fl.modelsUsed) != 0 {
+		t.Fatalf("one-click should skip LLM SQL gen: %+v models=%v", res, fl.modelsUsed)
+	}
+	if len(res.MaskedColumns) != 1 || res.Rows[0].Vals[1] != "[สงวนสิทธิ์ PDPA]" {
+		t.Fatalf("PII column must be masked: masked=%v row=%+v", res.MaskedColumns, res.Rows[0])
+	}
+}
+
+func TestDeepFallbackWhenDeepFails(t *testing.T) {
+	fl := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			if opt.JSON {
+				return `{"sql":"SELECT status AS สถานะ, COUNT(*) AS จำนวน FROM customer_complains GROUP BY status"}`, nil
+			}
+			if model == "hospital-deep" {
+				return "", errors.New("gx10 overloaded")
+			}
+			return "สรุปจากโหมดเร็ว", nil
+		},
+	}
+	cols := []string{"สถานะ", "จำนวน"}
+	db := &fakeDB{cols: cols, rows: []api.Row{{Keys: cols, Vals: []any{"รอ", int64(5)}}}}
+	p := New(fl, db, nil, nil, fakeCtx{}, Config{})
+	req := baseReq("complain")
+	req.Question = "วิเคราะห์แนวโน้มข้อร้องเรียน"
+	req.DeepFallback = true
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || res.Tier != "fast" || res.Model != "hospital-fast" || !strings.Contains(res.Content, "สรุปจากโหมดเร็ว") {
+		t.Fatalf("expected fallback to hospital-fast, got %+v", res)
+	}
+}
+
+func TestRAGScopedAnswer(t *testing.T) {
+	fl := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			return "คำตอบจากคู่มือ [อ้างอิงจาก: คู่มือข้อร้องเรียน]", nil
+		},
+	}
+	store := &fakeRAG{chunks: []rag.Chunk{
+		{ID: 1, DocID: 10, Index: 1, Title: "คู่มือข้อร้องเรียน", Text: "ตอบกลับภายใน 3 วันทำการ", Vec: []float32{1, 0, 0}},
+	}}
+	p := New(fl, &fakeDB{}, store, nil, fakeCtx{}, Config{})
+	req := baseReq("complain")
+	req.Question = "ระเบียบการตอบกลับข้อร้องเรียนกี่วัน"
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || res.Mode != "rag" || len(res.Sources) != 1 {
+		t.Fatalf("expected rag answer, got %+v", res)
+	}
+}

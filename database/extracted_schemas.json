@@ -6465,5 +6465,366 @@
                 "primary": false
             }
         }
+    },
+    "ai_knowledge_vectors": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "module_code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "domain": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": "hosxp",
+                "extra": ""
+            },
+            "source_key": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "title": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "content": {
+                "type": "longtext",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "embedding": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "embedding_dim": {
+                "type": "int",
+                "length": 11,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "embed_model": {
+                "type": "varchar",
+                "length": 100,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "ai_knowledge_vectors_module_code_index": {
+                "columns": [
+                    "module_code"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "ai_knowledge_vectors_domain_index": {
+                "columns": [
+                    "domain"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "ai_knowledge_vectors_source_key_index": {
+                "columns": [
+                    "source_key"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "ai_knowledge_vectors_embed_model_index": {
+                "columns": [
+                    "embed_model"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "ai_line_groups": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "group_id": {
+                "type": "varchar",
+                "length": 100,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "source_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "group",
+                "extra": ""
+            },
+            "group_name": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "module_code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_active": {
+                "type": "tinyint",
+                "length": 4,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "last_message_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "message_count": {
+                "type": "int",
+                "length": 11,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "ai_line_groups_group_id_unique": {
+                "columns": [
+                    "group_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "ai_line_groups_module_code_index": {
+                "columns": [
+                    "module_code"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "ai_line_groups_is_active_index": {
+                "columns": [
+                    "is_active"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "ai_line_users": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "line_user_id": {
+                "type": "varchar",
+                "length": 100,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "line_display_name": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "active_module_code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "link_code": {
+                "type": "varchar",
+                "length": 16,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "link_expires_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "linked_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_active": {
+                "type": "tinyint",
+                "length": 4,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "last_message_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "message_count": {
+                "type": "int",
+                "length": 11,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "ai_line_users_user_id_unique": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "ai_line_users_line_user_id_unique": {
+                "columns": [
+                    "line_user_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "ai_line_users_active_module_code_index": {
+                "columns": [
+                    "active_module_code"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "ai_line_users_link_code_index": {
+                "columns": [
+                    "link_code"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "ai_line_users_is_active_index": {
+                "columns": [
+                    "is_active"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
     }
 }

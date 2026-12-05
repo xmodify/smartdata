@@ -13,6 +13,7 @@ use App\Services\Ai\TextToSqlService;
 use Database\Seeders\ModuleRegistrySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class DonkeyModuleAgentTest extends TestCase
@@ -145,6 +146,15 @@ class DonkeyModuleAgentTest extends TestCase
     {
         AiSetting::set('copilot_enabled', 'Y');
 
+        Http::fake([
+            '*/v1/chat' => Http::response([
+                'success' => true,
+                'mode' => 'redirect',
+                'target_module_code' => 'hosxp',
+            ], 200),
+            '*/health' => Http::response(['ok' => true, 'version' => '1.0.0'], 200),
+        ]);
+
         $mophMod = SysModule::where('code', 'moph_alert')->firstOrFail();
         $hosxpMod = SysModule::where('code', 'hosxp')->firstOrFail();
 
@@ -241,15 +251,21 @@ class DonkeyModuleAgentTest extends TestCase
         AiSetting::set('active_provider', 'gb10');
         AiSetting::set('gb10_base_url', 'http://192.168.1.50:8000/v1');
         AiSetting::set('gb10_model', 'qwen2.5:72b');
-        AiSetting::set('gb10_embed_model', 'bge-m3');
+        AiSetting::set('gb10_model_fast', 'hospital-fast');
+        AiSetting::set('gb10_model_deep', 'hospital-deep');
+        AiSetting::set('gb10_embed_model', 'hospital-embed');
+
+        Http::fake([
+            '*/health' => Http::response(['ok' => true, 'version' => '1.0.0'], 200),
+        ]);
 
         $provider = AiManager::getActiveProvider();
 
         $this->assertInstanceOf(Gb10Provider::class, $provider);
         $this->assertStringContainsString('GB10 F1', $provider->getProviderName());
-        $this->assertStringContainsString('qwen2.5:72b', $provider->getProviderName());
+        $this->assertStringContainsString('hospital-fast', $provider->getProviderName());
 
-        // Verify Admin AI Settings page renders GB10 F1 & Gemini cleanly
+        // Verify Admin AI Settings page renders Go Engine, 3-model GB10/GX10 & Gemini cleanly
         $admin = User::factory()->create([
             'username' => 'donkey_admin',
             'role' => 'admin',
@@ -260,6 +276,10 @@ class DonkeyModuleAgentTest extends TestCase
             ->get(route('admin.ai.settings'))
             ->assertOk()
             ->assertSee('Acer Altos BrainSphere GB10 F1')
-            ->assertSee('Google Gemini');
+            ->assertSee('Google Gemini')
+            ->assertSee('Go AI Microservice Engine')
+            ->assertSee('hospital-fast')
+            ->assertSee('hospital-deep')
+            ->assertSee('hospital-embed');
     }
 }

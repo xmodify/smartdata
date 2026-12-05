@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Models\AiChatMessage;
 use App\Models\AiChatSession;
+use App\Models\AiSetting;
 use App\Models\User;
 use App\Services\Ai\Contracts\ModuleAgentInterface;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
@@ -11,13 +12,23 @@ use App\Services\PermissionService;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Laravel Gateway Orchestrator for Donkey AI.
+ *
+ * Responsibilities kept in Laravel:
+ *  - Authentication, Module RBAC (1 main module = 1 isolated Donkey, no global fallback)
+ *  - Chat session & message persistence (ai_chat_sessions / ai_chat_messages)
+ *  - Cross-module redirect card URL generation
+ *
+ * Execution delegated to Go microservice (smartdata-ai):
+ *  - Intent routing, Step 1 Schema Retrieval (hospital-embed), Step 2 Text-to-SQL & PDPA Guard (hospital-fast),
+ *    Deterministic metrics (eGFR, LOS, growth, Reorder Point), Step 3 Analysis & SSE Streaming (hospital-fast / hospital-deep).
+ */
 class ChatOrchestrator
 {
     public function __construct(
         protected ModuleAgentRegistry $registry,
-        protected IntentRouter $intentRouter,
-        protected TextToSqlService $sqlService,
-        protected VectorRagService $ragService
+        protected GoAiClient $goClient
     ) {
     }
 
@@ -37,7 +48,7 @@ class ChatOrchestrator
     }
 
     /**
-     * Process an incoming chat message within the resolved module agent's scope.
+     * Process an incoming chat message synchronously (JSON response) via Go ai-service.
      */
     public function handleMessage(
         User $user,
@@ -46,20 +57,139 @@ class ChatOrchestrator
         ?string $requestedModuleCode = null,
         string $mode = 'smart',
         string $targetDb = 'auto',
-        ?int $docId = null
+        ?int $docId = null,
+        ?string $predefinedSql = null,
+        ?string $forceTier = null
+    ): array {
+        $prep = $this->prepareSessionAndPayload(
+            $user,
+            $sessionUuid,
+            $messageText,
+            $requestedModuleCode,
+            $mode,
+            $docId,
+            $predefinedSql,
+            $forceTier,
+            false
+        );
+
+        if (isset($prep['early_response'])) {
+            return $prep['early_response'];
+        }
+
+        try {
+            $goResult = $this->goClient->chat($prep['payload']);
+        } catch (\Throwable $e) {
+            return $this->saveGoUnavailableError($prep['session'], $prep['agent'], $e->getMessage());
+        }
+
+        return $this->finalizeGoResult(
+            $user,
+            $prep['session'],
+            $prep['agent'],
+            $messageText,
+            $prep['allowed_module_codes'],
+            $goResult
+        );
+    }
+
+    /**
+     * Stream an incoming chat message (SSE) directly from Go ai-service to the browser.
+     *
+     * @param callable(string $eventType, array $eventData): void $onEvent
+     */
+    public function streamMessage(
+        User $user,
+        string $sessionUuid,
+        string $messageText,
+        ?string $requestedModuleCode,
+        string $mode,
+        ?int $docId,
+        ?string $predefinedSql,
+        ?string $forceTier,
+        callable $onEvent
+    ): array {
+        $prep = $this->prepareSessionAndPayload(
+            $user,
+            $sessionUuid,
+            $messageText,
+            $requestedModuleCode,
+            $mode,
+            $docId,
+            $predefinedSql,
+            $forceTier,
+            true
+        );
+
+        if (isset($prep['early_response'])) {
+            $onEvent('result', ['type' => 'result', 'data' => $prep['early_response']]);
+
+            return $prep['early_response'];
+        }
+
+        try {
+            $goResult = $this->goClient->streamChat(
+                $prep['payload'],
+                function (string $eventType, array $eventData) use ($onEvent): void {
+                    if ($eventType !== 'result') {
+                        $onEvent($eventType, $eventData);
+                    }
+                }
+            );
+        } catch (\Throwable $e) {
+            $err = $this->saveGoUnavailableError($prep['session'], $prep['agent'], $e->getMessage());
+            $onEvent('result', ['type' => 'result', 'data' => $err]);
+
+            return $err;
+        }
+
+        if (!is_array($goResult)) {
+            $err = $this->saveGoUnavailableError($prep['session'], $prep['agent'], 'ไม่ได้รับผลลัพธ์สุดท้ายจาก Go AI Service');
+            $onEvent('result', ['type' => 'result', 'data' => $err]);
+
+            return $err;
+        }
+
+        $final = $this->finalizeGoResult(
+            $user,
+            $prep['session'],
+            $prep['agent'],
+            $messageText,
+            $prep['allowed_module_codes'],
+            $goResult
+        );
+        $onEvent('result', ['type' => 'result', 'data' => $final]);
+
+        return $final;
+    }
+
+    /**
+     * Validate RBAC, persist user message, and assemble the Go /v1/chat request payload.
+     */
+    protected function prepareSessionAndPayload(
+        User $user,
+        string $sessionUuid,
+        string $messageText,
+        ?string $requestedModuleCode,
+        string $mode,
+        ?int $docId,
+        ?string $predefinedSql,
+        ?string $forceTier,
+        bool $stream
     ): array {
         $allowedModuleCodes = PermissionService::getAccessibleModuleCodes($user);
         $agent = $this->resolveAgentForUser($user, $requestedModuleCode);
         if ($agent === null) {
             return [
-                'success' => false,
-                'mode' => 'general',
-                'content' => 'ดองกี้ทำงานแยกตามโมดูลหลัก กรุณาเปิดดองกี้จากหน้าโมดูลที่คุณมีสิทธิ์ใช้งานครับ 🙏',
+                'early_response' => [
+                    'success' => false,
+                    'mode' => 'general',
+                    'content' => 'ดองกี้ทำงานแยกตามโมดูลหลัก กรุณาเปิดดองกี้จากหน้าโมดูลที่คุณมีสิทธิ์ใช้งานครับ 🙏',
+                ],
             ];
         }
-        $moduleCode = $agent->code();
 
-        // Lock target DB to the module's configured DB
+        $moduleCode = $agent->code();
         $effectiveRequestedDb = $agent->targetDb() ?: 'auto';
 
         $sessionAttrs = [
@@ -75,12 +205,10 @@ class ChatOrchestrator
             $sessionAttrs
         );
 
-        // Ensure module_code is kept synced on brand-new or legacy empty sessions
         if (Schema::hasColumn('ai_chat_sessions', 'module_code') && empty($session->module_code)) {
             $session->update(['module_code' => $moduleCode]);
         }
 
-        // Load recent conversation messages before saving this new user message
         $recentMessages = $session->messages()
             ->orderBy('created_at', 'desc')
             ->take(6)
@@ -99,7 +227,6 @@ class ChatOrchestrator
             $session->update($updateData);
         }
 
-        // Save user message
         AiChatMessage::create([
             'session_id' => $session->id,
             'role' => 'user',
@@ -108,61 +235,229 @@ class ChatOrchestrator
             'target_db' => $effectiveRequestedDb,
         ]);
 
-        // Route intent & apply cross-module scope guard
-        $routeResult = $this->intentRouter->route(
-            $messageText,
-            $agent,
-            $session,
-            $recentMessages,
-            $mode,
-            $effectiveRequestedDb
-        );
-
-        $intent = $routeResult['intent'];
-
-        if ($intent === 'out_of_scope' && isset($routeResult['target_agent'])) {
-            return $this->handleOutOfScopeRedirect(
-                $user,
-                $session,
-                $agent,
-                $routeResult['target_agent'],
-                $messageText,
-                $allowedModuleCodes
-            );
+        $history = [];
+        foreach ($recentMessages as $m) {
+            $history[] = [
+                'role' => (string) $m->role,
+                'content' => (string) $m->content,
+                'sql' => (string) ($m->generated_sql ?? ''),
+                'target_db' => (string) ($m->target_db ?? ''),
+                'message_type' => (string) ($m->message_type ?? 'text'),
+            ];
         }
 
-        if ($intent === 'sql') {
-            return $this->handleSqlIntent(
-                $user,
-                $session,
-                $agent,
-                $messageText,
-                $effectiveRequestedDb,
-                $recentMessages,
-                $allowedModuleCodes
-            );
+        $directory = [];
+        foreach ($this->registry->allModuleAgents() as $modAgent) {
+            $directory[] = [
+                'code' => $modAgent->code(),
+                'name' => $modAgent->displayName(),
+                'short_name' => $modAgent->shortName(),
+                'subtitle' => $modAgent->uiConfig()['subtitle'] ?? '',
+                'domain_keywords' => $this->normalizeKeywordWeights($modAgent->domainKeywords()),
+            ];
         }
 
-        if ($intent === 'rag') {
-            return $this->handleRagIntent(
-                $session,
-                $agent,
-                $messageText,
-                $docId,
-                $allowedModuleCodes
-            );
-        }
+        $payload = [
+            'module_code' => $moduleCode,
+            'question' => $messageText,
+            'mode' => $mode,
+            'agent' => [
+                'code' => $moduleCode,
+                'name' => $agent->displayName(),
+                'short_name' => $agent->shortName(),
+                'subtitle' => $agent->uiConfig()['subtitle'] ?? '',
+                'target_db' => $agent->targetDb() ?: '',
+                'sql_capable' => (bool) ($agent->capabilities()['sql'] ?? false),
+                'allowed_tables' => array_values($agent->allowedTables()),
+                'sql_keywords' => array_values($agent->sqlKeywords()),
+                'domain_keywords' => $this->normalizeKeywordWeights($agent->domainKeywords()),
+                'system_prompt' => $agent->systemPrompt(),
+            ],
+            'directory' => $directory,
+            'allowed_module_codes' => array_values($allowedModuleCodes),
+            'history' => $history,
+            'doc_id' => $docId,
+            'llm' => $this->goClient->buildLlmConfig(),
+            'rag' => [
+                'top_k' => (int) AiSetting::get('rag_top_k', 4),
+                'min_score' => (float) AiSetting::get('rag_min_score', 0.55),
+            ],
+            'sensitive_pattern' => $this->goSensitivePattern(),
+            'sql_denied' => $this->sqlDeniedMessage($user, $effectiveRequestedDb),
+            'predefined_sql' => $predefinedSql ?: '',
+            'enable_analysis' => AiSetting::get('go_ai_enable_analysis', config('ai.go_enable_analysis', false) ? 'Y' : 'N') === 'Y',
+            'deep_fallback' => AiSetting::get('go_ai_deep_fallback', config('ai.go_deep_fallback', true) ? 'Y' : 'N') !== 'N',
+            'force_tier' => $forceTier ?: '',
+            'stream' => $stream,
+            'user_id' => (int) $user->id,
+        ];
 
-        // คำถามทั่วไป: ลองค้นคลังความรู้ของโมดูลก่อน (เอกสารโมดูลนี้ + ส่วนกลาง) — เจอท่อนที่ถึงเกณฑ์ค่อยตอบจากเอกสาร
-        if (empty($routeResult['skip_rag'])
-            && $this->ragService->hasSearchableChunks($agent->code(), $allowedModuleCodes)) {
-            $ragResult = $this->ragService->searchAndAnswer($messageText, null, $agent->code(), $allowedModuleCodes);
-            if (!empty($ragResult['sources'])) {
-                return $this->saveRagAnswer($session, $agent, $ragResult);
+        return [
+            'session' => $session,
+            'agent' => $agent,
+            'allowed_module_codes' => $allowedModuleCodes,
+            'payload' => $payload,
+        ];
+    }
+
+    /**
+     * Persist assistant reply and enrich with Laravel-only fields (module redirect URLs, follow-up hints).
+     */
+    protected function finalizeGoResult(
+        User $user,
+        AiChatSession $session,
+        ModuleAgentInterface $agent,
+        string $messageText,
+        array $allowedModuleCodes,
+        array $go
+    ): array {
+        $mode = (string) ($go['mode'] ?? 'general');
+
+        if ($mode === 'redirect' && !empty($go['target_module_code'])) {
+            $targetAgent = $this->registry->resolve((string) $go['target_module_code']);
+            if ($targetAgent !== null) {
+                return $this->handleOutOfScopeRedirect(
+                    $user,
+                    $session,
+                    $agent,
+                    $targetAgent,
+                    $messageText,
+                    $allowedModuleCodes
+                );
             }
         }
 
-        return $this->handleGeneralIntent($session, $agent);
+        if ($mode === 'sql') {
+            $content = (string) ($go['content'] ?? '');
+            $sql = $go['sql'] ?? null;
+
+            if (!empty($go['success'])) {
+                if (!empty($go['append_hints']) && is_string($sql)) {
+                    $hints = $agent->followUpHints($messageText, $sql);
+                    if (empty($hints) && !empty($go['fallback_hints'])) {
+                        $hints = (array) $go['fallback_hints'];
+                    }
+                    if (!empty($hints)) {
+                        $hintItems = array_map(fn ($h) => "  • *\"{$h}\"*", $hints);
+                        $content .= "\n\n💡 **คำถามแนะนำเพื่อเจาะลึกข้อมูลต่อ:**\n" . implode("\n", $hintItems);
+                    }
+                }
+
+                AiChatMessage::create([
+                    'session_id' => $session->id,
+                    'role' => 'assistant',
+                    'content' => $content,
+                    'message_type' => 'sql_query',
+                    'generated_sql' => $sql,
+                    'query_result' => $go['rows'] ?? [],
+                    'target_db' => $go['target_db'] ?? $agent->targetDb(),
+                ]);
+                $session->touch();
+
+                return [
+                    'success' => true,
+                    'mode' => 'sql',
+                    'module_code' => $agent->code(),
+                    'target_db' => $go['target_db'] ?? $agent->targetDb(),
+                    'content' => $content,
+                    'sql' => $sql,
+                    'columns' => $go['columns'] ?? [],
+                    'rows' => $go['rows'] ?? [],
+                    'count' => (int) ($go['count'] ?? 0),
+                    'execution_ms' => (int) ($go['execution_ms'] ?? 0),
+                    'user_prompt' => $messageText,
+                    'model' => $go['model'] ?? null,
+                    'tier' => $go['tier'] ?? null,
+                    'timings_ms' => $go['timings_ms'] ?? null,
+                ];
+            }
+
+            AiChatMessage::create([
+                'session_id' => $session->id,
+                'role' => 'assistant',
+                'content' => $content,
+                'message_type' => 'sql_query',
+                'generated_sql' => $sql,
+                'target_db' => $go['target_db'] ?? $agent->targetDb(),
+            ]);
+            $session->touch();
+
+            return [
+                'success' => false,
+                'mode' => 'sql',
+                'module_code' => $agent->code(),
+                'content' => $content,
+                'sql' => $sql,
+                'raw_error' => $go['raw_error'] ?? null,
+                'target_db' => $go['target_db'] ?? $agent->targetDb(),
+            ];
+        }
+
+        if ($mode === 'rag') {
+            $content = (string) ($go['content'] ?? '');
+            $sources = (array) ($go['sources'] ?? []);
+
+            AiChatMessage::create([
+                'session_id' => $session->id,
+                'role' => 'assistant',
+                'content' => $content,
+                'message_type' => 'rag_result',
+                'sources' => $sources,
+            ]);
+            $session->touch();
+
+            return [
+                'success' => (bool) ($go['success'] ?? true),
+                'mode' => 'rag',
+                'module_code' => $agent->code(),
+                'content' => $content,
+                'sources' => $sources,
+                'model' => $go['model'] ?? null,
+                'tier' => $go['tier'] ?? null,
+                'timings_ms' => $go['timings_ms'] ?? null,
+            ];
+        }
+
+        $content = (string) ($go['content'] ?? '');
+        AiChatMessage::create([
+            'session_id' => $session->id,
+            'role' => 'assistant',
+            'content' => $content,
+            'message_type' => 'text',
+        ]);
+        $session->touch();
+
+        return [
+            'success' => (bool) ($go['success'] ?? true),
+            'mode' => 'general',
+            'module_code' => $agent->code(),
+            'content' => $content,
+            'model' => $go['model'] ?? null,
+            'tier' => $go['tier'] ?? null,
+            'timings_ms' => $go['timings_ms'] ?? null,
+        ];
+    }
+
+    protected function saveGoUnavailableError(AiChatSession $session, ModuleAgentInterface $agent, string $rawErr): array
+    {
+        $msg = "ขออภัยครับ ขณะนี้ไม่สามารถเชื่อมต่อบริการ Go AI Engine (`smartdata-ai`) ได้ครับ 🙏\n\n"
+            . "💡 *สำหรับผู้ดูแลระบบ: กรุณาตรวจสอบสถานะบริการ `smartdata-ai` ที่หน้า ตั้งค่า AI Engine หรือหน้า อัปเกรดโครงสร้างระบบ*";
+
+        AiChatMessage::create([
+            'session_id' => $session->id,
+            'role' => 'assistant',
+            'content' => $msg,
+            'message_type' => 'text',
+        ]);
+        $session->touch();
+
+        return [
+            'success' => false,
+            'mode' => 'general',
+            'module_code' => $agent->code(),
+            'content' => $msg,
+            'raw_error' => $rawErr,
+        ];
     }
 
     /**
@@ -234,201 +529,64 @@ class ChatOrchestrator
         ];
     }
 
+    protected function sqlDeniedMessage(User $user, string $effectiveTargetDb): string
+    {
+        if ($user->role === 'admin') {
+            return '';
+        }
+
+        if ($effectiveTargetDb === 'hosxp'
+            && !$user->canAccessMainModule('hosxp')
+            && !$user->canAccessMainModule('dashboard')
+            && !$user->canAccessMainModule('mra')) {
+            return 'ขออภัยครับ บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงข้อมูลฐานข้อมูล HOSxP กรุณาติดต่อผู้ดูแลระบบครับ 🙏';
+        }
+
+        if ($effectiveTargetDb === 'backoffice'
+            && !$user->canAccessMainModule('hr_payroll')
+            && !$user->canAccessMainModule('warehouse')
+            && !$user->canAccessMainModule('asset')
+            && !$user->canAccessMainModule('incident')) {
+            return 'ขออภัยครับ บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงข้อมูลฐานข้อมูล BackOffice กรุณาติดต่อผู้ดูแลระบบครับ 🙏';
+        }
+
+        return '';
+    }
+
     /**
-     * Handle Text-to-SQL within the active module's DB & Table Whitelist.
+     * Normalize domainKeywords() into map<string, int> for Go JSON decoding.
+     *
+     * @return array<string, int>
      */
-    protected function handleSqlIntent(
-        User $user,
-        AiChatSession $session,
-        ModuleAgentInterface $agent,
-        string $messageText,
-        string $targetDb,
-        $recentMessages,
-        array $allowedModuleCodes
-    ): array {
-        $lastSqlMsg = $recentMessages->where('message_type', 'sql_query')->last();
-        $previousDb = $lastSqlMsg?->target_db ?? ($session->target_db !== 'auto' ? $session->target_db : null);
-
-        $effectiveTargetDb = $agent->targetDb() ?: 'auto';
-
-        // RBAC Data Access Guardrail for SQL Databases
-        if ($user->role !== 'admin') {
-            if ($effectiveTargetDb === 'hosxp'
-                && !$user->canAccessMainModule('hosxp')
-                && !$user->canAccessMainModule('dashboard')
-                && !$user->canAccessMainModule('mra')) {
-                return [
-                    'success' => false,
-                    'mode' => 'sql',
-                    'content' => 'ขออภัยครับ บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงข้อมูลฐานข้อมูล HOSxP กรุณาติดต่อผู้ดูแลระบบครับ 🙏',
-                ];
-            }
-            if ($effectiveTargetDb === 'backoffice'
-                && !$user->canAccessMainModule('hr_payroll')
-                && !$user->canAccessMainModule('warehouse')
-                && !$user->canAccessMainModule('asset')
-                && !$user->canAccessMainModule('incident')) {
-                return [
-                    'success' => false,
-                    'mode' => 'sql',
-                    'content' => 'ขออภัยครับ บัญชีของคุณยังไม่ได้รับสิทธิ์เข้าถึงข้อมูลฐานข้อมูล BackOffice กรุณาติดต่อผู้ดูแลระบบครับ 🙏',
-                ];
+    protected function normalizeKeywordWeights(array $keywords): array
+    {
+        $out = [];
+        foreach ($keywords as $k => $v) {
+            if (is_int($k)) {
+                $out[(string) $v] = 2;
+            } else {
+                $out[(string) $k] = (int) $v;
             }
         }
 
-        // Determine strict Table Whitelist
-        $allowedTables = $agent->allowedTables();
+        return $out;
+    }
 
-        $sqlHistory = [];
-        foreach ($recentMessages->take(-4) as $m) {
-            $sqlHistory[] = [
-                'role' => $m->role,
-                'content' => $m->content,
-                'sql' => $m->generated_sql,
-                'target_db' => $m->target_db,
-            ];
+    /**
+     * Convert PHP regex `/pattern/i` from config/schema_docs.php to Go RE2 `(?i)pattern`.
+     */
+    protected function goSensitivePattern(): string
+    {
+        $raw = (string) config('schema_docs.sensitive_columns', '');
+        if ($raw === '') {
+            return '';
+        }
+        if (preg_match('#^/(.*)/([a-z]*)$#s', $raw, $m)) {
+            $flags = str_contains($m[2], 'i') ? '(?i)' : '';
+
+            return $flags . $m[1];
         }
 
-        $sqlResult = $this->sqlService->query(
-            $messageText,
-            $effectiveTargetDb,
-            $sqlHistory,
-            $agent,
-            $allowedTables
-        );
-
-        if ($sqlResult['success']) {
-            AiChatMessage::create([
-                'session_id' => $session->id,
-                'role' => 'assistant',
-                'content' => $sqlResult['explanation'],
-                'message_type' => 'sql_query',
-                'generated_sql' => $sqlResult['sql'],
-                'query_result' => $sqlResult['rows'],
-                'target_db' => $sqlResult['target_db'],
-            ]);
-
-            $session->touch();
-
-            return [
-                'success' => true,
-                'mode' => 'sql',
-                'module_code' => $agent->code(),
-                'target_db' => $sqlResult['target_db'],
-                'content' => $sqlResult['explanation'],
-                'sql' => $sqlResult['sql'],
-                'columns' => $sqlResult['columns'],
-                'rows' => $sqlResult['rows'],
-                'count' => $sqlResult['count'],
-                'execution_ms' => $sqlResult['execution_ms'] ?? 0,
-                'user_prompt' => $messageText,
-            ];
-        }
-
-        $displayMsg = $sqlResult['polite_message'] ?? $sqlResult['error'];
-        $rawError = $sqlResult['raw_error'] ?? null;
-
-        AiChatMessage::create([
-            'session_id' => $session->id,
-            'role' => 'assistant',
-            'content' => $displayMsg,
-            'message_type' => 'sql_query',
-            'generated_sql' => $sqlResult['sql'] ?? null,
-            'target_db' => $sqlResult['target_db'] ?? null,
-        ]);
-
-        return [
-            'success' => false,
-            'mode' => 'sql',
-            'module_code' => $agent->code(),
-            'content' => $displayMsg,
-            'sql' => $sqlResult['sql'] ?? null,
-            'raw_error' => $rawError,
-            'target_db' => $sqlResult['target_db'] ?? null,
-        ];
-    }
-
-    /**
-     * Handle module-scoped Vector RAG search.
-     */
-    protected function handleRagIntent(
-        AiChatSession $session,
-        ModuleAgentInterface $agent,
-        string $messageText,
-        ?int $docId,
-        array $allowedModuleCodes
-    ): array {
-        $ragResult = $this->ragService->searchAndAnswer(
-            $messageText,
-            $docId,
-            $agent->code(),
-            $allowedModuleCodes
-        );
-
-        return $this->saveRagAnswer($session, $agent, $ragResult);
-    }
-
-    /**
-     * บันทึกและส่งคำตอบที่มาจากคลังความรู้
-     */
-    protected function saveRagAnswer(AiChatSession $session, ModuleAgentInterface $agent, array $ragResult): array
-    {
-        AiChatMessage::create([
-            'session_id' => $session->id,
-            'role' => 'assistant',
-            'content' => $ragResult['answer'],
-            'message_type' => 'rag_result',
-            'sources' => $ragResult['sources'],
-        ]);
-
-        $session->touch();
-
-        return [
-            'success' => true,
-            'mode' => 'rag',
-            'module_code' => $agent->code(),
-            'content' => $ragResult['answer'],
-            'sources' => $ragResult['sources'],
-        ];
-    }
-
-    /**
-     * Handle general conversation constrained strictly to the active module's persona & scope.
-     */
-    protected function handleGeneralIntent(AiChatSession $session, ModuleAgentInterface $agent): array
-    {
-        $provider = AiManager::getActiveProvider();
-
-        $recentMsgs = $session->messages()
-            ->orderBy('created_at', 'desc')
-            ->take(6)
-            ->get()
-            ->reverse()
-            ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content])
-            ->toArray();
-
-        $systemPrompt = $agent->systemPrompt()
-            . "\n\nรายชื่อโมดูลทั้งหมดในระบบ SmartData (ใช้อ้างอิงเมื่อต้องแนะนำให้ผู้ใช้สลับไปโมดูลอื่นที่เกี่ยวข้องเท่านั้น):\n"
-            . $this->registry->moduleDirectorySummary();
-
-        array_unshift($recentMsgs, ['role' => 'system', 'content' => $systemPrompt]);
-
-        $reply = $provider->chat($recentMsgs);
-
-        AiChatMessage::create([
-            'session_id' => $session->id,
-            'role' => 'assistant',
-            'content' => $reply,
-            'message_type' => 'text',
-        ]);
-
-        $session->touch();
-
-        return [
-            'success' => true,
-            'mode' => 'general',
-            'module_code' => $agent->code(),
-            'content' => $reply,
-        ];
+        return $raw;
     }
 }

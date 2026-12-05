@@ -238,6 +238,14 @@ class StructureController extends Controller
             $output .= "\n\nError running artisan optimize:clear: " . $e->getMessage();
         }
 
+        // 5. Auto-start / restart bundled Go AI Microservice (bin/smartdata-ai-linux-amd64)
+        try {
+            $goRes = app(\App\Services\Ai\GoAiProcessManager::class)->ensureRunning(true);
+            $output .= "\n\n--- Go AI Microservice (smartdata-ai) ---\n" . ($goRes['message'] ?? '');
+        } catch (\Throwable $e) {
+            $output .= "\n\n--- Go AI Microservice ---\nError: " . $e->getMessage();
+        }
+
         \Illuminate\Support\Facades\Cache::forget(\App\Services\VersionService::CACHE_KEY);
 
         if ($request->wantsJson()) {
@@ -292,6 +300,7 @@ class StructureController extends Controller
             }
 
             $steps[] = ['id' => 'sync_seed_data', 'name' => 'นำเข้าข้อมูลตั้งต้นระบบ...'];
+            $steps[] = ['id' => 'check_go_ai_service', 'name' => 'ตรวจสอบบริการ Go AI Microservice (smartdata-ai)...'];
             $steps[] = ['id' => 'finalize', 'name' => 'เคลียร์ระบบแคชและออปติไมซ์...'];
 
             return response()->json(['success' => true, 'steps' => $steps]);
@@ -319,6 +328,22 @@ class StructureController extends Controller
                     return response()->json([
                         'success' => true, 
                         'message' => count($log) > 0 ? implode(', ', $log) : 'ข้อมูลตั้งต้นระบบเป็นปัจจุบันแล้ว'
+                    ]);
+
+                case 'check_go_ai_service':
+                    $res = app(\App\Services\Ai\GoAiProcessManager::class)->ensureRunning(false);
+                    $report = $res['status'] ?? app(\App\Services\Ai\GoAiClient::class)->statusReport();
+                    if (!empty($res['success'])) {
+                        $msg = $res['message'];
+                    } else {
+                        $msg = "[แจ้งเตือน] {$res['message']}";
+                    }
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => $msg,
+                        'go_action' => $res['action'] ?? null,
+                        'go_status' => $report,
                     ]);
 
                 case 'finalize':

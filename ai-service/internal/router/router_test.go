@@ -1,0 +1,68 @@
+package router
+
+import (
+	"testing"
+
+	"smartdata/ai-service/internal/api"
+)
+
+func sampleAgents() (moph api.AgentInfo, wh api.AgentInfo, dir []api.DirectoryEntry) {
+	moph = api.AgentInfo{
+		Code:           "moph_alert",
+		Name:           "ระบบแจ้งเตือน MOPH Alert",
+		SQLCapable:     true,
+		SQLKeywords:    []string{"moph alert", "แจ้งเตือน", "ส่งข้อความ"},
+		DomainKeywords: map[string]int{"moph alert": 5, "moph_alert": 5, "แจ้งเตือน": 3},
+	}
+	wh = api.AgentInfo{
+		Code:           "warehouse",
+		Name:           "ระบบคลังพัสดุ",
+		SQLCapable:     true,
+		SQLKeywords:    []string{"พัสดุ", "สต็อก", "เบิก"},
+		DomainKeywords: map[string]int{"พัสดุ": 5, "สต็อก": 4, "คลัง": 4},
+	}
+	dir = []api.DirectoryEntry{
+		{Code: "moph_alert", DomainKeywords: moph.DomainKeywords},
+		{Code: "warehouse", DomainKeywords: wh.DomainKeywords},
+		{Code: "hosxp", DomainKeywords: map[string]int{"opd": 5, "ผู้ป่วยนอก": 5, "โรค": 3, "ipd": 5}},
+		{Code: "hr_payroll", DomainKeywords: map[string]int{"เงินเดือน": 5, "ค่าตอบแทน": 5, "บุคลากร": 4}},
+	}
+	return moph, wh, dir
+}
+
+func TestRouteCrossModuleAndInScope(t *testing.T) {
+	moph, wh, dir := sampleAgents()
+
+	if d := Route("ขอกราฟสรุป 10 อันดับโรคผู้ป่วยนอก (OPD) เดือนนี้", moph, dir, nil, "smart"); d.Intent != IntentOutOfScope || d.TargetModule != "hosxp" {
+		t.Fatalf("expected redirect to hosxp, got %+v", d)
+	}
+	if d := Route("ขอสรุปยอดเงินเดือนและค่าตอบแทนบุคลากรปีงบนี้", wh, dir, nil, "smart"); d.Intent != IntentOutOfScope || d.TargetModule != "hr_payroll" {
+		t.Fatalf("expected redirect to hr_payroll, got %+v", d)
+	}
+	if d := Route("ช่วยร่างข้อความแจ้งเตือนประชุมประจำเดือนผ่าน MOPH Alert", moph, dir, nil, "smart"); d.Intent != IntentGeneral || !d.SkipRAG {
+		t.Fatalf("draft should be general+skipRAG, got %+v", d)
+	}
+	if d := Route("สรุปจำนวนครั้งการส่งแจ้งเตือน MOPH Alert เดือนนี้", moph, dir, nil, "smart"); d.Intent != IntentSQL {
+		t.Fatalf("stats should be sql, got %+v", d)
+	}
+	if d := Route("ช่วยอะไรได้บ้าง", moph, dir, nil, "smart"); d.Intent != IntentGeneral || !d.SkipRAG {
+		t.Fatalf("meta should be general+skipRAG, got %+v", d)
+	}
+	if d := Route("วิสัยทัศน์ของโรงพยาบาลคืออะไร", moph, dir, nil, "smart"); d.Intent != IntentRAG {
+		t.Fatalf("org question should be rag, got %+v", d)
+	}
+	if d := Route("สวัสดีครับ", moph, dir, nil, "smart"); d.Intent != IntentGeneral || !d.SkipRAG {
+		t.Fatalf("greeting should be general+skipRAG, got %+v", d)
+	}
+}
+
+func TestRouteSQLFollowUp(t *testing.T) {
+	moph, _, dir := sampleAgents()
+	hist := []api.HistoryMsg{
+		{Role: "user", Content: "สรุปการส่ง MOPH Alert เดือนนี้"},
+		{Role: "assistant", Content: "พบ 10 รายการ", MessageType: "sql_query", SQL: "SELECT 1"},
+	}
+	if d := Route("แยกตามสถานะ", moph, dir, hist, "smart"); d.Intent != IntentSQL {
+		t.Fatalf("follow-up should inherit sql, got %+v", d)
+	}
+}
