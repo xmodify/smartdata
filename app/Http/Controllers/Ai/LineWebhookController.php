@@ -29,6 +29,12 @@ class LineWebhookController extends Controller
         $signature = (string) $request->header('X-Line-Signature', '');
 
         if (!$this->lineService->verifySignature($rawBody, $signature)) {
+            Log::warning('LINE webhook rejected: invalid X-Line-Signature', [
+                'ip' => $request->ip(),
+                'has_signature' => $signature !== '',
+                'secret_configured' => $this->lineService->channelSecret() !== '',
+            ]);
+
             return response()->json(['error' => 'Invalid signature'], 401);
         }
 
@@ -40,6 +46,12 @@ class LineWebhookController extends Controller
         $events = $payload['events'] ?? [];
         // LINE Developers Console "Verify" sends an empty events array — always return 200 OK
         if (empty($events) || !$this->lineService->isEnabled()) {
+            Log::info('LINE webhook ping OK', [
+                'ip' => $request->ip(),
+                'events_count' => count($events),
+                'line_enabled' => $this->lineService->isEnabled(),
+            ]);
+
             return response()->json(['ok' => true]);
         }
 
