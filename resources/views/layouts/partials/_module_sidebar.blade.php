@@ -1,6 +1,6 @@
 @php
-    $moduleAccent = $currentModule->color ?? '#0268c7';
-    $moduleTitle = $currentModule->short_name ?: ($currentModule->name ?? 'SmartData');
+    $moduleAccent = $currentModule?->color ?? ($agentConfig['accent'] ?? '#0268c7');
+    $moduleTitle = ($currentModule?->short_name ?: $currentModule?->name) ?? ($agentConfig['short_name'] ?? 'SmartData');
     $sidebarGroups = [];
     if ($currentModule && isset($currentModule->activeSubModules)) {
         foreach ($currentModule->activeSubModules as $sub) {

@@ -131,6 +131,17 @@ class MophAlertAgent extends AbstractModuleAgent
         return app(SmartdataContextService::class)->getSchemaForDomain('moph_alert', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนครั้งการส่งแจ้งเตือน MOPH Alert และจำนวนผู้รับรวมในเดือนนี้ แยกตามสถานะ',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(status, 'unknown') AS 'สถานะการส่ง', COUNT(*) AS 'จำนวนครั้งที่ส่ง', SUM(COALESCE(recipient_count, 0)) AS 'ผู้รับรวม' FROM moph_alert_detail WHERE created_at BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01 00:00:00') AND CONCAT(LAST_DAY(CURDATE()), ' 23:59:59') GROUP BY status ORDER BY COUNT(*) DESC LIMIT 10",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

@@ -145,6 +145,22 @@ class AssetAgent extends AbstractModuleAgent
         return app(BackofficeContextService::class)->getContextForDomain('asset', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนและมูลค่าครุภัณฑ์แยกตามหมวดหมู่และสถานะใช้งานปกติ/จำหน่ายแล้ว',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(d.DECLINE_NAME, 'ไม่ระบุหมวด') AS 'หมวดครุภัณฑ์', SUM(CASE WHEN a.STATUS_ID = 1 THEN 1 ELSE 0 END) AS 'ใช้งานปกติ', SUM(CASE WHEN a.STATUS_ID = 2 THEN 1 ELSE 0 END) AS 'จำหน่ายแล้ว', COUNT(*) AS 'รวมทั้งหมด', ROUND(SUM(a.PRICE_PER_UNIT), 2) AS 'มูลค่ารวม' FROM asset_article a LEFT JOIN supplies_decline d ON d.DECLINE_ID = a.DECLINE_ID GROUP BY a.DECLINE_ID, d.DECLINE_NAME ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สรุปจำนวนใบแจ้งซ่อมคอมพิวเตอร์ในปีนี้ แยกตามสถานะการซ่อม',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(REPAIR_STATUS, 'ไม่ระบุ') AS 'สถานะซ่อมคอมพิวเตอร์', COUNT(*) AS 'จำนวนรายการ' FROM informcom_repair WHERE DATE_TIME_REQUEST BETWEEN DATE_FORMAT(CURDATE(), '%Y-01-01 00:00:00') AND DATE_FORMAT(CURDATE(), '%Y-12-31 23:59:59') GROUP BY REPAIR_STATUS ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

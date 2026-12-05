@@ -5,7 +5,6 @@ namespace App\Services\Ai;
 use App\Models\AiSetting;
 use App\Models\AiKnowledgeDoc;
 use App\Models\AiKnowledgeChunk;
-use App\Services\Ai\Contracts\LlmProviderInterface;
 use Illuminate\Support\Facades\Storage;
 use Exception;
 use ZipArchive;
@@ -13,25 +12,18 @@ use Log;
 
 class VectorRagService
 {
-    protected LlmProviderInterface $provider;
-    protected bool $useCustomProvider = false;
-
-    public function __construct(?LlmProviderInterface $provider = null)
-    {
-        $this->useCustomProvider = $provider !== null;
-        $this->provider = $provider ?? AiManager::getActiveProvider();
+    public function __construct(
+        protected ?GoAiClient $goClient = null
+    ) {
+        $this->goClient = $goClient ?? app(GoAiClient::class);
     }
 
     /**
-     * Generate an embedding vector: prefers Go ai-service (/v1/embed -> hospital-embed) unless a custom provider was injected.
+     * Generate an embedding vector via Go ai-service (/v1/embed -> hospital-embed).
      */
     protected function embedText(string $text): array
     {
-        if (!$this->useCustomProvider) {
-            return app(GoAiClient::class)->embed($text);
-        }
-
-        return $this->provider->embed($text);
+        return $this->goClient->embed($text);
     }
 
     /**
@@ -86,9 +78,7 @@ class VectorRagService
                 $savedCount++;
             }
 
-            $embeddedModel = $this->useCustomProvider
-                ? $this->provider->getProviderName()
-                : (app(GoAiClient::class)->buildLlmConfig()['embed_model'] ?? 'hospital-embed');
+            $embeddedModel = $this->goClient->buildLlmConfig()['embed_model'] ?? 'hospital-embed';
 
             $doc->update([
                 'status' => 'indexed',
@@ -263,7 +253,7 @@ class VectorRagService
         ];
 
         try {
-            $answer = $this->provider->chat($messages, ['temperature' => 0.2]);
+            $answer = $this->goClient->complete($messages, ['temperature' => 0.2]);
             return [
                 'success' => true,
                 'answer' => $answer,

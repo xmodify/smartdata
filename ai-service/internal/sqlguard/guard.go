@@ -112,6 +112,75 @@ func (g *Guard) Validate(sql string, allowedTables []string) (res Result, clean 
 	return Result{Safe: true}, clean
 }
 
+// ResolveConnection picks the matching DB connection and its table whitelist for a multi-DB agent (e.g. MRA: mysql + hosxp).
+// Returns mixedDB=true when the SQL references tables from multiple distinct connections in the same query.
+func ResolveConnection(sql string, byDB map[string][]string, fallbackConn string) (conn string, whitelist []string, mixedDB bool) {
+	if len(byDB) == 0 {
+		return fallbackConn, nil, false
+	}
+	if len(byDB) == 1 {
+		for k, v := range byDB {
+			return k, v, false
+		}
+	}
+
+	clean, err := Sanitize(sql)
+	if err != nil {
+		return fallbackConn, byDB[fallbackConn], false
+	}
+	refs, _ := referencedTables(Tokenize(MaskLiterals(clean)))
+	if len(refs) == 0 {
+		return fallbackConn, byDB[fallbackConn], false
+	}
+
+	dbSets := make(map[string]map[string]struct{}, len(byDB))
+	for dbName, tables := range byDB {
+		set := make(map[string]struct{}, len(tables))
+		for _, t := range tables {
+			set[strings.ToLower(strings.TrimSpace(t))] = struct{}{}
+		}
+		dbSets[dbName] = set
+	}
+
+	// Find connections that contain ALL referenced tables.
+	var fullMatches []string
+	for dbName, set := range dbSets {
+		allIn := true
+		for _, r := range refs {
+			if _, ok := set[r]; !ok {
+				allIn = false
+				break
+			}
+		}
+		if allIn {
+			fullMatches = append(fullMatches, dbName)
+		}
+	}
+	if len(fullMatches) > 0 {
+		for _, m := range fullMatches {
+			if m == fallbackConn {
+				return m, byDB[m], false
+			}
+		}
+		return fullMatches[0], byDB[fullMatches[0]], false
+	}
+
+	// Check whether tables come from 2+ distinct allowed DBs (cross-DB JOIN in one statement).
+	hitDBs := map[string]bool{}
+	for _, r := range refs {
+		for dbName, set := range dbSets {
+			if _, ok := set[r]; ok {
+				hitDBs[dbName] = true
+			}
+		}
+	}
+	if len(hitDBs) > 1 {
+		return fallbackConn, byDB[fallbackConn], true
+	}
+
+	return fallbackConn, byDB[fallbackConn], false
+}
+
 // outputViolation finds sensitive columns / wildcards in any SELECT list.
 func (g *Guard) outputViolation(tokens []Token) (col, reason string) {
 	for i, t := range tokens {

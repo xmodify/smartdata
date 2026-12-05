@@ -25,16 +25,14 @@
 | 5 | คู่มือ/ระเบียบ/เกณฑ์ของงานในคลังความรู้ | ข้อ 7 (`module_code` = โมดูล) |
 | 6 | Quick prompts + คำถามต่อยอด ที่ทดสอบแล้ว | `uiQuickPrompts()` / `followUpHints()` |
 
-### สถานะปัจจุบัน (ตรวจ 4 ธ.ค. 2569)
+### สถานะปัจจุบัน (ตรวจ 5 ธ.ค. 2569)
 
 | โมดูล | Agent | ฐาน | หมายเหตุ |
 |---|---|---|---|
-| hosxp, dashboard | ✓ | hosxp | `HosxpAgent` อ้าง 12 ตารางที่ไม่มีในฐาน |
-| mra | ✓ | hosxp | ยังอ่านผลตรวจ `mra_*` ใน smartdata ไม่ได้ |
-| hr_payroll, warehouse, asset, incident | ✓ | backoffice | |
-| skpcard, lend, complain, moph_alert, admin | ✓ | mysql | `skpcard` context ยังมีกฎ "เว้นแต่ร้องขอ" กับ cid/ที่อยู่/เบอร์ |
-| **welfare** | **✗ ไม่มี** | mysql | ยังไม่แสดงปุ่มดองกี้ในโมดูลนี้ จนกว่าจะสร้าง `WelfareAgent` |
-| ทุกโมดูล | — | — | คลังความรู้ยังไม่มีเอกสารเลย (ส่วนที่ 5 ว่างทั้งระบบ) |
+| **ทุก 13 โมดูลหลักใน `sys_modules`** | **✓ ครบ 100%** | hosxp / backoffice / mysql | รวม `WelfareAgent` แล้ว · `php artisan schema:docs` ไม่มีชื่อตารางที่ไม่มีในฐาน |
+| `hospital_info` (**ข้อมูล รพ.**) | ✓ | ไม่มี SQL (RAG ล้วน) | อ่านเอกสารกลาง (`global`) เท่านั้น ใช้ได้ทุก จนท. ที่เปิด `allow_copilot` (Hub / Web / LINE) |
+| `mra` | ✓ | `mysql` + `hosxp` | รองรับ 2 ฐานแล้ว: อ่านผลตรวจ `mra_*` ใน SmartData และคิวชาร์ตรอสรุปใน HOSxP |
+| คลังความรู้ (RAG) | — | mysql | รออัปโหลดเอกสารคู่มือ/นโยบาย รพ. เข้าแต่ละโมดูล + `ข้อมูล รพ.` |
 
 ## 1. สถาปัตยกรรม (Laravel Gateway → Go Microservice → LiteLLM → Acer GX10)
 
@@ -63,29 +61,30 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
   - บน AlmaLinux ระบบจะ **เปิด/รีสตาร์ต `bin/smartdata-ai-linux-amd64` ตรงจากโฟลเดอร์ smartdata อัตโนมัติ** หลัง `git pull`, ในปุ่มอัปเกรดโครงสร้าง (`StructureController::upgrade`), กดปุ่มในหน้าตั้งค่า AI, และมี Watchdog `php artisan ai:ensure-running` ใน `routes/console.php` ทุก 1 นาที (หากติด SELinux ให้รัน `sudo bash deploy/install-ai-service.sh` ครั้งเดียว)
 - **สร้าง Schema Vectors (เมื่อเชื่อมต่อ GX10 แล้ว):** รัน `php artisan ai:index-schemas`
 
-### ลำดับการตัดสินใจของดองกี้ (เข้าเงื่อนไขขั้นแรกที่ตรง แล้วหยุดทันที)
+### ลำดับการตัดสินใจของดองกี้ (รันใน Go `ai-service/internal/router/router.go` + `pipeline.go`)
 
 | ขั้น | ตรวจอะไร | ผล | โค้ด |
 |---|---|---|---|
 | 0 | เปิดจากโมดูลไหน · ผู้ใช้มีสิทธิ์โมดูลนั้นไหม · โมดูลมีดองกี้ไหม | ไม่ผ่าน → ปฏิเสธ | `ChatOrchestrator::resolveAgentForUser()` |
-| 1 | ทักทาย / ถามว่าดองกี้ทำอะไรได้บ้าง | ตอบทั่วไป (ไม่ค้นคลัง) | `IntentRouter::isMetaOrGreeting()` |
-| 2 | คำถามเป็นเรื่องของโมดูลอื่นชัดเจน | แนะนำให้ไปดองกี้โมดูลนั้น | `ModuleAgentRegistry::detectCrossModuleTarget()` |
-| 3 | ผู้ใช้เลือกโหมดเองในหน้าแชท (SQL / เอกสาร / คุยทั่วไป) | ทำตามโหมด (คุยทั่วไป = ไม่ค้นคลัง) | `$requestedMode` |
-| 4 | ขอร่างข้อความ / ถามเชิงแนวคิด | ตอบทั่วไป (ไม่ค้นคลัง) | `isDraftingOrConceptualQuestion()` |
-| **5** | มีคำ คู่มือ, ระเบียบ, แนวทาง, ขั้นตอน, CPG, นโยบาย, วิสัยทัศน์, พันธกิจ, ยุทธศาสตร์ … | **ค้นคลัง** (โมดูลนี้ + ส่วนกลาง) | `$ragKeywords` |
-| **6** | คำแนวสถิติ (กี่, จำนวน, อันดับ, มีอะไรบ้าง, ปีนี้ …) หรือ `sqlKeywords()` ของโมดูล | **เขียน SQL** จากตารางของโมดูล | `$analyticalKeywords` |
-| **7** | ไม่เข้าขั้นใดเลย | **ค้นคลังก่อน** → เจอตอบจากเอกสาร / ไม่เจอตอบทั่วไป | `ChatOrchestrator::handleMessage()` |
+| 0.5 | ขอข้อมูลส่วนบุคคล (`cid`/เบอร์/ที่อยู่/อีเมล) หรือ **ขอข้อมูลผู้ป่วยรายบุคคลบน Gemini (Cloud)** | ปฏิเสธทันที (PDPA) | `pipeline.IsDirectPIIRequest()` / `IsCloudProvider()` |
+| 1 | ทักทาย / ถามว่าดองกี้ทำอะไรได้บ้าง | ตอบทั่วไป (ไม่ค้นคลัง) | `router.isMetaOrGreeting()` |
+| 2 | คำถามเป็นเรื่องของโมดูลอื่นชัดเจน | แนะนำให้ไปดองกี้โมดูลนั้น | `router.DetectCrossModule()` |
+| 3 | ผู้ใช้เลือกโหมดเองในหน้าแชท (SQL / เอกสาร / คุยทั่วไป) | ทำตามโหมด (คุยทั่วไป = ไม่ค้นคลัง) | `req.Mode` |
+| 4 | ขอร่างข้อความ / ถามเชิงแนวคิด | ตอบทั่วไป (ไม่ค้นคลัง) | `router.draftPatterns` |
+| **5** | มีคำ คู่มือ, ระเบียบ, แนวทาง, ขั้นตอน, CPG, นโยบาย, วิสัยทัศน์, พันธกิจ, ยุทธศาสตร์ … | **ค้นคลัง** (โมดูลนี้ + ข้อมูล รพ.) | `router.ragKeywords` |
+| **6** | เลข HN/AN/VN, คำแนวสถิติ (กี่, จำนวน, อันดับ, มีอะไรบ้าง, ปีนี้ …) หรือ `sqlKeywords()` | **เขียน SQL** (มี Auto-Repair 1 รอบ) | `router.Route()` → `pipeline.handleSQL()` |
+| **7** | ไม่เข้าขั้นใดเลย | **ค้นคลังก่อน** → เจอตอบจากเอกสาร / ไม่เจอตอบทั่วไป | `pipeline.Handle()` |
 
-- **ขั้น 5 ต้องมาก่อนขั้น 6:** คำถามเชิงเอกสารที่บังเอิญมีคำแนวสถิติ (เช่น "พันธกิจของ รพ. **มีอะไรบ้าง**") จะได้ไม่หลุดไปเขียน SQL — เพิ่มคำเรื่องเอกสาร/องค์กรใหม่ที่ `$ragKeywords`
-- คำถามที่ไม่มีคำในรายการยังค้นคลังได้ที่ขั้น 7 จึงไม่ต้องเพิ่มคำทุกคำ — เพิ่มเฉพาะเมื่อพบว่าคำถามถูกส่งไปผิดทาง (ทดสอบใน `DonkeyKnowledgeTest`)
-- แก้ลำดับหรือรายการคำแล้วต้องรัน `DonkeyModuleAgentTest` + `DonkeyKnowledgeTest`
+- **ขั้น 5 ต้องมาก่อนขั้น 6:** คำถามเชิงเอกสารที่บังเอิญมีคำแนวสถิติ (เช่น "พันธกิจของ รพ. **มีอะไรบ้าง**") จะได้ไม่หลุดไปเขียน SQL — เพิ่มคำเรื่องเอกสาร/องค์กรใหม่ที่ `router.ragKeywords`
+- แก้โค้ดฝั่ง Go แล้วต้องรัน `powershell -ExecutionPolicy Bypass -File ai-service\build.ps1` เพื่อรัน Go unit tests + อัปเดตไบนารี `bin/smartdata-ai-*`
 
 | ส่วน | ไฟล์ | หน้าที่ |
 |---|---|---|
-| Agent ต่อโมดูล | `Modules/*Agent.php` (สืบทอด `AbstractModuleAgent`) | persona, `targetDb`, `allowedTables`, `schemaContext`, คำสำคัญ, quick prompts |
-| คำอธิบายตาราง | `Context/{Hosxp,Backoffice,Smartdata}ContextService.php` | schema context + live lookup (แพทย์, ICD, วอร์ด ฯลฯ) |
-| SQL | `TextToSqlService.php` | สร้าง/ตรวจ/รัน SQL, LIMIT 100, สรุปผล |
-| คลังความรู้ | `VectorRagService.php` | chunk + embedding + cosine similarity |
+| Gateway & LINE OA | `ChatOrchestrator.php`, `GoAiClient.php`, `GoAiProcessManager.php`, `LineOaService.php` | Auth/RBAC, สตรีม SSE, จัดการไบนารี Go, LINE กลุ่ม + LINE 1:1 (Flex Menu + OTP) |
+| Agent ต่อโมดูล | `Modules/*Agent.php` (13 โมดูลหลัก + `HospitalInfoAgent`) | persona, `targetDb`, `allowedTables`, `schemaContext`, คำสำคัญ, quick prompts |
+| คำอธิบายตาราง | `Context/{Hosxp,Backoffice,Smartdata}ContextService.php` | schema context (ไร้คอลัมน์ 🔒) + live lookup ส่งให้ Go ผ่าน `/ai-internal/context` |
+| เตรียมเอกสาร RAG | `VectorRagService.php` | แกะข้อความ + chunk ส่ง Go `/v1/embed` และ `/v1/complete` |
+| เครื่องยนต์ AI (Go) | `ai-service/internal/{router,sqlguard,pipeline,rag,dbexec,metrics,summary,llm,server}` | รัน 3-Model Pipeline, PDPA Guard, SQL Auto-Repair, คำนวณสถิติ, SSE |
 
 ## 2. ข้อมูลส่วนบุคคล (PDPA) — บังคับ ไม่มีข้อยกเว้น
 
@@ -96,8 +95,11 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
    1. Prompt — ห้ามระบุคอลัมน์ 🔒 ใน schema context และห้ามเขียนกฎแบบ "เว้นแต่ผู้ใช้ร้องขอ"
    2. `validateSqlSafety()` — ปฏิเสธ SQL ที่มีคอลัมน์ 🔒 ในส่วน SELECT และ `SELECT *` / `t.*` จากตารางที่มีคอลัมน์ 🔒
    3. ก่อนส่งผลลัพธ์ — ปิดบังค่าในคอลัมน์ที่ชื่อตรง `sensitive_columns` (กันกรณี alias)
-3. ผู้ป่วยระบุตัวด้วย `hn` / `an` / `vn` + ชื่อ-สกุลเท่านั้น
-4. เมื่อใช้ provider ภายนอก (OpenAI / Gemini) ข้อมูลที่ส่งออกต้องผ่านชั้น 2–3 แล้ว — ห้ามส่งแถวข้อมูลผู้ป่วยดิบไปให้ LLM สรุป
+3. **นโยบายข้อมูลผู้ป่วยแยกตาม AI Engine & ช่องทาง (บังคับในโค้ด Go):**
+   - **Gemini (Cloud API):** ไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (`HN`/`AN`/รายชื่อ/ประวัติการรักษา) — อนุญาตเฉพาะสถิติภาพรวม (COUNT/GROUP BY) และคลังความรู้เท่านั้น
+   - **Acer GX10 / GB10 (On-Premise ใน รพ.):** แพทย์/จนท. ที่มีสิทธิ์บนเว็บ SmartData ดูประวัติและวิเคราะห์ผู้ป่วยราย `HN`/`AN` ได้เต็มที่ (โดยยังคงบล็อก `cid`/เบอร์/ที่อยู่/อีเมล 100%)
+   - **LINE OA (ทั้ง 1:1 และกลุ่ม):** ปิดบังชื่อ-สกุลผู้ป่วยอัตโนมัติ (เช่น `ด.ญ. ข*** ศ***`) ทั้งฝั่ง Go และ Laravel และตอบคำถามภาพรวมเป็นสถิติก่อนเสมอ
+4. คำถามภาพรวมทั่วไป (เช่น "ผู้ป่วย กายภาพวันนี้") ต้องสรุปเป็นสถิติ (COUNT/GROUP BY + JOIN ชื่อโรค `icd101`) ห้ามดึงรายชื่อผู้ป่วยออกมาโดยไม่ได้ร้องขอชัดเจน
 
 ## 3. Schema context (คำอธิบายตารางที่ส่งให้ LLM)
 
@@ -172,13 +174,13 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 
 | ลำดับ | งาน | สถานะ |
 |---|---|---|
-| P1 | กัน PDPA 3 ชั้น (ข้อ 2) + เอา `cid`/ที่อยู่/เบอร์ ออกจาก Context Service และกฎ "เว้นแต่ร้องขอ" | ยังไม่ทำ |
-| P1 | ถอดดองกี้กลาง (`GlobalAgent`, ตัวเลือกฐานข้อมูลอัตโนมัติ, การรวมตารางข้ามโมดูล) | ✓ ทำแล้ว 4 ธ.ค. 2569 |
-| P1 | สร้าง `WelfareAgent` (โมดูล welfare ยังไม่มีดองกี้ของตัวเอง) | ยังไม่ทำ |
-| P1 | แก้ 12 ตารางที่ไม่มีใน HOSxP เวอร์ชันปัจจุบัน (`provis_*`, `*_price_group`, `pttype_price_policy`, `person_disability`) | ยังไม่ทำ |
-| P2 | สร้าง schema context อัตโนมัติจาก `*_schemas.md` / `*_relations.md` ตาม `allowedTables()` แทนข้อความเขียนมือ | ยังไม่ทำ |
-| P2 | ชุดตัวอย่างคิวรี่ที่ทดสอบแล้วต่อโมดูล (ข้อ 6) | ยังไม่ทำ |
-| P2 | Agent ประกาศตารางได้หลายฐาน (เริ่มที่ MRA: `mra_*` ใน smartdata + HOSxP) | ยังไม่ทำ |
-| P2 | เติม Module Brain Pack ให้ครบ 6 ส่วน ทีละโมดูล (เริ่มโมดูลที่ใช้บ่อย) | ยังไม่ทำ |
+| P1 | กัน PDPA 3 ชั้น + ล้างคอลัมน์ 🔒/กฎ "เว้นแต่ร้องขอ" ออกจาก Context Services + ล็อก Gemini vs GX10 & LINE masking | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P1 | ถอดดองกี้กลาง (`GlobalAgent`) และย้ายเครื่องยนต์ AI ทั้งหมดมา Go 100% | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P1 | สร้าง `WelfareAgent` (ครบทุก 13 โมดูลหลัก + `HospitalInfoAgent` ข้อมูล รพ.) | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P1 | แก้ 12 ตารางที่ไม่มีใน HOSxP เวอร์ชันปัจจุบัน (`php artisan schema:docs` สะอาด 0 ชื่อที่ไม่มีในฐาน) | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P2 | สร้าง schema context อัตโนมัติจาก `*_schemas.md` / `extracted_schemas.json` ตาม `allowedTables()` (`SchemaCatalogService`) | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P2 | ชุดตัวอย่างคิวรี่ที่ทดสอบแล้วต่อโมดูล (`sqlExamples()` ครบทั้ง 13 โมดูลหลัก) | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P2 | Agent ประกาศตารางได้หลายฐาน (`allowedTablesByDb()` + Go `ResolveConnection` เริ่มที่ `MraAgent`: `mysql` + `hosxp`) | ✓ ทำแล้ว 5 ธ.ค. 2569 |
+| P2 | เติม Module Brain Pack (Schema Catalog + Few-Shot SQL + กฎเฉพาะงาน) ครบทุก 13 โมดูลหลัก | ✓ ทำแล้ว 5 ธ.ค. 2569 |
 | P3 | ปุ่ม 👍/👎 ใต้คำตอบ (เพิ่มคอลัมน์ใน `ai_chat_messages`) → SQL ที่ได้ 👍 ซ้ำ ๆ เลื่อนเป็นตัวอย่าง few-shot | ยังไม่ทำ |
-| P3 | อัปโหลดคู่มือโมดูลเข้าคลังความรู้ (ข้อ 7) | ยังไม่ทำ |
+| P3 | อัปโหลดคู่มือโมดูลเข้าคลังความรู้ (ข้อ 7) และรัน `php artisan ai:index-schemas` เมื่อต่อ GX10 | รอต่อ GX10 / เอกสาร |

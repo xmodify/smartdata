@@ -9,9 +9,9 @@
         $currentModule = $accessibleModules->firstWhere('code', $detectedModule->code) ?? $detectedModule;
     }
 
-    $accent = $currentModule->color ?? '#0268c7';
-    $moduleCode = $currentModule->code ?? 'global';
-    $moduleName = $currentModule->short_name ?: ($currentModule->name ?? 'SmartData');
+    $accent = $currentModule?->color ?? ($agentConfig['accent'] ?? '#0268c7');
+    $moduleCode = $currentModule?->code ?? ($activeModuleCode ?? 'global');
+    $moduleName = ($currentModule?->short_name ?: $currentModule?->name) ?? ($agentConfig['short_name'] ?? 'SmartData');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">

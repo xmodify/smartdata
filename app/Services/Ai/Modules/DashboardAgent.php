@@ -143,6 +143,22 @@ class DashboardAgent extends AbstractModuleAgent
         return app(HosxpContextService::class)->getContext($question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'ยอดผู้ป่วยนัดหมายวันนี้ แยกตามคลินิก',
+                'db' => 'hosxp',
+                'sql' => "SELECT COALESCE(c.name, o.clinic, 'ไม่ระบุคลินิก') AS 'คลินิก', COUNT(*) AS 'จำนวนผู้นัดหมาย' FROM oapp o LEFT JOIN clinic c ON c.clinic = o.clinic WHERE o.nextdate = CURDATE() GROUP BY o.clinic, c.name ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'จำนวนชาร์ตผู้ป่วยในที่รอแพทย์สรุปในเดือนนี้ แยกตามหอผู้ป่วย',
+                'db' => 'hosxp',
+                'sql' => "SELECT COALESCE(w.name, i.ward) AS 'หอผู้ป่วย', COUNT(DISTINCT i.an) AS 'จำนวนชาร์ตรอสรุป' FROM ipt i LEFT JOIN ward w ON w.ward = i.ward WHERE i.dchdate BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) AND NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '') GROUP BY i.ward, w.name ORDER BY COUNT(DISTINCT i.an) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

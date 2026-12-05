@@ -161,7 +161,11 @@ class LineWebhookController extends Controller
         if (preg_match('/^(?:\/?link\s+)?(\d{6})$/i', $trimmed, $m)) {
             $linkRes = $this->lineService->linkUserByCode($lineUserId, $m[1]);
             if ($replyToken !== '') {
-                $this->lineService->replyText($replyToken, $linkRes['reply'], $linkRes['quick_replies'] ?? []);
+                $msgs = [['type' => 'text', 'text' => $linkRes['reply']]];
+                if (!empty($linkRes['flex'])) {
+                    $msgs[] = $linkRes['flex'];
+                }
+                $this->lineService->replyMessages($replyToken, $msgs, $linkRes['quick_replies'] ?? []);
             }
 
             return;
@@ -199,8 +203,12 @@ class LineWebhookController extends Controller
 
         try {
             $res = $this->lineService->handleDirectUserMessage($lineUser, $trimmed);
-            if ($replyToken !== '' && !empty($res['reply'])) {
-                $this->lineService->replyText($replyToken, $res['reply'], $res['quick_replies'] ?? []);
+            if ($replyToken !== '') {
+                if (!empty($res['flex'])) {
+                    $this->lineService->replyMessages($replyToken, [$res['flex']], $res['quick_replies'] ?? []);
+                } elseif (!empty($res['reply'])) {
+                    $this->lineService->replyText($replyToken, $res['reply'], $res['quick_replies'] ?? []);
+                }
             }
         } finally {
             $lock->release();

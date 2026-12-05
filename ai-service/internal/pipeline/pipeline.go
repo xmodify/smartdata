@@ -85,10 +85,16 @@ func New(llmClient LLMClient, db dbexec.Runner, ragStore rag.Store, schemaStore 
 }
 
 var (
-	piiRequestRe = regexp.MustCompile(`(?i)(เลขบัตรประชาชน|เลขประจำตัวประชาชน|บัตรประชาชน|\bcid\b|เบอร์โทร|เบอร์มือถือ|หมายเลขโทรศัพท์|ที่อยู่ผู้ป่วย|ที่อยู่เจ้าหน้าที่|ที่อยู่บ้าน|อีเมล|passport)`)
-	piiAggSafeRe = regexp.MustCompile(`(?i)(จำนวน|กี่คน|กี่ราย|สถิติ|สรุปยอด|ไม่ระบุ|ว่าง|missing|null|count)`)
-	thaiPIIHdrRe = regexp.MustCompile(`(?i)(เลขบัตร|บัตรประชาชน|เบอร์โทร|โทรศัพท์|มือถือ|ที่อยู่|อีเมล|email|passport)`)
-	deepKeywords = []string{
+	piiRequestRe          = regexp.MustCompile(`(?i)(เลขบัตรประชาชน|เลขประจำตัวประชาชน|บัตรประชาชน|\bcid\b|เบอร์โทร|เบอร์มือถือ|หมายเลขโทรศัพท์|ที่อยู่ผู้ป่วย|ที่อยู่เจ้าหน้าที่|ที่อยู่บ้าน|อีเมล|passport)`)
+	piiAggSafeRe          = regexp.MustCompile(`(?i)(จำนวน|กี่คน|กี่ราย|สถิติ|สรุปยอด|ไม่ระบุ|ว่าง|missing|null|count)`)
+	thaiPIIHdrRe          = regexp.MustCompile(`(?i)(เลขบัตร|บัตรประชาชน|เบอร์โทร|โทรศัพท์|มือถือ|ที่อยู่|อีเมล|email|passport)`)
+	patientNameColRe      = regexp.MustCompile(`(?i)(fname|lname|ptname|patient_name|fullname|ชื่อ.*สกุล|ชื่อผู้ป่วย|ชื่อคนไข้)`)
+	thaiPrefixRe          = regexp.MustCompile(`^(ด\.ญ\.|ด\.ช\.|น\.ส\.|นางสาว|นาง|นาย|พระ|นพ\.|พญ\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.)\s*`)
+	individualPatientQRe  = regexp.MustCompile(`(?i)(\b(hn|an|vn)\s*[:#-]?\s*\d{4,}|รายชื่อ\s*(ผู้ป่วย|คนไข้|ผู้รับบริการ)|คนไข้.*มีใครบ้าง|ผู้ป่วย.*มีใครบ้าง|ประวัติ\s*(ผู้ป่วย|คนไข้|การรักษา|แล็บ|ยา)\s*(ราย|คน|hn|an)|วิเคราะห์\s*(ผู้ป่วย|คนไข้)\s*(ราย|hn|an)|ผลแล็บ\s*(hn|an|ผู้ป่วย|คนไข้))`)
+	sqlPatientIdentityRe  = regexp.MustCompile(`(?i)(\bfname\b|\blname\b|\bptname\b|\bpname\b|ชื่อ.?สกุล|ชื่อผู้ป่วย|ชื่อคนไข้|\bhn\b|\ban\b)`)
+	sqlAggregateRe        = regexp.MustCompile(`(?i)\b(count|sum|avg|group\s+by)\b`)
+	cloudPDPARefusalMsg   = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud (Gemini) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (Acer GX10 / GB10) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
+	deepKeywords          = []string{
 		"แนวโน้ม", "คาดการณ์", "พยากรณ์", "วิเคราะห์เชิงลึก", "วิเคราะห์",
 		"ความเสี่ยงทางคลินิก", "surveillance", "pre-audit", "pre audit",
 		"icd-10", "icd10", "เวชระเบียน", "เคลม", "สปสช", "สต็อกยา",
@@ -107,6 +113,38 @@ func IsDirectPIIRequest(q string) bool {
 		return false
 	}
 	return true
+}
+
+// IsCloudProvider returns true when requests leave the hospital network to an external cloud LLM (e.g. Gemini).
+func IsCloudProvider(cfg api.LLMConfig) bool {
+	p := strings.ToLower(strings.TrimSpace(cfg.Provider))
+	if p == "gemini" || p == "openai" || p == "cloud" {
+		return true
+	}
+	u := strings.ToLower(strings.TrimSpace(cfg.BaseURL))
+	return strings.Contains(u, "googleapis.com") || strings.Contains(u, "api.openai.com")
+}
+
+// IsIndividualPatientRequest returns true when the question asks for a specific patient (HN/AN) or patient roster.
+func IsIndividualPatientRequest(q string) bool {
+	return individualPatientQRe.MatchString(q)
+}
+
+// sqlSelectsPatientIdentity returns true when a non-aggregated SQL query outputs individual patient identifiers/names.
+func sqlSelectsPatientIdentity(sqlStr string) bool {
+	upper := strings.ToUpper(sqlStr)
+	fromIdx := strings.Index(upper, " FROM ")
+	selectPart := sqlStr
+	if fromIdx > 0 {
+		selectPart = sqlStr[:fromIdx]
+	}
+	// If SELECT only counts/aggregates (e.g. COUNT(DISTINCT o.hn)) without outputting raw names/HN columns, it's safe.
+	if sqlAggregateRe.MatchString(selectPart) && !regexp.MustCompile(`(?i)(\bfname\b|\blname\b|\bptname\b|ชื่อ.?สกุล|ชื่อผู้ป่วย|ชื่อคนไข้)`).MatchString(selectPart) {
+		// Check whether hn/an appears outside COUNT(...)
+		stripped := regexp.MustCompile(`(?i)count\s*\([^)]*\)`).ReplaceAllString(selectPart, "")
+		return sqlPatientIdentityRe.MatchString(stripped)
+	}
+	return sqlPatientIdentityRe.MatchString(selectPart)
 }
 
 // ChooseTier decides whether Step 3 should use "deep" or "fast".
@@ -173,6 +211,14 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 		return finish(api.ChatResult{Success: true, Mode: "general", Content: msg})
 	}
 
+	// Cloud PDPA Gate: External Cloud LLM (Gemini) is strictly forbidden from accessing individual patient records (HN/AN/names).
+	// Individual patient clinical history & analysis require the hospital's on-premise AI server (Acer GX10 / GB10).
+	isClinicalModule := req.Agent.TargetDB == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra"
+	if IsCloudProvider(req.LLM) && isClinicalModule && IsIndividualPatientRequest(req.Question) {
+		notify(api.Event{Type: "token", Text: cloudPDPARefusalMsg})
+		return finish(api.ChatResult{Success: true, Mode: "general", Content: cloudPDPARefusalMsg})
+	}
+
 	// Deterministic One-Click Action Button path: skip Step 1 & Step 2 LLM SQL generation.
 	if strings.TrimSpace(req.PredefinedSQL) != "" {
 		return finish(p.handlePredefinedSQL(ctx, req, timings, notify))
@@ -222,7 +268,7 @@ func (p *Pipeline) handlePredefinedSQL(ctx context.Context, req api.ChatRequest,
 		conn = "hosxp"
 	}
 	notify(api.Event{Type: "status", Text: "กำลังดึงข้อมูลจากคำสั่งสำเร็จรูป (One-Click)..."})
-	return p.executeAndSummarizeSQL(ctx, req, guard, conn, req.PredefinedSQL, timings, notify)
+	return p.executeAndSummarizeSQL(ctx, req, guard, conn, req.PredefinedSQL, "", "", timings, notify)
 }
 
 func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
@@ -275,14 +321,25 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 		}
 	}
 
-	// Validate safety + module table whitelist + PDPA output check. Attempt 1 self-repair on non-PII errors.
+	// Validate safety + module table whitelist (multi-DB aware) + PDPA output check. Attempt 1 self-repair on non-PII errors.
 	sqlStr = sqlguard.OptimizeDates(sqlStr)
-	vRes, cleanSQL := guard.Validate(sqlStr, req.Agent.AllowedTables)
+	resolvedConn, activeWhitelist, mixedDB := resolveAgentDB(req.Agent, sqlStr, conn)
+	var vRes sqlguard.Result
+	var cleanSQL string
+	if mixedDB {
+		vRes = sqlguard.Result{Safe: false, Kind: "table", Reason: "ห้าม JOIN ตารางข้ามฐานข้อมูล (เช่น mysql กับ hosxp) ในคำสั่ง SQL เดียวกัน กรุณาเลือกใช้ตารางจากฐานข้อมูลเดียวที่ตรงคำถามที่สุด"}
+		cleanSQL = sqlStr
+	} else {
+		vRes, cleanSQL = guard.Validate(sqlStr, activeWhitelist)
+	}
 	if !vRes.Safe && vRes.Kind != "pii" {
-		if repaired, rErr := p.repairSQL(ctx, req, fastModel, conn, schemaText, liveText, sqlStr, vRes.Reason); rErr == nil && repaired != "" {
+		if repaired, rErr := p.repairSQL(ctx, req, fastModel, resolvedConn, schemaText, liveText, sqlStr, vRes.Reason); rErr == nil && repaired != "" {
 			repaired = sqlguard.OptimizeDates(repaired)
-			if v2, c2 := guard.Validate(repaired, req.Agent.AllowedTables); v2.Safe {
-				vRes, cleanSQL = v2, c2
+			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
+			if !mix2 {
+				if v2, c2 := guard.Validate(repaired, wl2); v2.Safe {
+					resolvedConn, activeWhitelist, vRes, cleanSQL = rc2, wl2, v2, c2
+				}
 			}
 		}
 	}
@@ -294,7 +351,7 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 		return api.ChatResult{
 			Success:  false,
 			Mode:     "sql",
-			TargetDB: conn,
+			TargetDB: resolvedConn,
 			SQL:      sqlStr,
 			Model:    fastModel,
 			Content:  msg,
@@ -302,19 +359,55 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 		}
 	}
 
-	return p.executeAndSummarizeSQL(ctx, req, guard, conn, cleanSQL, timings, notify)
+	// Cloud PDPA SQL Gate: when running on Cloud (Gemini) against HOSxP/MRA clinical tables, never allow individual patient rows (HN/AN/name).
+	cloudClinical := IsCloudProvider(req.LLM) && (resolvedConn == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra")
+	if cloudClinical && sqlSelectsPatientIdentity(cleanSQL) {
+		if repaired, rErr := p.repairSQL(ctx, req, fastModel, resolvedConn, schemaText, liveText, cleanSQL, "โหมด Cloud (Gemini) ไม่มีสิทธิ์ดึงรายชื่อ/HN/AN ผู้ป่วยรายบุคคลตาม PDPA กรุณาเปลี่ยนเป็นคำสั่งสรุปสถิติภาพรวม (COUNT / GROUP BY เช่น แยกตามชื่อโรคหรือสิทธิการรักษา) เท่านั้น"); rErr == nil && repaired != "" {
+			repaired = sqlguard.OptimizeDates(repaired)
+			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
+			if !mix2 {
+				if v2, c2 := guard.Validate(repaired, wl2); v2.Safe && !sqlSelectsPatientIdentity(c2) {
+					resolvedConn, activeWhitelist, cleanSQL = rc2, wl2, c2
+				}
+			}
+		}
+		if sqlSelectsPatientIdentity(cleanSQL) {
+			notify(api.Event{Type: "token", Text: cloudPDPARefusalMsg})
+			return api.ChatResult{Success: true, Mode: "general", Content: cloudPDPARefusalMsg, Model: fastModel}
+		}
+	}
+
+	return p.executeAndSummarizeSQL(ctx, req, guard, resolvedConn, cleanSQL, schemaText, liveText, timings, notify)
+}
+
+func resolveAgentDB(agent api.AgentInfo, sqlStr, fallbackConn string) (string, []string, bool) {
+	if len(agent.AllowedTablesByDB) > 0 {
+		return sqlguard.ResolveConnection(sqlStr, agent.AllowedTablesByDB, fallbackConn)
+	}
+	return fallbackConn, agent.AllowedTables, false
 }
 
 func (p *Pipeline) executeAndSummarizeSQL(
 	ctx context.Context,
 	req api.ChatRequest,
 	guard *sqlguard.Guard,
-	conn, rawSQL string,
+	conn, rawSQL, schemaText, liveText string,
 	timings map[string]int64,
 	notify func(api.Event),
 ) api.ChatResult {
 	sqlStr := sqlguard.OptimizeDates(rawSQL)
-	vRes, cleanSQL := guard.Validate(sqlStr, req.Agent.AllowedTables)
+	resolvedConn, activeWhitelist, mixedDB := resolveAgentDB(req.Agent, sqlStr, conn)
+	if mixedDB {
+		return api.ChatResult{
+			Success:  false,
+			Mode:     "sql",
+			TargetDB: conn,
+			SQL:      sqlStr,
+			Content:  "คำสั่งสืบค้นไม่สามารถ JOIN ข้ามฐานข้อมูลในคำสั่งเดียวกันได้ครับ",
+		}
+	}
+	conn = resolvedConn
+	vRes, cleanSQL := guard.Validate(sqlStr, activeWhitelist)
 	if !vRes.Safe {
 		return api.ChatResult{
 			Success:  false,
@@ -330,6 +423,25 @@ func (p *Pipeline) executeAndSummarizeSQL(
 	notify(api.Event{Type: "status", Text: fmt.Sprintf("กำลังสืบค้นข้อมูลจากฐานข้อมูล %s (Read-Only)...", strings.ToUpper(conn))})
 	tExec := time.Now()
 	cols, rows, err := p.DB.Query(ctx, conn, cleanSQL, p.Cfg.SQLTimeout, p.Cfg.MaxLimit)
+	// Automatic 1-shot SQL self-repair when MySQL rejects a generated query (e.g. wrong column/alias), never for timeout or predefined SQL.
+	if err != nil && !errors.Is(err, dbexec.ErrTimeout) && strings.TrimSpace(req.PredefinedSQL) == "" && p.LLM != nil {
+		fastModel := resolveFastModel(req.LLM)
+		if repaired, rErr := p.repairSQL(ctx, req, fastModel, conn, schemaText, liveText, cleanSQL, "MySQL Execution Error: "+err.Error()); rErr == nil && repaired != "" {
+			repaired = sqlguard.OptimizeDates(repaired)
+			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
+			if !mix2 {
+				if v2, c2 := guard.Validate(repaired, wl2); v2.Safe {
+					cloudClinical := IsCloudProvider(req.LLM) && (rc2 == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra")
+					if !cloudClinical || !sqlSelectsPatientIdentity(c2) {
+						c2 = sqlguard.EnsureLimit(c2, p.Cfg.DefaultLimit, p.Cfg.MaxLimit)
+						if cols2, rows2, err2 := p.DB.Query(ctx, rc2, c2, p.Cfg.SQLTimeout, p.Cfg.MaxLimit); err2 == nil {
+							conn, cleanSQL, cols, rows, err = rc2, c2, cols2, rows2, nil
+						}
+					}
+				}
+			}
+		}
+	}
 	execMS := time.Since(tExec).Milliseconds()
 	timings["sql_exec"] = execMS
 	if err != nil {
@@ -352,6 +464,13 @@ func (p *Pipeline) executeAndSummarizeSQL(
 
 	// Defense-in-depth Layer 3: mask any sensitive columns in query results before LLM or user sees them.
 	maskedCols := maskSensitiveRows(guard, cols, rows)
+
+	// Channel PDPA Protection: on external LINE channel, always mask individual patient full names before summary/LLM.
+	if strings.EqualFold(strings.TrimSpace(req.Channel), "line") {
+		if lineMasked := maskLinePatientNames(cols, rows); len(lineMasked) > 0 {
+			maskedCols = append(maskedCols, lineMasked...)
+		}
+	}
 
 	// Deterministic calculations in Go (averages, % growth, eGFR, LOS, Reorder Point).
 	descMetrics := metrics.Describe(cols, rows)
@@ -436,16 +555,17 @@ func (p *Pipeline) retrieveSchemaAndLiveContext(ctx context.Context, req api.Cha
 
 func (p *Pipeline) generateSQL(ctx context.Context, req api.ChatRequest, model, conn, schemaText, liveText string) (sqlStr, raw string, err error) {
 	now := p.Cfg.NowFn()
+	cloudPDPA := IsCloudProvider(req.LLM) && (conn == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra")
 	// Try JSON mode first (as specified in the GX10 pipeline), fall back to markdown SQL mode if the backend rejects response_format.
 	msgs := []llm.Message{
-		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, true)},
+		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, true, cloudPDPA)},
 		{Role: "user", Content: sqlUserPrompt(req.Question, req.History)},
 	}
 	raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500, JSON: true})
 	if err != nil {
 		var apiErr *llm.APIError
 		if errors.As(err, &apiErr) && (apiErr.Status == 400 || apiErr.Status == 422) {
-			msgs[0].Content = sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, false)
+			msgs[0].Content = sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, false, cloudPDPA)
 			raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500, JSON: false})
 		}
 	}
@@ -456,8 +576,9 @@ func (p *Pipeline) generateSQL(ctx context.Context, req api.ChatRequest, model, 
 }
 
 func (p *Pipeline) repairSQL(ctx context.Context, req api.ChatRequest, model, conn, schemaText, liveText, badSQL, reason string) (string, error) {
+	cloudPDPA := IsCloudProvider(req.LLM) && (conn == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra")
 	msgs := []llm.Message{
-		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, p.Cfg.NowFn(), false)},
+		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, p.Cfg.NowFn(), false, cloudPDPA)},
 		{Role: "user", Content: sqlUserPrompt(req.Question, req.History)},
 		{Role: "assistant", Content: "```sql\n" + badSQL + "\n```"},
 		{Role: "user", Content: "คำสั่ง SQL ข้างต้นไม่ผ่านการตรวจสอบ: " + reason + "\nกรุณาแก้ไขให้ถูกต้องตามกฎและใช้เฉพาะตารางที่อนุญาต ตอบกลับเฉพาะ ```sql ... ```"},
@@ -740,6 +861,52 @@ func maskSensitiveRows(guard *sqlguard.Guard, cols []string, rows []api.Row) []s
 		}
 	}
 	return masked
+}
+
+// maskLinePatientNames masks patient full names (e.g. "ด.ญ.ขวัญจิรา ศิริวาลย์" -> "ด.ญ. ข*** ศ***")
+// before sending results to external LINE servers.
+func maskLinePatientNames(cols []string, rows []api.Row) []string {
+	var masked []string
+	maskIdx := map[int]bool{}
+	for i, c := range cols {
+		if patientNameColRe.MatchString(c) {
+			maskIdx[i] = true
+			masked = append(masked, c)
+		}
+	}
+	if len(maskIdx) == 0 {
+		return nil
+	}
+	for ri := range rows {
+		for ci := range rows[ri].Vals {
+			if !maskIdx[ci] {
+				continue
+			}
+			raw := strings.TrimSpace(fmt.Sprintf("%v", rows[ri].Vals[ci]))
+			if raw == "" || raw == "<nil>" || strings.Contains(raw, "***") {
+				continue
+			}
+			rows[ri].Vals[ci] = maskThaiName(raw)
+		}
+	}
+	return masked
+}
+
+func maskThaiName(name string) string {
+	prefix := ""
+	rest := strings.TrimSpace(name)
+	if loc := thaiPrefixRe.FindStringIndex(rest); loc != nil {
+		prefix = strings.TrimSpace(rest[loc[0]:loc[1]]) + " "
+		rest = strings.TrimSpace(rest[loc[1]:])
+	}
+	parts := strings.Fields(rest)
+	for i, part := range parts {
+		r := []rune(part)
+		if len(r) > 0 {
+			parts[i] = string(r[:1]) + "***"
+		}
+	}
+	return strings.TrimSpace(prefix + strings.Join(parts, " "))
 }
 
 func truncateRunes(s string, max int) string {

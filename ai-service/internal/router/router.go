@@ -33,6 +33,7 @@ var metaKeywords = []string{
 }
 
 var greetingRe = regexp.MustCompile(`(?i)^(สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|hello|hi|hey|ดองกี้)`)
+var patientIDRe = regexp.MustCompile(`(?i)\b(hn|an|vn)\s*[:#-]?\s*\d{4,}`)
 
 var draftPatterns = []string{
 	"ช่วยร่าง", "ร่างข้อความ", "ร่างประกาศ", "ร่างหนังสือ", "ช่วยเขียนข้อความ",
@@ -54,6 +55,7 @@ var analyticalKeywords = []string{
 	"แยกตาม", "แยกประเภท", "แบ่งตาม", "ตามแผนก", "ตามตำแหน่ง", "ตามกลุ่มงาน", "ตามวอร์ด", "ตามสถานะ",
 	"วันนี้", "เดือนนี้", "ปีนี้", "ปีงบ", "ย้อนหลัง", "ล่าสุด",
 	"มีใครบ้าง", "มีอะไรบ้าง", "ใครบ้าง", "อะไรบ้าง", "ไหนบ้าง",
+	"ประวัติผู้ป่วย", "ประวัติคนไข้", "ประวัติการรักษา", "ผลแล็บ", "รายการยา",
 }
 
 var followUpPatterns = []string{
@@ -162,7 +164,7 @@ func Route(text string, agent api.AgentInfo, dir []api.DirectoryEntry, history [
 		return Decision{Intent: IntentRAG}
 	}
 	if agent.SQLCapable {
-		if containsAny(q, lower(agent.SQLKeywords)) || containsAny(q, analyticalKeywords) || followUp {
+		if patientIDRe.MatchString(q) || containsAny(q, lower(agent.SQLKeywords)) || containsAny(q, analyticalKeywords) || followUp {
 			return Decision{Intent: IntentSQL}
 		}
 	}

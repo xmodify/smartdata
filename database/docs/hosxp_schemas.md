@@ -1,7 +1,7 @@
 # โครงสร้างตาราง HOSxP ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=hosxp` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 4 ธ.ค. 2569 18:28 · 114 จาก 7405 ตาราง
+> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 5 ธ.ค. 2569 12:06 · 114 จาก 7405 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `hosxp_relations.md`
@@ -28,7 +28,7 @@
 | [`drugitems_property`](#drugitems_property) | 💻 | 15 | - |  |
 | [`drugitems_property_list`](#drugitems_property_list) | 💻 | 178 | - |  |
 | [`drugitems_ref_code`](#drugitems_ref_code) | 💻 | 795 | - |  |
-| [`drugusage`](#drugusage) | 💻 | 332,463 | - |  |
+| [`drugusage`](#drugusage) | 💻 | 339,511 | - |  |
 | [`dtmain`](#dtmain) | 💻🫏 | 216,589 | 28 พ.ย. 2569 |  |
 | [`er_emergency_type`](#er_emergency_type) | 💻🫏 | 5 | - |  |
 | [`er_oper_code`](#er_oper_code) | 💻 | 337 | - |  |
@@ -125,8 +125,6 @@
 | [`xray_head`](#xray_head) | 🫏 | 151,285 | 29 พ.ย. 2569 |  |
 | [`xray_items`](#xray_items) | 💻🫏 | 231 | - |  |
 | [`xray_report`](#xray_report) | 💻 | 194,345 | 26 ต.ค. 2569 |  |
-
-**ชื่อที่ดองกี้/config อ้าง แต่ไม่มีในฐานนี้** (ตรวจเวอร์ชัน HOSxP หรือแก้ชื่อใน Agent): `drugitems_price_group`, `nondrugitems_price_group`, `person_disability`, `provis_accident_code`, `provis_fp_type`, `provis_lab_code`, `provis_marriage`, `provis_ncd_clinic`, `provis_occupation`, `provis_title`, `provis_vaccine`, `pttype_price_policy`
 
 ---
 
@@ -928,7 +926,7 @@
 
 ### drugusage
 
-* แถว ~332,463
+* แถว ~339,511
 * ใช้ใน: `Http/Controllers/Hosxp/PharController.php`
 * Index: (code) · (drugusage_guid) · (hos_guid_ext) · (idrlink) · (code, name1, name2, name3) · (name2, name3, code, name1) · (shortlist) · (status)
 

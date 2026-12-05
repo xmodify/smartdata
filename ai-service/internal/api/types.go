@@ -9,6 +9,7 @@ import (
 // LLMConfig points the service at an OpenAI-compatible endpoint (LiteLLM -> GX10, Gemini OpenAI-compat, ...).
 // Model fields are aliases (hospital-fast / hospital-deep / hospital-embed): the real model lives behind LiteLLM.
 type LLMConfig struct {
+	Provider   string `json:"provider,omitempty"`
 	BaseURL    string `json:"base_url"`
 	APIKey     string `json:"api_key"`
 	FastModel  string `json:"fast_model"`
@@ -22,10 +23,11 @@ type AgentInfo struct {
 	Name           string         `json:"name"`
 	ShortName      string         `json:"short_name"`
 	Subtitle       string         `json:"subtitle"`
-	TargetDB       string         `json:"target_db"`
-	SQLCapable     bool           `json:"sql_capable"`
-	AllowedTables  []string       `json:"allowed_tables"`
-	SQLKeywords    []string       `json:"sql_keywords"`
+	TargetDB          string              `json:"target_db"`
+	SQLCapable        bool                `json:"sql_capable"`
+	AllowedTables     []string            `json:"allowed_tables"`
+	AllowedTablesByDB map[string][]string `json:"allowed_tables_by_db,omitempty"`
+	SQLKeywords       []string            `json:"sql_keywords"`
 	DomainKeywords map[string]int `json:"domain_keywords"`
 	SystemPrompt   string         `json:"system_prompt"`
 }
@@ -77,8 +79,10 @@ type ChatRequest struct {
 	DeepFallback bool `json:"deep_fallback,omitempty"`
 	// ForceTier optionally pins Step 3 to "fast" or "deep" (empty = auto route).
 	ForceTier string `json:"force_tier,omitempty"`
-	Stream    bool   `json:"stream"`
-	UserID    int64  `json:"user_id"`
+	// Channel identifies where the message originated ("web" or "line") for channel-specific PDPA masking.
+	Channel string `json:"channel,omitempty"`
+	Stream  bool   `json:"stream"`
+	UserID  int64  `json:"user_id"`
 }
 
 // Source is a knowledge-base citation.

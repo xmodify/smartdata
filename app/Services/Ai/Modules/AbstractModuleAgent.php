@@ -60,6 +60,22 @@ abstract class AbstractModuleAgent implements ModuleAgentInterface
         return [];
     }
 
+    public function allowedTablesByDb(): array
+    {
+        $tables = $this->allowedTables();
+        $db = $this->targetDb();
+        if (empty($tables) || !$db) {
+            return [];
+        }
+
+        return [$db => $tables];
+    }
+
+    public function sqlExamples(): array
+    {
+        return [];
+    }
+
     public function sqlKeywords(): array
     {
         return [];

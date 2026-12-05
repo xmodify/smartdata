@@ -127,6 +127,22 @@ class SkpcardAgent extends AbstractModuleAgent
         return app(SmartdataContextService::class)->getSchemaForDomain('skpcard', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนบัตรสังฆะประชาร่วมใจและรายได้รวมในปีนี้',
+                'db' => 'mysql',
+                'sql' => "SELECT COUNT(*) AS 'จำนวนบัตรที่จำหน่าย', ROUND(SUM(price), 2) AS 'รายได้รวม' FROM skpcards WHERE buy_date BETWEEN DATE_FORMAT(CURDATE(), '%Y-01-01') AND DATE_FORMAT(CURDATE(), '%Y-12-31') LIMIT 10",
+            ],
+            [
+                'question' => 'จำนวนบัตรสังฆะฯ ที่ยังใช้งานได้ และใกล้หมดอายุใน 30 วัน',
+                'db' => 'mysql',
+                'sql' => "SELECT SUM(CASE WHEN ex_date >= CURDATE() THEN 1 ELSE 0 END) AS 'บัตรที่ยังใช้งานได้', SUM(CASE WHEN ex_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY) THEN 1 ELSE 0 END) AS 'ใกล้หมดอายุใน 30 วัน' FROM skpcards LIMIT 10",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

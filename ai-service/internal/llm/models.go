@@ -69,7 +69,7 @@ func (c *Client) ListModels(ctx context.Context, cfgBaseURL, apiKey string) (*Mo
 		AllModels:   []ModelInfo{},
 	}
 	for _, it := range payload.Data {
-		id := strings.TrimSpace(it.ID)
+		id := strings.TrimPrefix(strings.TrimSpace(it.ID), "models/")
 		if id == "" {
 			continue
 		}

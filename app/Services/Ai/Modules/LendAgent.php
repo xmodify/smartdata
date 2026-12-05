@@ -138,6 +138,22 @@ class LendAgent extends AbstractModuleAgent
         return app(SmartdataContextService::class)->getSchemaForDomain('lend', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนอุปกรณ์ที่กำลังถูกยืมอยู่ในขณะนี้ แยกตามชื่อรายการอุปกรณ์',
+                'db' => 'mysql',
+                'sql' => "SELECT li.name AS 'ชื่ออุปกรณ์', SUM(lt.qty) AS 'จำนวนที่กำลังยืม', ROUND(SUM(COALESCE(lt.deposit_amount, 0)), 2) AS 'ยอดเงินมัดจำรวม' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE (lt.status = 'borrowed' OR (lt.return_date IS NULL AND lt.status <> 'cancelled')) GROUP BY li.id, li.name ORDER BY SUM(lt.qty) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สรุปรายการยืมอุปกรณ์ที่เลยวันกำหนดคืนแล้วแต่ยังไม่ได้รับคืน',
+                'db' => 'mysql',
+                'sql' => "SELECT li.name AS 'ชื่ออุปกรณ์', COUNT(*) AS 'จำนวนรายการเกินกำหนด', SUM(lt.qty) AS 'จำนวนชิ้น' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.return_date IS NULL AND lt.status <> 'cancelled' AND lt.due_date < CURDATE() GROUP BY li.id, li.name ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

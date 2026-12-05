@@ -68,14 +68,15 @@ func Build(in Input) Output {
 	if count == 1 && len(in.Rows[0].Keys) <= 3 {
 		var parts []string
 		for i, k := range in.Rows[0].Keys {
+			label := strings.ReplaceAll(strings.TrimSpace(k), "_", " ")
 			v := in.Rows[0].Vals[i]
 			if isNumeric(v) && !codeColRe.MatchString(k) && measureColRe.MatchString(k) {
-				parts = append(parts, fmt.Sprintf("%s: **%s**", k, formatNumber(v)))
+				parts = append(parts, fmt.Sprintf("%s: **%s**", label, formatNumber(v)))
 			} else {
-				parts = append(parts, fmt.Sprintf("%s: **%s**", k, str(v)))
+				parts = append(parts, fmt.Sprintf("%s: **%s**", label, str(v)))
 			}
 		}
-		return Output{Text: fmt.Sprintf("ผลลัพธ์จากฐานข้อมูล %s%s: %s%s", dbName, scopePrefix, strings.Join(parts, " | "), chart), AppendHints: true}
+		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s: %s%s", dbName, scopePrefix, strings.Join(parts, " | "), chart), AppendHints: true}
 	}
 
 	// total across the measure column
@@ -104,7 +105,7 @@ func Build(in Input) Output {
 		for _, r := range in.Rows {
 			lines = append(lines, fmt.Sprintf("- %s: **%s**", str(r.Vals[0]), measureCell(r, secondCol)))
 		}
-		return Output{Text: fmt.Sprintf("ผลลัพธ์จากฐานข้อมูล %s%s (พบ **%d** รายการ):%s\n%s%s", dbName, scopePrefix, count, totalLine, strings.Join(lines, "\n"), chart), AppendHints: true}
+		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s (พบ **%d** รายการ):%s\n%s%s", dbName, scopePrefix, count, totalLine, strings.Join(lines, "\n"), chart), AppendHints: true}
 	}
 
 	if count > 10 && secondIsMeasure {
@@ -113,10 +114,10 @@ func Build(in Input) Output {
 			lines = append(lines, fmt.Sprintf("- %s: **%s**", str(r.Vals[0]), measureCell(r, secondCol)))
 		}
 		sample := fmt.Sprintf(":%s\n%s\n- *(และรายการอื่น ๆ รวมทั้งหมด %d รายการ ดังตารางด้านล่าง)*", totalLine, strings.Join(lines, "\n"), count)
-		return Output{Text: fmt.Sprintf("ผลลัพธ์จากฐานข้อมูล %s%s พบทั้งหมด **%d** รายการ%s%s", dbName, scopePrefix, count, sample, chart), AppendHints: true}
+		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s พบทั้งหมด **%d** รายการ%s%s", dbName, scopePrefix, count, sample, chart), AppendHints: true}
 	}
 
-	return Output{Text: fmt.Sprintf("ผลลัพธ์จากฐานข้อมูล %s%s (พบทั้งหมด **%d** รายการ) ดังแสดงในตารางด้านล่าง%s", dbName, scopePrefix, count, chart), AppendHints: true}
+	return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s (พบทั้งหมด **%d** รายการ) ดังแสดงในตารางด้านล่าง%s", dbName, scopePrefix, count, chart), AppendHints: true}
 }
 
 func measureCell(r api.Row, secondCol string) string {

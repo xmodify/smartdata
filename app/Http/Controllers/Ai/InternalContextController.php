@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ai;
 use App\Http\Controllers\Controller;
 use App\Services\Ai\GoAiClient;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
+use App\Services\Ai\SchemaCatalogService;
 use Illuminate\Http\Request;
 
 /**
@@ -15,7 +16,8 @@ class InternalContextController extends Controller
 {
     public function __construct(
         protected ModuleAgentRegistry $registry,
-        protected GoAiClient $goClient
+        protected GoAiClient $goClient,
+        protected SchemaCatalogService $schemaCatalog
     ) {
     }
 
@@ -42,7 +44,7 @@ class InternalContextController extends Controller
             return response()->json(['error' => 'Unknown module agent'], 404);
         }
 
-        $schema = $agent->schemaContext($question);
+        $schema = $this->schemaCatalog->buildAgentSchemaPack($agent, $question);
         $live = '';
         try {
             $liveData = $agent->liveContext($question);
@@ -57,6 +59,7 @@ class InternalContextController extends Controller
             'module_code' => $agent->code(),
             'target_db' => $agent->targetDb(),
             'allowed_tables' => $agent->allowedTables(),
+            'allowed_tables_by_db' => $agent->allowedTablesByDb(),
             'schema' => $schema,
             'live' => $live,
         ]);

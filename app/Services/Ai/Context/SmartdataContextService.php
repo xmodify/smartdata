@@ -70,11 +70,8 @@ class SmartdataContextService
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบบัตรสังฆะประชาร่วมใจ)
 - skpcards: ทะเบียนบัตรสังฆะประชาร่วมใจ (
     id [PK],
-    cid [เลขบัตรประชาชน — ห้าม SELECT เว้นแต่ร้องขอโดยตรง],
     name [ชื่อผู้ถือบัตร],
     birthday [วันเกิด YYYY-MM-DD],
-    address [ที่อยู่ — ห้าม SELECT เว้นแต่ร้องขอโดยตรง],
-    phone [เบอร์โทร — ห้าม SELECT เว้นแต่ร้องขอโดยตรง],
     buy_date [วันที่ซื้อบัตร YYYY-MM-DD],
     ex_date [วันหมดอายุบัตร YYYY-MM-DD],
     price [ราคาบัตร/รายได้ต่อใบ บาท],
@@ -82,6 +79,7 @@ class SmartdataContextService
     created_at, updated_at
   )
 กฎสำคัญ:
+- ห้าม SELECT คอลัมน์ข้อมูลส่วนบุคคล (cid, address, phone) เด็ดขาด (PDPA)
 - บัตรที่ยังใช้งานได้: `ex_date >= CURDATE()`
 - บัตรใกล้หมดอายุใน 30 วัน: `ex_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)`
 - คำนวณรายได้รวมใช้ `SUM(price)`
@@ -117,7 +115,97 @@ class SmartdataContextService
 - JOIN `lend_items li ON li.id = lt.lend_item_id` เพื่อแสดงชื่ออุปกรณ์ `li.name` เสมอ
 - รายการกำลังยืมอยู่: `(lt.status = 'borrowed' OR (lt.return_date IS NULL AND lt.status <> 'cancelled'))`
 - รายการเกินกำหนดคืน: `lt.return_date IS NULL AND lt.status <> 'cancelled' AND lt.due_date < CURDATE()`
-- ห้าม SELECT เบอร์โทรหรือที่อยู่ (`patient_phone`, `borrower_phone`, `patient_address`, `borrower_address`) เว้นแต่ผู้ใช้ร้องขอโดยตรง
+- ห้าม SELECT เบอร์โทรหรือที่อยู่ส่วนบุคคลเด็ดขาด (PDPA ไม่มีข้อยกเว้น)
+",
+            'welfare' => "
+-- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบสวัสดิการโรงพยาบาล)
+- welfare_accounts: ทะเบียนสมุดบัญชีสวัสดิการ (
+    id [PK],
+    bank_name [ชื่อธนาคาร],
+    account_name [ชื่อบัญชีสวัสดิการ],
+    account_scope ['general'=สมุดบัญชีรับ-จ่าย, 'loan'=สมุดบัญชีเงินยืม, 'cash'=สมุดบัญชีเงินสด],
+    opening_balance [ยอดยกมาตั้งต้น บาท],
+    opening_date [วันที่ยอดยกมา],
+    is_default [บัญชีหลัก 1/0],
+    active ['Y'=ใช้งาน, 'N'=ปิด]
+  )
+- welfare_categories: หมวดหมู่รายรับ-รายจ่ายสวัสดิการ (
+    id [PK],
+    name [ชื่อหมวดหมู่],
+    type ['income'=รายรับ, 'expense'=รายจ่าย],
+    active ['Y'/'N']
+  )
+- welfare_transactions: รายการเดินบัญชีรับ-จ่ายสวัสดิการ (
+    id [PK],
+    account_id [FK เชื่อม welfare_accounts.id],
+    category_id [FK เชื่อม welfare_categories.id],
+    loan_id [เชื่อม welfare_loans.id ถ้ามี],
+    claim_id [เชื่อม welfare_claims.id ถ้ามี],
+    tx_date [วันที่ทำรายการ YYYY-MM-DD — มี index],
+    tx_type ['income'=รายรับ, 'expense'=รายจ่าย],
+    amount [จำนวนเงิน บาท],
+    principal_amount [ส่วนเงินต้น],
+    interest_part [ส่วนดอกเบี้ย],
+    installment_no [งวดที่],
+    title [รายการ],
+    ref_no [เลขที่ใบสำคัญ/อ้างอิง],
+    deleted_at [Soft delete — ต้องกรอง deleted_at IS NULL เสมอ!]
+  )
+- welfare_claims: คำขอเบิกสวัสดิการเจ้าหน้าที่ (
+    id [PK],
+    claim_no [เลขที่ใบเบิก],
+    account_id [FK welfare_accounts.id],
+    category_id [FK welfare_categories.id],
+    requester_name [ชื่อ-สกุลผู้ขอเบิก],
+    requester_position [ตำแหน่ง],
+    requester_department [กลุ่มงาน/แผนก],
+    requested_amount [จำนวนเงินที่ขอเบิก],
+    approved_amount [จำนวนเงินที่อนุมัติจริง],
+    claim_date [วันที่ยื่นขอเบิก YYYY-MM-DD],
+    paid_date [วันที่จ่ายเงินจริง],
+    purpose [เหตุผลการขอเบิก],
+    claim_type ['outright'=เบิกจ่ายขาด, 'refundable'=เบิกแบบต้องคืน],
+    returned_amount [ยอดที่รับคืนแล้ว],
+    status ['pending'=รออนุมัติ, 'approved'=อนุมัติแล้ว, 'paid'=จ่ายแล้ว, 'rejected'=ไม่อนุมัติ, 'cancelled'=ยกเลิก]
+  )
+- welfare_loans: สัญญายืม-คืนเงินสวัสดิการ (
+    id [PK],
+    loan_no [เลขที่ใบยืม],
+    account_id [FK welfare_accounts.id],
+    borrower_name [ชื่อ-สกุลผู้ยืม],
+    borrower_position [ตำแหน่งผู้ยืม],
+    borrower_department [กลุ่มงาน/แผนก],
+    requested_amount [ยอดขอยืม],
+    approved_amount [ยอดอนุมัติ],
+    has_interest [คิดดอกเบี้ย 1/0],
+    interest_rate [อัตราดอกเบี้ย %],
+    installments [จำนวนงวด],
+    interest_amount [ดอกเบี้ยรวม],
+    total_payable [ยอดต้องคืนรวม ต้น+ดอก],
+    returned_amount [ยอดที่รับคืนสะสม],
+    loan_date [วันที่ยื่นยืม],
+    disbursed_date [วันที่จ่ายเงินจริง],
+    due_date [วันครบกำหนดงวดสุดท้าย],
+    purpose [วัตถุประสงค์],
+    status ['pending'=รออนุมัติ, 'approved'=อนุมัติแล้ว, 'borrowed'=กำลังยืม, 'partial'=คืนบางส่วน, 'returned'=คืนครบแล้ว, 'rejected'=ไม่อนุมัติ, 'cancelled'=ยกเลิก]
+  )
+- welfare_loan_installments: ตารางงวดผ่อนชำระเงินยืม (
+    id [PK],
+    loan_id [FK เชื่อม welfare_loans.id],
+    installment_no [งวดที่],
+    due_date [วันครบกำหนดงวด YYYY-MM-DD],
+    principal_due [เงินต้นของงวด],
+    interest_due [ดอกเบี้ยของงวด],
+    total_due [ยอดรวมของงวด],
+    paid_amount [ยอดที่ชำระแล้ว],
+    paid_date [วันที่ชำระครบ],
+    status ['pending'=รอชำระ, 'partial'=ชำระบางส่วน, 'paid'=ชำระแล้ว, 'closed'=ปิดงวด]
+  )
+กฎสำคัญ:
+- ห้าม SELECT คอลัมน์ข้อมูลส่วนบุคคล (cid, requester_cid, borrower_cid, phone, requester_phone, borrower_phone) และเลขบัญชีธนาคาร (`account_no`) เด็ดขาด (PDPA)
+- ทุกคิวรีบน `welfare_transactions` ต้องกรอง `deleted_at IS NULL` เสมอ!
+- ยอดคงเหลือบัญชี = `a.opening_balance + COALESCE(SUM(CASE WHEN t.tx_type = 'income' THEN t.amount ELSE -t.amount END), 0)`
+- งวดผ่อนเกินกำหนด = `i.status IN ('pending', 'partial') AND i.due_date < CURDATE()` JOIN `welfare_loans l ON l.id = i.loan_id AND l.status IN ('borrowed', 'partial')`
 ",
             'complain' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบรับเรื่องร้องเรียน/ความคิดเห็น)
@@ -134,7 +222,7 @@ class SmartdataContextService
     created_at, updated_at
   )
 กฎสำคัญ:
-- ห้าม SELECT ข้อมูลติดต่อส่วนบุคคล (`phone`, `email`) เว้นแต่ผู้ใช้ร้องขอโดยตรง
+- ห้าม SELECT ข้อมูลติดต่อส่วนบุคคล (เบอร์โทร, อีเมล) เด็ดขาด (PDPA ไม่มีข้อยกเว้น)
 - สรุปตามประเภทให้ GROUP BY `type` และสรุปตามสถานะให้ GROUP BY `status`
 ",
             'moph_alert' => "
@@ -154,6 +242,41 @@ class SmartdataContextService
 กฎสำคัญ:
 - ใช้เฉพาะตาราง `moph_alert_detail` เท่านั้น ห้ามเข้าถึงตาราง `moph_alert` (ซึ่งเก็บ API credentials)
 - นับจำนวนครั้งการส่งใช้ `COUNT(*)` และจำนวนผู้รับรวมใช้ `SUM(recipient_count)`
+",
+            'mra' => "
+-- ฐานข้อมูล SmartData [Connection: mysql] (ผลประเมิน Audit เวชระเบียน MRA OPD/IPD)
+- mra_audits: ผลประเมิน MRA รายเคส (
+    id [PK],
+    audit_type ['ipd'/'opd'],
+    an, vn, hn, ward, ward_name, los,
+    doctor_code, doctor_name [แพทย์ผู้สรุป],
+    pttype, pdx, drg, adjrw [AdjRW เดิม], adjrw_after [AdjRW หลังแก้ไข],
+    audit_stage ['pre'/'post'],
+    audit_date [วันเวลาตรวจ],
+    auditor_name [ผู้ตรวจ],
+    full_score [คะแนนเต็ม], sum_score [คะแนนที่ได้], percent_score [ร้อยละความสมบูรณ์ 0-100],
+    code_total [จำนวนรหัสที่ประเมิน], code_correct [จำนวนรหัสที่ถูกต้อง], code_percent [ร้อยละความถูกต้องรหัส],
+    filing_nonstandard [จัดเรียงไม่มาตรฐาน 1/0], sheet_unidentified [มีเอกสารไม่ระบุตัวตน 1/0],
+    overall_finding ['no_issue'/'issue'/'inadequate'],
+    correction_status ['none'=ปกติ, 'returned'=ส่งคืนแก้ไข, 'corrected'=แก้ไขแล้ว],
+    returned_to [ส่งคืนให้ แพทย์/พยาบาล/ทีมรหัส],
+    regdate, dchdate [มี index]
+  )
+- mra_sections: มาตรฐานหัวข้อ/เรื่อง (Content) ตามแบบฟอร์ม สปสช. (
+    id, audit_type ['ipd'/'opd'], section_code, section_order, section_name [ชื่อเรื่อง เช่น Discharge summary, Nurses' note], section_desc, is_required_all, max_deduct, active
+  )
+- mra_audit_sections: ผลประเมินรายหัวข้อ (Content) ของแต่ละใบตรวจ (
+    id, audit_id [FK mra_audits.id], section_code,
+    status ['assessed'=ประเมินได้, 'na'=ไม่เกี่ยวข้อง NA, 'missing'=ไม่พบเอกสาร Missing (0 คะแนน), 'no'=ไม่มีข้อมูล/ไม่บันทึก No (0 คะแนน)],
+    full_score, raw_score, deduct, score, remark
+  )
+- mra_criteria: เกณฑ์ประเมินย่อยรายข้อของแต่ละหัวข้อ (id, audit_type, section_code, section_name, item_no, item_label, allow_na, max_score, active)
+- mra_audit_details: ผลประเมินรายข้อของแต่ละใบตรวจ (id, audit_id [FK mra_audits.id], criteria_id [FK mra_criteria.id], section_code, result ['pass'/'fail'/'na'], score, remark)
+- mra_audit_codes: ผลตรวจความถูกต้องรหัสโรค/หัตถการ Coding Audit (id, audit_id [FK mra_audits.id], code_type ['pdx'/'sdx'/'proc'], original_code, expected_code, result ['correct'/'wrong'/'under'/'over'], remark)
+กฎสำคัญ MRA (SmartData):
+- คำถามเรื่องคะแนนความสมบูรณ์ MRA, ผลการ Audit, หัวข้อ Missing/No, Overall finding, การส่งคืนแก้ไข, Coding Audit → ใช้ตาราง `mra_*` ใน [Connection: mysql]
+- คำถามเรื่องคิวชาร์ต IPD รอแพทย์สรุป / สรุปแล้วรอ Audit ใน HOSxP (`ipt_doctor_diag`) → ใช้ตารางใน [Connection: hosxp]
+- ห้าม JOIN ตาราง `mra_*` (mysql) กับ `ipt`/`ovst` (hosxp) ในคำสั่ง SQL เดียวกัน! (ใน `mra_audits` มี `ward_name`, `doctor_name`, `pdx`, `dchdate`, `adjrw` snapshot ครบอยู่แล้ว)
 ",
             'admin' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลผู้ดูแลระบบ System Admin)

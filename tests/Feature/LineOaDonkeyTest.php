@@ -264,12 +264,12 @@ class LineOaDonkeyTest extends TestCase
         $code = $gen->json('link_code');
         $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $code);
 
-        // 2. Staff sends "link <code >" in 1:1 LINE chat -> links & returns Quick Reply chips only for complain & lend
+        // 2. Staff sends "link <code >" in 1:1 LINE chat -> links & returns Flex Menu + Emoji Quick Replies (hospital_info, complain, lend)
         $replies = [];
         Http::fake([
             'https://api.line.me/v2/bot/profile/*' => Http::response(['displayName' => 'Somying LINE'], 200),
             'https://api.line.me/v2/bot/message/reply' => function ($req) use (&$replies) {
-                $replies[] = $req['messages'][0];
+                $replies[] = $req['messages'];
 
                 return Http::response([], 200);
             },
@@ -304,23 +304,55 @@ class LineOaDonkeyTest extends TestCase
         $linked = AiLineUser::where('user_id', $staff->id)->firstOrFail();
         $this->assertSame('U_NURSE_01', $linked->line_user_id);
         $this->assertSame('Somying LINE', $linked->line_display_name);
-        $this->assertCount(2, $replies[0]['quickReply']['items']);
+        $this->assertSame('lend', $linked->active_module_code);
+        // Reply 0: [0] = welcome text, [1] = Flex Message card with Emoji Quick Replies attached
+        $this->assertCount(2, $replies[0]);
+        $this->assertSame('flex', $replies[0][1]['type']);
+        $qrItems = $replies[0][1]['quickReply']['items'];
+        // hospital_info + lend + welfare (auto-accessible to all staff) + complain = 4
+        $this->assertCount(4, $qrItems);
+        $this->assertSame('🏥 ข้อมูล รพ.', $qrItems[0]['action']['label']);
+        $this->assertSame('/use hospital_info', $qrItems[0]['action']['text']);
 
-        // 3. Staff asks directly in 1:1 chat WITHOUT typing "ดองกี้" prefix
-        $send1to1('สรุปข้อร้องเรียนเดือนนี้');
-        $this->assertStringContainsString('4 รายการ', $replies[1]['text']);
+        // 3. Staff asks directly in 1:1 chat WITHOUT typing "ดองกี้" prefix (in active module lend)
+        $send1to1('สรุปรายการยืมอุปกรณ์เดือนนี้');
+        $this->assertStringContainsString('4 รายการ', $replies[1][0]['text']);
         $this->assertSame(1, $linked->fresh()->message_count);
 
-        // 4. Staff tries to switch to unauthorized module (hosxp) -> denied; allowed module (lend) -> allowed
+        // 4. /mode returns Flex Menu card containing ONLY authorized modules + hospital_info (never unauthorized hosxp)
+        $send1to1('/mode');
+        $this->assertSame('flex', $replies[2][0]['type']);
+        $flexJson = json_encode($replies[2][0], JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('ข้อมูล รพ.', $flexJson);
+        $this->assertStringContainsString('ข้อร้องเรียน', $flexJson);
+        $this->assertStringContainsString('ศูนย์ยืม-คืน', $flexJson);
+        $this->assertStringNotContainsString('/use hosxp', $flexJson);
+
+        // 5. Staff tries to switch to unauthorized module (hosxp) -> denied; allowed module (complain) -> allowed with Quick Prompts & no "**"
         $send1to1('/use hosxp');
-        $this->assertStringContainsString('ไม่มีสิทธิ์', $replies[2]['text']);
+        $this->assertStringContainsString('ไม่มีสิทธิ์', $replies[3][0]['text']);
 
-        $send1to1('/use lend');
-        $this->assertSame('lend', $linked->fresh()->active_module_code);
+        $send1to1('/use complain');
+        $this->assertSame('complain', $linked->fresh()->active_module_code);
+        $this->assertStringNotContainsString('**', $replies[4][0]['text']);
+        $useQr = $replies[4][0]['quickReply']['items'] ?? [];
+        $this->assertNotEmpty($useQr);
+        foreach ($useQr as $item) {
+            $utf16Units = (int) (strlen(mb_convert_encoding($item['action']['label'], 'UTF-16BE', 'UTF-8')) / 2);
+            $this->assertLessThanOrEqual(20, $utf16Units);
+        }
 
-        // 5. Revoke allow_copilot on SmartData -> LINE access is blocked immediately!
+        // 6. Staff switches to hospital_info (ข้อมูล รพ.) on LINE and can open it on Web + Hub picker
+        $send1to1('/use hospital_info');
+        $this->assertSame('hospital_info', $linked->fresh()->active_module_code);
+        $this->assertStringContainsString('ข้อมูล รพ.', $replies[5][0]['text']);
+
+        $this->actingAs($staff)->get(route('hub.index'))->assertOk()->assertSee('ข้อมูล รพ.');
+        $this->actingAs($staff)->get(route('ai.chat', ['module' => 'hospital_info']))->assertOk()->assertSee('ข้อมูล รพ.');
+
+        // 7. Revoke allow_copilot on SmartData -> LINE access is blocked immediately!
         $staff->update(['allow_copilot' => 'N']);
         $send1to1('มีอุปกรณ์อะไรให้ยืมบ้าง');
-        $this->assertStringContainsString('ถูกปิดใช้งาน', $replies[4]['text']);
+        $this->assertStringContainsString('ถูกปิดใช้งาน', $replies[6][0]['text']);
     }
 }

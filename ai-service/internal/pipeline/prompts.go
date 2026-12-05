@@ -31,10 +31,18 @@ func fiscalOf(now time.Time) fiscal {
 }
 
 // sqlSystemPrompt is the Text-to-SQL prompt (rules carried over from the PHP TextToSqlService).
-func sqlSystemPrompt(agent api.AgentInfo, conn, schema, live string, now time.Time, jsonMode bool) string {
+func sqlSystemPrompt(agent api.AgentInfo, conn, schema, live string, now time.Time, jsonMode, cloudPDPA bool) string {
 	f := fiscalOf(now)
 	allowed := "(ไม่มีตารางที่อนุญาต)"
-	if len(agent.AllowedTables) > 0 {
+	if len(agent.AllowedTablesByDB) > 1 {
+		var dbLines []string
+		for dbName, tbls := range agent.AllowedTablesByDB {
+			if len(tbls) > 0 {
+				dbLines = append(dbLines, fmt.Sprintf("  - [Connection: %s]: %s", dbName, strings.Join(tbls, ", ")))
+			}
+		}
+		allowed = "\n" + strings.Join(dbLines, "\n") + "\n(สำคัญ: 1 คำสั่ง SQL ต้องเลือกใช้ตารางจาก Connection เดียวเท่านั้น ห้าม JOIN ข้าม Connection เช่น mysql กับ hosxp ในคำสั่งเดียวกัน)"
+	} else if len(agent.AllowedTables) > 0 {
 		allowed = strings.Join(agent.AllowedTables, ", ")
 	}
 	header := fmt.Sprintf("บริบทโมดูลปัจจุบัน: %s (%s)\nตารางที่อนุญาตให้ใช้ในโมดูลนี้เท่านั้น: %s\nห้ามใช้ตารางอื่นนอกเหนือจากรายการข้างต้นเด็ดขาด!\n\n", agent.Name, agent.Code, allowed)
@@ -42,6 +50,11 @@ func sqlSystemPrompt(agent api.AgentInfo, conn, schema, live string, now time.Ti
 	format := "1. ตอบกลับเป็นคำสั่ง SQL `SELECT` หรือ `WITH` (CTE) ที่สมบูรณ์เพียงคำสั่งเดียวเท่านั้น โดยต้องอยู่ใน Markdown Block: ```sql ... ```"
 	if jsonMode {
 		format = "1. ตอบกลับเป็น JSON object เดียวเท่านั้นในรูปแบบ {\"sql\": \"SELECT ...\"} โดย sql ต้องเป็นคำสั่ง `SELECT` หรือ `WITH` (CTE) ที่สมบูรณ์เพียงคำสั่งเดียว ห้ามมีข้อความอื่นนอก JSON"
+	}
+
+	cloudRule := ""
+	if cloudPDPA {
+		cloudRule = "\n13. โหมด Cloud AI (PDPA เข้มงวด): ห้าม SELECT คอลัมน์ระบุตัวตนผู้ป่วยรายบุคคลเด็ดขาด (ห้าม hn, an, vn, fname, lname, pname, ชื่อ-สกุล) ต้องสรุปเป็นสถิติภาพรวม (COUNT / SUM / GROUP BY) เท่านั้น!"
 	}
 
 	liveText := ""
@@ -72,16 +85,19 @@ func sqlSystemPrompt(agent api.AgentInfo, conn, schema, live string, now time.Ti
      • 'ปีงบประมาณไทยระบุปี เช่น 2568': `+"`vstdate BETWEEN '2024-10-01' AND '2025-09-30'`"+` (1 ต.ค. ปีก่อนหน้า ถึง 30 ก.ย. ปีนั้น)
 4. กำหนด LIMIT สูงสุดไม่เกิน 100 แถวเสมอ (เช่น LIMIT 100)
 5. ใช้ชื่อฟิลด์ภาษาอังกฤษตาม Schema ที่ให้มาด้านล่าง
-6. เขียนคำสั่ง SQL ที่มีประสิทธิภาพ พร้อมตั้งชื่อ Alias คอลัมน์เป็นภาษาไทยที่อ่านง่าย เช่น `+"`count(*) as 'จำนวนคน'`"+`
+6. เขียนคำสั่ง SQL ที่มีประสิทธิภาพ พร้อมตั้งชื่อ Alias คอลัมน์เป็นภาษาไทยที่อ่านง่ายและห้ามใส่ขีดล่าง (_) เช่น `+"`COUNT(*) AS 'จำนวนครั้ง'`"+`, `+"`'ชื่อ-สกุล'`"+`, `+"`'โรคหลัก'`"+`
 7. หากคำถามถามเรื่องประเภท หรือถามต่อเนื่องว่า 'กี่ประเภท' หรือ 'แยกตาม...' ให้เขียนคำสั่งที่แจกแจงตามประเภทนั้นๆ พร้อมนับจำนวน (GROUP BY และ COUNT) เพื่อให้ผู้ใช้เห็นรายละเอียดและจำนวนครบถ้วน
 8. ห้ามใส่เครื่องหมายจุลภาคหรือฟังก์ชัน FORMAT(...) กับรหัสประจำตัว (Identifiers) เด็ดขาด เช่น HN, AN, VN, CID, รหัสยา icode, รหัสแล็บ, เลขเตียง, ปี พ.ศ. เพราะไม่ใช่จำนวนนับหรือราคาเงิน ให้คงค่าเดิมไว้เสมอ
-9. ห้ามแสดงรหัส ID ดิบๆ ที่มีตาราง Lookup กำกับเด็ดขาด (เช่น ระดับความรุนแรงความเสี่ยง, โปรแกรมความเสี่ยง, หน่วยงาน/แผนก, สถานที่, สถานะ, ชื่อพัสดุ) ให้ทำการ JOIN ตาราง Lookup ที่เกี่ยวข้องเสมอ เพื่อดึงชื่อและคำอธิบายภาษาไทยมาแสดงผลให้อ่านเข้าใจง่าย
+9. ห้ามแสดงรหัส ID หรือรหัสโรคดิบๆ ที่มีตาราง Lookup กำกับเด็ดขาด (เช่น รหัสโรค ICD-10 ต้อง LEFT JOIN icd101 เพื่อแสดงชื่อโรคคู่กับรหัส เช่น `+"`CONCAT(v.pdx, ' - ', COALESCE(NULLIF(icd.tname, ''), icd.name)) AS 'โรคหลัก'`"+`, สิทธิการรักษาต้อง LEFT JOIN pttype, แผนก/หน่วยงานต้อง LEFT JOIN kskdepartment, ระดับความรุนแรง/สถานะต้อง JOIN ตาราง Lookup เสมอ) เพื่อให้อ่านเข้าใจง่ายทันที
 10. หากคำถามของผู้ใช้มีการกล่าวถึง 'กราฟ', 'แผนภูมิ', 'chart', 'พล็อต', 'plot', 'สัดส่วน', 'เปรียบเทียบ', หรือ 'อันดับ' ให้เขียน SQL ในลักษณะจัดกลุ่มสรุป (GROUP BY) และเรียงลำดับจากมากไปหาน้อย (ORDER BY ... DESC) โดยเลือกคอลัมน์ที่เป็นชื่อกลุ่ม/ประเภท/หน่วยงาน/สิทธิ/โรค (Label) 1 คอลัมน์ และคอลัมน์ที่เป็นตัวเลข/จำนวนนับ/ยอดรวม (Metric) 1 หรือหลายคอลัมน์ เพื่อให้ระบบสามารถนำข้อมูลไปพล็อตกราฟ (Interactive Chart) ได้ทันทีอย่างถูกต้องและสวยงาม
-11. ห้ามใช้ SELECT * หรือ ตาราง.* ให้ระบุคอลัมน์ที่ต้องการเสมอ และห้ามเลือกคอลัมน์ข้อมูลส่วนบุคคล (เลขบัตรประชาชน cid, เบอร์โทรศัพท์, ที่อยู่, อีเมล, passport) มาแสดง — คอลัมน์เหล่านี้ใช้ได้เฉพาะใน JOIN/WHERE เท่านั้น ให้ระบุตัวบุคคลด้วย hn/an/vn ร่วมกับชื่อ
+11. ห้ามใช้ SELECT * หรือ ตาราง.* ให้ระบุคอลัมน์ที่ต้องการเสมอ และห้ามเลือกคอลัมน์ข้อมูลส่วนบุคคล (เลขบัตรประชาชน cid, เบอร์โทรศัพท์, ที่อยู่, อีเมล, passport) มาแสดง — คอลัมน์เหล่านี้ใช้ได้เฉพาะใน JOIN/WHERE เท่านั้น
+12. การตอบคำถามภาพรวม vs รายบุคคล (สำคัญมาก):
+    - หากผู้ใช้ถามภาพรวมทั่วไป (เช่น "ผู้ป่วย กายภาพวันนี้", "OPD วันนี้", "ผู้ป่วยในวันนี้", "ER วันนี้") โดยไม่ได้ระบุคำว่า "รายชื่อ", "มีใครบ้าง", "ใครบ้าง" หรือระบุเลข HN/AN เฉพาะเจาะจง → **ต้องเขียน SQL สรุปสถิติภาพรวม (COUNT + GROUP BY เช่น แยกตามโรคหลักพร้อมชื่อโรค หรือแยกตามสิทธิการรักษา/แผนก)** ห้ามดึงรายชื่อผู้ป่วยรายบุคคลออกมาโดยไม่จำเป็น!
+    - จะดึงข้อมูลรายบุคคล (HN/AN, ชื่อ-สกุล, ผลแล็บ, ยา) เฉพาะเมื่อผู้ใช้ระบุขอ "รายชื่อ" / "มีใครบ้าง" หรือระบุเลข HN / AN โดยตรงเท่านั้น%[11]s
 
 Schema ข้อมูลที่สามารถใช้ได้:
 %[9]s%[10]s
-`, conn, f.Today, f.ThaiYear, f.FiscalYear, f.RangeString, format, f.StartCE, f.EndCE, schema, liveText)
+`, conn, f.Today, f.ThaiYear, f.FiscalYear, f.RangeString, format, f.StartCE, f.EndCE, schema, liveText, cloudRule)
 }
 
 // sqlUserPrompt builds the user part, including the recent conversation for follow-up questions.

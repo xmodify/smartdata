@@ -263,7 +263,7 @@ class BackofficeContextService
         return match ($domain) {
             'hr_payroll' => "
 -- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลบุคลากรและการเงิน HR & Payroll)
-- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_PREFIX_ID, HR_FNAME, HR_LNAME, HR_DEPARTMENT_ID, HR_DEPARTMENT_SUB_ID, HR_PERSON_TYPE_ID, HR_POSITION_ID, HR_STATUS_ID [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE) *ห้าม SELECT HR_CID เว้นแต่ผู้ใช้ร้องขอโดยตรง
+- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_PREFIX_ID, HR_FNAME, HR_LNAME, HR_DEPARTMENT_ID, HR_DEPARTMENT_SUB_ID, HR_PERSON_TYPE_ID, HR_POSITION_ID, HR_STATUS_ID [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE) *ห้าม SELECT HR_CID, เบอร์โทร, ที่อยู่ หรืออีเมลเด็ดขาด (PDPA)
 - hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME เช่น ข้าราชการ, ลูกจ้างประจำ, พนักงานราชการ, พนักงานกระทรวงสาธารณสุข, ลูกจ้างรายเดือน, ลูกจ้างรายวัน)
 - hrd_position: ตำแหน่งสายงาน/วิชาชีพ (HR_POSITION_ID, HR_POSITION_NAME เช่น พยาบาลวิชาชีพ, นายแพทย์, เภสัชกร)
 - hrd_department: กลุ่มงาน/ฝ่าย (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME)
@@ -304,7 +304,7 @@ class BackofficeContextService
 - supplies_type: หมวดหมู่วัสดุ (SUP_TYPE_ID, SUP_TYPE_NAME)
 - supplies_con: สัญญาจัดซื้อจัดจ้าง (ID, CON_NUM, CON_YEAR_ID [พ.ศ.], DATE_REGIS, DEP_REQUEST_NAME, PERSON_REQUEST_NAME, CON_PROJECT_NAME)
 - supplies_con_list: รายการในสัญญาจัดซื้อ (ID, CON_ID, SUP_NAME, SUP_TOTAL, PRICE_PER_UNIT, PRICE_SUM)
-- supplies_vendor: บริษัทคู่ค้า (VENDOR_ID, VENDOR_NAME, VENDOR_PHONE)
+- supplies_vendor: บริษัทคู่ค้า (VENDOR_ID, VENDOR_NAME)
 
 กฎสำคัญ:
 1. รายการขอเบิก `warehouse_request_sub` ต้อง JOIN `supplies s ON s.ID = sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID` เพื่อแสดงชื่อพัสดุ `s.SUP_NAME`
@@ -380,7 +380,7 @@ class BackofficeContextService
 - supplies_type: หมวดหมู่ประเภทพัสดุ/วัสดุ (SUP_TYPE_ID [PK], SUP_TYPE_NAME เช่น 'วัสดุการแพทย์ทั่วไป', 'วัสดุทันตกรรม', 'วัสดุวิทยาศาสตร์หรือการแพทย์', 'วัสดุงานบ้านงานครัว', 'วัสดุบริโภค', 'วัสดุคอมพิวเตอร์', 'วัสดุสำนักงาน', 'ครุภัณฑ์การแพทย์', 'ครุภัณฑ์สำนักงาน', 'ครุภัณฑ์คอมพิวเตอร์')
 - supplies_con: สัญญาจัดซื้อจัดจ้าง/โครงการ (ID, CON_NUM [เลขที่สัญญา/ข้อตกลง], CON_YEAR_ID [ปีงบประมาณ พ.ศ. เช่น '2569'], DATE_REGIS [วันที่ลงทะเบียน], DEP_REQUEST_NAME [ฝ่ายที่ขอซื้อ], PERSON_REQUEST_NAME [ผู้ขอซื้อ], CON_PROJECT_NAME [ชื่อโครงการ], EGP_PLAN_NAME)
 - supplies_con_list: รายการสิ่งของในสัญญาจัดซื้อ (ID, CON_ID [เชื่อม supplies_con.ID], SUP_NAME [ชื่อรายการสินค้า], SUP_TOTAL [จำนวน], PRICE_PER_UNIT [ราคาต่อหน่วย], PRICE_SUM [ราคารวม])
-- supplies_vendor: ทะเบียนบริษัทคู่ค้า/ผู้จัดจำหน่ายพัสดุ (VENDOR_ID, VENDOR_NAME, VENDOR_PHONE)
+- supplies_vendor: ทะเบียนบริษัทคู่ค้า/ผู้จัดจำหน่ายพัสดุ (VENDOR_ID, VENDOR_NAME)
 
 4. งานทรัพย์สินและครุภัณฑ์ (Assets & Articles):
 - asset_article: ทะเบียนครุภัณฑ์โรงพยาบาล (รายชิ้น มีเลขครุภัณฑ์และสถานที่ตั้งชัดเจน) (
@@ -412,7 +412,7 @@ class BackofficeContextService
 - meetingroom_service: การจองห้องประชุม (ID, ROOM_ID [รหัสห้องประชุม], PERSON_REQUEST_NAME [ผู้ขอใช้], SERVICE_STORY [หัวข้อ/วาระประชุม], DATE_BEGIN [วันที่เริ่ม], DATE_END [วันที่สิ้นสุด], TIME_BEGIN [เวลาเริ่ม], TIME_END [เวลาสิ้นสุด], TOTAL_PEOPLE [จำนวนผู้เข้าประชุม])
 
 8. บุคลากร, เงินเดือน, ลงเวลาสแกนนิ้ว, และการลา (HR, Payroll & Attendance):
-- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_CID as เลขบัตรประชาชน, HR_PREFIX_ID as คำนำหน้า, HR_FNAME as ชื่อ, HR_LNAME as นามสกุล, HR_DEPARTMENT_ID as รหัสกลุ่มงาน, HR_DEPARTMENT_SUB_ID as รหัสงานย่อย, HR_PERSON_TYPE_ID as รหัสประเภทบุคลากร, HR_POSITION_ID as รหัสตำแหน่งสายงาน, HR_STATUS_ID as สถานะการทำงาน [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE)
+- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_PREFIX_ID as คำนำหน้า, HR_FNAME as ชื่อ, HR_LNAME as นามสกุล, HR_DEPARTMENT_ID as รหัสกลุ่มงาน, HR_DEPARTMENT_SUB_ID as รหัสงานย่อย, HR_PERSON_TYPE_ID as รหัสประเภทบุคลากร, HR_POSITION_ID as รหัสตำแหน่งสายงาน, HR_STATUS_ID as สถานะการทำงาน [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE) *ห้าม SELECT HR_CID, เบอร์โทร, ที่อยู่ หรืออีเมลเด็ดขาด (PDPA)
 - hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME เช่น ข้าราชการ, ลูกจ้างประจำ, พนักงานราชการ, พนักงานกระทรวงสาธารณสุข, ลูกจ้างรายเดือน, ลูกจ้างรายวัน)
 - hrd_position: ตำแหน่งสายงาน/วิชาชีพ (HR_POSITION_ID, HR_POSITION_NAME เช่น พยาบาลวิชาชีพ, นายแพทย์, เจ้าพนักงานสาธารณสุข, เภสัชกร, นักวิชาการสาธารณสุข)
 - hrd_department: กลุ่มงาน/ฝ่าย (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME เช่น กลุ่มงานการพยาบาล, กลุ่มงานบริหารทั่วไป, กลุ่มงานบริการทางการแพทย์, กลุ่มงานสุขภาพดิจิทัล)

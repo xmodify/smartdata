@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use App\Models\AiKnowledgeDoc;
 use App\Models\AiKnowledgeChunk;
 use App\Models\AiKnowledgeCategory;
+use App\Services\Ai\GoAiClient;
 use App\Services\Ai\VectorRagService;
-use App\Services\Ai\AiManager;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Exception;
@@ -60,7 +60,7 @@ class AiKnowledgeController extends Controller
             'indexed_docs' => $allDocs->where('status', 'indexed')->count(),
             'total_chunks' => AiKnowledgeChunk::count(),
             'total_categories' => $categories->count(),
-            'active_provider' => AiManager::getActiveProvider()->getProviderName()
+            'active_provider' => app(GoAiClient::class)->activeProviderLabel(),
         ];
 
         return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule'));
@@ -98,7 +98,7 @@ class AiKnowledgeController extends Controller
             'category.required' => 'กรุณาระบุหมวดหมู่',
             'category.exists' => 'หมวดหมู่ไม่ถูกต้อง',
             'module_code.required' => 'กรุณาเลือกขอบเขตโมดูล',
-            'module_code.in' => 'ขอบเขตโมดูลไม่ถูกต้อง (ต้องเป็นองค์กรส่วนกลาง หรือโมดูลที่มีดองกี้)',
+            'module_code.in' => 'ขอบเขตโมดูลไม่ถูกต้อง (ต้องเป็นข้อมูล รพ. หรือโมดูลที่มีดองกี้)',
             'document.required' => 'กรุณาเลือกไฟล์เอกสาร',
             'document.max' => 'ขนาดไฟล์ต้องไม่เกิน 50 MB',
             'document.mimes' => 'รองรับเฉพาะไฟล์ PDF, DOCX, TXT, MD เท่านั้น',

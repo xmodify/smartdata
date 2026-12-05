@@ -68,8 +68,11 @@ class ChatController extends Controller
         $agentConfig = $activeAgent->uiConfig();
         $activeModule = SysModule::where('code', $activeModuleCode)->first();
 
-        // Build accessible module switcher list for header dropdown
+        // Build accessible module switcher list for header dropdown (starting with ข้อมูล รพ.)
         $accessibleAgents = [];
+        if ($hospAgent = $this->registry->resolve('hospital_info')) {
+            $accessibleAgents[] = $hospAgent->uiConfig();
+        }
         foreach ($allowedModuleCodes as $code) {
             if ($modAgent = $this->registry->resolve($code)) {
                 $accessibleAgents[] = $modAgent->uiConfig();

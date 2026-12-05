@@ -5,11 +5,8 @@ namespace Tests\Feature;
 use App\Models\AiSetting;
 use App\Models\SysModule;
 use App\Models\User;
-use App\Services\Ai\AiManager;
-use App\Services\Ai\IntentRouter;
+use App\Services\Ai\GoAiClient;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
-use App\Services\Ai\Providers\Gb10Provider;
-use App\Services\Ai\TextToSqlService;
 use Database\Seeders\ModuleRegistrySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -36,12 +33,12 @@ class DonkeyModuleAgentTest extends TestCase
         // 1 โมดูลหลัก = 1 ดองกี้ — ไม่มีดองกี้กลาง และไม่ fallback เมื่อโมดูลไม่มีดองกี้
         $this->assertNull($registry->resolve('global'));
         $this->assertNull($registry->resolve(''));
-        $this->assertNull($registry->resolve('welfare'));
+        $this->assertNull($registry->resolve('nonexistent_module'));
         $this->assertFalse($registry->has('global'));
 
         $expectedCodes = [
             'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
-            'dashboard', 'skpcard', 'lend', 'complain', 'moph_alert', 'mra', 'admin',
+            'dashboard', 'skpcard', 'lend', 'welfare', 'complain', 'moph_alert', 'mra', 'admin',
         ];
 
         foreach ($expectedCodes as $code) {
@@ -65,8 +62,8 @@ class DonkeyModuleAgentTest extends TestCase
      */
     public function test_every_main_module_has_its_own_donkey(): void
     {
-        // โมดูลที่ยังไม่มีดองกี้ (ชั่วคราว — ต้องอยู่ในแผนข้อ 9 ของมาตรฐาน)
-        $modulesWithoutDonkeyYet = ['welfare'];
+        // ทุกโมดูลหลักใน sys_modules มีดองกี้ครบ 100% แล้ว!
+        $modulesWithoutDonkeyYet = [];
 
         $registry = app(ModuleAgentRegistry::class);
         $missing = SysModule::pluck('code')
@@ -79,67 +76,28 @@ class DonkeyModuleAgentTest extends TestCase
         }
     }
 
-    public function test_intent_router_detects_cross_module_questions_and_in_scope_intents(): void
+    public function test_module_agents_enforce_isolated_table_whitelists_and_hospital_info_has_zero_sql(): void
     {
-        $registry = app(ModuleAgentRegistry::class);
-        $router = app(IntentRouter::class);
-
-        $mophAgent = $registry->resolve('moph_alert');
-        $warehouseAgent = $registry->resolve('warehouse');
-
-        // 1. Asking HOSxP OPD question inside MOPH Alert -> redirect to hosxp
-        $res1 = $router->route('ขอกราฟสรุป 10 อันดับโรคผู้ป่วยนอก (OPD) เดือนนี้', $mophAgent);
-        $this->assertSame('out_of_scope', $res1['intent']);
-        $this->assertSame('hosxp', $res1['target_agent']->code());
-
-        // 2. Asking HR salary question inside Warehouse -> redirect to hr_payroll
-        $res2 = $router->route('ขอสรุปยอดเงินเดือนและค่าตอบแทนบุคลากรปีงบนี้', $warehouseAgent);
-        $this->assertSame('out_of_scope', $res2['intent']);
-        $this->assertSame('hr_payroll', $res2['target_agent']->code());
-
-        // 3. Drafting MOPH Alert message inside MOPH Alert -> general
-        $res3 = $router->route('ช่วยร่างข้อความแจ้งเตือนประชุมประจำเดือนผ่าน MOPH Alert', $mophAgent);
-        $this->assertSame('general', $res3['intent']);
-
-        // 4. Asking MOPH Alert send history stats inside MOPH Alert -> sql
-        $res4 = $router->route('สรุปจำนวนครั้งการส่งแจ้งเตือน MOPH Alert เดือนนี้', $mophAgent);
-        $this->assertSame('sql', $res4['intent']);
-
-        // 5. Greeting/meta question stays in current module
-        $res5 = $router->route('ช่วยอะไรได้บ้าง', $mophAgent);
-        $this->assertSame('general', $res5['intent']);
-    }
-
-    public function test_sql_safety_enforces_module_table_whitelist_and_allows_ctes(): void
-    {
-        $sqlService = app(TextToSqlService::class);
         $registry = app(ModuleAgentRegistry::class);
 
         $mophTables = $registry->resolve('moph_alert')->allowedTables();
         $warehouseTables = $registry->resolve('warehouse')->allowedTables();
+        $hospitalInfo = $registry->resolve('hospital_info');
 
-        // Allowed in moph_alert
-        $ok1 = $sqlService->validateSqlSafety('SELECT status, COUNT(*) AS total FROM moph_alert_detail GROUP BY status', $mophTables);
-        $this->assertTrue($ok1['safe']);
+        // MOPH Alert can read its detail log table, never credential table or clinical HOSxP tables
+        $this->assertContains('moph_alert_detail', $mophTables);
+        $this->assertNotContains('moph_alert', $mophTables);
+        $this->assertNotContains('ovst', $mophTables);
 
-        // Blocked credential table moph_alert even inside moph_alert module
-        $bad1 = $sqlService->validateSqlSafety('SELECT * FROM moph_alert', $mophTables);
-        $this->assertFalse($bad1['safe']);
+        // Warehouse cannot touch HR salary tables even though both live on backoffice DB
+        $this->assertContains('supplies', $warehouseTables);
+        $this->assertNotContains('salary_all', $warehouseTables);
 
-        // Blocked cross-module table ovst inside moph_alert
-        $bad2 = $sqlService->validateSqlSafety('SELECT COUNT(*) FROM ovst', $mophTables);
-        $this->assertFalse($bad2['safe']);
-
-        // Warehouse cannot query HR salary_all on same backoffice DB
-        $bad3 = $sqlService->validateSqlSafety('SELECT SUM(NET_SALARY) FROM salary_all', $warehouseTables);
-        $this->assertFalse($bad3['safe']);
-
-        // CTE referencing only allowed warehouse tables passes
-        $okCte = $sqlService->validateSqlSafety(
-            'WITH summary AS (SELECT SUP_TYPE_ID, COUNT(*) AS cnt FROM supplies GROUP BY SUP_TYPE_ID) SELECT t.SUP_TYPE_NAME, s.cnt FROM summary s LEFT JOIN supplies_type t ON t.SUP_TYPE_ID = s.SUP_TYPE_ID',
-            $warehouseTables
-        );
-        $this->assertTrue($okCte['safe']);
+        // Hospital Info ("ข้อมูล รพ.") is knowledge-only: zero SQL tables and zero cross-module hijacking keywords
+        $this->assertNotNull($hospitalInfo);
+        $this->assertSame([], $hospitalInfo->allowedTables());
+        $this->assertSame([], $hospitalInfo->domainKeywords());
+        $this->assertNull($hospitalInfo->targetDb());
     }
 
     public function test_chat_endpoint_returns_module_redirect_with_rbac_check(): void
@@ -246,7 +204,7 @@ class DonkeyModuleAgentTest extends TestCase
         }
     }
 
-    public function test_gb10_provider_is_resolved_by_ai_manager(): void
+    public function test_go_client_resolves_gb10_three_model_config_and_renders_settings(): void
     {
         AiSetting::set('active_provider', 'gb10');
         AiSetting::set('gb10_base_url', 'http://192.168.1.50:8000/v1');
@@ -259,11 +217,15 @@ class DonkeyModuleAgentTest extends TestCase
             '*/health' => Http::response(['ok' => true, 'version' => '1.0.0'], 200),
         ]);
 
-        $provider = AiManager::getActiveProvider();
+        $goClient = app(GoAiClient::class);
+        $cfg = $goClient->buildLlmConfig();
 
-        $this->assertInstanceOf(Gb10Provider::class, $provider);
-        $this->assertStringContainsString('GB10 F1', $provider->getProviderName());
-        $this->assertStringContainsString('hospital-fast', $provider->getProviderName());
+        $this->assertSame('http://192.168.1.50:8000/v1', $cfg['base_url']);
+        $this->assertSame('hospital-fast', $cfg['fast_model']);
+        $this->assertSame('hospital-deep', $cfg['deep_model']);
+        $this->assertSame('hospital-embed', $cfg['embed_model']);
+        $this->assertStringContainsString('GB10', $goClient->activeProviderLabel());
+        $this->assertStringContainsString('hospital-fast', $goClient->activeProviderLabel());
 
         // Verify Admin AI Settings page renders Go Engine, 3-model GB10/GX10 & Gemini cleanly
         $admin = User::factory()->create([
@@ -281,5 +243,48 @@ class DonkeyModuleAgentTest extends TestCase
             ->assertSee('hospital-fast')
             ->assertSee('hospital-deep')
             ->assertSee('hospital-embed');
+    }
+
+    public function test_schema_catalog_builds_safe_packs_for_all_13_modules_and_dual_db_mra(): void
+    {
+        $registry = app(ModuleAgentRegistry::class);
+        $catalog = app(\App\Services\Ai\SchemaCatalogService::class);
+
+        // MRA declares both SmartData (mysql) and HOSxP tables
+        $mra = $registry->resolve('mra');
+        $mraByDb = $mra->allowedTablesByDb();
+        $this->assertArrayHasKey('mysql', $mraByDb);
+        $this->assertArrayHasKey('hosxp', $mraByDb);
+        $this->assertContains('mra_audits', $mraByDb['mysql']);
+        $this->assertContains('ipt_doctor_diag', $mraByDb['hosxp']);
+
+        // SchemaCatalogService strips PDPA sensitive columns across all 3 DBs
+        $patientDef = $catalog->tableDefinition('hosxp', 'patient');
+        $this->assertNotNull($patientDef);
+        $patientCols = array_column($patientDef['columns'], 'name');
+        $this->assertContains('hn', $patientCols);
+        $this->assertNotContains('cid', $patientCols);
+        $this->assertNotContains('hometel', $patientCols);
+
+        $hrDef = $catalog->tableDefinition('backoffice', 'hrd_person');
+        $this->assertNotNull($hrDef);
+        $hrCols = array_column($hrDef['columns'], 'name');
+        $this->assertNotContains('HR_CID', $hrCols);
+
+        $welfareDef = $catalog->tableDefinition('mysql', 'welfare_loans');
+        $this->assertNotNull($welfareDef);
+        $welfareCols = array_column($welfareDef['columns'], 'name');
+        $this->assertContains('loan_no', $welfareCols);
+        $this->assertNotContains('borrower_cid', $welfareCols);
+        $this->assertNotContains('borrower_phone', $welfareCols);
+
+        // Every SQL-capable main module has verified few-shot examples & vector sections
+        foreach ($registry->allModuleAgents() as $code => $agent) {
+            if (empty($agent->allowedTables())) {
+                continue;
+            }
+            $this->assertNotEmpty($agent->sqlExamples(), "Module {$code} missing few-shot sqlExamples()");
+            $this->assertNotEmpty($catalog->buildVectorSections($agent), "Module {$code} missing vector sections");
+        }
     }
 }

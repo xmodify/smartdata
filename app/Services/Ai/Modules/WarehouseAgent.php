@@ -158,6 +158,27 @@ class WarehouseAgent extends AbstractModuleAgent
         return app(BackofficeContextService::class)->getContextForDomain('warehouse', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => '10 อันดับวัสดุพัสดุที่มีมูลค่าเบิกจ่ายสูงสุดในเดือนนี้',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(s.SUP_NAME, 'ไม่ระบุพัสดุ') AS 'รายการพัสดุ', SUM(sub.WAREHOUSE_REQUEST_SUB_AMOUNT) AS 'จำนวนเบิก', ROUND(SUM(sub.WAREHOUSE_REQUEST_SUB_SUM_PRICE), 2) AS 'มูลค่ารวม' FROM warehouse_request r INNER JOIN warehouse_request_sub sub ON sub.WAREHOUSE_REQUEST_ID = r.WAREHOUSE_ID LEFT JOIN supplies s ON s.ID = sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID WHERE r.WAREHOUSE_DATE_WANT BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID, s.SUP_NAME ORDER BY SUM(sub.WAREHOUSE_REQUEST_SUB_SUM_PRICE) DESC LIMIT 10",
+            ],
+            [
+                'question' => 'สรุปจำนวนใบขอเบิกยาและมูลค่ารวมในเดือนนี้ แยกตามสถานะ',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(status, 'ไม่ระบุ') AS 'สถานะใบเบิกยา', COUNT(*) AS 'จำนวนใบเบิก', ROUND(SUM(value), 2) AS 'มูลค่ารวม' FROM medicine_warehouse_request WHERE request_date BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY status ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สรุปจำนวนรายการวัสดุในทะเบียนแยกตามหมวดหมู่วัสดุ',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(t.SUP_TYPE_NAME, 'ไม่ระบุหมวด') AS 'หมวดหมู่วัสดุ', COUNT(*) AS 'จำนวนรายการ' FROM supplies s LEFT JOIN supplies_type t ON t.SUP_TYPE_ID = s.SUP_TYPE_ID GROUP BY s.SUP_TYPE_ID, t.SUP_TYPE_NAME ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

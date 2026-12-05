@@ -40,7 +40,16 @@ class ChatOrchestrator
     public function resolveAgentForUser(User $user, ?string $requestedModuleCode): ?ModuleAgentInterface
     {
         $code = trim((string) $requestedModuleCode);
-        if ($code === '' || !in_array($code, PermissionService::getAccessibleModuleCodes($user), true)) {
+        if ($code === '') {
+            return null;
+        }
+
+        // Knowledge-only hospital info ("ข้อมูล รพ.") has zero SQL access and is available to all Copilot users.
+        if ($code === 'hospital_info') {
+            return $user->hasAccessCopilot() ? $this->registry->resolve('hospital_info') : null;
+        }
+
+        if (!in_array($code, PermissionService::getAccessibleModuleCodes($user), true)) {
             return null;
         }
 
@@ -59,7 +68,8 @@ class ChatOrchestrator
         string $targetDb = 'auto',
         ?int $docId = null,
         ?string $predefinedSql = null,
-        ?string $forceTier = null
+        ?string $forceTier = null,
+        string $channel = 'web'
     ): array {
         $prep = $this->prepareSessionAndPayload(
             $user,
@@ -70,7 +80,8 @@ class ChatOrchestrator
             $docId,
             $predefinedSql,
             $forceTier,
-            false
+            false,
+            $channel
         );
 
         if (isset($prep['early_response'])) {
@@ -175,7 +186,8 @@ class ChatOrchestrator
         ?int $docId,
         ?string $predefinedSql,
         ?string $forceTier,
-        bool $stream
+        bool $stream,
+        string $channel = 'web'
     ): array {
         $allowedModuleCodes = PermissionService::getAccessibleModuleCodes($user);
         $agent = $this->resolveAgentForUser($user, $requestedModuleCode);
@@ -269,6 +281,7 @@ class ChatOrchestrator
                 'target_db' => $agent->targetDb() ?: '',
                 'sql_capable' => (bool) ($agent->capabilities()['sql'] ?? false),
                 'allowed_tables' => array_values($agent->allowedTables()),
+                'allowed_tables_by_db' => $agent->allowedTablesByDb(),
                 'sql_keywords' => array_values($agent->sqlKeywords()),
                 'domain_keywords' => $this->normalizeKeywordWeights($agent->domainKeywords()),
                 'system_prompt' => $agent->systemPrompt(),
@@ -288,6 +301,7 @@ class ChatOrchestrator
             'enable_analysis' => AiSetting::get('go_ai_enable_analysis', config('ai.go_enable_analysis', false) ? 'Y' : 'N') === 'Y',
             'deep_fallback' => AiSetting::get('go_ai_deep_fallback', config('ai.go_deep_fallback', true) ? 'Y' : 'N') !== 'N',
             'force_tier' => $forceTier ?: '',
+            'channel' => $channel,
             'stream' => $stream,
             'user_id' => (int) $user->id,
         ];

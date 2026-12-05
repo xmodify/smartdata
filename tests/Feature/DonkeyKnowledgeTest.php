@@ -7,7 +7,6 @@ use App\Models\AiKnowledgeDoc;
 use App\Models\SysModule;
 use App\Models\User;
 use App\Services\Ai\ChatOrchestrator;
-use App\Services\Ai\Contracts\LlmProviderInterface;
 use App\Services\Ai\VectorRagService;
 use Database\Seeders\ModuleRegistrySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,29 +15,17 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * ดองกี้แต่ละโมดูลรู้จักเอกสารในคลัง: ค้นเฉพาะโมดูลตัวเอง + ส่วนกลาง และค้นคลังก่อนตอบคำถามทั่วไป
+ * ดองกี้แต่ละโมดูลรู้จักเอกสารในคลัง: ค้นเฉพาะโมดูลตัวเอง + ข้อมูล รพ. ผ่าน Go AI Service ล้วน
  */
 class DonkeyKnowledgeTest extends TestCase
 {
     use RefreshDatabase;
-
-    private LlmProviderInterface $fake;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(ModuleRegistrySeeder::class);
         \App\Services\PermissionService::clearAllCaches();
-
-        // ผู้ให้บริการ LLM ปลอม: embedding คงที่ (ทุกท่อนได้คะแนน 1.0), chat ตอบข้อความตายตัว
-        $this->fake = new class implements LlmProviderInterface {
-            public int $embedCalls = 0;
-            public function chat(array $messages, array $options = []): string { return 'คำตอบจากเอกสาร'; }
-            public function embed(string $text): array { $this->embedCalls++; return [1.0, 0.0, 0.0]; }
-            public function testConnection(): array { return ['success' => true]; }
-            public function getProviderName(): string { return 'fake'; }
-        };
-        $this->app->instance(VectorRagService::class, new VectorRagService($this->fake));
     }
 
     private function doc(string $module, string $title): AiKnowledgeDoc
@@ -66,20 +53,27 @@ class DonkeyKnowledgeTest extends TestCase
 
     public function test_search_never_crosses_modules_even_with_doc_id(): void
     {
+        Http::fake([
+            '*/v1/embed' => Http::response(['success' => true, 'embedding' => [1.0, 0.0, 0.0]], 200),
+            '*/v1/complete' => Http::response(['success' => true, 'content' => 'คำตอบจากเอกสาร'], 200),
+        ]);
+
         $mra = $this->doc('mra', 'คู่มือ MRA');
         $hos = $this->doc('hosxp', 'คู่มือ HOSxP');
         $this->doc('global', 'นโยบาย รพ.');
         $rag = app(VectorRagService::class);
 
-        $titles = collect($rag->searchAndAnswer('ขั้นตอน', null, 'mra', ['mra'])['sources'])->pluck('title')->sort()->values()->all();
+        $res = $rag->searchAndAnswer('ขั้นตอน', null, 'mra', ['mra']);
+        $titles = collect($res['sources'])->pluck('title')->sort()->values()->all();
         $this->assertSame(['คู่มือ MRA', 'นโยบาย รพ.'], $titles);
+        $this->assertSame('คำตอบจากเอกสาร', $res['answer']);
 
         // ระบุ doc_id ของโมดูลอื่น → ต้องไม่ได้เนื้อหา
         $this->assertSame([], $rag->searchAndAnswer('ขั้นตอน', $hos->id, 'mra', ['mra'])['sources']);
         $this->assertSame('คู่มือ MRA', $rag->searchAndAnswer('ขั้นตอน', $mra->id, 'mra', ['mra'])['sources'][0]['title']);
 
         $this->assertTrue($rag->hasSearchableChunks('mra', ['mra']));
-        $this->assertTrue($rag->hasSearchableChunks('lend', ['lend']), 'เอกสารส่วนกลางใช้ได้ทุกโมดูล');
+        $this->assertTrue($rag->hasSearchableChunks('lend', ['lend']), 'เอกสารข้อมูล รพ. ใช้ได้ทุกโมดูล');
     }
 
     public function test_general_question_uses_module_knowledge_first(): void
@@ -108,29 +102,15 @@ class DonkeyKnowledgeTest extends TestCase
         $this->assertSame('คู่มือ MRA', $res['sources'][0]['title']);
     }
 
-    public function test_organization_questions_go_to_knowledge_in_every_module(): void
+    public function test_modules_without_knowledge_skip_embedding(): void
     {
-        $router = app(\App\Services\Ai\IntentRouter::class);
-        $registry = app(\App\Services\Ai\Modules\ModuleAgentRegistry::class);
-        foreach (['hosxp', 'mra', 'lend', 'hr_payroll'] as $code) {
-            foreach (['วิสัยทัศน์ของโรงพยาบาลคืออะไร', 'พันธกิจของ รพ. มีอะไรบ้าง', 'เป้าหมายยุทธศาสตร์ปีนี้', 'ค่านิยมองค์กร'] as $q) {
-                $this->assertSame('rag', $router->route($q, $registry->resolve($code))['intent'], "{$code}: {$q}");
-            }
-        }
-    }
+        Http::fake();
 
-    public function test_greeting_and_modules_without_knowledge_skip_embedding(): void
-    {
         $this->doc('mra', 'คู่มือ MRA');
         $rag = app(VectorRagService::class);
 
-        // โมดูลที่ไม่มีเอกสาร (และไม่มีเอกสารส่วนกลาง) → ไม่เรียก embed
+        // โมดูลที่ไม่มีเอกสาร (และไม่มีเอกสารข้อมูล รพ.) → ไม่เรียก Go /v1/embed
         $this->assertFalse($rag->hasSearchableChunks('lend', ['lend']));
-
-        $router = app(\App\Services\Ai\IntentRouter::class);
-        $agent = app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->resolve('mra');
-        $this->assertTrue($router->route('สวัสดีครับ', $agent)['skip_rag'] ?? false);
-        $this->assertTrue($router->route('อะไรก็ได้', $agent, null, null, 'general')['skip_rag'] ?? false);
-        $this->assertSame(0, $this->fake->embedCalls);
+        Http::assertNothingSent();
     }
 }

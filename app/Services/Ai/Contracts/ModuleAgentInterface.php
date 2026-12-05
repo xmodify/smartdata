@@ -63,6 +63,20 @@ interface ModuleAgentInterface
     public function allowedTables(): array;
 
     /**
+     * Table whitelist grouped by database connection (supports multi-DB agents like MRA: mysql + hosxp).
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function allowedTablesByDb(): array;
+
+    /**
+     * Verified few-shot "question -> SQL" examples for this module.
+     *
+     * @return array<int, array{question: string, sql: string, db?: string, note?: string}>
+     */
+    public function sqlExamples(): array;
+
+    /**
      * UI configuration consumed by Floating Widget & Full Chat Blade views.
      *
      * @return array<string, mixed>

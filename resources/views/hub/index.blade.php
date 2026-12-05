@@ -9,6 +9,10 @@
             $allModules->push($m);
         }
     }
+    $donkeyModules = $donkeyModules ?? collect();
+    $donkeyImgUrl = file_exists(public_path('images/donkey.jpg'))
+        ? asset('images/donkey.jpg') . '?v=' . filemtime(public_path('images/donkey.jpg'))
+        : asset('images/logo.png');
 @endphp
 
 @section('content')
@@ -42,6 +46,37 @@
                 </a>
             @endforeach
 
+            @if($donkeyModules->isNotEmpty())
+                <!-- Donkey AI Launcher App Icon (opens module picker when 2+ modules, or opens chat directly when 1) -->
+                @if($donkeyModules->count() === 1)
+                    <a href="{{ route('ai.chat', ['module' => $donkeyModules->first()['code']]) }}"
+                       class="app-tile"
+                       data-group="ai"
+                       title="เปิด ดองกี้ AI — {{ $donkeyModules->first()['name'] }}">
+                        <div class="app-squircle donkey-squircle" style="--app-color: #0284c7;">
+                            <img src="{{ $donkeyImgUrl }}" alt="ดองกี้ AI" class="donkey-tile-img">
+                            <span class="donkey-tile-badge">AI</span>
+                            <span class="app-gloss"></span>
+                        </div>
+                        <span class="app-name">ดองกี้ AI</span>
+                    </a>
+                @else
+                    <button type="button"
+                            class="app-tile border-0 bg-transparent"
+                            data-group="ai"
+                            data-bs-toggle="modal"
+                            data-bs-target="#donkeyModulePickerModal"
+                            title="เปิด ดองกี้ AI — เลือกโมดูลที่ต้องการสอบถาม">
+                        <div class="app-squircle donkey-squircle" style="--app-color: #0284c7;">
+                            <img src="{{ $donkeyImgUrl }}" alt="ดองกี้ AI" class="donkey-tile-img">
+                            <span class="donkey-tile-badge">AI</span>
+                            <span class="app-gloss"></span>
+                        </div>
+                        <span class="app-name">ดองกี้ AI</span>
+                    </button>
+                @endif
+            @endif
+
             <!-- Account & Settings App Icon (replaces top navbar user menu) -->
             <button type="button"
                     class="app-tile border-0 bg-transparent"
@@ -65,6 +100,53 @@
 
     </div>
 </div>
+
+@if($donkeyModules->isNotEmpty())
+<!-- Donkey AI Module Picker Modal -->
+<div class="modal fade" id="donkeyModulePickerModal" tabindex="-1" aria-labelledby="donkeyModulePickerLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 22px; overflow: hidden;">
+            <div class="modal-header border-0 px-4 pt-4 pb-2">
+                <div class="d-flex align-items-center gap-3">
+                    <img src="{{ $donkeyImgUrl }}" alt="ดองกี้ AI" class="rounded-circle border shadow-sm bg-white p-1" style="width: 46px; height: 46px; object-fit: cover;">
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-0" id="donkeyModulePickerLabel">
+                            เลือกโมดูลที่ต้องการถามดองกี้
+                        </h5>
+                        <div class="text-muted small">ดองกี้แต่ละโมดูลเชี่ยวชาญข้อมูลเฉพาะด้าน และอ่านข้อมูล รพ. ร่วมกันได้</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="row g-2">
+                    @foreach($donkeyModules as $dm)
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <a href="{{ route('ai.chat', ['module' => $dm['code']]) }}"
+                               class="donkey-picker-card d-flex align-items-center gap-3 p-3 rounded-4 border text-decoration-none h-100">
+                                <div class="donkey-picker-icon flex-shrink-0" style="background: {{ $dm['accent'] }}1a; color: {{ $dm['accent'] }};">
+                                    <i class="{{ $dm['icon'] }}"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="fw-bold text-dark small text-truncate">{{ $dm['short_name'] }}</div>
+                                    <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ $dm['subtitle'] }}</div>
+                                </div>
+                            </a>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" data-bs-dismiss="modal" onclick="setTimeout(openLineLinkModal, 180)">
+                    <i class="fab fa-line me-1"></i> ผูก LINE ส่วนตัว (1:1)
+                </button>
+                <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-bs-dismiss="modal">ปิด</button>
+            </div>
+        </div>
+    </div>
+</div>
+@include('ai.partials._line_link_modal')
+@endif
 
 <!-- Account & Settings Modal -->
 <div class="modal fade" id="accountSettingsModal" tabindex="-1" aria-labelledby="accountSettingsModalLabel" aria-hidden="true">
@@ -261,6 +343,57 @@
         box-shadow:
             0 16px 30px color-mix(in srgb, var(--app-color) 42%, transparent),
             inset 0 1px 1px rgba(255, 255, 255, 0.55);
+    }
+
+    .donkey-squircle {
+        background: linear-gradient(145deg, #38bdf8 0%, #0284c7 55%, #0f172a 100%) !important;
+        padding: 5px;
+    }
+
+    .donkey-tile-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 17px;
+        background: #ffffff;
+    }
+
+    .donkey-tile-badge {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 0.62rem;
+        font-weight: 800;
+        line-height: 1;
+        padding: 3px 5px;
+        border-radius: 999px;
+        box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+        z-index: 2;
+    }
+
+    .donkey-picker-card {
+        background: #ffffff;
+        border-color: #e2e8f0 !important;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .donkey-picker-card:hover {
+        transform: translateY(-2px);
+        border-color: #38bdf8 !important;
+        box-shadow: 0 6px 16px rgba(2, 132, 199, 0.12);
+        background: #f8fafc;
+    }
+
+    .donkey-picker-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
     }
 
     .app-gloss {

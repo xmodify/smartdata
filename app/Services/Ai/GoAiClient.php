@@ -75,6 +75,7 @@ class GoAiClient
             $apiKey = trim((string) ($overrides['gemini_api_key'] ?? AiSetting::get('gemini_api_key', '')));
 
             return [
+                'provider' => 'gemini',
                 'base_url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
                 'api_key' => $apiKey,
                 'fast_model' => $fast,
@@ -100,12 +101,28 @@ class GoAiClient
             ?? AiSetting::get('gb10_embed_model', config('ai.models.embed', 'hospital-embed'))));
 
         return [
+            'provider' => 'gb10',
             'base_url' => $baseUrl ?: 'http://192.168.1.100:4000/v1',
             'api_key' => trim($apiKey),
             'fast_model' => $fast ?: 'hospital-fast',
             'deep_model' => $deep ?: 'hospital-deep',
             'embed_model' => $embed ?: 'hospital-embed',
         ];
+    }
+
+    /**
+     * Human-readable active engine & fast model label for Admin UI badges.
+     */
+    public function activeProviderLabel(): string
+    {
+        $provider = strtolower(trim((string) AiSetting::get('active_provider', 'gb10')));
+        $cfg = $this->buildLlmConfig();
+
+        if ($provider === 'gemini') {
+            return "Go AI → Gemini ({$cfg['fast_model']})";
+        }
+
+        return "Go AI → Acer GX10 / GB10 ({$cfg['fast_model']})";
     }
 
     /**
@@ -277,6 +294,30 @@ class GoAiClient
         }
 
         return $finalResult;
+    }
+
+    /**
+     * Run a direct chat-completion prompt via Go /v1/complete (used by RAG test search).
+     *
+     * @param array<int, array{role: string, content: string}> $messages
+     */
+    public function complete(array $messages, array $options = [], array $llmOverrides = []): string
+    {
+        $llm = $this->buildLlmConfig($llmOverrides);
+        $resp = $this->http(90)->post($this->baseUrl() . '/v1/complete', [
+            'llm' => $llm,
+            'model' => (string) ($options['model'] ?? $llm['fast_model']),
+            'messages' => array_values($messages),
+            'temperature' => (float) ($options['temperature'] ?? 0.2),
+            'max_tokens' => (int) ($options['max_tokens'] ?? 1024),
+        ]);
+
+        if (!$resp->successful() || !$resp->json('success')) {
+            $msg = $resp->json('message') ?? ('HTTP ' . $resp->status());
+            throw new Exception('Go AI Complete Failed: ' . $msg);
+        }
+
+        return (string) $resp->json('content', '');
     }
 
     /**

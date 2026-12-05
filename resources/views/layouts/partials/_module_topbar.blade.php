@@ -1,7 +1,7 @@
 @php
-    $moduleCode = $currentModule->code ?? 'global';
-    $moduleShortName = $currentModule->short_name ?: ($currentModule->name ?? 'SmartData');
-    $moduleIcon = $currentModule->icon ?? 'fas fa-cube';
+    $moduleCode = $currentModule?->code ?? ($activeModuleCode ?? 'global');
+    $moduleShortName = ($currentModule?->short_name ?: $currentModule?->name) ?? ($agentConfig['short_name'] ?? 'SmartData');
+    $moduleIcon = $currentModule?->icon ?? ($agentConfig['icon'] ?? 'fas fa-cube');
 
     // Hide legacy topbar "ย้อนกลับ" button when the current page is a direct left-sidebar menu item
     $isDirectSidebarPage = $currentModule && $currentModule->activeSubModules->contains(function ($sub) {

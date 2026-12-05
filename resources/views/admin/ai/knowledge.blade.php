@@ -150,7 +150,7 @@
         <div class="card-body p-3 p-md-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-brain text-primary me-2"></i>ความรู้ของดองกี้แต่ละโมดูล</h6>
-                <span class="small text-muted">ดองกี้ในแต่ละโมดูลค้นเฉพาะเอกสารของโมดูลนั้น + องค์กรส่วนกลาง · ตัวเลข = แปลง Vector แล้ว / ทั้งหมด</span>
+                <span class="small text-muted">ดองกี้ในแต่ละโมดูลค้นเฉพาะเอกสารของโมดูลนั้น + ข้อมูล รพ. · ตัวเลข = แปลง Vector แล้ว / ทั้งหมด</span>
             </div>
             <div class="kb-module-strip d-flex flex-wrap gap-2">
                 <a href="{{ route('admin.ai.knowledge') }}" class="kb-chip {{ $filterModule === '' ? 'active' : '' }}">
@@ -164,7 +164,7 @@
                         @if($mod)
                             <i class="{{ $mod->icon }} me-1" style="color: {{ $mod->color }}"></i>{{ $mod->short_name ?: $mod->name }}
                         @else
-                            <i class="fas fa-globe me-1"></i>องค์กรส่วนกลาง
+                            <i class="fas fa-hospital me-1"></i>ข้อมูล รพ.
                         @endif
                         <span class="kb-chip-count">{{ $ms['indexed'] }}/{{ $ms['total'] }}</span>
                     </a>
@@ -177,7 +177,7 @@
     <div class="card border-0 shadow-sm rounded-4">
         <div class="card-header bg-white border-0 pt-4 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h5 class="fw-bold mb-0 text-dark">
-                <i class="fas fa-folder-open text-primary me-2"></i>รายการเอกสารความรู้{{ $filterModule === '' ? 'ทั้งหมด' : ' — ' . ($moduleMap->get($filterModule)->name ?? 'องค์กรส่วนกลาง') }}
+                <i class="fas fa-folder-open text-primary me-2"></i>รายการเอกสารความรู้{{ $filterModule === '' ? 'ทั้งหมด' : ' — ' . ($moduleMap->get($filterModule)->name ?? 'ข้อมูล รพ.') }}
             </h5>
             <span class="text-muted small">จัดเก็บที่ <code>storage/app/public/knowledge/</code></span>
         </div>
@@ -228,7 +228,7 @@
                                     </span>
                                 @else
                                     <span class="badge bg-dark-subtle text-dark rounded-pill px-2 py-1">
-                                        <i class="fas fa-globe me-1"></i>องค์กรส่วนกลาง (Global)
+                                        <i class="fas fa-hospital me-1"></i>ข้อมูล รพ.
                                     </span>
                                 @endif
                             </td>
@@ -347,9 +347,9 @@
                                 @foreach($modules as $mod)
                                     <option value="{{ $mod->code }}" @selected($filterModule === $mod->code)>{{ $mod->name }}</option>
                                 @endforeach
-                                <option value="global" @selected($filterModule === 'global')>องค์กรส่วนกลาง (ทุกโมดูล)</option>
+                                <option value="global" @selected($filterModule === 'global')>ข้อมูล รพ. (ใช้ร่วมทุกโมดูล)</option>
                             </select>
-                            <div class="form-text">เลือก "ส่วนกลาง" เฉพาะนโยบาย/วิสัยทัศน์ที่ใช้ทั้ง รพ.</div>
+                            <div class="form-text">เลือก "ข้อมูล รพ." เฉพาะนโยบาย/วิสัยทัศน์/ระเบียบกลางที่ใช้ทั้ง รพ.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="upload_category_select" class="form-label kb-label">ประเภทเอกสาร <span class="text-danger">*</span></label>

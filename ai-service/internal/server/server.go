@@ -36,6 +36,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /version", s.handleVersion)
 
 	mux.HandleFunc("POST /v1/chat", s.requireAuth(s.handleChat))
+	mux.HandleFunc("POST /v1/complete", s.requireAuth(s.handleComplete))
 	mux.HandleFunc("POST /v1/embed", s.requireAuth(s.handleEmbed))
 	mux.HandleFunc("POST /v1/models", s.requireAuth(s.handleModels))
 	mux.HandleFunc("POST /v1/test-connection", s.requireAuth(s.handleTestConnection))
@@ -265,11 +266,49 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"success":    true,
-		"message":    fmt.Sprintf("เชื่อมต่อ Go AI Service → LiteLLM/GX10 สำเร็จ! (Fast: %s • %d ms)", fastModel, fastMS),
+		"message":    fmt.Sprintf("เชื่อมต่อ Go AI Service → LLM สำเร็จ! (Fast: %s • %d ms)", fastModel, fastMS),
 		"model":      fastModel,
 		"latency_ms": fastMS,
 		"response":   reply,
 		"details":    details,
+	})
+}
+
+func (s *Server) handleComplete(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		LLM         api.LLMConfig `json:"llm"`
+		Model       string        `json:"model"`
+		Messages    []llm.Message `json:"messages"`
+		Temperature float64       `json:"temperature"`
+		MaxTokens   int           `json:"max_tokens"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "คำขอ JSON ไม่ถูกต้อง"})
+		return
+	}
+	if len(req.Messages) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "ต้องระบุ messages อย่างน้อย 1 รายการ"})
+		return
+	}
+	model := strings.TrimSpace(req.Model)
+	if model == "" {
+		model = strings.TrimSpace(req.LLM.FastModel)
+	}
+	if model == "" {
+		model = "hospital-fast"
+	}
+	content, err := s.LLMClient.Chat(r.Context(), req.LLM, model, req.Messages, llm.Options{
+		Temperature: req.Temperature,
+		MaxTokens:   req.MaxTokens,
+	})
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"success": false, "message": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success": true,
+		"model":   model,
+		"content": content,
 	})
 }
 

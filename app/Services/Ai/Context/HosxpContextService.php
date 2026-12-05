@@ -348,7 +348,7 @@ class HosxpContextService
 -- ฐานข้อมูล HOSxP (ระบบบริการผู้ป่วย, เวชระเบียน, การเงิน และตัวชี้วัดโรงพยาบาล)
 
 1. ผู้ป่วยและประชากร:
-- patient: ข้อมูลผู้ป่วย (hn, cid, pname, fname, lname, sex [1=ชาย, 2=หญิง], birthday, addrpart, mojupart, amphur, changwat, chwpart, amppart, tmbpart, moopart, hcode, pttype, drugallergy)
+- patient: ข้อมูลผู้ป่วย (hn, pname, fname, lname, sex [1=ชาย, 2=หญิง], birthday, chwpart, amppart, tmbpart, moopart, hcode, pttype, drugallergy) *ห้าม SELECT cid, เบอร์โทร หรือที่อยู่เด็ดขาด (PDPA)
 - hospcode: สถานพยาบาล/รพ.สต. (hospcode, name, hosptype)
 
 2. ผู้ป่วยนอก (OPD):
@@ -429,7 +429,6 @@ class HosxpContextService
 - pttype: ตารางสิทธิการรักษา (pttype, name, hipdata_code, pcode, paidst, isuse ['Y'/'N'], expire_date, price_type [ระดับราคา 1-5], pttype_price_group_id [เชื่อม pttype_price_group], pttype_sks_code)
   * hipdata_code: 'UCS'/'DIS'=บัตรทอง, 'OFC'/'BKK'/'BMT'=ข้าราชการ/เบิกตรง, 'SSS'/'SSI'=ประกันสังคม, 'LGO'=อปท., 'NRD'/'NRH'=ไร้สัญชาติ/ต่างด้าวไร้สิทธิ, 'A1'/'A9' หรือ paidst IN ('01','03')=ชำระเงินเอง
 - pttype_price_group: ตารางกลุ่มการคิดราคาตามสิทธิ (pttype_price_group_id, name, price_type [1=ราคาปกติ, 2=ราคานอกเวลา/เบิกได้, 3=ราคาต่างด้าว/ต่างชาติ, 4, 5])
-- pttype_price_policy: นโยบายการกำหนดราคาตามสิทธิ (pttype, price_type, discount_percent)
 - pttype_items_price: ตารางกำหนดราคาค่ายาและค่ารักษาเฉพาะรายสิทธิและรายรายการ icode (pttype, icode, price, price2, price3, paidst, claim_code)
   * ความสำคัญสูงสุด (Override Priority 1): หากรายการ icode ใดมีการกำหนดราคาใน pttype_items_price ระบบ HOSxP จะดึงราคานี้มาใช้ก่อนเสมอ เหนือกว่า pttype_price_group และ drugitems.unitprice / nondrugitems.price
 - visit_pttype: สิทธิตอนตรวจ OPD (vn, pttype, hospmain [รหัส รพ. ตามสิทธิ เช่น '10989'=รพ.หัวตะพาน In-CUP])
@@ -439,35 +438,24 @@ class HosxpContextService
 11. ข้อมูลพื้นฐานและการตั้งค่าระบบ (Master Data & Settings สำหรับ Admin):
 - drugitems: คลังยาและการกำหนดราคาขายหลายระดับตามกลุ่มสิทธิ (icode, name, generic_name, strength, units, unitcost [ราคาทุน], unitprice [ราคาขายระดับ 1 ปกติ], unitprice2 [ราคาขายระดับ 2 นอกเวลา/เบิกได้], unitprice3 [ราคาขายระดับ 3 ต่างด้าว/ต่างชาติ], unitprice4 [ราคา 4], unitprice5 [ราคา 5], drugaccount [1=ED ในบัญชียาหลัก, 2=NED นอกบัญชี], hospital_drug_code [รหัสยามาตรฐาน 24 หลัก TMT สำหรับส่งออก e-Claim], did [รหัสยามาตรฐาน สธ.], nhso_adp_code [รหัสเบิก สปสช.], warn_text, pregnancy_category)
   * การคิดค่ายาตามสิทธิ: ระบบ HOSxP จะดึงราคา unitprice, unitprice2, unitprice3... ตามฟิลด์ price_type ของ pttype หรือ pttype_price_group ของผู้ป่วย
-- drugitems_price_group: ตารางกำหนดราคายาเฉพาะกลุ่มราคา (icode, pttype_price_group_id, unitprice)
 - nondrugitems: ค่าบริการ ค่ารักษาพยาบาล และหัตถการหลายระดับราคา (icode, name, unitcost [ราคาทุน], price [ราคาปกติระดับ 1], price2 [ราคานอกเวลาระดับ 2], price3 [ราคาต่างด้าวระดับ 3], price4 [ราคา 4], price5 [ราคา 5], income [หมวดรายได้], billcode [รหัสเบิกจ่ายตรง CSOP], nhso_adp_code [รหัสเบิก สปสช. E-Claim], cgd_code, istype)
   * การคิดค่าบริการตามสิทธิ: ระบบ HOSxP จะดึงราคา price, price2, price3... ตาม price_type ของ pttype หรือ pttype_price_group
-- nondrugitems_price_group: ตารางกำหนดค่าบริการเฉพาะกลุ่มราคา (icode, pttype_price_group_id, price)
 - income: หมวดรายได้หลักโรงพยาบาล (income, name เช่น 01=ค่าห้อง, 02=อุปกรณ์, 03=แล็บ, 12=ยา, 13=ทันตกรรม, 14=กายภาพ, 15=แพทย์แผนไทย)
 - icd9cm1: พจนานุกรมรหัสหัตถการและผ่าตัด ICD-9-CM มาตรฐาน (code, name)
 - lab_items: รายการตรวจแล็บ (lab_items_code, lab_items_name, lab_items_unit, lab_items_normal_value [ค่าปกติอ้างอิง Reference Range], icode [เชื่อม nondrugitems.icode], price, provis_lab_code)
-- doctor: แพทย์และบุคลากรทางการแพทย์ (code, name, licence_no [เลขที่ใบอนุญาต ว./ท./พ./ภ. สำหรับส่งออกแฟ้ม PROVIDER], spclty, active ['Y'/'N'], cid)
+- doctor: แพทย์และบุคลากรทางการแพทย์ (code, name, licence_no [เลขที่ใบอนุญาต ว./ท./พ./ภ. สำหรับส่งออกแฟ้ม PROVIDER], spclty, active ['Y'/'N'])
 - spclty: สาขาความเชี่ยวชาญแพทย์ (spclty, name เช่น 01=อายุรกรรม, 02=ศัลยกรรม, 03=สูติ-นรีเวช, 04=กุมารเวชกรรม, 05=ออร์โธปิดิกส์)
 - opduser: บัญชีผู้ใช้งานระบบ HOSxP (loginname, name, groupname, department, account_disable ['Y'/'N'])
 
-12. โครงสร้างการส่งออก 43 แฟ้ม และตารางมาตรฐาน provis_:
+12. โครงสร้างการส่งออก 43 แฟ้ม:
 - provis_instype: รหัสสิทธิการรักษามาตรฐาน 43 แฟ้ม สนย. (code, name) เชื่อมโยงกับ pttype (สำหรับแฟ้ม PERSON, CHARGE_OPD, CHARGE_IPD)
-- provis_vaccine: รหัสวัคซีนมาตรฐาน 43 แฟ้ม แฟ้ม EPI (code, name เช่น 010=BCG, 041=DTP-HB1, 081=OPV1, 061=MMR, 073=HPV)
-- provis_ncd_clinic: รหัสคลินิกโรคเรื้อรัง 43 แฟ้ม แฟ้ม CHRONIC (code, name เช่น 01=เบาหวาน, 02=ความดัน, 03=หัวใจ, 04=Stroke, 07=CKD)
-- provis_lab_code: รหัสแล็บตรวจติดตามโรคเรื้อรัง 43 แฟ้ม แฟ้ม LABFU (code, name เช่น FBS, HbA1c, Bun, Cr, eGFR, TC, TG, HDL, LDL)
-- provis_fp_type: รหัสวิธีวางแผนครอบครัว แฟ้ม FP (code, name เช่น 1=ยาเม็ด, 2=ยาฉีด, 3=ห่วง, 4=ยาฝัง, 5=ถุงยาง, 6=หมันชาย, 7=หมันหญิง)
 - provis_typedis: รหัสประเภทความพิการ แฟ้ม DISABILITY (code, name เช่น 1=มองเห็น, 2=ได้ยิน, 3=กายภาพ/เคลื่อนไหว, 4=จิตใจ, 5=สติปัญญา, 6=ออทิสติก)
-- provis_title: รหัสคำนำหน้าชื่อมาตรฐาน 43 แฟ้ม (title_code, title_name)
-- provis_marriage: รหัสสถานภาพสมรสมาตรฐาน 43 แฟ้ม (marriage_code, marriage_name)
-- provis_occupation: รหัสอาชีพมาตรฐาน 43 แฟ้ม (occupation_code, occupation_name)
-- provis_accident_code: รหัสสาเหตุการเกิดอุบัติเหตุ แฟ้ม ACCIDENT (code, name)
-- person: ข้อมูลประชากรในเขตรับผิดชอบสำหรับ 43 แฟ้ม แฟ้ม PERSON (person_id, hn, cid, pname, fname, lname, birthdate, sex, house_id, discharge_status, type_area)
+- person: ข้อมูลประชากรในเขตรับผิดชอบสำหรับ 43 แฟ้ม แฟ้ม PERSON (person_id, hn, pname, fname, lname, birthdate, sex, house_id, discharge_status, type_area)
   * รหัส type_area: 1=มีชื่อและตัวอยู่จริง, 2=มีชื่อแต่ตัวไม่อยู่, 3=ตัวอยู่จริงไม่มีชื่อในทะเบียนบ้าน, 4=ประชากรแฝง/นอกเขต
 - person_chronic: ทะเบียนผู้ป่วยโรคเรื้อรังระดับบุคคล แฟ้ม CHRONIC (person_id, hn, chronic_diag, clinic_code)
-- person_disability: ข้อมูลคนพิการระดับบุคคล แฟ้ม DISABILITY (person_id, typedis, disabcode)
 - person_vaccine: ข้อมูลประวัติการรับวัคซีนระดับบุคคล แฟ้ม EPI (person_id, vaccine_code, vaccine_date)
 - village: ข้อมูลหมู่บ้าน (village_id, village_moo, village_name)
-- house: ข้อมูลหลังคาเรือน (house_id, village_id, house_address)
+- house: ข้อมูลหลังคาเรือน (house_id, village_id)
 
 ---------------------------------------------------------
 * กฎสำคัญ Hospital Domain Rules & Best Practices:
@@ -500,7 +488,17 @@ class HosxpContextService
      FROM ovst o JOIN vn_stat v ON v.vn = o.vn WHERE v.lastvisit_hour <= 48 AND v.old_diagnosis = 'Y'
    - Refer Out ภายใน 4 ชม. หรือ 24 ชม. หลัง Admit:
      FROM ipt i JOIN an_stat a ON i.an = a.an WHERE i.dchtype = '04' AND a.admit_hour <= 4 (หรือ <= 24)
-   - ค่าดัชนีกลุ่มวินิจฉัยโรคร่วมเฉลี่ย (CMI): `ROUND(SUM(a.adjrw) / COUNT(DISTINCT a.an), 2)`
+   - ค่าดัชนีกลุ่มวินิจฉัยโรคร่วมเฉลี่ย (CMI): `ROUND(SUM(i.adjrw) / COUNT(DISTINCT i.an), 2)` (หมายเหตุ: คอลัมน์ `adjrw` และ `drg` อยู่ในตาราง `ipt` ไม่ได้อยู่ใน `an_stat`)
+   - ผู้ป่วยกายภาพบำบัด (สรุปภาพรวมแยกตามโรคหลักพร้อมชื่อโรค — ใช้เมื่อไม่ได้ขอรายชื่อ):
+     SELECT CONCAT(COALESCE(v.pdx, '-'), ' - ', COALESCE(NULLIF(icd.tname, ''), icd.name, 'ไม่ระบุโรค')) AS 'กลุ่มโรคหลัก',
+            COUNT(DISTINCT o.vn) AS 'จำนวนครั้ง'
+     FROM ovst o
+     INNER JOIN vn_stat v ON v.vn = o.vn
+     LEFT JOIN icd101 icd ON icd.code = v.pdx
+     WHERE o.vstdate = CURDATE()
+       AND EXISTS (SELECT 1 FROM physic_list pl WHERE pl.vn = o.vn)
+     GROUP BY v.pdx, icd.tname, icd.name
+     ORDER BY COUNT(DISTINCT o.vn) DESC LIMIT 20
    - ชาร์ตรอแพทย์สรุป: `NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '')`
    - ชาร์ตรอ Audit: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '' AND (idd.audit_ok IS NULL OR idd.audit_ok <> 'Y'))`
 5. ผู้ป่วยหนัก ICU: ค้นหาจาก `iptbedmove.nbedno LIKE 'ICU%'` หรือ `i.ward = '10'` หรือ `w.name LIKE '%ICU%' OR w.name LIKE '%วิกฤต%'`
@@ -526,7 +524,7 @@ class HosxpContextService
      JOIN income i ON i.income = o.income
      WHERE o.hn = ? OR o.an = ?
      GROUP BY i.name ORDER BY total_amount DESC
-   - มาตรการ PDPA: ห้าม SELECT เลขบัตรประชาชน (cid), เบอร์โทร, หรือที่อยู่ เว้นแต่ผู้ใช้ระบุโดยตรง เพื่อป้องกันการเปิดเผยข้อมูลส่วนบุคคลที่ระบุตัวตนโดยตรง
+   - มาตรการ PDPA: ห้าม SELECT เลขบัตรประชาชน (cid), เบอร์โทร, อีเมล, passport หรือที่อยู่เด็ดขาด (ไม่มีข้อยกเว้น)
 ";
     }
 }

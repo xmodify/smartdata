@@ -251,3 +251,120 @@ func TestRAGScopedAnswer(t *testing.T) {
 		t.Fatalf("expected rag answer, got %+v", res)
 	}
 }
+
+func TestCloudGeminiBlocksIndividualPatientRecordsPDPA(t *testing.T) {
+	db := &fakeDB{}
+	p := New(&fakeLLM{}, db, nil, nil, fakeCtx{}, Config{})
+	req := baseReq("hosxp")
+	req.Agent.TargetDB = "hosxp"
+	req.Agent.AllowedTables = []string{"patient", "ovst", "vn_stat", "lab_head", "lab_order", "lab_items"}
+	req.LLM = api.LLMConfig{
+		Provider:  "gemini",
+		BaseURL:   "https://generativelanguage.googleapis.com/v1beta/openai",
+		FastModel: "gemini-2.0-flash",
+	}
+
+	// 1. Direct HN / patient roster request on Gemini -> immediately blocked before DB
+	for _, q := range []string{"ขอดูประวัติผลแล็บผู้ป่วย HN 590080575", "ขอรายชื่อผู้ป่วยกายภาพวันนี้"} {
+		req.Question = q
+		res := p.Handle(context.Background(), req, nil)
+		if !strings.Contains(res.Content, "Gemini") || !strings.Contains(res.Content, "PDPA") {
+			t.Fatalf("expected Gemini PDPA refusal for %q, got %+v", q, res)
+		}
+		if len(db.sqls) != 0 {
+			t.Fatalf("expected zero DB queries on Gemini PDPA block, ran %v", db.sqls)
+		}
+	}
+
+	// 2. General question where Gemini generates patient-identity SQL -> repaired to aggregate or refused
+	fl := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			return `{"sql":"SELECT p.hn, p.fname FROM patient p LIMIT 10"}`, nil
+		},
+	}
+	p2 := New(fl, db, nil, nil, fakeCtx{}, Config{})
+	req.Question = "ผู้ป่วยกายภาพวันนี้"
+	res2 := p2.Handle(context.Background(), req, nil)
+	if !strings.Contains(res2.Content, "PDPA") || len(db.sqls) != 0 {
+		t.Fatalf("expected Gemini SQL gate to refuse individual patient SELECT, got %+v (sqls=%v)", res2, db.sqls)
+	}
+}
+
+func TestOnPremGX10AllowsPatientHistoryOnWebAndMasksNamesOnLINE(t *testing.T) {
+	fl := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			return `{"sql":"SELECT p.hn AS HN, CONCAT(p.pname, p.fname, ' ', p.lname) AS 'ชื่อ-สกุล', v.pdx AS 'โรคหลัก' FROM ovst o JOIN patient p ON p.hn = o.hn JOIN vn_stat v ON v.vn = o.vn WHERE o.hn = '590080575' LIMIT 5"}`, nil
+		},
+	}
+	cols := []string{"HN", "ชื่อ-สกุล", "โรคหลัก"}
+	makeDB := func() *fakeDB {
+		return &fakeDB{
+			cols: cols,
+			rows: []api.Row{{Keys: cols, Vals: []any{"590080575", "ด.ญ.ขวัญจิรา ศิริวาลย์", "M7792"}}},
+		}
+	}
+
+	// 1. On-premise GX10 on Web -> doctor sees full patient record cleanly
+	reqWeb := baseReq("hosxp")
+	reqWeb.Agent.TargetDB = "hosxp"
+	reqWeb.Agent.AllowedTables = []string{"patient", "ovst", "vn_stat"}
+	reqWeb.LLM = api.LLMConfig{Provider: "gb10", BaseURL: "http://192.168.1.100:4000/v1", FastModel: "hospital-fast"}
+	reqWeb.Channel = "web"
+	reqWeb.Question = "ประวัติผู้ป่วย HN 590080575"
+	resWeb := New(fl, makeDB(), nil, nil, fakeCtx{}, Config{}).Handle(context.Background(), reqWeb, nil)
+	if !resWeb.Success || resWeb.Mode != "sql" || len(resWeb.Rows) != 1 {
+		t.Fatalf("expected GX10 web patient history to succeed, got %+v", resWeb)
+	}
+	if resWeb.Rows[0].Vals[1] != "ด.ญ.ขวัญจิรา ศิริวาลย์" {
+		t.Fatalf("expected full name visible to authorized doctor on GX10 web, got %v", resWeb.Rows[0].Vals[1])
+	}
+
+	// 2. On-premise GX10 on LINE -> patient name is automatically masked
+	reqLine := reqWeb
+	reqLine.Channel = "line"
+	resLine := New(fl, makeDB(), nil, nil, fakeCtx{}, Config{}).Handle(context.Background(), reqLine, nil)
+	if !resLine.Success || len(resLine.Rows) != 1 {
+		t.Fatalf("expected GX10 line query to succeed, got %+v", resLine)
+	}
+	gotName := resLine.Rows[0].Vals[1].(string)
+	if strings.Contains(gotName, "ขวัญจิรา") || strings.Contains(gotName, "ศิริวาลย์") || !strings.Contains(gotName, "***") {
+		t.Fatalf("expected masked patient name on LINE, got %q", gotName)
+	}
+}
+
+func TestMultiDBMraRoutesToMysqlAndHosxpAndBlocksCrossDBJoin(t *testing.T) {
+	byDB := map[string][]string{
+		"mysql": {"mra_audits", "mra_audit_sections", "mra_sections"},
+		"hosxp": {"ipt", "ipt_doctor_diag", "ward"},
+	}
+
+	// 1. MRA audit score query -> automatically runs on mysql
+	cols := []string{"ประเภท", "จำนวน"}
+	db := &fakeDB{cols: cols, rows: []api.Row{{Keys: cols, Vals: []any{"IPD", int64(18)}}}}
+	flMysql := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			return `{"sql":"SELECT audit_type AS 'ประเภท', COUNT(*) AS 'จำนวน' FROM mra_audits GROUP BY audit_type LIMIT 10"}`, nil
+		},
+	}
+	req := baseReq("mra")
+	req.Agent.TargetDB = "hosxp"
+	req.Agent.AllowedTables = []string{"mra_audits", "mra_audit_sections", "mra_sections", "ipt", "ipt_doctor_diag", "ward"}
+	req.Agent.AllowedTablesByDB = byDB
+	req.Question = "สรุปจำนวนใบตรวจ MRA แยกตามประเภท"
+	res := New(flMysql, db, nil, nil, fakeCtx{}, Config{}).Handle(context.Background(), req, nil)
+	if !res.Success || res.TargetDB != "mysql" {
+		t.Fatalf("expected MRA audit query to route to mysql, got %+v", res)
+	}
+
+	// 2. Cross-DB JOIN (mra_audits JOIN ipt) -> rejected if repair still mixes DBs
+	flCross := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			return `{"sql":"SELECT a.an FROM mra_audits a JOIN ipt i ON i.an = a.an LIMIT 5"}`, nil
+		},
+	}
+	db2 := &fakeDB{}
+	resCross := New(flCross, db2, nil, nil, fakeCtx{}, Config{}).Handle(context.Background(), req, nil)
+	if resCross.Success || len(db2.sqls) != 0 {
+		t.Fatalf("expected cross-DB JOIN to be blocked without hitting DB, got %+v (sqls=%v)", resCross, db2.sqls)
+	}
+}

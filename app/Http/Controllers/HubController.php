@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiSetting;
 use App\Models\SysModule;
+use App\Services\Ai\Modules\ModuleAgentRegistry;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
 
@@ -49,10 +51,24 @@ class HubController extends Controller
             }
         }
 
+        $donkeyModules = collect();
+        if (AiSetting::isCopilotEnabled() && $user->hasAccessCopilot()) {
+            $registry = app(ModuleAgentRegistry::class);
+            if ($hospAgent = $registry->resolve('hospital_info')) {
+                $donkeyModules->push($hospAgent->uiConfig());
+            }
+            foreach ($modules as $mod) {
+                if ($agent = $registry->resolve($mod->code)) {
+                    $donkeyModules->push($agent->uiConfig());
+                }
+            }
+        }
+
         return view('hub.index', [
             'groupedModules' => $groupedModules,
             'totalModules' => $modules->count(),
             'searchItems' => $searchItems,
+            'donkeyModules' => $donkeyModules,
         ]);
     }
 

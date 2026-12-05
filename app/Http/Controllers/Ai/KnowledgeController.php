@@ -3,44 +3,11 @@
 namespace App\Http\Controllers\Ai;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\AiKnowledgeDoc;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class KnowledgeController extends Controller
 {
-    /**
-     * User-facing Digital Library view.
-     */
-    public function index(Request $request)
-    {
-        $search = $request->input('search');
-        $category = $request->input('category');
-
-        $query = AiKnowledgeDoc::query();
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('filename', 'like', "%{$search}%")
-                  ->orWhere('category', 'like', "%{$search}%");
-            });
-        }
-
-        if ($category && $category !== 'all') {
-            $query->where('category', $category);
-        }
-
-        $docs = $query->orderBy('created_at', 'desc')->paginate(12)->withQueryString();
-
-        $dbCategories = \App\Models\AiKnowledgeCategory::orderBy('name')->pluck('name')->toArray();
-        $docCategories = AiKnowledgeDoc::select('category')->distinct()->pluck('category')->toArray();
-        $categories = array_values(array_unique(array_filter(array_merge($dbCategories, $docCategories))));
-
-        return view('ai.knowledge', compact('docs', 'categories', 'search', 'category'));
-    }
-
     /**
      * View/Preview document in browser (PDF inline viewer).
      */

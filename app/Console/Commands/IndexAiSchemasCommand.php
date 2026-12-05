@@ -5,20 +5,21 @@ namespace App\Console\Commands;
 use App\Models\AiKnowledgeVector;
 use App\Services\Ai\GoAiClient;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
+use App\Services\Ai\SchemaCatalogService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Embed each module's curated table schema blocks into `ai_knowledge_vectors`
- * using the configured `hospital-embed` alias via Go ai-service (/v1/embed).
+ * Embed each module's real per-table schemas (via SchemaCatalogService), domain rules, and few-shot SQL examples
+ * into `ai_knowledge_vectors` using the configured `hospital-embed` alias via Go ai-service (/v1/embed).
  */
 class IndexAiSchemasCommand extends Command
 {
     protected $signature = 'ai:index-schemas {--module= : Index only a single module_code} {--fresh : Delete existing vectors for the target embed_model first}';
 
-    protected $description = 'สร้าง Vector ของโครงสร้างตาราง (Schema) แยกตามโมดูลลงตาราง ai_knowledge_vectors ผ่าน Go AI Service (hospital-embed)';
+    protected $description = 'สร้าง Vector ของโครงสร้างตารางจริง (SchemaCatalog) และตัวอย่าง SQL แยกตามโมดูลลงตาราง ai_knowledge_vectors ผ่าน Go AI Service (hospital-embed)';
 
-    public function handle(ModuleAgentRegistry $registry, GoAiClient $go): int
+    public function handle(ModuleAgentRegistry $registry, GoAiClient $go, SchemaCatalogService $catalog): int
     {
         if (!Schema::hasTable('ai_knowledge_vectors')) {
             $this->error('ยังไม่มีตาราง ai_knowledge_vectors กรุณารัน php artisan migrate หรือกดอัปเกรดโครงสร้างก่อน');
@@ -54,16 +55,14 @@ class IndexAiSchemasCommand extends Command
                     ->delete();
             }
 
-            $domain = $agent->targetDb() ?: 'hosxp';
-            $schemaText = trim($agent->schemaContext(''));
-            if ($schemaText === '') {
+            $sections = $catalog->buildVectorSections($agent);
+            if (empty($sections)) {
                 continue;
             }
+            $domainsLabel = implode('+', array_keys($agent->allowedTablesByDb()) ?: [$agent->targetDb() ?: 'mysql']);
+            $this->line("• [{$code}] ({$domainsLabel}) — " . count($sections) . ' sections');
 
-            $sections = $this->splitSchemaSections($schemaText, $agent->displayName());
-            $this->line("• [{$code}] ({$domain}) — " . count($sections) . ' sections');
-
-            foreach ($sections as $idx => $sec) {
+            foreach ($sections as $sec) {
                 try {
                     $vec = $go->embed($sec['title'] . "\n" . $sec['content']);
                 } catch (\Throwable $e) {
@@ -79,7 +78,7 @@ class IndexAiSchemasCommand extends Command
                         'embed_model' => $embedModel,
                     ],
                     [
-                        'domain' => $domain,
+                        'domain' => $sec['domain'],
                         'title' => mb_substr($sec['title'], 0, 250),
                         'content' => $sec['content'],
                         'embedding' => $vec,

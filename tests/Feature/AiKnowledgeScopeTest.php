@@ -62,8 +62,8 @@ class AiKnowledgeScopeTest extends TestCase
             'document' => UploadedFile::fake()->create('manual.txt', 1, 'text/plain'),
         ];
 
-        // ไม่เลือก / โมดูลที่ไม่มีดองกี้ / ค่าเพี้ยน → ไม่ผ่าน
-        foreach ([null, 'welfare', 'not_a_module'] as $code) {
+        // ไม่เลือก / โมดูลที่ไม่มีอยู่จริง → ไม่ผ่าน
+        foreach ([null, 'not_a_module'] as $code) {
             $this->actingAs($admin)
                 ->post(route('admin.ai.knowledge.upload'), $base + ($code ? ['module_code' => $code] : []))
                 ->assertSessionHasErrors('module_code');
@@ -102,7 +102,8 @@ class AiKnowledgeScopeTest extends TestCase
         $this->assertSame(['total' => 1, 'indexed' => 1], $stats['mra']);
         $this->assertSame(['total' => 1, 'indexed' => 0], $stats['hosxp']);
         $this->assertSame(['total' => 0, 'indexed' => 0], $stats['global']);
-        $this->assertFalse($stats->has('welfare'), 'โมดูลที่ไม่มีดองกี้ต้องไม่เป็นขอบเขตความรู้');
+        $this->assertTrue($stats->has('welfare'), 'welfare มี WelfareAgent แล้ว ต้องเป็นขอบเขตความรู้ได้');
+        $this->assertFalse($stats->has('not_a_module'), 'โมดูลที่ไม่มีดองกี้ต้องไม่เป็นขอบเขตความรู้');
         $all->assertSee('ความรู้ของดองกี้แต่ละโมดูล');
 
         $filtered = $this->actingAs($admin)->get(route('admin.ai.knowledge', ['module' => 'mra']))->assertOk();

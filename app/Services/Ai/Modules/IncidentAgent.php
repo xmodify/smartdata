@@ -143,6 +143,22 @@ class IncidentAgent extends AbstractModuleAgent
         return app(BackofficeContextService::class)->getContextForDomain('incident', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปอุบัติการณ์ความเสี่ยงปีนี้ แยกตามระดับความรุนแรง',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(CONCAT('ระดับ ', lvl.RISK_REP_LEVEL_NAME, ' : ', lvl.RISK_REP_LEVEL_DETAIL), 'ไม่ระบุระดับ') AS 'ระดับความรุนแรง', COUNT(*) AS 'จำนวนครั้ง' FROM risk_rep r LEFT JOIN risk_rep_level lvl ON lvl.RISK_REP_LEVEL_ID = r.RISKREP_LEVEL WHERE r.RISKREP_STARTDATE BETWEEN DATE_FORMAT(CURDATE(), '%Y-01-01') AND DATE_FORMAT(CURDATE(), '%Y-12-31') GROUP BY lvl.RISK_REP_LEVEL_ID, lvl.RISK_REP_LEVEL_NAME, lvl.RISK_REP_LEVEL_DETAIL ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สรุปอุบัติการณ์ความเสี่ยงแยกตามโปรแกรมความเสี่ยงหลัก 10 อันดับในเดือนนี้',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(p.RISK_REPPROGRAM_NAME, 'ไม่ระบุโปรแกรม') AS 'โปรแกรมความเสี่ยง', COUNT(*) AS 'จำนวนครั้ง' FROM risk_rep r LEFT JOIN risk_rep_program p ON p.RISK_REPPROGRAM_ID = r.RISK_REPPROGRAM_ID WHERE r.RISKREP_STARTDATE BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY p.RISK_REPPROGRAM_ID, p.RISK_REPPROGRAM_NAME ORDER BY COUNT(*) DESC LIMIT 10",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

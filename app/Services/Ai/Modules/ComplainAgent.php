@@ -129,6 +129,22 @@ class ComplainAgent extends AbstractModuleAgent
         return app(SmartdataContextService::class)->getSchemaForDomain('complain', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนคำชม ข้อเสนอแนะ และข้อร้องเรียนในปีนี้ แยกตามประเภท',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(type, 'ไม่ระบุประเภท') AS 'ประเภทเรื่อง', COUNT(*) AS 'จำนวนเรื่อง' FROM customer_complains WHERE created_at BETWEEN DATE_FORMAT(CURDATE(), '%Y-01-01 00:00:00') AND DATE_FORMAT(CURDATE(), '%Y-12-31 23:59:59') GROUP BY type ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สรุปจำนวนข้อร้องเรียนแยกตามสถานะการดำเนินการ',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(status, 'รอดำเนินการ') AS 'สถานะ', COUNT(*) AS 'จำนวนเรื่อง' FROM customer_complains GROUP BY status ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

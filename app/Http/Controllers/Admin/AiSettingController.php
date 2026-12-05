@@ -10,10 +10,6 @@ use App\Services\Ai\GoAiClient;
 use App\Services\Ai\GoAiProcessManager;
 use App\Services\Ai\LineOaService;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
-use App\Services\Ai\Providers\Gb10Provider;
-use App\Services\Ai\Providers\GeminiProvider;
-use App\Services\Ai\Providers\OllamaProvider;
-use App\Services\Ai\Providers\OpenAiProvider;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -170,67 +166,33 @@ class AiSettingController extends Controller
         $provider = strtolower((string) $request->input('provider', 'gb10'));
 
         try {
-            // Prefer testing through Go AI service (validates Laravel -> Go -> LiteLLM/GX10 or Gemini OpenAI-compat end-to-end)
-            if (in_array($provider, ['gb10', 'gemini'], true) && ($this->goClient->health(2)['ok'] ?? false)) {
-                $res = $this->goClient->testConnection(
-                    $request->only([
-                        'provider',
-                        'gb10_base_url',
-                        'gb10_api_key',
-                        'gb10_model',
-                        'gb10_model_fast',
-                        'gb10_model_deep',
-                        'gb10_embed_model',
-                        'gemini_api_key',
-                        'gemini_model',
-                        'gemini_deep_model',
-                        'gemini_embed_model',
-                    ]),
-                    true,
-                    true
-                );
-
-                return response()->json($res);
+            if (!($this->goClient->health(2)['ok'] ?? false)) {
+                $this->goProcessManager->ensureRunning();
             }
 
-            switch ($provider) {
-                case 'gb10':
-                    $baseUrl = $request->input('gb10_base_url') ?: AiSetting::get('gb10_base_url', config('ai.api_url', 'http://192.168.1.100:4000/v1'));
-                    $model = $request->input('gb10_model_fast') ?: $request->input('gb10_model') ?: AiSetting::get('gb10_model_fast', 'hospital-fast');
-                    $embedModel = $request->input('gb10_embed_model') ?: AiSetting::get('gb10_embed_model', 'hospital-embed');
-                    $apiKey = $request->input('gb10_api_key') ?? AiSetting::get('gb10_api_key', '');
-                    $apiMode = $request->input('gb10_api_mode') ?: AiSetting::get('gb10_api_mode', 'openai');
-                    $instance = new Gb10Provider($baseUrl, $model, $embedModel, (string) $apiKey, $apiMode);
-                    break;
+            $res = $this->goClient->testConnection(
+                $request->only([
+                    'provider',
+                    'gb10_base_url',
+                    'gb10_api_key',
+                    'gb10_model',
+                    'gb10_model_fast',
+                    'gb10_model_deep',
+                    'gb10_embed_model',
+                    'gemini_api_key',
+                    'gemini_model',
+                    'gemini_deep_model',
+                    'gemini_embed_model',
+                ]),
+                true,
+                true
+            );
 
-                case 'openai':
-                    $key = $request->input('openai_api_key') ?: AiSetting::get('openai_api_key', '');
-                    $model = $request->input('openai_model') ?: AiSetting::get('openai_model', 'gpt-4o-mini');
-                    $embedModel = $request->input('openai_embed_model') ?: AiSetting::get('openai_embed_model', 'text-embedding-3-small');
-                    $instance = new OpenAiProvider($key, $model, $embedModel);
-                    break;
-
-                case 'ollama':
-                    $baseUrl = $request->input('ollama_base_url') ?: AiSetting::get('ollama_base_url', 'http://localhost:11434');
-                    $model = $request->input('ollama_model') ?: AiSetting::get('ollama_model', 'deepseek-r1:latest');
-                    $embedModel = $request->input('ollama_embed_model') ?: AiSetting::get('ollama_embed_model', 'nomic-embed-text');
-                    $instance = new OllamaProvider($baseUrl, $model, $embedModel);
-                    break;
-
-                case 'gemini':
-                default:
-                    $key = $request->input('gemini_api_key') ?: AiSetting::get('gemini_api_key', '');
-                    $model = $request->input('gemini_model') ?: AiSetting::get('gemini_model', 'gemini-2.0-flash');
-                    $embedModel = $request->input('gemini_embed_model') ?: AiSetting::get('gemini_embed_model', 'text-embedding-004');
-                    $instance = new GeminiProvider($key, $model, $embedModel);
-                    break;
-            }
-
-            return response()->json($instance->testConnection());
+            return response()->json($res);
         } catch (Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'ข้อผิดพลาด: ' . $e->getMessage(),
+                'message' => 'ข้อผิดพลาด (Go AI Service): ' . $e->getMessage(),
             ]);
         }
     }
@@ -247,9 +209,14 @@ class AiSettingController extends Controller
         }
 
         try {
-            $gemini = new GeminiProvider($key);
+            if (!($this->goClient->health(2)['ok'] ?? false)) {
+                $this->goProcessManager->ensureRunning();
+            }
 
-            return response()->json($gemini->listModels());
+            return response()->json($this->goClient->listModels([
+                'provider' => 'gemini',
+                'gemini_api_key' => $key,
+            ]));
         } catch (Exception $e) {
             return response()->json([
                 'success' => false,
@@ -270,20 +237,17 @@ class AiSettingController extends Controller
         }
 
         $apiKey = (string) ($request->input('gb10_api_key') ?? AiSetting::get('gb10_api_key', ''));
-        $apiMode = (string) ($request->input('gb10_api_mode') ?: AiSetting::get('gb10_api_mode', 'openai'));
 
         try {
-            if ($this->goClient->health(2)['ok'] ?? false) {
-                return response()->json($this->goClient->listModels([
-                    'provider' => 'gb10',
-                    'gb10_base_url' => $baseUrl,
-                    'gb10_api_key' => $apiKey,
-                ]));
+            if (!($this->goClient->health(2)['ok'] ?? false)) {
+                $this->goProcessManager->ensureRunning();
             }
 
-            $gb10 = new Gb10Provider($baseUrl, 'hospital-fast', 'hospital-embed', $apiKey, $apiMode);
-
-            return response()->json($gb10->listModels());
+            return response()->json($this->goClient->listModels([
+                'provider' => 'gb10',
+                'gb10_base_url' => $baseUrl,
+                'gb10_api_key' => $apiKey,
+            ]));
         } catch (Exception $e) {
             return response()->json([
                 'success' => false,

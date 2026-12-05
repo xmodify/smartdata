@@ -163,6 +163,27 @@ class HrPayrollAgent extends AbstractModuleAgent
         return app(BackofficeContextService::class)->getContextForDomain('hr_payroll', $question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนบุคลากรที่ปฏิบัติงานปกติ แยกตามกลุ่มงาน',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(d.HR_DEPARTMENT_NAME, 'ไม่ระบุกลุ่มงาน') AS 'กลุ่มงาน', COUNT(*) AS 'จำนวนบุคลากร' FROM hrd_person p LEFT JOIN hrd_department d ON d.HR_DEPARTMENT_ID = p.HR_DEPARTMENT_ID WHERE p.HR_STATUS_ID = 1 GROUP BY p.HR_DEPARTMENT_ID, d.HR_DEPARTMENT_NAME ORDER BY COUNT(*) DESC LIMIT 30",
+            ],
+            [
+                'question' => 'สรุปจำนวนบุคลากรแยกตามประเภทการจ้างงาน',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(t.HR_PERSON_TYPE_NAME, 'ไม่ระบุประเภท') AS 'ประเภทบุคลากร', COUNT(*) AS 'จำนวนคน' FROM hrd_person p LEFT JOIN hrd_person_type t ON t.HR_PERSON_TYPE_ID = p.HR_PERSON_TYPE_ID WHERE p.HR_STATUS_ID = 1 GROUP BY p.HR_PERSON_TYPE_ID, t.HR_PERSON_TYPE_NAME ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สถิติการลาแยกตามประเภทการลาในปีนี้',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(lt.LEAVE_TYPE_NAME, 'ไม่ระบุประเภท') AS 'ประเภทการลา', COUNT(*) AS 'จำนวนครั้ง', ROUND(SUM(r.LEAVE_DAYS), 1) AS 'รวมวันลา' FROM gleave_register r LEFT JOIN gleave_type lt ON lt.LEAVE_TYPE_ID = r.LEAVE_TYPE_ID WHERE r.LEAVE_DATE_BEGIN BETWEEN DATE_FORMAT(CURDATE(), '%Y-01-01') AND DATE_FORMAT(CURDATE(), '%Y-12-31') GROUP BY r.LEAVE_TYPE_ID, lt.LEAVE_TYPE_NAME ORDER BY SUM(r.LEAVE_DAYS) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

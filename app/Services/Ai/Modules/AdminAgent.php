@@ -147,6 +147,22 @@ class AdminAgent extends AbstractModuleAgent
         return app(SmartdataContextService::class)->getContext($question);
     }
 
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'สรุปจำนวนเอกสารในคลังความรู้ AI แยกตามโมดูลและสถานะการแปลง Vector',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(NULLIF(module_code, ''), 'global') AS 'โมดูล', COUNT(*) AS 'เอกสารทั้งหมด', SUM(CASE WHEN status = 'indexed' THEN 1 ELSE 0 END) AS 'แปลง Vector แล้ว', SUM(COALESCE(chunks_count, 0)) AS 'จำนวน Chunks' FROM ai_knowledge_docs GROUP BY module_code ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'สรุปจำนวนเซสชันการใช้งานดองกี้ในเดือนนี้ แยกตามโมดูล',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(NULLIF(module_code, ''), 'unknown') AS 'โมดูล', COUNT(*) AS 'จำนวนเซสชัน' FROM ai_chat_sessions WHERE created_at BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01 00:00:00') AND CONCAT(LAST_DAY(CURDATE()), ' 23:59:59') GROUP BY module_code ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+        ];
+    }
+
     public function followUpHints(string $question, string $sql): array
     {
         return [

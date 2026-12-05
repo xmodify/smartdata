@@ -51,15 +51,14 @@ class HosxpAgent extends AbstractModuleAgent
             'dtmain', 'physic_list', 'health_med_service', 'ipt_pregnancy', 'person_anc_service',
             'clinic', 'clinicmember', 'clinic_member_status',
             'er_regist', 'er_emergency_type',
-            'drugitems', 'drugitems_price_group', 'opitemrece', 'opd_allergy', 'allergy_seriousness', 'allergy_result',
-            'nondrugitems', 'nondrugitems_price_group', 'income', 'xray_items', 'xray_head',
+            'drugitems', 'opitemrece', 'opd_allergy', 'allergy_seriousness', 'allergy_result',
+            'nondrugitems', 'income', 'xray_items', 'xray_head',
             'lab_head', 'lab_order', 'lab_items',
             'oapp', 'opd_qs_slot', 'referout', 'referin', 'death', 'surveil_member', 'name506',
-            'pttype', 'pttype_price_group', 'pttype_price_policy', 'pttype_items_price', 'visit_pttype', 'ipt_pttype',
+            'pttype', 'pttype_price_group', 'pttype_items_price', 'visit_pttype', 'ipt_pttype',
             'icd101', 'icd9cm1', 'doctor', 'spclty', 'opduser',
-            'provis_instype', 'provis_vaccine', 'provis_ncd_clinic', 'provis_lab_code', 'provis_fp_type',
-            'provis_typedis', 'provis_title', 'provis_marriage', 'provis_occupation', 'provis_accident_code',
-            'person', 'person_chronic', 'person_disability', 'person_vaccine', 'village', 'house',
+            'provis_instype', 'provis_typedis',
+            'person', 'person_chronic', 'person_vaccine', 'village', 'house',
         ];
     }
 
@@ -205,6 +204,39 @@ class HosxpAgent extends AbstractModuleAgent
     public function liveContext(string $question): ?array
     {
         return app(HosxpContextService::class)->getContext($question);
+    }
+
+    public function sqlExamples(): array
+    {
+        return [
+            [
+                'question' => 'ขอกราฟสรุป 10 อันดับโรคผู้ป่วยนอก (OPD) ที่มารับบริการมากที่สุดเดือนนี้',
+                'db' => 'hosxp',
+                'sql' => "SELECT CONCAT(v.pdx, ' - ', COALESCE(NULLIF(icd.tname, ''), icd.name)) AS 'โรคหลัก', COUNT(*) AS 'จำนวนครั้ง' FROM vn_stat v LEFT JOIN icd101 icd ON icd.code = v.pdx WHERE v.vstdate BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) AND v.pdx IS NOT NULL AND v.pdx <> '' GROUP BY v.pdx, icd.tname, icd.name ORDER BY COUNT(*) DESC LIMIT 10",
+            ],
+            [
+                'question' => 'ยอดผู้ป่วยนอก (OPD) ย้อนหลัง 30 วัน แยกตามสิทธิการรักษา',
+                'db' => 'hosxp',
+                'sql' => "SELECT COALESCE(pt.name, v.pttype) AS 'สิทธิการรักษา', COUNT(DISTINCT v.vn) AS 'จำนวนครั้ง', COUNT(DISTINCT v.hn) AS 'จำนวนคน' FROM vn_stat v LEFT JOIN pttype pt ON pt.pttype = v.pttype WHERE v.vstdate BETWEEN DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND CURDATE() GROUP BY v.pttype, pt.name ORDER BY COUNT(DISTINCT v.vn) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'ผู้ป่วยกายภาพบำบัดวันนี้',
+                'db' => 'hosxp',
+                'note' => 'ถามภาพรวมต้องสรุปสถิติแยกตามกลุ่มโรคพร้อมชื่อโรค ไม่ดึงรายชื่อรายบุคคล',
+                'sql' => "SELECT CONCAT(COALESCE(NULLIF(v.pdx, ''), '-'), ' - ', COALESCE(NULLIF(icd.tname, ''), icd.name, 'ไม่ระบุโรค')) AS 'กลุ่มโรคหลัก', COUNT(DISTINCT o.vn) AS 'จำนวนครั้ง' FROM ovst o INNER JOIN vn_stat v ON v.vn = o.vn LEFT JOIN icd101 icd ON icd.code = v.pdx WHERE o.vstdate = CURDATE() AND EXISTS (SELECT 1 FROM physic_list pl WHERE pl.vn = o.vn) GROUP BY v.pdx, icd.tname, icd.name ORDER BY COUNT(DISTINCT o.vn) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'จำนวนผู้ป่วยในกำลังครองเตียงแยกตามหอผู้ป่วยในขณะนี้',
+                'db' => 'hosxp',
+                'sql' => "SELECT COALESCE(w.name, i.ward) AS 'หอผู้ป่วย', COUNT(DISTINCT i.an) AS 'จำนวนผู้ป่วยครองเตียง' FROM ipt i LEFT JOIN ward w ON w.ward = i.ward WHERE (i.confirm_discharge = 'N' OR i.dchdate IS NULL) GROUP BY i.ward, w.name ORDER BY COUNT(DISTINCT i.an) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'ค่า CMI และค่าเฉลี่ยวันนอน (LOS) ผู้ป่วยในที่จำหน่ายเดือนนี้ แยกตามหอผู้ป่วย',
+                'db' => 'hosxp',
+                'note' => 'adjrw อยู่ในตาราง ipt (ไม่ใช่ an_stat)',
+                'sql' => "SELECT COALESCE(w.name, i.ward) AS 'หอผู้ป่วย', COUNT(DISTINCT i.an) AS 'จำนวนจำหน่าย', ROUND(AVG(a.los), 2) AS 'วันนอนเฉลี่ย', ROUND(SUM(i.adjrw) / NULLIF(COUNT(DISTINCT i.an), 0), 2) AS 'ค่า CMI' FROM ipt i INNER JOIN an_stat a ON a.an = i.an LEFT JOIN ward w ON w.ward = i.ward WHERE i.dchdate BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY i.ward, w.name ORDER BY COUNT(DISTINCT i.an) DESC LIMIT 20",
+            ],
+        ];
     }
 
     public function followUpHints(string $question, string $sql): array

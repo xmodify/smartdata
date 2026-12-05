@@ -194,28 +194,23 @@ class LineOaService
     }
 
     /**
-     * Send a text reply (with optional Quick Reply buttons) via LINE Reply API (free & unlimited).
+     * Send one or more LINE message objects (Text / Flex) with optional Quick Reply chips.
      *
+     * @param array<int, array<string, mixed>> $messages
      * @param array<int, array{label: string, text: string}> $quickReplies
      */
-    public function replyText(string $replyToken, string $text, array $quickReplies = []): bool
+    public function replyMessages(string $replyToken, array $messages, array $quickReplies = []): bool
     {
         $token = $this->channelAccessToken();
-        if ($token === '' || $replyToken === '') {
+        if ($token === '' || $replyToken === '' || empty($messages)) {
             return false;
         }
 
-        // LINE single text message limit is 5,000 characters
-        $safeText = mb_strlen($text) > 4800
-            ? mb_substr($text, 0, 4780) . "\n...(ข้อความยาวเกินขีดจำกัด LINE)"
-            : $text;
-
-        $message = ['type' => 'text', 'text' => $safeText];
         if (!empty($quickReplies)) {
             $items = [];
             foreach (array_slice($quickReplies, 0, 13) as $qr) {
-                $label = mb_substr(trim((string) ($qr['label'] ?? '')), 0, 20);
-                $actionText = trim((string) ($qr['text'] ?? ''));
+                $label = $this->truncateLineLabel(trim((string) ($qr['label'] ?? '')), 20);
+                $actionText = mb_substr(trim((string) ($qr['text'] ?? '')), 0, 300);
                 if ($label === '' || $actionText === '') {
                     continue;
                 }
@@ -229,7 +224,8 @@ class LineOaService
                 ];
             }
             if (!empty($items)) {
-                $message['quickReply'] = ['items' => $items];
+                $lastIdx = count($messages) - 1;
+                $messages[$lastIdx]['quickReply'] = ['items' => $items];
             }
         }
 
@@ -239,7 +235,7 @@ class LineOaService
                 ->acceptJson()
                 ->post('https://api.line.me/v2/bot/message/reply', [
                     'replyToken' => $replyToken,
-                    'messages' => [$message],
+                    'messages' => array_slice($messages, 0, 5),
                 ]);
 
             if (!$resp->successful()) {
@@ -254,6 +250,175 @@ class LineOaService
 
             return false;
         }
+    }
+
+    /**
+     * Send a text reply (with optional Quick Reply buttons) via LINE Reply API (free & unlimited).
+     *
+     * @param array<int, array{label: string, text: string}> $quickReplies
+     */
+    public function replyText(string $replyToken, string $text, array $quickReplies = []): bool
+    {
+        // LINE single text message limit is 5,000 characters
+        $safeText = mb_strlen($text) > 4800
+            ? mb_substr($text, 0, 4780) . "\n...(ข้อความยาวเกินขีดจำกัด LINE)"
+            : $text;
+
+        return $this->replyMessages($replyToken, [['type' => 'text', 'text' => $safeText]], $quickReplies);
+    }
+
+    public function moduleEmoji(string $code): string
+    {
+        return match ($code) {
+            'hospital_info' => '🏥',
+            'hosxp' => '🩺',
+            'hr_payroll' => '👥',
+            'warehouse' => '📦',
+            'asset' => '🖥️',
+            'incident' => '⚠️',
+            'dashboard' => '📊',
+            'skpcard' => '💳',
+            'lend' => '🤝',
+            'welfare' => '💰',
+            'complain' => '💬',
+            'moph_alert' => '🔔',
+            'mra' => '📋',
+            'admin' => '🛡️',
+            default => '🫏',
+        };
+    }
+
+    /**
+     * Build a clean LINE Flex Message menu card showing ONLY the user's authorized Donkey modules with icons & colors.
+     *
+     * @param array<string, \App\Services\Ai\Contracts\ModuleAgentInterface> $agents
+     */
+    public function buildModuleMenuFlex(array $agents, string $activeCode, ?string $welcomeHeader = null): array
+    {
+        $rows = [];
+        foreach ($agents as $code => $agent) {
+            $isActive = ($code === $activeCode);
+            $emoji = $this->moduleEmoji($code);
+            $accent = $agent->accentColor() ?: '#0284c7';
+            $subtitle = trim((string) ($agent->uiConfig()['subtitle'] ?? $agent->displayName()));
+            if ($subtitle === '') {
+                $subtitle = $agent->displayName() ?: $code;
+            }
+            $rows[] = [
+                'type' => 'box',
+                'layout' => 'horizontal',
+                'spacing' => 'sm',
+                'paddingAll' => '10px',
+                'backgroundColor' => $isActive ? '#e0f2fe' : '#f8fafc',
+                'cornerRadius' => '10px',
+                'borderWidth' => '1px',
+                'borderColor' => $isActive ? '#0284c7' : '#e2e8f0',
+                'action' => [
+                    'type' => 'message',
+                    'label' => $this->truncateLineLabel($agent->shortName(), 20),
+                    'text' => '/use ' . $code,
+                ],
+                'contents' => [
+                    [
+                        'type' => 'text',
+                        'text' => $emoji,
+                        'size' => 'md',
+                        'flex' => 0,
+                        'gravity' => 'center',
+                    ],
+                    [
+                        'type' => 'box',
+                        'layout' => 'vertical',
+                        'flex' => 1,
+                        'contents' => [
+                            [
+                                'type' => 'text',
+                                'text' => $agent->shortName() . ($isActive ? ' ✓' : ''),
+                                'weight' => 'bold',
+                                'size' => 'sm',
+                                'color' => $isActive ? '#0369a1' : '#0f172a',
+                            ],
+                            [
+                                'type' => 'text',
+                                'text' => $subtitle,
+                                'size' => 'xxs',
+                                'color' => '#64748b',
+                                'wrap' => false,
+                            ],
+                        ],
+                    ],
+                    [
+                        'type' => 'text',
+                        'text' => '›',
+                        'size' => 'lg',
+                        'color' => $accent,
+                        'flex' => 0,
+                        'gravity' => 'center',
+                    ],
+                ],
+            ];
+        }
+
+        $activeName = isset($agents[$activeCode])
+            ? $this->moduleEmoji($activeCode) . ' ' . $agents[$activeCode]->shortName()
+            : '-';
+
+        $headerContents = [
+            [
+                'type' => 'text',
+                'text' => $welcomeHeader ?: '🫏 เลือกโมดูลดองกี้',
+                'weight' => 'bold',
+                'size' => 'md',
+                'color' => '#ffffff',
+                'wrap' => true,
+            ],
+            [
+                'type' => 'text',
+                'text' => 'กำลังใช้งาน: ' . $activeName,
+                'size' => 'xs',
+                'color' => '#e0f2fe',
+                'margin' => 'xs',
+            ],
+        ];
+
+        return [
+            'type' => 'flex',
+            'altText' => 'เลือกโมดูลดองกี้ (กำลังใช้งาน: ' . $activeName . ')',
+            'contents' => [
+                'type' => 'bubble',
+                'size' => 'mega',
+                'header' => [
+                    'type' => 'box',
+                    'layout' => 'vertical',
+                    'backgroundColor' => '#0284c7',
+                    'paddingAll' => '16px',
+                    'contents' => $headerContents,
+                ],
+                'body' => [
+                    'type' => 'box',
+                    'layout' => 'vertical',
+                    'spacing' => 'sm',
+                    'paddingAll' => '12px',
+                    'contents' => $rows,
+                ],
+                'footer' => [
+                    'type' => 'box',
+                    'layout' => 'vertical',
+                    'paddingAll' => '10px',
+                    'backgroundColor' => '#f8fafc',
+                    'contents' => [
+                        [
+                            'type' => 'text',
+                            'text' => 'แตะโมดูลที่ต้องการ หรือพิมพ์ /mode เพื่อเปิดเมนูนี้ได้ตลอด',
+                            'size' => 'xxs',
+                            'color' => '#64748b',
+                            'align' => 'center',
+                            'wrap' => true,
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**
@@ -302,7 +467,7 @@ class LineOaService
 
         $activeCode = ($rec->active_module_code && isset($accessible[$rec->active_module_code]))
             ? $rec->active_module_code
-            : array_key_first($accessible);
+            : $this->defaultActiveModuleCode($accessible);
 
         $rec->forceFill([
             'line_user_id' => $lineUserId,
@@ -321,8 +486,9 @@ class LineOaService
             'success' => true,
             'reply' => "🫏 ผูกบัญชี SmartData สำเร็จแล้วครับ!\n"
                 . "ยินดีต้อนรับคุณ {$user->name}\n"
-                . "โมดูลปัจจุบัน: {$activeAgent->displayName()}\n\n"
-                . "พิมพ์ถามคำถามได้เลย (ไม่ต้องพิมพ์คำว่า ดองกี้ นำหน้า) หรือกดปุ่มด้านล่างเพื่อสลับโมดูลที่คุณมีสิทธิ์ครับ 👇",
+                . "โมดูลปัจจุบัน: {$this->moduleEmoji($activeCode)} {$activeAgent->displayName()}\n\n"
+                . "พิมพ์ถามคำถามได้เลย (ไม่ต้องพิมพ์คำว่า ดองกี้ นำหน้า) หรือแตะเลือกโมดูลจากเมนูด้านล่างครับ 👇",
+            'flex' => $this->buildModuleMenuFlex($accessible, $activeCode, "🫏 ยินดีต้อนรับคุณ {$user->name}"),
             'quick_replies' => $quickReplies,
         ];
     }
@@ -353,20 +519,21 @@ class LineOaService
         $text = trim($rawText);
         $lower = mb_strtolower($text);
 
-        // 1. Module switcher menu
+        // 1. Module switcher menu -> send rich Flex Message card + Emoji Quick Replies
         if (in_array($lower, ['/mode', '/module', '/modules', 'สลับโมดูล', 'เปลี่ยนโมดูล', 'เมนู'], true)) {
             $curCode = ($lineUser->active_module_code && isset($accessible[$lineUser->active_module_code]))
                 ? $lineUser->active_module_code
-                : array_key_first($accessible);
+                : $this->defaultActiveModuleCode($accessible);
             $curName = $accessible[$curCode]->displayName();
 
             return [
-                'reply' => "🫏 โมดูลปัจจุบันของคุณ: {$curName}\nเลือกโมดูลที่ต้องการสลับจากปุ่มด้านล่างได้เลยครับ 👇",
+                'reply' => "🫏 โมดูลปัจจุบันของคุณ: {$this->moduleEmoji($curCode)} {$curName}\nเลือกโมดูลที่ต้องการสลับจากเมนูด้านล่างได้เลยครับ 👇",
+                'flex' => $this->buildModuleMenuFlex($accessible, $curCode),
                 'quick_replies' => $this->moduleQuickReplies($accessible),
             ];
         }
 
-        // 2. Switch active module (/use <code >)
+        // 2. Switch active module (/use <code >) -> clean plain Thai + module's own Quick Prompts!
         if (preg_match('/^\/use\s+([a-z0-9_]+)$/i', $text, $m)) {
             $targetCode = strtolower($m[1]);
             if (!isset($accessible[$targetCode])) {
@@ -377,10 +544,21 @@ class LineOaService
             }
             $lineUser->update(['active_module_code' => $targetCode]);
             $agent = $accessible[$targetCode];
+            $emoji = $this->moduleEmoji($targetCode);
+
+            $promptChips = [];
+            foreach (array_slice((array) ($agent->uiConfig()['quick_prompts'] ?? []), 0, 4) as $qp) {
+                $pText = trim((string) ($qp['prompt'] ?? ''));
+                $pLabel = trim((string) (($qp['icon'] ?? '💡') . ' ' . ($qp['label'] ?? '')));
+                if ($pText !== '' && $pLabel !== '') {
+                    $promptChips[] = ['label' => $pLabel, 'text' => $pText];
+                }
+            }
+            $promptChips[] = ['label' => '🔄 สลับโมดูล', 'text' => '/mode'];
 
             return [
-                'reply' => "🫏 สลับเป็นดองกี้ประจำโมดูล **{$agent->displayName()}** เรียบร้อยแล้วครับ\nพิมพ์คำถามเกี่ยวกับ {$agent->shortName()} ได้เลยครับ!",
-                'quick_replies' => [['label' => '🔄 สลับโมดูล', 'text' => '/mode']],
+                'reply' => "{$emoji} สลับเป็นดองกี้ประจำโมดูล {$agent->displayName()} เรียบร้อยแล้วครับ\nพิมพ์คำถามเกี่ยวกับ {$agent->shortName()} หรือแตะคำถามแนะนำด้านล่างได้เลยครับ 👇",
+                'quick_replies' => $promptChips,
             ];
         }
 
@@ -388,7 +566,7 @@ class LineOaService
         $prompt = $this->extractPrompt($text) ?? $text;
         $activeCode = ($lineUser->active_module_code && isset($accessible[$lineUser->active_module_code]))
             ? $lineUser->active_module_code
-            : array_key_first($accessible);
+            : $this->defaultActiveModuleCode($accessible);
         if ($lineUser->active_module_code !== $activeCode) {
             $lineUser->update(['active_module_code' => $activeCode]);
         }
@@ -401,7 +579,12 @@ class LineOaService
             $sessionUuid,
             $prompt,
             $activeCode,
-            'smart'
+            'smart',
+            'auto',
+            null,
+            null,
+            null,
+            'line'
         );
 
         $lineUser->forceFill([
@@ -431,13 +614,16 @@ class LineOaService
     }
 
     /**
-     * Return all Donkey module agents the user is allowed to access in SmartData.
+     * Return all Donkey module agents the user is allowed to access in SmartData (starting with ข้อมูล รพ.).
      *
      * @return array<string, \App\Services\Ai\Contracts\ModuleAgentInterface>
      */
     protected function accessibleDonkeyAgents(User $user): array
     {
         $out = [];
+        if ($hosp = $this->registry->resolve('hospital_info')) {
+            $out['hospital_info'] = $hosp;
+        }
         foreach (PermissionService::getAccessibleModuleCodes($user) as $code) {
             if ($agent = $this->registry->resolve($code)) {
                 $out[$code] = $agent;
@@ -445,6 +631,42 @@ class LineOaService
         }
 
         return $out;
+    }
+
+    /**
+     * Pick the first operational module as default active module, falling back to hospital_info.
+     *
+     * @param array<string, \App\Services\Ai\Contracts\ModuleAgentInterface> $accessible
+     */
+    protected function defaultActiveModuleCode(array $accessible): string
+    {
+        foreach (array_keys($accessible) as $code) {
+            if ($code !== 'hospital_info') {
+                return $code;
+            }
+        }
+
+        return (string) array_key_first($accessible);
+    }
+
+    /**
+     * Truncate a label safely to LINE Messaging API's UTF-16 code-unit limit (20 for Quick Reply).
+     */
+    protected function truncateLineLabel(string $text, int $maxUtf16Units = 20): string
+    {
+        $out = '';
+        $units = 0;
+        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($chars as $ch) {
+            $chUnits = (int) (strlen(mb_convert_encoding($ch, 'UTF-16BE', 'UTF-8')) / 2);
+            if ($units + $chUnits > $maxUtf16Units) {
+                break;
+            }
+            $out .= $ch;
+            $units += $chUnits;
+        }
+
+        return trim($out);
     }
 
     /**
@@ -456,7 +678,7 @@ class LineOaService
         $items = [];
         foreach ($agents as $code => $agent) {
             $items[] = [
-                'label' => $agent->shortName(),
+                'label' => $this->moduleEmoji($code) . ' ' . $agent->shortName(),
                 'text' => '/use ' . $code,
             ];
         }
@@ -542,6 +764,7 @@ class LineOaService
                 'target_db' => $agent->targetDb() ?: '',
                 'sql_capable' => (bool) ($agent->capabilities()['sql'] ?? false),
                 'allowed_tables' => array_values($agent->allowedTables()),
+                'allowed_tables_by_db' => $agent->allowedTablesByDb(),
                 'sql_keywords' => array_values($agent->sqlKeywords()),
                 'domain_keywords' => $this->normalizeKeywordWeights($agent->domainKeywords()),
                 'system_prompt' => $agent->systemPrompt(),
@@ -559,6 +782,7 @@ class LineOaService
             'sql_denied' => '',
             'enable_analysis' => AiSetting::get('go_ai_enable_analysis', 'N') === 'Y',
             'deep_fallback' => AiSetting::get('go_ai_deep_fallback', 'Y') !== 'N',
+            'channel' => 'line',
             'stream' => false,
             'user_id' => 0,
         ];
@@ -602,15 +826,15 @@ class LineOaService
     }
 
     /**
-     * Format Go AI result into clean, readable plain text for LINE Group chats.
+     * Format Go AI result into clean, mobile-friendly plain text for LINE (with defense-in-depth patient name masking).
      */
     public function formatForLine(array $go, string $currentModuleName, ?string $redirectTargetName = null): string
     {
         if (($go['mode'] ?? '') === 'redirect') {
             $target = $redirectTargetName ?: ($go['target_module_code'] ?? 'โมดูลอื่น');
 
-            return "🫏 คำถามนี้อยู่นอกขอบเขตของกลุ่ม ({$currentModuleName}) ครับ\n"
-                . "เรื่องนี้เกี่ยวข้องกับโมดูล {$target} กรุณาสอบถามในกลุ่มหรือหน้าเว็บของโมดูลนั้นโดยตรงครับ";
+            return "🫏 คำถามนี้อยู่นอกขอบเขตของโมดูล {$currentModuleName} ครับ\n"
+                . "เรื่องนี้เกี่ยวข้องกับโมดูล {$target} กรุณาสลับโมดูลหรือสอบถามในหน้าของโมดูลนั้นโดยตรงครับ";
         }
 
         $text = trim((string) ($go['content'] ?? ''));
@@ -618,7 +842,7 @@ class LineOaService
         $text = preg_replace('/\*\*(.+?)\*\*/u', '$1', $text);
         $text = preg_replace('/(?<!\S)\*(.+?)\*(?!\S)/u', '$1', (string) $text);
 
-        // If SQL returned entity rows that aren't already listed in summary (e.g. > 1 col listing), attach top 5 preview lines
+        // If SQL returned entity rows that aren't already listed in summary, format compactly for mobile screens
         $rows = $go['rows'] ?? [];
         if (($go['mode'] ?? '') === 'sql' && !empty($rows) && str_contains($text, 'ดังแสดงในตารางด้านล่าง')) {
             $preview = [];
@@ -626,14 +850,28 @@ class LineOaService
                 if (!is_array($row)) {
                     continue;
                 }
-                $pairs = [];
-                foreach (array_slice($row, 0, 4, true) as $k => $v) {
-                    $pairs[] = "{$k}: " . ($v === null ? '-' : (string) $v);
+                $lines = [];
+                $colIdx = 0;
+                foreach (array_slice($row, 0, 5, true) as $k => $v) {
+                    $cleanKey = str_replace('_', ' ', trim((string) $k));
+                    $valStr = $v === null || $v === '' ? '-' : (string) $v;
+                    if ($this->isPatientNameColumn((string) $k)) {
+                        $valStr = $this->maskPersonName($valStr);
+                    }
+                    if ($colIdx === 0) {
+                        $lines[] = ($idx + 1) . ". {$cleanKey}: {$valStr}";
+                    } else {
+                        $lines[] = "   • {$cleanKey}: {$valStr}";
+                    }
+                    $colIdx++;
                 }
-                $preview[] = ($idx + 1) . '. ' . implode(' | ', $pairs);
+                if (!empty($lines)) {
+                    $preview[] = implode("\n", $lines);
+                }
             }
             if (!empty($preview)) {
-                $text = str_replace('ดังแสดงในตารางด้านล่าง', "ตัวอย่างรายการ:\n" . implode("\n", $preview), $text);
+                $more = count($rows) > 5 ? "\n...และอีก " . (count($rows) - 5) . ' รายการ (ดูตารางเต็มได้บนเว็บ SmartData)' : '';
+                $text = str_replace('ดังแสดงในตารางด้านล่าง', "\n" . implode("\n\n", $preview) . $more, $text);
             }
         }
 
@@ -642,6 +880,30 @@ class LineOaService
         }
 
         return "🫏 ดองกี้ ({$currentModuleName})\n" . $text;
+    }
+
+    protected function isPatientNameColumn(string $col): bool
+    {
+        return (bool) preg_match('/(fname|lname|ptname|patient_name|fullname|ชื่อ.*สกุล|ชื่อผู้ป่วย|ชื่อคนไข้)/iu', $col);
+    }
+
+    protected function maskPersonName(string $name): string
+    {
+        $trimmed = trim($name);
+        if ($trimmed === '' || $trimmed === '-' || str_contains($trimmed, '***')) {
+            return $trimmed;
+        }
+        $prefix = '';
+        if (preg_match('/^(ด\.ญ\.|ด\.ช\.|น\.ส\.|นางสาว|นาง|นาย|พระ|นพ\.|พญ\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.)\s*/u', $trimmed, $m)) {
+            $prefix = $m[1] . ' ';
+            $trimmed = trim(mb_substr($trimmed, mb_strlen($m[0])));
+        }
+        $parts = preg_split('/\s+/u', $trimmed, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $masked = array_map(function (string $part): string {
+            return mb_substr($part, 0, 1) . '***';
+        }, $parts);
+
+        return trim($prefix . implode(' ', $masked));
     }
 
     protected function normalizeKeywordWeights(array $keywords): array
