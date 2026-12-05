@@ -572,7 +572,11 @@ class ChatOrchestrator
      *
      * @return array<string, int>
      */
-    protected function normalizeKeywordWeights(array $keywords): array
+    /**
+     * Go expects `map[string]int`; an empty PHP array would encode as JSON `[]` and break unmarshalling,
+     * so return an empty object (`{}`) when the agent has no keywords (e.g. HospitalInfoAgent).
+     */
+    protected function normalizeKeywordWeights(array $keywords): array|\stdClass
     {
         $out = [];
         foreach ($keywords as $k => $v) {
@@ -583,7 +587,7 @@ class ChatOrchestrator
             }
         }
 
-        return $out;
+        return $out ?: new \stdClass();
     }
 
     /**

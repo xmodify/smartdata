@@ -83,9 +83,11 @@ class GoAiServiceTest extends TestCase
         AiSetting::set('gb10_embed_model', 'hospital-embed');
 
         $captured = null;
+        $rawBody = '';
         Http::fake([
-            '*/v1/chat' => function ($request) use (&$captured) {
+            '*/v1/chat' => function ($request) use (&$captured, &$rawBody) {
                 $captured = $request->data();
+                $rawBody = $request->body();
 
                 return Http::response([
                     'success' => true,
@@ -122,6 +124,9 @@ class GoAiServiceTest extends TestCase
         $this->assertSame('hospital-deep', $captured['llm']['deep_model']);
         $this->assertSame('hospital-embed', $captured['llm']['embed_model']);
         $this->assertSame(['customer_complains'], $captured['agent']['allowed_tables']);
+        // Go decodes domain_keywords as map[string]int — an empty PHP array must be sent as `{}`, never `[]`
+        // (HospitalInfoAgent has no keywords; `[]` made every chat fail with "cannot unmarshal array").
+        $this->assertStringNotContainsString('"domain_keywords":[]', $rawBody);
         $this->assertStringStartsWith('(?i)', $captured['sensitive_pattern']);
         $this->assertStringContainsString('คำถามแนะนำ', $res['content']);
     }
