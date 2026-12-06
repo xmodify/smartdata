@@ -550,8 +550,24 @@ class LineOaService
         $text = trim($rawText);
         $lower = mb_strtolower($text);
 
-        // 1. Module switcher menu -> send rich Flex Message card + Emoji Quick Replies
-        if (in_array($lower, ['/mode', '/module', '/modules', 'สลับโมดูล', 'เปลี่ยนโมดูล', 'เมนู'], true)) {
+        // 0. ลิงก์เปิด SmartData บนเว็บ (หน้าหลัก + หน้าดองกี้ของโมดูลที่ใช้อยู่)
+        if (in_array($lower, ['/web', '/link', '/smartdata', 'เปิดเว็บ', 'เว็บ', 'ลิงก์', 'ลิงค์', 'link', 'smartdata'], true)) {
+            $curCode = ($lineUser->active_module_code && isset($accessible[$lineUser->active_module_code]))
+                ? $lineUser->active_module_code
+                : $this->defaultActiveModuleCode($accessible);
+
+            return [
+                'reply' => "🌐 เปิด SmartData บนเว็บ
+"
+                    . "• หน้าหลัก (เลือกโมดูล): " . route('hub.index') . "
+"
+                    . "• ดองกี้ {$accessible[$curCode]->shortName()}: " . route('ai.chat', ['module' => $curCode]),
+                'quick_replies' => [['label' => '🏠 หน้าแรก', 'text' => '/home'], ['label' => '🔄 สลับโมดูล', 'text' => '/mode']],
+            ];
+        }
+
+        // 1. Module switcher menu (หน้าแรกบน LINE = เมนูเลือกโมดูล) -> send rich Flex Message card + Emoji Quick Replies
+        if (in_array($lower, ['/mode', '/module', '/modules', '/home', '/start', 'สลับโมดูล', 'เปลี่ยนโมดูล', 'เมนู', 'หน้าแรก', 'หน้าหลัก', 'home', 'เมนูหลัก'], true)) {
             $curCode = ($lineUser->active_module_code && isset($accessible[$lineUser->active_module_code]))
                 ? $lineUser->active_module_code
                 : $this->defaultActiveModuleCode($accessible);
@@ -662,6 +678,7 @@ class LineOaService
         if ($activeCode === 'warehouse') {
             $quickReplies[] = ['label' => '🏬 เปลี่ยนคลัง', 'text' => '/คลัง'];
         }
+        $quickReplies[] = ['label' => '🌐 เปิดเว็บ', 'text' => '/web'];
         $quickReplies[] = ['label' => '🔄 สลับโมดูล', 'text' => '/mode'];
 
         $redirectName = $result['recommended_module']['name'] ?? null;
@@ -726,6 +743,8 @@ class LineOaService
         foreach (WarehouseAgent::warehouses() as $code => $w) {
             $chips[] = ['label' => mb_substr($w['icon'] . ' ' . $w['short'], 0, 20), 'text' => '/wh ' . $code];
         }
+        $chips[] = ['label' => '🏠 หน้าแรก', 'text' => '/home'];
+        $chips[] = ['label' => '🌐 เปิดเว็บ', 'text' => '/web'];
         $cur = $this->currentWarehouse($lineUser);
         $curLine = $cur ? "\nคลังที่เลือกอยู่ตอนนี้: " . WarehouseAgent::warehouses()[$cur]['label'] : '';
 
