@@ -561,6 +561,8 @@ class StructureController extends Controller
                 $length = $matches[2];
             }
 
+            $type = strtolower(strtok(trim($type), ' ')); // 'int unsigned' (MySQL 8) -> 'int'
+
             $currentCols[$col->Field] = [
                 'type' => $type,
                 'length' => $length,
@@ -611,7 +613,10 @@ class StructureController extends Controller
                         $changed = true;
                     }
 
-                    if ($info['length'] !== null && strval($current['length']) !== strval($info['length'])) {
+                    // ความกว้างแสดงผลของชนิดจำนวนเต็ม (int(10)/tinyint(3)) ไม่มีผลต่อข้อมูล และ MySQL 8 ตัดทิ้ง/ต่างกันระหว่าง signed-unsigned
+                    // — ถ้าเทียบจะขึ้น "Modified" ซ้ำทุกครั้งที่กด Update Version
+                    $isIntType = in_array($info['type'], ['tinyint', 'smallint', 'mediumint', 'int', 'bigint'], true);
+                    if (!$isIntType && $info['length'] !== null && strval($current['length']) !== strval($info['length'])) {
                         $changed = true;
                     }
 
