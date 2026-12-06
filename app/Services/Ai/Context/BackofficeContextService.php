@@ -263,22 +263,44 @@ class BackofficeContextService
         return match ($domain) {
             'hr_payroll' => "
 -- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลบุคลากรและการเงิน HR & Payroll)
-- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_PREFIX_ID, HR_FNAME, HR_LNAME, HR_DEPARTMENT_ID, HR_DEPARTMENT_SUB_ID, HR_PERSON_TYPE_ID, HR_POSITION_ID, HR_STATUS_ID [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE) *ห้าม SELECT HR_CID, เบอร์โทร, ที่อยู่ หรืออีเมลเด็ดขาด (PDPA)
-- hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME เช่น ข้าราชการ, ลูกจ้างประจำ, พนักงานราชการ, พนักงานกระทรวงสาธารณสุข, ลูกจ้างรายเดือน, ลูกจ้างรายวัน)
-- hrd_position: ตำแหน่งสายงาน/วิชาชีพ (HR_POSITION_ID, HR_POSITION_NAME เช่น พยาบาลวิชาชีพ, นายแพทย์, เภสัชกร)
-- hrd_department: กลุ่มงาน/ฝ่าย (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME)
-- hrd_department_sub: งานย่อย (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID)
-- hrd_status: สถานะเจ้าหน้าที่ (HR_STATUS_ID, HR_STATUS_NAME เช่น 1=ปฏิบัติงานปกติ, 2=ลาศึกษาต่อ, 3=ลาออก, 4=เกษียณ)
-- checkin_device_time_attendance: ประวัติการสแกนนิ้ว/ใบหน้าลงเวลา (id, person_id, time_attendance)
-- gleave_register: รายการยื่นใบลา (ID, PERSON_ID, LEAVE_TYPE_ID, LEAVE_DATE_BEGIN, LEAVE_DATE_END, LEAVE_DAYS, STATUS)
-- gleave_over: ประวัติวันลาสะสม (ID, PERSON_ID, LEAVE_TYPE_ID, LEAVE_DAYS)
-- gleave_type: ประเภทวันลา (LEAVE_TYPE_ID, LEAVE_TYPE_NAME เช่น ลาป่วย, ลากิจ, ลาพักผ่อน)
-- salary_all: บัญชีเงินเดือนและค่าตอบแทน (ID, YEAR_ID [พ.ศ. เช่น 2569], MONTH_ID [1-12], PERSON_ID, TOTAL_RECEIVE [ยอดรับรวม], TOTAL_PAY [ยอดหักรวม], NET_SALARY [รับสุทธิ])
+1. ทะเบียนบุคลากร:
+- hrd_person: บุคลากร (ID [PK, ใช้เชื่อมตารางอื่นเป็น person_id/PERSON_ID/USER_ID], HR_PREFIX_ID, HR_FNAME, HR_LNAME, HR_DEPARTMENT_ID [กลุ่มงาน], HR_DEPARTMENT_SUB_ID [งาน], HR_DEPARTMENT_SUB_SUB_ID [หน่วยงานย่อย], HR_POSITION_ID, HR_PERSON_TYPE_ID, HR_STATUS_ID, SEX, HR_BIRTHDAY [ค.ศ.], HR_STARTWORK_DATE [วันบรรจุ/เริ่มงาน], HR_WORK_END_DATE)
+  * HR_STATUS_ID: 1=ทำงานปกติ, 2=ลาศึกษาต่อ, 3=ช่วยราชการ, 4=พักราชการ, 5=ลาออก, 6=ให้ออก, 7=ย้าย, 8=เกษียณ — นับกำลังคนปัจจุบันให้กรอง `HR_STATUS_ID = 1`
+  * ห้าม SELECT เลขบัตรประชาชน เบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร ลายนิ้วมือ รหัสผ่าน/โทเคน และเงินเดือนรายบุคคล (PDPA) — ระบบจะบล็อกให้ แม้ผู้ใช้ขอ
+- hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME: 1=ข้าราชการ, 2=ลูกจ้างประจำ, 3=พนักงานราชการ, 4=พนักงานกระทรวงสาธารณสุข, 5=ลูกจ้างรายเดือน, 6=ลูกจ้างรายวัน, 7=ผู้พิเศษ)
+- hrd_position: ตำแหน่งสายงาน (HR_POSITION_ID, HR_POSITION_NAME)
+- hrd_department: กลุ่มงาน (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME) · hrd_department_sub: งาน (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID) · hrd_department_sub_sub: หน่วยงานย่อย (HR_DEPARTMENT_SUB_SUB_ID, HR_DEPARTMENT_SUB_SUB_NAME, HR_DEPARTMENT_SUB_ID)
+- hrd_status: สถานะ (HR_STATUS_ID, HR_STATUS_NAME) · hrd_prefix: คำนำหน้า (HR_PREFIX_ID)
+- hrd_tr_train_spacial: ประวัติอบรมพิเศษ (PERSON_ID [varchar, เชื่อม hrd_person.ID ด้วย CAST(PERSON_ID AS UNSIGNED)], DATE_BEGIN, DATE_END, TRAIN_NAME, SCHOOL_NAME)
+
+2. ตารางเวร (ใช้ shift_schedule_summary เป็นเวรที่มีผลจริง รวมการแลกเวรแล้ว):
+- shift_schedule_summary: เวรรายวันของแต่ละคน (person_id [เชื่อม hrd_person.ID], shift_date, shift_id [เชื่อม operate_job.OPERATE_JOB_ID], type ['Original'=ตามตารางเดิม, 'Transfer'=ได้มาจากการแลกเวร], exchanging)
+- operate_job: ชนิดเวร (OPERATE_JOB_ID, OPERATE_JOB_NAME [ช=เช้า, บ=บ่าย, ด=ดึก ฯลฯ ชื่อซ้ำได้หลายรหัส ให้จัดกลุ่มด้วยชื่อ+เวลา], OPERATE_JOB_TIMEBIGEN, OPERATE_JOB_TIMEEND, OPERATE_JOB_TYPE_ID, is_active)
+- shift_schedule: ตารางเวรรายเดือนของหน่วยงาน (id, schedule_year [ค.ศ.], schedule_month, name, group_name, section_id, status ['Draft'=ร่าง, 'Pending'=รอตรวจ, 'Verify'=ตรวจแล้ว, 'Allow'=อนุมัติ, 'Disallow'/'Disverify'=ไม่อนุมัติ/ไม่ผ่านตรวจ, 'Cancel'=ยกเลิก])
+- shift_schedule_exchange: คำขอแลกเวร (id, status, from_person_id, from_shift_date, from_shift_id, to_person_id, to_shift_date, to_shift_id, reason, created_at)
+- shift_schedule_exchange_status: คำแปลสถานะ (status, status_th เช่น APPROVED=อนุมัติ, PENDING=รอตอบรับ, ACCEPTED=รออนุมัติ, REJECTED=ไม่ตอบรับ, CANCEL=ยกเลิก)
+
+3. การลงเวลา:
+- checkin_shift_summary: สรุปสแกนเข้า-ออกตามเวร (USER_ID [เชื่อม hrd_person.ID], DEPARTMENT_SUB_SUB_ID, SHIFT_ID [เชื่อม operate_job], SHIFT_DATE, SCAN_START_DATETIME [สแกนเข้า, NULL=ไม่มีสแกน], SCAN_END_DATETIME [สแกนออก])
+- checkin_device_time_attendance: การสแกนดิบจากเครื่อง (user_id [รหัสในเครื่องสแกน ไม่ใช่ hrd_person.ID โดยตรง], time_attendance) — มีวันที่ผิดปกติปะปน ให้จำกัดช่วงวันที่เสมอ ใช้ถามภาพรวมจำนวนสแกนเท่านั้น
+
+4. การลา:
+- gleave_register: ใบลา (ID, LEAVE_PERSON_ID [เชื่อม hrd_person.ID], LEAVE_YEAR_ID [ปีงบ พ.ศ. เช่น 2569], LEAVE_TYPE_CODE [รหัส 2 หลัก เช่น '04' → เชื่อม gleave_type.LEAVE_TYPE_ID ด้วย CAST(LEAVE_TYPE_CODE AS UNSIGNED)], LEAVE_DATE_BEGIN, LEAVE_DATE_END, LEAVE_DATE_SUM [จำนวนวันลา], LEAVE_STATUS_CODE ['Allow'=อนุมัติแล้ว, 'Approve'=เห็นชอบ, 'Pending'=รอ, 'Cancel'=ยกเลิก])
+  * นับ/รวมวันลา ให้กรอง `LEAVE_STATUS_CODE = 'Allow'` เว้นแต่ผู้ใช้ถามเรื่องใบลาที่รอหรือยกเลิก
+- gleave_type: ประเภทการลา (LEAVE_TYPE_ID: 1=ลาป่วย, 2=ลาคลอดบุตร, 3=ลากิจ, 4=ลาพักผ่อน, 5=ลาประกอบพิธีทางศาสนา, 8=ลาศึกษา/ฝึกอบรม ฯลฯ, LEAVE_TYPE_NAME)
+- gleave_over: วันลาสะสม/คงเหลือ (PERSON_ID, OVER_YEAR_ID [ปีงบ พ.ศ.], DAY_LEAVE_OVER, DAY_LEAVE_BALANCE [คงเหลือ], DAY_LEAVE_COLLECT, HR_PERSON_TYPE_ID)
+- gleave_status: คำแปลสถานะใบลา (STATUS_CODE, STATUS_NAME)
+
+5. เงินเดือน/ค่าตอบแทน (ตอบเฉพาะภาพรวม ไม่ระบุรายบุคคล):
+- salary_all: รายการเบิกจ่ายต่อเดือน (SALARYALL_ID, SALARYALL_YEAR_ID [ปีงบ พ.ศ. เช่น 2570], year [ปี ค.ศ. ของเดือนนั้น], SALARYALL_MONTH_ID [1-12 เป็นข้อความ], SALARYALL_TYPE [เช่น 'compen'], SALARYALL_TOTAL [ยอดเงิน เป็น varchar → ต้อง CAST(... AS DECIMAL(14,2)) ก่อน SUM])
+- salary_all_receive: รายการรับ (SALARYALL_ID, SALARYALL_RECEIVE_LISTNAME [ชื่อรายการ เช่น เงินเดือน, OT, ค่าจ้างรายวัน], SALARYALL_RECEIVE_AMOUNT [varchar → CAST], year, SALARYALL_RECEIVE_MONTH, is_tax)
+- salary_all_pay: รายการหัก (SALARYALL_ID, SALARYALL_PAY_LISTNAME, SALARYALL_PAY_AMOUNT [varchar → CAST], year, SALARYALL_PAY_MONTH)
 
 กฎสำคัญ:
-1. นับบุคลากรที่ปฏิบัติงานอยู่จริง ให้กรอง `HR_STATUS_ID = 1` และ JOIN ตาราง Lookup (`hrd_department`, `hrd_position`, `hrd_person_type`) เพื่อแสดงชื่อภาษาไทยเสมอ
-2. เจ้าหน้าที่ไอที/สารสนเทศ สังกัดกลุ่มงาน 'กลุ่มงานสุขภาพดิจิทัล'
-3. คอลัมน์ปีงบประมาณ `YEAR_ID` ใน `salary_all` ใช้ปี พ.ศ. (เช่น 2569)
+1. ปีงบประมาณไทยเริ่ม 1 ต.ค. — ปีงบ พ.ศ. = (ปี ค.ศ. ของวันที่ + 3 เดือน) + 543 เช่น 6 ธ.ค. 2026 อยู่ปีงบ 2570
+2. ถามรายชื่อ \"ใครอยู่เวร...\" ให้แสดงชื่อ-นามสกุล + ชื่อเวร + หน่วยงาน ได้ แต่ห้ามแสดงข้อมูลส่วนบุคคลอื่น
+3. ถามเงินเดือนรายบุคคล ให้ปฏิเสธและเสนอสรุปยอดรวมต่อเดือน/ต่อประเภทแทน
+4. ข้อมูลแพทย์ (ใบอนุญาต/สาขา) อยู่ในโมดูล HOSxP ให้แนะนำให้ถามที่นั่น
 ",
             'warehouse' => "
 -- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลระบบคลังและเบิกจ่าย Warehouse & Medicine Stock)
@@ -411,17 +433,45 @@ class BackofficeContextService
 7. งานจองห้องประชุม (Meeting Room):
 - meetingroom_service: การจองห้องประชุม (ID, ROOM_ID [รหัสห้องประชุม], PERSON_REQUEST_NAME [ผู้ขอใช้], SERVICE_STORY [หัวข้อ/วาระประชุม], DATE_BEGIN [วันที่เริ่ม], DATE_END [วันที่สิ้นสุด], TIME_BEGIN [เวลาเริ่ม], TIME_END [เวลาสิ้นสุด], TOTAL_PEOPLE [จำนวนผู้เข้าประชุม])
 
-8. บุคลากร, เงินเดือน, ลงเวลาสแกนนิ้ว, และการลา (HR, Payroll & Attendance):
-- hrd_person: ข้อมูลบุคลากร/เจ้าหน้าที่ (ID, HR_PREFIX_ID as คำนำหน้า, HR_FNAME as ชื่อ, HR_LNAME as นามสกุล, HR_DEPARTMENT_ID as รหัสกลุ่มงาน, HR_DEPARTMENT_SUB_ID as รหัสงานย่อย, HR_PERSON_TYPE_ID as รหัสประเภทบุคลากร, HR_POSITION_ID as รหัสตำแหน่งสายงาน, HR_STATUS_ID as สถานะการทำงาน [1=ปฏิบัติงานปกติ], SEX, BIRTHDAY, START_WORK_DATE) *ห้าม SELECT HR_CID, เบอร์โทร, ที่อยู่ หรืออีเมลเด็ดขาด (PDPA)
-- hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME เช่น ข้าราชการ, ลูกจ้างประจำ, พนักงานราชการ, พนักงานกระทรวงสาธารณสุข, ลูกจ้างรายเดือน, ลูกจ้างรายวัน)
-- hrd_position: ตำแหน่งสายงาน/วิชาชีพ (HR_POSITION_ID, HR_POSITION_NAME เช่น พยาบาลวิชาชีพ, นายแพทย์, เจ้าพนักงานสาธารณสุข, เภสัชกร, นักวิชาการสาธารณสุข)
-- hrd_department: กลุ่มงาน/ฝ่าย (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME เช่น กลุ่มงานการพยาบาล, กลุ่มงานบริหารทั่วไป, กลุ่มงานบริการทางการแพทย์, กลุ่มงานสุขภาพดิจิทัล)
-- hrd_status: สถานะเจ้าหน้าที่ (HR_STATUS_ID, HR_STATUS_NAME เช่น 1=ปฏิบัติงานปกติ, 2=ลาศึกษาต่อ, 3=ลาออก, 4=เกษียณ)
-- checkin_device_time_attendance: ประวัติการสแกนลายนิ้วมือ/ใบหน้า (id, person_id, time_attendance [วันเวลาที่สแกน])
-- gleave_register: รายการยื่นใบลา (ID, PERSON_ID [เชื่อม hrd_person.ID], LEAVE_TYPE_ID, LEAVE_DATE_BEGIN, LEAVE_DATE_END, LEAVE_DAYS [จำนวนวันลา], STATUS [สถานะอนุมัติ])
-- gleave_over: ประวัติวันลาสะสม (ID, PERSON_ID, LEAVE_TYPE_ID, LEAVE_DAYS)
-- gleave_type: ประเภทวันลา (LEAVE_TYPE_ID, LEAVE_TYPE_NAME เช่น ลาป่วย, ลากิจ, ลาพักผ่อน, ลาคลอด)
-- salary_all: บัญชีเงินเดือนและค่าตอบแทน (ID, YEAR_ID [ปีงบประมาณ เช่น 2569], MONTH_ID [รหัสเดือน 1-12], PERSON_ID, TOTAL_RECEIVE [ยอดรับรวม], TOTAL_PAY [ยอดหักรวม], NET_SALARY [รับสุทธิ])
+8. บุคลากร, เงินเดือน, ลงเวลา, ตารางเวร และการลา (HR, Payroll, Shift & Attendance):
+1. ทะเบียนบุคลากร:
+- hrd_person: บุคลากร (ID [PK, ใช้เชื่อมตารางอื่นเป็น person_id/PERSON_ID/USER_ID], HR_PREFIX_ID, HR_FNAME, HR_LNAME, HR_DEPARTMENT_ID [กลุ่มงาน], HR_DEPARTMENT_SUB_ID [งาน], HR_DEPARTMENT_SUB_SUB_ID [หน่วยงานย่อย], HR_POSITION_ID, HR_PERSON_TYPE_ID, HR_STATUS_ID, SEX, HR_BIRTHDAY [ค.ศ.], HR_STARTWORK_DATE [วันบรรจุ/เริ่มงาน], HR_WORK_END_DATE)
+  * HR_STATUS_ID: 1=ทำงานปกติ, 2=ลาศึกษาต่อ, 3=ช่วยราชการ, 4=พักราชการ, 5=ลาออก, 6=ให้ออก, 7=ย้าย, 8=เกษียณ — นับกำลังคนปัจจุบันให้กรอง `HR_STATUS_ID = 1`
+  * ห้าม SELECT เลขบัตรประชาชน เบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร ลายนิ้วมือ รหัสผ่าน/โทเคน และเงินเดือนรายบุคคล (PDPA) — ระบบจะบล็อกให้ แม้ผู้ใช้ขอ
+- hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME: 1=ข้าราชการ, 2=ลูกจ้างประจำ, 3=พนักงานราชการ, 4=พนักงานกระทรวงสาธารณสุข, 5=ลูกจ้างรายเดือน, 6=ลูกจ้างรายวัน, 7=ผู้พิเศษ)
+- hrd_position: ตำแหน่งสายงาน (HR_POSITION_ID, HR_POSITION_NAME)
+- hrd_department: กลุ่มงาน (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME) · hrd_department_sub: งาน (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID) · hrd_department_sub_sub: หน่วยงานย่อย (HR_DEPARTMENT_SUB_SUB_ID, HR_DEPARTMENT_SUB_SUB_NAME, HR_DEPARTMENT_SUB_ID)
+- hrd_status: สถานะ (HR_STATUS_ID, HR_STATUS_NAME) · hrd_prefix: คำนำหน้า (HR_PREFIX_ID)
+- hrd_tr_train_spacial: ประวัติอบรมพิเศษ (PERSON_ID [varchar, เชื่อม hrd_person.ID ด้วย CAST(PERSON_ID AS UNSIGNED)], DATE_BEGIN, DATE_END, TRAIN_NAME, SCHOOL_NAME)
+
+2. ตารางเวร (ใช้ shift_schedule_summary เป็นเวรที่มีผลจริง รวมการแลกเวรแล้ว):
+- shift_schedule_summary: เวรรายวันของแต่ละคน (person_id [เชื่อม hrd_person.ID], shift_date, shift_id [เชื่อม operate_job.OPERATE_JOB_ID], type ['Original'=ตามตารางเดิม, 'Transfer'=ได้มาจากการแลกเวร], exchanging)
+- operate_job: ชนิดเวร (OPERATE_JOB_ID, OPERATE_JOB_NAME [ช=เช้า, บ=บ่าย, ด=ดึก ฯลฯ ชื่อซ้ำได้หลายรหัส ให้จัดกลุ่มด้วยชื่อ+เวลา], OPERATE_JOB_TIMEBIGEN, OPERATE_JOB_TIMEEND, OPERATE_JOB_TYPE_ID, is_active)
+- shift_schedule: ตารางเวรรายเดือนของหน่วยงาน (id, schedule_year [ค.ศ.], schedule_month, name, group_name, section_id, status ['Draft'=ร่าง, 'Pending'=รอตรวจ, 'Verify'=ตรวจแล้ว, 'Allow'=อนุมัติ, 'Disallow'/'Disverify'=ไม่อนุมัติ/ไม่ผ่านตรวจ, 'Cancel'=ยกเลิก])
+- shift_schedule_exchange: คำขอแลกเวร (id, status, from_person_id, from_shift_date, from_shift_id, to_person_id, to_shift_date, to_shift_id, reason, created_at)
+- shift_schedule_exchange_status: คำแปลสถานะ (status, status_th เช่น APPROVED=อนุมัติ, PENDING=รอตอบรับ, ACCEPTED=รออนุมัติ, REJECTED=ไม่ตอบรับ, CANCEL=ยกเลิก)
+
+3. การลงเวลา:
+- checkin_shift_summary: สรุปสแกนเข้า-ออกตามเวร (USER_ID [เชื่อม hrd_person.ID], DEPARTMENT_SUB_SUB_ID, SHIFT_ID [เชื่อม operate_job], SHIFT_DATE, SCAN_START_DATETIME [สแกนเข้า, NULL=ไม่มีสแกน], SCAN_END_DATETIME [สแกนออก])
+- checkin_device_time_attendance: การสแกนดิบจากเครื่อง (user_id [รหัสในเครื่องสแกน ไม่ใช่ hrd_person.ID โดยตรง], time_attendance) — มีวันที่ผิดปกติปะปน ให้จำกัดช่วงวันที่เสมอ ใช้ถามภาพรวมจำนวนสแกนเท่านั้น
+
+4. การลา:
+- gleave_register: ใบลา (ID, LEAVE_PERSON_ID [เชื่อม hrd_person.ID], LEAVE_YEAR_ID [ปีงบ พ.ศ. เช่น 2569], LEAVE_TYPE_CODE [รหัส 2 หลัก เช่น '04' → เชื่อม gleave_type.LEAVE_TYPE_ID ด้วย CAST(LEAVE_TYPE_CODE AS UNSIGNED)], LEAVE_DATE_BEGIN, LEAVE_DATE_END, LEAVE_DATE_SUM [จำนวนวันลา], LEAVE_STATUS_CODE ['Allow'=อนุมัติแล้ว, 'Approve'=เห็นชอบ, 'Pending'=รอ, 'Cancel'=ยกเลิก])
+  * นับ/รวมวันลา ให้กรอง `LEAVE_STATUS_CODE = 'Allow'` เว้นแต่ผู้ใช้ถามเรื่องใบลาที่รอหรือยกเลิก
+- gleave_type: ประเภทการลา (LEAVE_TYPE_ID: 1=ลาป่วย, 2=ลาคลอดบุตร, 3=ลากิจ, 4=ลาพักผ่อน, 5=ลาประกอบพิธีทางศาสนา, 8=ลาศึกษา/ฝึกอบรม ฯลฯ, LEAVE_TYPE_NAME)
+- gleave_over: วันลาสะสม/คงเหลือ (PERSON_ID, OVER_YEAR_ID [ปีงบ พ.ศ.], DAY_LEAVE_OVER, DAY_LEAVE_BALANCE [คงเหลือ], DAY_LEAVE_COLLECT, HR_PERSON_TYPE_ID)
+- gleave_status: คำแปลสถานะใบลา (STATUS_CODE, STATUS_NAME)
+
+5. เงินเดือน/ค่าตอบแทน (ตอบเฉพาะภาพรวม ไม่ระบุรายบุคคล):
+- salary_all: รายการเบิกจ่ายต่อเดือน (SALARYALL_ID, SALARYALL_YEAR_ID [ปีงบ พ.ศ. เช่น 2570], year [ปี ค.ศ. ของเดือนนั้น], SALARYALL_MONTH_ID [1-12 เป็นข้อความ], SALARYALL_TYPE [เช่น 'compen'], SALARYALL_TOTAL [ยอดเงิน เป็น varchar → ต้อง CAST(... AS DECIMAL(14,2)) ก่อน SUM])
+- salary_all_receive: รายการรับ (SALARYALL_ID, SALARYALL_RECEIVE_LISTNAME [ชื่อรายการ เช่น เงินเดือน, OT, ค่าจ้างรายวัน], SALARYALL_RECEIVE_AMOUNT [varchar → CAST], year, SALARYALL_RECEIVE_MONTH, is_tax)
+- salary_all_pay: รายการหัก (SALARYALL_ID, SALARYALL_PAY_LISTNAME, SALARYALL_PAY_AMOUNT [varchar → CAST], year, SALARYALL_PAY_MONTH)
+
+กฎสำคัญ:
+1. ปีงบประมาณไทยเริ่ม 1 ต.ค. — ปีงบ พ.ศ. = (ปี ค.ศ. ของวันที่ + 3 เดือน) + 543 เช่น 6 ธ.ค. 2026 อยู่ปีงบ 2570
+2. ถามรายชื่อ \"ใครอยู่เวร...\" ให้แสดงชื่อ-นามสกุล + ชื่อเวร + หน่วยงาน ได้ แต่ห้ามแสดงข้อมูลส่วนบุคคลอื่น
+3. ถามเงินเดือนรายบุคคล ให้ปฏิเสธและเสนอสรุปยอดรวมต่อเดือน/ต่อประเภทแทน
+4. ข้อมูลแพทย์ (ใบอนุญาต/สาขา) อยู่ในโมดูล HOSxP ให้แนะนำให้ถามที่นั่น
 
 9. ระบบรายงานอุบัติการณ์และความเสี่ยงโรงพยาบาล (Hospital Risk Management System):
 - risk_rep: รายงานอุบัติการณ์ความเสี่ยง (

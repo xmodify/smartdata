@@ -287,4 +287,39 @@ class DonkeyModuleAgentTest extends TestCase
             $this->assertNotEmpty($catalog->buildVectorSections($agent), "Module {$code} missing vector sections");
         }
     }
+
+    public function test_sensitive_column_pattern_blocks_hr_personal_columns_but_not_business_columns(): void
+    {
+        $re = config('schema_docs.sensitive_columns');
+
+        foreach ([
+            'HR_CID', 'HR_PHONE', 'HR_EMAIL', 'HR_PASSWORD', 'BOOK_BANK_NUMBER', 'BOOK_BANK_OT_NUMBER',
+            'HR_FINGLE1', 'LINE_TOKEN', 'line_notify_token', 'HR_SALARY', 'MONEY_POSITION', 'SALARY',
+            'HR_HOME_NUMBER', 'HR_ROAD_NAME', 'HR_SOI_NAME', 'HR_ZIPCODE_1', 'SALARYALL_PERSON_NAME',
+            'SALARYALL_PERSON_ID', 'MARRY_NAME', 'HR_IMAGE', 'HR_USERNAME', 'cid', 'LEAVE_CONTACT_PHONE',
+        ] as $col) {
+            $this->assertSame(1, preg_match($re, $col), "{$col} ต้องถูกบล็อก (PDPA)");
+        }
+
+        foreach ([
+            'HR_FNAME', 'HR_LNAME', 'HR_DEPARTMENT_ID', 'HR_POSITION_ID', 'HR_STATUS_ID', 'HR_STARTWORK_DATE',
+            'SALARYALL_TOTAL', 'SALARYALL_RECEIVE_AMOUNT', 'LEAVE_DATE_SUM', 'village_name', 'hn', 'vn',
+            'person_id', 'SHIFT_DATE', 'OPERATE_JOB_NAME', 'time_attendance',
+        ] as $col) {
+            $this->assertSame(0, preg_match($re, $col), "{$col} ต้องไม่ถูกบล็อกโดยไม่จำเป็น");
+        }
+    }
+
+    public function test_hr_payroll_agent_covers_shift_tables_and_excludes_personal_or_binary_tables(): void
+    {
+        $tables = app(ModuleAgentRegistry::class)->resolve('hr_payroll')->allowedTables();
+
+        foreach (['shift_schedule_summary', 'operate_job', 'checkin_shift_summary', 'shift_schedule_exchange', 'salary_all_receive', 'hrd_tr_train_spacial'] as $t) {
+            $this->assertContains($t, $tables);
+        }
+        // ตารางที่มีลายนิ้วมือ/รหัสผ่าน/รูป/เงินเดือนรายบุคคล ต้องไม่เข้าขอบเขตดองกี้
+        foreach (['map_user_hr_scan', 'hrd_tr_work', 'hrd_tr_family', 'hrd_tr_cid_card', 'users'] as $t) {
+            $this->assertNotContains($t, $tables);
+        }
+    }
 }

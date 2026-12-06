@@ -1,7 +1,7 @@
 # โครงสร้างตาราง Backoffice ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=backoffice` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 6 ธ.ค. 2569 13:50 · 79 จาก 1231 ตาราง
+> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 6 ธ.ค. 2569 14:53 · 85 จาก 1231 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `backoffice_relations.md`
@@ -19,9 +19,10 @@
 | [`budget_year`](#budget_year) | 💻 | 37 | - |  |
 | [`checkin_device_setting`](#checkin_device_setting) | 💻 | 4 | - |  |
 | [`checkin_device_time_attendance`](#checkin_device_time_attendance) | 💻🫏 | 344,592 | - |  |
-| [`checkin_shift_summary`](#checkin_shift_summary) | 💻 | 257,088 | 29 พ.ย. 2569 |  |
+| [`checkin_shift_summary`](#checkin_shift_summary) | 💻🫏 | 257,088 | 29 พ.ย. 2569 |  |
 | [`gleave_over`](#gleave_over) | 🫏 | 1,569 | - |  |
 | [`gleave_register`](#gleave_register) | 🫏 | 8,508 | - |  |
+| [`gleave_status`](#gleave_status) | 🫏 | 27 | - | ผู้อำนวยการเลือกอนุมัติ |
 | [`gleave_type`](#gleave_type) | 🫏 | 14 | - |  |
 | [`hrd_department`](#hrd_department) | 💻🫏 | 14 | - | กลุ่มงาน |
 | [`hrd_department_sub`](#hrd_department_sub) | 💻🫏 | 25 | - | หน่วยงาน/ฝ่าย |
@@ -31,6 +32,7 @@
 | [`hrd_position`](#hrd_position) | 💻🫏 | 112 | - | เก็บข้อมูลตำแหน่งบุคลากร |
 | [`hrd_prefix`](#hrd_prefix) | 💻🫏 | 9 | - | เก็บข้อมูลคำนำหน้าชื่อ |
 | [`hrd_status`](#hrd_status) | 💻🫏 | 8 | - | สถานะการทำงาน |
+| [`hrd_tr_train_spacial`](#hrd_tr_train_spacial) | 🫏 | 46 | - | ประวัติการอบรม ความสามารถพิเศษ |
 | [`informcom_repair`](#informcom_repair) | 🫏 | 81 | - |  |
 | [`informcom_service`](#informcom_service) | 🫏 | 71 | - |  |
 | [`informrepair_index`](#informrepair_index) | 🫏 | 2,114 | - | ยี่ห้อยานพาหนะ |
@@ -48,7 +50,7 @@
 | [`medicine_warehouse_request`](#medicine_warehouse_request) | 💻🫏 | 1,628 | - |  |
 | [`medicine_warehouse_request_list`](#medicine_warehouse_request_list) | 💻🫏 | 22,767 | - |  |
 | [`meetingroom_service`](#meetingroom_service) | 🫏 | 1,349 | - |  |
-| [`operate_job`](#operate_job) | 💻 | 155 | - |  |
+| [`operate_job`](#operate_job) | 💻🫏 | 155 | - |  |
 | [`risk_recheck`](#risk_recheck) | 💻 | 490 | - |  |
 | [`risk_rep`](#risk_rep) | 💻🫏 | 16,724 | - |  |
 | [`risk_rep_department_sub`](#risk_rep_department_sub) | 💻🫏 | 91 | - |  |
@@ -63,8 +65,12 @@
 | [`risk_setupincidence_usereffect`](#risk_setupincidence_usereffect) | 💻 | 3 | - |  |
 | [`risk_status`](#risk_status) | 🫏 | 5 | - |  |
 | [`salary_all`](#salary_all) | 💻🫏 | 13,440 | - | รายการรับตามประเภทบุคลากร |
-| [`salary_all_pay`](#salary_all_pay) | 💻 | 14,873 | - | รายการรับตามประเภทบุคลากร |
-| [`salary_all_receive`](#salary_all_receive) | 💻 | 23,458 | - | รายการรับตามประเภทบุคลากร |
+| [`salary_all_pay`](#salary_all_pay) | 💻🫏 | 14,873 | - | รายการรับตามประเภทบุคลากร |
+| [`salary_all_receive`](#salary_all_receive) | 💻🫏 | 23,458 | - | รายการรับตามประเภทบุคลากร |
+| [`shift_schedule`](#shift_schedule) | 🫏 | 1,192 | - |  |
+| [`shift_schedule_exchange`](#shift_schedule_exchange) | 🫏 | 2,208 | - |  |
+| [`shift_schedule_exchange_status`](#shift_schedule_exchange_status) | 🫏 | 10 | - |  |
+| [`shift_schedule_summary`](#shift_schedule_summary) | 🫏 | 180,827 | - |  |
 | [`supplies`](#supplies) | 💻🫏 | 2,026 | - | ข้อมูลพัสดุหลักทั้งหมดเป็นตัวต้นหลัก |
 | [`supplies_brand`](#supplies_brand) | 💻 | 276 | - | เก็บข้อมูลยี่ห้อ |
 | [`supplies_budget`](#supplies_budget) | 💻 | 6 | - | งบประมาณที่ใช้ |
@@ -347,7 +353,7 @@
 
 ### checkin_shift_summary
 
-* แถว ~257,088 · ข้อมูลล่าสุด (SHIFT_DATE) 29 พ.ย. 2569
+* แถว ~257,088 · ข้อมูลล่าสุด (SHIFT_DATE) 29 พ.ย. 2569 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
 * Index: (USER_ID) · (SHIFT_DATE)
 
@@ -538,6 +544,20 @@
 
 ---
 
+### gleave_status
+
+ผู้อำนวยการเลือกอนุมัติ
+
+* แถว ~27 · 🫏 hr_payroll
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `STATUS_CODE` | varchar(20) NOT NULL | PRI |  |
+| `STATUS_NAME` | varchar(50) |  |  |
+| `STATUS_RANK` | varchar(255) |  |  |
+
+---
+
 ### gleave_type
 
 * แถว ~14 · 🫏 hr_payroll
@@ -636,7 +656,7 @@
 | 🔒 `PHONE_IN` | varchar(50) |  | เบอร์โทรภายใน |
 | `updated_at` | datetime |  |  |
 | `created_at` | datetime |  |  |
-| `LINE_TOKEN` | varchar(255) |  |  |
+| 🔒 `LINE_TOKEN` | varchar(255) |  |  |
 | `data` | longtext |  |  |
 
 ---
@@ -652,7 +672,7 @@
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
 | `ID` | int(11) NOT NULL | PRI AI |  |
-| `FINGLE_ID` | int(11) |  |  |
+| 🔒 `FINGLE_ID` | int(11) |  |  |
 | 🔒 `HR_CID` | varchar(20) | MUL |  |
 | `HR_PREFIX_ID` | char(11) |  |  |
 | `HR_FNAME` | varchar(50) |  |  |
@@ -665,34 +685,34 @@
 | `HR_MARRY_STATUS_ID` | varchar(2) |  |  |
 | `HR_BIRTHDAY` | date |  |  |
 | 🔒 `HR_PHONE` | varchar(30) |  |  |
-| `HR_EMAIL` | varchar(50) |  |  |
+| 🔒 `HR_EMAIL` | varchar(50) |  |  |
 | `HR_FACEBOOK` | varchar(100) |  |  |
 | `HR_LINE` | varchar(100) |  |  |
-| `HR_HOME_NUMBER` | varchar(50) |  |  |
+| 🔒 `HR_HOME_NUMBER` | varchar(50) |  |  |
 | `HR_VILLAGE_NO` | varchar(100) |  |  |
-| `HR_ROAD_NAME` | varchar(45) |  |  |
-| `HR_SOI_NAME` | varchar(45) |  |  |
+| 🔒 `HR_ROAD_NAME` | varchar(45) |  |  |
+| 🔒 `HR_SOI_NAME` | varchar(45) |  |  |
 | `PROVINCE_ID` | varchar(11) |  |  |
 | `AMPHUR_ID` | varchar(200) |  |  |
 | `TUMBON_ID` | varchar(200) |  |  |
 | `HR_VILLAGE_NAME` | varchar(100) |  |  |
-| `HR_ZIPCODE` | varchar(5) |  |  |
+| 🔒 `HR_ZIPCODE` | varchar(5) |  |  |
 | `HR_RELIGION_ID` | char(11) |  |  |
 | `HR_NATIONALITY_ID` | varchar(3) |  |  |
 | `HR_CITIZENSHIP_ID` | varchar(3) |  |  |
 | `HR_DEPARTMENT_ID` | varchar(3) |  |  |
 | `HR_DEPARTMENT_SUB_ID` | varchar(3) |  |  |
 | `HR_POSITION_ID` | char(3) |  |  |
-| `HR_FARTHER_NAME` | varchar(100) |  |  |
+| 🔒 `HR_FARTHER_NAME` | varchar(100) |  |  |
 | 🔒 `HR_FARTHER_CID` | varchar(20) |  |  |
-| `HR_MATHER_NAME` | varchar(100) |  |  |
+| 🔒 `HR_MATHER_NAME` | varchar(100) |  |  |
 | 🔒 `HR_MATHER_CID` | varchar(20) |  |  |
 | `HR_STATUS_ID` | varchar(10) | MUL |  |
 | `HR_STATUS_NOTE` | varchar(255) |  |  |
 | `HR_LEVEL_ID` | varchar(10) |  |  |
-| `HR_IMAGE` | mediumblob |  |  |
-| `HR_USERNAME` | varchar(100) |  |  |
-| `HR_PASSWORD` | varchar(100) |  |  |
+| 🔒 `HR_IMAGE` | mediumblob |  |  |
+| 🔒 `HR_USERNAME` | varchar(100) |  |  |
+| 🔒 `HR_PASSWORD` | varchar(100) |  |  |
 | `DATE_TIME_UPDATE` | datetime |  |  |
 | `DATE_TIME_CREATE` | datetime |  |  |
 | `HR_STARTWORK_DATE` | date |  |  |
@@ -700,10 +720,10 @@
 | `HR_DATEOFWORK` | date |  |  |
 | `HR_WORK_REGISTER_DATE` | date |  |  |
 | `HR_WORK_END_DATE` | date |  |  |
-| `HR_PIC` | varchar(100) |  |  |
+| 🔒 `HR_PIC` | varchar(100) |  |  |
 | `HR_POSITION_NUM` | varchar(255) |  |  |
-| `HR_SALARY` | decimal(10,2) |  |  |
-| `MONEY_POSITION` | decimal(10,2) |  |  |
+| 🔒 `HR_SALARY` | decimal(10,2) |  |  |
+| 🔒 `MONEY_POSITION` | decimal(10,2) |  |  |
 | `IP_INSERT` | varchar(100) |  |  |
 | `IP_UPDATE` | varchar(100) |  |  |
 | `PCODE` | varchar(10) |  |  |
@@ -719,16 +739,16 @@
 | `NICKNAME` | varchar(10) |  |  |
 | `HR_PERSON_TYPE_ID` | varchar(5) |  |  |
 | `POSITION_IN_WORK` | varchar(150) |  |  |
-| `book_bank_id` | tinyint(4) | MUL | ธนาคารสำหรับเงินเดือน |
-| `BOOK_BANK_NUMBER` | varchar(100) |  |  |
-| `BOOK_BANK_NAME` | varchar(100) |  |  |
-| `BOOK_BANK` | varchar(100) |  |  |
-| `BOOK_BANK_BRANCH` | varchar(100) |  |  |
+| 🔒 `book_bank_id` | tinyint(4) | MUL | ธนาคารสำหรับเงินเดือน |
+| 🔒 `BOOK_BANK_NUMBER` | varchar(100) |  |  |
+| 🔒 `BOOK_BANK_NAME` | varchar(100) |  |  |
+| 🔒 `BOOK_BANK` | varchar(100) |  |  |
+| 🔒 `BOOK_BANK_BRANCH` | varchar(100) |  |  |
 | `HR_DATE_PUT` | date |  |  |
-| `HR_HOME_NUMBER_1` | varchar(20) |  |  |
-| `HR_HOME_NUMBER_2` | varchar(20) |  |  |
-| `HR_ROAD_NAME_1` | varchar(50) |  |  |
-| `HR_ROAD_NAME_2` | varchar(50) |  |  |
+| 🔒 `HR_HOME_NUMBER_1` | varchar(20) |  |  |
+| 🔒 `HR_HOME_NUMBER_2` | varchar(20) |  |  |
+| 🔒 `HR_ROAD_NAME_1` | varchar(50) |  |  |
+| 🔒 `HR_ROAD_NAME_2` | varchar(50) |  |  |
 | `HR_VILLAGE_NO_1` | varchar(50) |  |  |
 | `HR_VILLAGE_NO_2` | varchar(50) |  |  |
 | `HR_VILLAGE_NAME_1` | varchar(50) |  |  |
@@ -739,41 +759,41 @@
 | `AMPHUR_ID_2` | varchar(10) |  |  |
 | `TUMBON_ID_1` | varchar(10) |  |  |
 | `TUMBON_ID_2` | varchar(10) |  |  |
-| `HR_ZIPCODE_1` | varchar(5) |  |  |
-| `HR_ZIPCODE_2` | varchar(5) |  |  |
+| 🔒 `HR_ZIPCODE_1` | varchar(5) |  |  |
+| 🔒 `HR_ZIPCODE_2` | varchar(5) |  |  |
 | 🔒 `HR_HOME_PHONE_1` | varchar(30) |  |  |
 | 🔒 `HR_HOME_PHONE_2` | varchar(30) |  |  |
 | `SAME_ADDR_1` | enum('True','False') |  |  |
 | `SAME_ADDR_2` | enum('True','False') |  |  |
-| `HR_BANK_ID` | varchar(10) |  |  |
-| `HR_FINGLE1` | blob |  |  |
-| `HR_FINGLE2` | blob |  |  |
-| `HR_FINGLE3` | blob |  |  |
+| 🔒 `HR_BANK_ID` | varchar(10) |  |  |
+| 🔒 `HR_FINGLE1` | blob |  |  |
+| 🔒 `HR_FINGLE2` | blob |  |  |
+| 🔒 `HR_FINGLE3` | blob |  |  |
 | `LICEN` | blob |  |  |
-| `book_bank_ot_id` | tinyint(4) |  | ธนาคารสำหรับเงินค่าตอบแทน |
-| `BOOK_BANK_OT_NUMBER` | varchar(20) |  |  |
-| `BOOK_BANK_OT_NAME` | varchar(50) |  |  |
+| 🔒 `book_bank_ot_id` | tinyint(4) |  | ธนาคารสำหรับเงินค่าตอบแทน |
+| 🔒 `BOOK_BANK_OT_NUMBER` | varchar(20) |  |  |
+| 🔒 `BOOK_BANK_OT_NAME` | varchar(50) |  |  |
 | `HR_BANK_OT_ID` | varchar(10) |  |  |
-| `BOOK_BANK_OT` | varchar(100) |  |  |
-| `BOOK_BANK_OT_BRANCH` | varchar(100) |  |  |
+| 🔒 `BOOK_BANK_OT` | varchar(100) |  |  |
+| 🔒 `BOOK_BANK_OT_BRANCH` | varchar(100) |  |  |
 | 🔒 `MARRY_CID` | varchar(13) |  |  |
-| `MARRY_NAME` | varchar(50) |  |  |
+| 🔒 `MARRY_NAME` | varchar(50) |  |  |
 | `HR_DEPARTMENT_SUB_SUB_ID` | varchar(10) |  |  |
 | `HOS_USE_CODE` | varchar(20) |  |  |
 | `HR_KIND_ID` | varchar(10) |  |  |
 | `HR_KIND_TYPE_ID` | varchar(10) |  |  |
 | `LINE_NAME` | varchar(50) |  |  |
-| `LINE_TOKEN` | varchar(150) |  |  |
-| `LINE_TOKEN1` | varchar(150) |  |  |
-| `LINE_TOKEN2` | varchar(150) |  |  |
+| 🔒 `LINE_TOKEN` | varchar(150) |  |  |
+| 🔒 `LINE_TOKEN1` | varchar(150) |  |  |
+| 🔒 `LINE_TOKEN2` | varchar(150) |  |  |
 | `updated_at` | datetime |  |  |
-| `HR_IMAGE_NAME` | varchar(255) |  |  |
+| 🔒 `HR_IMAGE_NAME` | varchar(255) |  |  |
 | `created_at` | datetime |  |  |
 | `HR_AGENCY_ID` | varchar(100) |  |  |
 | `LEAVEDAY_ACTIVE` | enum('True','False') |  |  |
 | `USERNAME` | varchar(255) |  |  |
-| `HR_SOI_NAME_1` | varchar(45) |  |  |
-| `HR_SOI_NAME_2` | varchar(45) |  |  |
+| 🔒 `HR_SOI_NAME_1` | varchar(45) |  |  |
+| 🔒 `HR_SOI_NAME_2` | varchar(45) |  |  |
 
 ---
 
@@ -842,6 +862,26 @@
 |---|---|---|---|
 | `HR_STATUS_ID` | int(10) NOT NULL | PRI AI |  |
 | `HR_STATUS_NAME` | varchar(150) |  |  |
+| `updated_at` | datetime |  |  |
+| `created_at` | datetime |  |  |
+
+---
+
+### hrd_tr_train_spacial
+
+ประวัติการอบรม ความสามารถพิเศษ
+
+* แถว ~46 · 🫏 hr_payroll
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ID` | int(11) NOT NULL | PRI AI |  |
+| `PERSON_ID` | varchar(20) |  |  |
+| `DATE_BEGIN` | date |  |  |
+| `DATE_END` | date |  |  |
+| `TRAIN_NAME` | varchar(255) |  |  |
+| `SCHOOL_NAME` | varchar(255) |  |  |
+| `USER_EDIT_ID` | varchar(20) |  |  |
 | `updated_at` | datetime |  |  |
 | `created_at` | datetime |  |  |
 
@@ -1076,7 +1116,7 @@
 | `HR_SCAN_ID` | varchar(20) NOT NULL |  |  |
 | `name` | varchar(50) |  |  |
 | `pri` | int(11) |  |  |
-| `passwd` | varchar(255) |  |  |
+| 🔒 `passwd` | varchar(255) |  |  |
 | `card` | varchar(255) |  |  |
 | `grp` | int(11) |  |  |
 | `tz` | varchar(255) |  |  |
@@ -1480,7 +1520,7 @@
 
 ### operate_job
 
-* แถว ~155
+* แถว ~155 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
 * Index: (OPERATE_JOB_ID, OPERATE_JOB_TYPE_ID)
 
@@ -1796,8 +1836,8 @@
 | `SALARYALL_YEAR_ID` | varchar(10) |  |  |
 | `year` | varchar(4) NOT NULL |  |  |
 | `SALARYALL_MONTH_ID` | varchar(11) |  |  |
-| `SALARYALL_PERSON_ID` | varchar(50) |  |  |
-| `SALARYALL_PERSON_NAME` | varchar(100) |  |  |
+| 🔒 `SALARYALL_PERSON_ID` | varchar(50) |  |  |
+| 🔒 `SALARYALL_PERSON_NAME` | varchar(100) |  |  |
 | `SALARYALL_SUB_NAME` | varchar(255) |  |  |
 | `SALARYALL_BOOK_NUM` | varchar(50) |  |  |
 | `SALARYALL_TOTAL` | varchar(20) |  |  |
@@ -1813,7 +1853,7 @@
 
 รายการรับตามประเภทบุคลากร
 
-* แถว ~14,873
+* แถว ~14,873 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/SalaryController.php`
 * Index: (SALARYALL_ID)
 
@@ -1838,7 +1878,7 @@
 
 รายการรับตามประเภทบุคลากร
 
-* แถว ~23,458
+* แถว ~23,458 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/SalaryController.php`
 * Index: (SALARYALL_ID)
 
@@ -1857,6 +1897,89 @@
 | `SALARYALL_RECEIVE_DAY` | varchar(255) |  |  |
 | `SALARYALL_RECEIVE_TYPE` | varchar(255) |  |  |
 | `is_tax` | tinyint(4) NOT NULL |  | คำนวณภาษี |
+
+---
+
+### shift_schedule
+
+* แถว ~1,192 · 🫏 hr_payroll
+* Index: (schedule_year, schedule_month, status)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `id` | bigint(20) unsigned NOT NULL | PRI AI |  |
+| `schedule_year` | int(11) NOT NULL | MUL |  |
+| `schedule_month` | int(11) NOT NULL |  |  |
+| `name` | varchar(255) |  |  |
+| `section_id` | int(11) |  | หน่วยงานที่จัดสรรเวร |
+| `group_name` | varchar(255) |  | จัดกลุ่มตารางปฏิบัติงาน |
+| `type_schedule` | enum('original','extra') |  | ประเภทตารางปฏิบัติงาน |
+| `recheck_1_person_id` | int(11) NOT NULL |  |  |
+| `recheck_2_person_id` | int(11) |  |  |
+| `hospital_director_person_id` | int(11) |  |  |
+| `status` | enum('Allow','Approve','Cancel','Disallow','Disapprove','Disverify','Pending','Verify','Inform','Draft','Cancel_Verify') NOT NULL |  |  |
+| `created_id` | int(11) |  |  |
+| `created_at` | datetime |  |  |
+| `updated_id` | int(11) |  |  |
+| `updated_at` | datetime |  |  |
+
+---
+
+### shift_schedule_exchange
+
+* แถว ~2,208 · 🫏 hr_payroll
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `id` | int(10) unsigned NOT NULL | PRI AI |  |
+| `status` | enum('PENDING','ACCEPTED','REJECTED','APPROVING','APPROVED','DISAPPROVED','CANCEL','PENDING_CANCEL','ACCEPTED_CANCEL','APPROVING_CANCEL') |  |  |
+| `minimum_approve` | int(11) NOT NULL |  |  |
+| `exchange_type` | enum('rotate','shift_type') NOT NULL |  | ประเภทการแลกเปลี่ยนเวร |
+| `from_person_id` | int(11) NOT NULL |  |  |
+| `from_shift_date` | date NOT NULL |  |  |
+| `from_shift_id` | int(11) NOT NULL |  |  |
+| `from_shift_change_id` | int(11) |  | ผู้ขอแลกเวรเปลี่ยนเป็น shift_id นี้ |
+| `from_ref_id` | int(10) unsigned |  | shift_schedule_summary_id |
+| `reason` | text |  |  |
+| `cancel_comment` | text |  |  |
+| `to_person_id` | int(11) NOT NULL |  |  |
+| `to_shift_date` | date |  |  |
+| `to_shift_id` | int(11) |  |  |
+| `to_shift_change_id` | int(11) |  | ผู้รับแลกเวรเปลี่ยนเป็น shift_id นี้ |
+| `to_ref_id` | int(10) unsigned |  | shift_schedule_summary_id |
+| `to_person_comment` | text |  |  |
+| `created_id` | int(11) NOT NULL |  |  |
+| `updated_id` | int(11) |  |  |
+| `created_at` | timestamp |  |  |
+| `updated_at` | timestamp |  |  |
+
+---
+
+### shift_schedule_exchange_status
+
+* แถว ~10 · 🫏 hr_payroll
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `status` | varchar(255) NOT NULL |  |  |
+| `status_th` | varchar(255) NOT NULL |  |  |
+
+---
+
+### shift_schedule_summary
+
+* แถว ~180,827 · 🫏 hr_payroll
+* Index: (person_id, shift_date, ref_id, exchanging, type)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `id` | int(10) unsigned NOT NULL | PRI AI |  |
+| `type` | enum('Original','Transfer') NOT NULL |  |  |
+| `person_id` | int(11) NOT NULL | MUL |  |
+| `shift_date` | date NOT NULL |  |  |
+| `shift_id` | int(11) NOT NULL |  |  |
+| `ref_id` | int(11) NOT NULL |  |  |
+| `exchanging` | tinyint(1) NOT NULL |  |  |
 
 ---
 
@@ -2206,7 +2329,7 @@
 | `VENDOR_ID` | int(8) NOT NULL | PRI AI |  |
 | `VENDOR_NAME` | varchar(255) | MUL |  |
 | `cheque_name` | varchar(255) |  | ชื่อที่ใช้ออกเช็ค |
-| `VENDOR_EMAIL` | varchar(50) |  |  |
+| 🔒 `VENDOR_EMAIL` | varchar(50) |  |  |
 | 🔒 `VENDOR_ADDRESS` | text |  |  |
 | 🔒 `VENDOR_PHONE` | varchar(80) |  |  |
 | `VENDOR_POSTCODE` | varchar(5) |  |  |
@@ -2246,10 +2369,10 @@
 | `id` | int(10) unsigned NOT NULL | PRI AI |  |
 | `name` | varchar(255) NOT NULL |  |  |
 | 🔒 `email` | varchar(255) | UNI |  |
-| `email_verified_at` | datetime |  |  |
-| `password` | varchar(255) NOT NULL |  |  |
-| `remember_token` | varchar(100) |  |  |
-| `reset_password_at` | datetime |  |  |
+| 🔒 `email_verified_at` | datetime |  |  |
+| 🔒 `password` | varchar(255) NOT NULL |  |  |
+| 🔒 `remember_token` | varchar(100) |  |  |
+| 🔒 `reset_password_at` | datetime |  |  |
 | `created_at` | datetime |  |  |
 | `updated_at` | datetime |  |  |
 | `status` | varchar(255) |  |  |
