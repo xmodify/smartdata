@@ -141,7 +141,23 @@ class VersionService
                                     }
                                 }
                             } catch (\Throwable $e) {
-                                // Fallback to commit hash if API fails
+                                // Fallback below if API fails
+                            }
+
+                            // GitHub API ใช้ไม่ได้ (rate limit 60/ชม./IP, firewall, timeout) → ดึงวันเวลาคอมมิตผ่าน git เอง
+                            if ($remoteVersion === '') {
+                                try {
+                                    self::runCommand("{$git_cmd} fetch --quiet {$remote_url} refs/heads/main", $base_path);
+                                    $dateRes = self::runCommand("{$git_cmd} show -s --format=%cI {$fullRemoteHash}", $base_path);
+                                    $iso = trim($dateRes['output'] ?? '');
+                                    if (($dateRes['code'] ?? 1) === 0 && $iso !== '') {
+                                        $dt = new \DateTime($iso);
+                                        $dt->setTimezone(new \DateTimeZone('Asia/Bangkok'));
+                                        $remoteVersion = 'V.' . $dt->format('y-m-d H:i');
+                                    }
+                                } catch (\Throwable $e) {
+                                    // Fallback to commit hash
+                                }
                             }
                         }
                     }
