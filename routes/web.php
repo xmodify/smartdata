@@ -37,6 +37,10 @@ Route::match(['get', 'post'], '/moph-notify/backup_hosxp', [App\Http\Controllers
 Route::match(['get', 'post'], '/moph-notify/audit_emr', [App\Http\Controllers\MophNotify\AuditEmrController::class, 'check']);
 Route::get('/mophnotify/backup_hosxp', [App\Http\Controllers\MophNotify\BackupController::class, 'index'])->name('mophnotify.backup_hosxp');
 Route::get('/dashboard/oapp', [App\Http\Controllers\Dashboard\OappController::class, 'index'])->name('dashboard.oapp');
+// สรุปยอดผู้ป่วยในรอสรุป Chart (สาธารณะ — ตัวเลขรวม/รายแพทย์เท่านั้น ไม่มี HN/AN/รหัสโรค)
+Route::get('/dashboard/ipd_wait_dchsummary/summary', [App\Http\Controllers\Dashboard\IpdWaitDchSummaryController::class, 'summary'])
+    ->middleware('throttle:60,1')
+    ->name('ipd.wait_dchsummary.summary');
 
 // Queue Routes (สาธารณะ คนไข้สแกน QR Code ดูได้เลย ไม่ต้อง Login)
 Route::get('/hosxp/queue/status/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'showStatus'])->name('hosxp.queue.status');

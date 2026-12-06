@@ -47,6 +47,7 @@ class LoginController extends Controller
                     '2fa_otp' => $otp,
                     '2fa_expires_at' => time() + 120,
                     '2fa_attempts' => 0,
+                    '2fa_remember' => $request->boolean('remember'),
                 ]);
 
                 // Send OTP via SmartData Moph Alert to user's CID (username)
@@ -230,10 +231,11 @@ class LoginController extends Controller
 
         if (hash_equals(strval($sessionOtp), strval($request->otp))) {
             // Success! Clear session
-            session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts']);
+            $remember = (bool) session('2fa_remember', false);
+            session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts', '2fa_remember']);
 
             $user = User::find($pendingUserId);
-            Auth::login($user);
+            Auth::login($user, $remember);
             $request->session()->regenerate();
 
             return $this->redirectIntendedSafe(route('dashboard'));

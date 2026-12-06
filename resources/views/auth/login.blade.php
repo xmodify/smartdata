@@ -297,6 +297,11 @@
                         @enderror
                     </div>
 
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
+                        <label class="form-check-label small text-muted" for="remember">จดจำการเข้าสู่ระบบในเครื่องนี้</label>
+                    </div>
+
                     <!-- Action Buttons: Login & ProviderID Login -->
                     @php 
                         $providerConfig = \App\Models\ProviderId::where('active', 'Y')->first(); 

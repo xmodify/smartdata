@@ -146,7 +146,7 @@ class ServiceController extends Controller
             . "Chart รอแพทย์สรุป: " . ($chart->non_diagtext ?? 0) . " AN" . "\n"
             . "Chart รอ Audit: " . ($chart->wait_audit ?? 0) . " AN" . "\n"
             . "Chart รอบันทึกรหัสโรค: " . ($chart->non_icd10 ?? 0) . " AN" . "\n"
-            . url('dashboard/ipd_wait_dchsummary') . "\n";
+            . url('dashboard/ipd_wait_dchsummary/summary') . '?openExternalBrowser=1' . "\n";
 
     //3. ดึงรายการ client จากตาราง moph_notify
         $clients = DB::table('moph_notify')
@@ -335,7 +335,7 @@ class ServiceController extends Controller
             . "Chart รอแพทย์สรุป: " . ($chart->non_diagtext ?? 0) . " AN" . "\n"
             . "Chart รอ Audit: " . ($chart->wait_audit ?? 0) . " AN" . "\n"
             . "Chart รอบันทึกรหัสโรค: " . ($chart->non_icd10 ?? 0) . " AN" . "\n"
-            . url('dashboard/ipd_wait_dchsummary') . "\n";
+            . url('dashboard/ipd_wait_dchsummary/summary') . '?openExternalBrowser=1' . "\n";
 
     //3. ดึงรายการ client จากตาราง moph_notify
         $clients = DB::table('moph_notify')
@@ -523,7 +523,7 @@ class ServiceController extends Controller
             . "Chart รอแพทย์สรุป: " . ($chart->non_diagtext ?? 0) . " AN" . "\n"
             . "Chart รอ Audit: " . ($chart->wait_audit ?? 0) . " AN" . "\n"
             . "Chart รอบันทึกรหัสโรค: " . ($chart->non_icd10 ?? 0) . " AN" . "\n"
-            . url('dashboard/ipd_wait_dchsummary') . "\n";
+            . url('dashboard/ipd_wait_dchsummary/summary') . '?openExternalBrowser=1' . "\n";
 
     //3. ดึงรายการ client จากตาราง moph_notify
         $clients = DB::table('moph_notify')
