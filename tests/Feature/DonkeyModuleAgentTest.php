@@ -38,7 +38,7 @@ class DonkeyModuleAgentTest extends TestCase
 
         $expectedCodes = [
             'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
-            'skpcard', 'lend', 'welfare', 'complain', 'mra', 'admin',
+            'skpcard', 'lend', 'welfare', 'complain', 'mra',
         ];
 
         foreach ($expectedCodes as $code) {
@@ -58,8 +58,8 @@ class DonkeyModuleAgentTest extends TestCase
     public function test_every_main_module_has_its_own_donkey(): void
     {
         // dashboard: ตั้งใจไม่มีดองกี้ — ข้อมูลซ้ำกับ HOSxP (ถามที่ดองกี้ HOSxP แทน)
-        // moph_alert: ตั้งใจไม่มีดองกี้ — เป็นโมดูลส่งข้อความ ข้อมูลน้อย ไม่คุ้มกับการดูแล
-        $modulesWithoutDonkeyYet = ['dashboard', 'moph_alert'];
+        // moph_alert, admin: ตั้งใจไม่มีดองกี้ — ข้อมูลน้อยและมีหน้าจอของตัวเองอยู่แล้ว ไม่คุ้มกับการดูแล
+        $modulesWithoutDonkeyYet = ['dashboard', 'moph_alert', 'admin'];
 
         $registry = app(ModuleAgentRegistry::class);
         $missing = SysModule::pluck('code')

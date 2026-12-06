@@ -274,17 +274,6 @@ class SmartdataContextService
 - คำถามเรื่องคิวชาร์ต IPD รอแพทย์สรุป / สรุปแล้วรอ Audit ใน HOSxP (`ipt_doctor_diag`) → ใช้ตารางใน [Connection: hosxp]
 - ห้าม JOIN ตาราง `mra_*` (mysql) กับ `ipt`/`ovst` (hosxp) ในคำสั่ง SQL เดียวกัน! (ใน `mra_audits` มี `ward_name`, `doctor_name`, `pdx`, `dchdate`, `adjrw` snapshot ครบอยู่แล้ว)
 ",
-            'admin' => "
--- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลผู้ดูแลระบบ System Admin)
-- sys_modules: ทะเบียนโมดูลหลัก (id, code, name, short_name, group_code, ai_target_db, sort_order, is_active)
-- sys_sub_modules: ทะเบียนเมนูย่อยในแต่ละโมดูล (id, module_id, code, group_label, name, route_name, has_crud, is_active)
-- ai_knowledge_docs: เอกสารคลังความรู้ AI RAG (id, title, category, module_code, file_type, file_size, status [pending/indexing/indexed/failed], chunks_count, embedded_model, created_at)
-- ai_knowledge_categories: หมวดหมู่คลังความรู้ (id, name, description)
-- ai_chat_sessions: สถิติเซสชันการสนทนาดองกี้ (id, user_id, title, target_db, module_code, created_at, updated_at)
-- moph_f5_upload_logs: ประวัติการนำเข้า/อัปโหลดข้อมูล MOPH F5 (id, hosp_code, period_rpt, source, files_count, rows_imported, status, created_at)
-กฎสำคัญ:
-- ห้ามเข้าถึงตารางข้อมูลบัญชีผู้ใช้ รหัสผ่าน API keys หรือลิขสิทธิ์ (`users`, `ai_settings`, `licenses`, `moph_alert`, `moph_notify`)
-",
             default => $this->getSchemaContext($query),
         };
     }

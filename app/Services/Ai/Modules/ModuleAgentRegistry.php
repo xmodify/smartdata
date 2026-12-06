@@ -27,7 +27,6 @@ class ModuleAgentRegistry
         'welfare' => WelfareAgent::class,
         'complain' => ComplainAgent::class,
         'mra' => MraAgent::class,
-        'admin' => AdminAgent::class,
         'hospital_info' => HospitalInfoAgent::class,
     ];
 
