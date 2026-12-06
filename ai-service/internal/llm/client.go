@@ -81,12 +81,13 @@ func (c *Client) do(ctx context.Context, cfg api.LLMConfig, path string, body an
 		return nil, err
 	}
 	var lastErr error
+	wait := c.Backoff
 	for attempt := 0; attempt <= c.Retries; attempt++ {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
-			case <-time.After(c.Backoff):
+			case <-time.After(wait):
 			}
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
@@ -115,6 +116,9 @@ func (c *Client) do(ctx context.Context, cfg api.LLMConfig, path string, body an
 		resp.Body.Close()
 		apiErr := &APIError{Status: resp.StatusCode, Message: errorMessage(raw)}
 		lastErr = apiErr
+			if resp.StatusCode == http.StatusTooManyRequests {
+				wait = c.Backoff * 5 // quota/rate limit: wait longer before retrying
+			}
 		if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
 			return nil, apiErr // client errors are not retried
 		}

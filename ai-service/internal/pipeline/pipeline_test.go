@@ -368,3 +368,13 @@ func TestMultiDBMraRoutesToMysqlAndHosxpAndBlocksCrossDBJoin(t *testing.T) {
 		t.Fatalf("expected cross-DB JOIN to be blocked without hitting DB, got %+v (sqls=%v)", resCross, db2.sqls)
 	}
 }
+
+func TestLLMFailContentQuota(t *testing.T) {
+	got := llmFailContent("prefix: ", &llm.APIError{Status: 429, Message: "You exceeded your current quota"})
+	if got != quotaMsg {
+		t.Fatalf("429 should map to quotaMsg, got %q", got)
+	}
+	if got := llmFailContent("prefix: ", &llm.APIError{Status: 400, Message: "bad"}); !strings.HasPrefix(got, "prefix: ") {
+		t.Fatalf("non-quota error should keep prefix, got %q", got)
+	}
+}

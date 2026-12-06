@@ -306,7 +306,7 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 			Mode:     "sql",
 			TargetDB: conn,
 			Model:    fastModel,
-			Content:  "ขออภัยครับ ไม่สามารถเชื่อมต่อโมเดล AI เพื่อสร้างคำสั่งสืบค้นได้: " + err.Error(),
+			Content:  llmFailContent("ขออภัยครับ ไม่สามารถเชื่อมต่อโมเดล AI เพื่อสร้างคำสั่งสืบค้นได้: ", err),
 			RawError: err.Error(),
 		}
 	}
@@ -697,7 +697,7 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 		return api.ChatResult{
 			Success: false,
 			Mode:    "rag",
-			Content: "ไม่สามารถเชื่อมต่อระบบสร้าง Embedding เพื่อสืบค้นเอกสารได้: " + err.Error(),
+			Content: llmFailContent("ไม่สามารถเชื่อมต่อระบบสร้าง Embedding เพื่อสืบค้นเอกสารได้: ", err),
 		}
 	}
 
@@ -775,7 +775,7 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 			Model:   model,
 			Tier:    tier,
 			Sources: sources,
-			Content: "สืบค้นเอกสารพบ แต่เกิดข้อผิดพลาดในการสร้างคำตอบจากโมเดล: " + err.Error(),
+			Content: llmFailContent("สืบค้นเอกสารพบ แต่เกิดข้อผิดพลาดในการสร้างคำตอบจากโมเดล: ", err),
 		}
 	}
 
@@ -787,6 +787,19 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 		Content: answer,
 		Sources: sources,
 	}
+}
+
+// quotaMsg is shown to users when the LLM provider rejects a call for quota/overload reasons.
+const quotaMsg = "ขออภัยครับ โควตาการใช้งาน AI ของระบบเต็มชั่วคราว (หรือบริการ AI กำลังหนาแน่น) 🙏\n\nกรุณารอสักครู่แล้วลองถามใหม่อีกครั้ง หากยังเป็นอยู่โปรดแจ้งผู้ดูแลระบบ"
+
+// llmFailContent turns an LLM error into user-facing Thai text. Quota/overload
+// errors (HTTP 429/503) get a clear message; provider raw text is never shown for them.
+func llmFailContent(prefix string, err error) string {
+	var apiErr *llm.APIError
+	if errors.As(err, &apiErr) && (apiErr.Status == 429 || apiErr.Status == 503) {
+		return quotaMsg
+	}
+	return prefix + err.Error()
 }
 
 func (p *Pipeline) handleGeneral(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
@@ -827,7 +840,7 @@ func (p *Pipeline) handleGeneral(ctx context.Context, req api.ChatRequest, timin
 			Success: false,
 			Mode:    "general",
 			Model:   model,
-			Content: "ขออภัยครับ ไม่สามารถเชื่อมต่อโมเดล AI ได้ในขณะนี้: " + err.Error(),
+			Content: llmFailContent("ขออภัยครับ ไม่สามารถเชื่อมต่อโมเดล AI ได้ในขณะนี้: ", err),
 		}
 	}
 
