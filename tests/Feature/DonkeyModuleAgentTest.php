@@ -322,4 +322,48 @@ class DonkeyModuleAgentTest extends TestCase
             $this->assertNotContains($t, $tables);
         }
     }
+    public function test_warehouse_agent_is_multi_db_and_examples_use_only_allowed_tables(): void
+    {
+        $agent = app(ModuleAgentRegistry::class)->resolve('warehouse');
+        $byDb = $agent->allowedTablesByDb();
+
+        $this->assertContains('moph_f5_inventory', $byDb['mysql']);
+        $this->assertContains('medicine_distributor', $byDb['backoffice']);
+        $this->assertContains('warehouse_store_receive_sub', $byDb['backoffice']);
+
+        foreach ($agent->sqlExamples() as $ex) {
+            $this->assertArrayHasKey($ex['db'], $byDb, $ex['question']);
+            preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)/i', $ex['sql'], $m);
+            foreach ($m[1] as $t) {
+                $this->assertContains(strtolower($t), $byDb[$ex['db']], "{$ex['question']} → ตาราง {$t} อยู่นอกขอบเขตของ db {$ex['db']}");
+            }
+        }
+    }
+
+    public function test_sensitive_pattern_blocks_vendor_bank_contact_and_blob_columns(): void
+    {
+        $re = config('schema_docs.sensitive_columns');
+        foreach (['VENDOR_BANK_NUM', 'VENDOR_BANK_NAME', 'bank_account_number', 'VENDOR_PHONE', 'VENDOR_EMAIL', 'VENDOR_ADDRESS', 'VENDOR_POSTCODE', 'IMG', 'IMAGES', 'REPAIR_IMG', 'QRCODE', 'USER_REQUEST_TEL'] as $c) {
+            $this->assertSame(1, preg_match($re, $c), "{$c} ต้องถูกบล็อก");
+        }
+        foreach (['VENDOR_NAME', 'vendor_name', 'vendor_tax_id', 'RECEIVE_ACCEPT_FROM', 'value_onhand'] as $c) {
+            $this->assertSame(0, preg_match($re, $c), "{$c} ต้องไม่ถูกบล็อก");
+        }
+    }
+    public function test_asset_agent_examples_use_only_allowed_tables(): void
+    {
+        $agent = app(ModuleAgentRegistry::class)->resolve('asset');
+        $allowed = $agent->allowedTables();
+
+        $this->assertContains('asset_depreciate', $allowed);
+        $this->assertContains('informrepair_index', $allowed);
+        $this->assertGreaterThanOrEqual(15, count($agent->sqlExamples()));
+
+        foreach ($agent->sqlExamples() as $ex) {
+            preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)/i', $ex['sql'], $m);
+            foreach ($m[1] as $t) {
+                $this->assertContains(strtolower($t), $allowed, "{$ex['question']} → ตาราง {$t} อยู่นอกขอบเขต");
+            }
+        }
+    }
 }

@@ -29,7 +29,7 @@ return [
     ],
 
     // คอลัมน์ข้อมูลส่วนบุคคลที่ห้าม SELECT (ทำเครื่องหมาย 🔒 ในเอกสาร) — regex ไม่สนตัวพิมพ์
-    'sensitive_columns' => '/^(cid|.*_cid|cid_.*|person_id_card|passport.*|.*tel|.*phone.*|mobile.*|addrpart|moopart|road|soi|.*addr|.*address.*|informaddr|email|.*email.*|.*(password|passwd|token|fingle|finger).*|.*book_bank.*|.*bank_(id|number)|hr_username|hr_salary|salary|money_position|marry_name|hr_(farther|mather)_name|salaryall_person_(id|name)|hr_(image|pic).*|.*home_number.*|.*road_name.*|.*soi_name.*|.*zipcode.*)$/i',
+    'sensitive_columns' => '/^(cid|.*_cid|cid_.*|person_id_card|passport.*|.*tel|.*phone.*|mobile.*|addrpart|moopart|road|soi|.*addr|.*address.*|informaddr|email|.*email.*|.*(password|passwd|token|fingle|finger).*|.*bank.*|.*img.*|images?|qrcode|.*postcode.*|hr_username|hr_salary|salary|money_position|marry_name|hr_(farther|mather)_name|salaryall_person_(id|name)|hr_(image|pic).*|.*home_number.*|.*road_name.*|.*soi_name.*|.*zipcode.*)$/i',
 
     // หมายเหตุ: ชุดนี้ใช้ร่วมกับ Go ai-service (ส่งไปกับทุกคำขอ) และตัดคอลัมน์ออกจาก schema ที่ดองกี้เห็น
     // เงินเดือนรายบุคคล (hr_salary, salaryall_person_*) ถูกบล็อก — ดองกี้ตอบเงินเดือนได้เฉพาะยอดรวม/ภาพรวมเท่านั้น

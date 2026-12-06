@@ -303,50 +303,72 @@ class BackofficeContextService
 4. ข้อมูลแพทย์ (ใบอนุญาต/สาขา) อยู่ในโมดูล HOSxP ให้แนะนำให้ถามที่นั่น
 ",
             'warehouse' => "
--- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลระบบคลังและเบิกจ่าย Warehouse & Medicine Stock)
-1. คลังพัสดุและการเบิกจ่าย:
-- warehouse_store: คลังพัสดุหลัก (STORE_ID, STORE_NAME, STORE_TYPE_ID)
-- warehouse_treasury: คลังย่อย/คลังหน่วยงาน (TREASURY_ID, TREASURY_NAME, HR_DEPARTMENT_SUB_SUB_ID)
-- warehouse_request: ใบขอเบิกพัสดุ (WAREHOUSE_ID, WAREHOUSE_REQUEST_CODE, WAREHOUSE_DATE_WANT, WAREHOUSE_DATE_TIME_SAVE, WAREHOUSE_SAVE_HR_NAME, WAREHOUSE_DEP_SUB_SUB_NAME, WAREHOUSE_STATUS, INVEN_ID)
-- warehouse_request_sub: รายการพัสดุในใบขอเบิก (WAREHOUSE_REQUEST_SUB_ID, WAREHOUSE_REQUEST_ID, WAREHOUSE_REQUEST_SUB_DETAIL_ID [เชื่อม supplies.ID], WAREHOUSE_REQUEST_SUB_AMOUNT, WAREHOUSE_REQUEST_SUB_PRICE, WAREHOUSE_REQUEST_SUB_SUM_PRICE)
-- warehouse_treasury_pay: การตัดจ่ายพัสดุคลังย่อย (TREASURT_PAY_ID, TREASURT_PAY_NAME, TREASURT_PAY_REQUEST_HR_NAME, objective_text, created_at)
-- warehouse_check_receive: การตรวจรับพัสดุเข้าคลัง (RECEIVE_CHECK_ID, RECEIVE_CHECK_CODE, RECEIVE_CHECK_DATE, SUPPLIER_NAME, TOTAL_PRICE)
+-- ระบบคลัง: 6 คลัง เก็บใน 2 ฐานข้อมูล (ใช้ชื่อตารางตามที่ระบุเท่านั้น ห้ามเดาตาราง/คอลัมน์)
+   • คลังยา → SmartData (ตาราง moph_f5_* — ข้อมูลที่ส่งมาตรฐาน MOPH F5 ทุกวัน)
+   • คลังพัสดุ (STORE_TYPE 5) → Backoffice ตาราง warehouse_* / supplies*
+   • คลังวัสดุเทคนิคการแพทย์ (warehouse_id 3 / STORE_TYPE 2), คลังวัสดุทันตกรรม (2 / 3), คลังวัสดุกายภาพบำบัด (4 / 4), คลังวัสดุการแพทย์ (5 / 7) → Backoffice ตาราง medicine_* (ชื่อคลังอยู่ใน medicine_warehouse.name)
 
-2. คลังยาและเวชภัณฑ์:
-- medicine_drug: ทะเบียนยา (id, generic_name, trade_name, thai_name, tpu_number, icode, med_warehouse_id)
-- medicine_warehouse_items: ยาคงคลัง (id, warehouse_id, distributor_id, created_at)
-- medicine_warehouse_request: ใบขอเบิกยา (id, code, status, reason, request_date, pay_date, warehouse_id, treasury_id, value, created_at)
-- medicine_warehouse_request_list: รายการยาขอเบิก (id, request_id, medicine_id, req_qty, pay_qty, unit_price, value)
-- medicine_warehouse_receive: การรับยาเข้าคลัง (id, code, warehouse_id, po_code, invoice_code, distributor_id, receive_datetime, value)
-- medicine_warehouse_export: การจ่ายยาออกคลัง (id, req_id, treasury_id, medicine_id, quantity, price, created_at)
-- medicine_purchase_order: การสั่งซื้อยา (id, po_code, order_date, vendor_id, total_price, delivery_date)
+(ข้อมูลคลังยา moph_f5_* อยู่ในฐาน SmartData — ดูบริบท SmartData ด้านบน/ด้านล่าง)
 
-3. ทะเบียนพัสดุและจัดซื้อจัดจ้าง:
-- supplies: ทะเบียนวัสดุพัสดุ (ID, SUP_FSN_NUM, SUP_NAME, SUP_TYPE_ID, PRICE_LAST, PRICE_CENTER)
-- supplies_type: หมวดหมู่วัสดุ (SUP_TYPE_ID, SUP_TYPE_NAME)
-- supplies_con: สัญญาจัดซื้อจัดจ้าง (ID, CON_NUM, CON_YEAR_ID [พ.ศ.], DATE_REGIS, DEP_REQUEST_NAME, PERSON_REQUEST_NAME, CON_PROJECT_NAME)
-- supplies_con_list: รายการในสัญญาจัดซื้อ (ID, CON_ID, SUP_NAME, SUP_TOTAL, PRICE_PER_UNIT, PRICE_SUM)
-- supplies_vendor: บริษัทคู่ค้า (VENDOR_ID, VENDOR_NAME)
+### B) คลังพัสดุ — Backoffice (db=backoffice, STORE_TYPE=5; รายการพัสดุ = warehouse_store 1 แถว/รายการ)
+- warehouse_store: รายการในคลัง (STORE_ID, STORE_CODE [รหัสพัสดุ], STORE_NAME, STORE_TYPE [2=เทคนิคการแพทย์,3=ทันตกรรม,4=กายภาพ,5=พัสดุ,7=วัสดุการแพทย์], STORE_TYPE_NAME, STORE_UNIT, STORE_SUP_ID [= supplies.ID], active 'Y'/'N')
+- warehouse_check_receive: ใบตรวจรับ (RECEIVE_ID, RECEIVE_CODE, RECEIVE_NUMBER, RECEIVE_PO, RECEIVE_STORE [= STORE_TYPE เป็นข้อความ], RECEIVE_VALUE [varchar→CAST DECIMAL], RECEIVE_CHECK_DATE, RECEIVE_ACCEPT_FROM [ชื่อบริษัท/ร้านค้า ข้อความอิสระ], RECEIVE_BUDGET_YEAR [พ.ศ.], RECEIVE_PERSON_NAME) — มี RECEIVE_CHECK_DATE ผิดปกติ (ปี 2265) 2 แถว ให้กรอง <= CURDATE()
+- warehouse_check_receive_sub: รายการในใบตรวจรับ (RECEIVE_ID, RECEIVE_SUB_NAME, RECEIVE_SUB_AMOUNT, RECEIVE_SUB_PICE_UNIT, RECEIVE_SUB_VALUE, RECEIVE_SUB_LOT, RECEIVE_SUB_EXP_DATE — AMOUNT/PICE/VALUE เป็น varchar ต้อง CAST)
+- warehouse_store_receive_sub: ล็อตที่รับเข้าคลังจริง (RECEIVE_SUB_ID, RECEIVE_ID, STORE_ID, RECEIVE_SUB_AMOUNT, RECEIVE_SUB_VALUE, RECEIVE_SUB_LOT, RECEIVE_SUB_EXP_DATE, created_at)
+- warehouse_store_export_sub: ล็อตที่จ่ายออก (EXPORT_SUB_ID, RECEIVE_SUB_ID, STORE_ID, EXPORT_SUB_AMOUNT, EXPORT_SUB_VALUE, WAREHOUSE_REQUEST_CODE, EXPORT_SUB_TREASURY_ID, created_at)
+- คงเหลือรายตัว (พัสดุ) = SUM(RECEIVE_SUB_AMOUNT) ของ warehouse_store_receive_sub − SUM(EXPORT_SUB_AMOUNT) ของ warehouse_store_export_sub (จัดกลุ่มตาม STORE_ID แยก subquery ก่อน JOIN เพื่อไม่ให้ยอดซ้ำ)
+- warehouse_request: ใบขอเบิก (WAREHOUSE_ID, WAREHOUSE_REQUEST_CODE, WAREHOUSE_DATE_WANT, WAREHOUSE_SAVE_HR_NAME, WAREHOUSE_SAVE_HR_DEP_SUB_NAME [หน่วยงานผู้ขอ], WAREHOUSE_STATUS [Pending=รอเห็นชอบ, Approve=เห็นชอบ, Verify=ตรวจสอบผ่าน, Allow=อนุมัติ, Cancel=ยกเลิก, Disapprove/Disverify/Disallow=ไม่ผ่าน])
+- warehouse_request_sub: รายการในใบเบิก (WAREHOUSE_REQUEST_ID = warehouse_request.WAREHOUSE_ID, WAREHOUSE_REQUEST_SUB_DETAIL_ID [varchar = supplies.ID → JOIN ด้วย CAST(... AS UNSIGNED)], WAREHOUSE_REQUEST_SUB_AMOUNT, WAREHOUSE_REQUEST_SUB_AMOUNT_PAY — ราคา/มูลค่า SUB_PRICE, SUB_SUM_PRICE มักเป็น NULL จึงไม่ใช้สรุปมูลค่า)
+- warehouse_treasury: คลังย่อยหน่วยงาน (TREASURY_ID, TREASURY_CODE, TREASURY_NAME, TREASURY_TYPE_NAME [ชื่อหน่วยงาน])
+- supplies: ทะเบียนพัสดุ (ID, SUP_NAME, SUP_FSN_NUM, SUP_TYPE_ID, PRICE_LAST, MIN, MAX, ACTIVE), supplies_type: หมวด (SUP_TYPE_ID, SUP_TYPE_NAME), supplies_unit: หน่วยนับ (SUP_UNIT_ID, SUP_UNIT_NAME)
+- supplies_vendor: ทะเบียนบริษัทคู่ค้า (VENDOR_ID, VENDOR_NAME, VENDOR_NUM, VENDOR_TAX_NUM, ACTIVE 'True'/'False' — ห้ามดึงเบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร)
+- supplies_con / supplies_con_list: สัญญาจัดซื้อจัดจ้าง (CON_NUM, CON_YEAR_ID [พ.ศ.], CON_PROJECT_NAME, DEP_REQUEST_NAME / CON_ID, SUP_NAME, SUP_TOTAL, PRICE_PER_UNIT, PRICE_SUM)
+
+### C) คลังวัสดุ 4 คลัง (เทคนิคการแพทย์/ทันตกรรม/กายภาพบำบัด/วัสดุการแพทย์) — Backoffice ตาราง medicine_*
+- medicine_warehouse: คลัง (id: 2=คลังทันตกรรม, 3=คลังวัสดุเทคนิคการแพทย์, 4=คลังวัสดุกายภาพบำบัด, 5=คลังวัสดุการแพทย์; name; id 1 ปิดใช้งาน)
+- medicine_drug: ทะเบียนรายการ (id, drug_code, generic_name, trade_name, thai_name, med_warehouse_id, price, min_num, max_num, active 'Y'/'N')
+- medicine_distributor: ทะเบียนบริษัท (id, name, short_name, vat_number, contact_name, active 'Y'/'N' — ห้ามดึงเบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร)
+- medicine_warehouse_receive: ใบรับเข้า (id, code, warehouse_id, po_code, invoice_code, distributor_id [= medicine_distributor.id], receive_datetime, value, status [3=รับเข้าคลังแล้ว — ใช้ status = 3 เสมอ])
+- medicine_warehouse_receive_list: รายการรับเข้า (id, receive_id, medicine_id [= medicine_drug.id], quantity, price, value, lot_no, mfg, exp)
+- medicine_warehouse_items: ล็อตในคลัง (id, ref_id [= medicine_warehouse_receive_list.id], warehouse_id, distributor_id)
+- medicine_warehouse_export: จ่ายออกรายล็อต (id, items_id [= medicine_warehouse_items.id], req_id, treasury_id, medicine_id, quantity, price, created_at)
+- คงเหลือรายล็อต = receive_list.quantity − SUM(export.quantity) (JOIN items.ref_id = receive_list.id, LEFT JOIN subquery export GROUP BY items_id); คงเหลือรายตัว = SUM ของรายล็อตจัดกลุ่มตาม medicine_id; มูลค่า = คงเหลือ × receive_list.price
+- medicine_warehouse_request: ใบขอเบิก (id, code, status ['Pending','Approve','Verify','Allow' = อนุมัติ, 'Disapprove','Disverify','Disallow'], request_date, warehouse_id, treasury_id, value)
+- medicine_warehouse_request_list: รายการขอเบิก (request_id, medicine_id, req_qty, pay_qty, unit_price, value)
+- medicine_purchase_order / medicine_purchase_order_list: ใบสั่งซื้อ (id, po_code, distributor_id, order_date, status [draft/ordered/received/verified/cancel], value / purchase_order_id, medicine_id, amount, price, total)
 
 กฎสำคัญ:
-1. รายการขอเบิก `warehouse_request_sub` ต้อง JOIN `supplies s ON s.ID = sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID` เพื่อแสดงชื่อพัสดุ `s.SUP_NAME`
-2. หมวดหมู่วัสดุใน `supplies` ต้อง LEFT JOIN `supplies_type t ON t.SUP_TYPE_ID = s.SUP_TYPE_ID`
-3. ปีงบประมาณ `CON_YEAR_ID` ใช้ปี พ.ศ. (เช่น 2569)
+0. ชื่อตาราง medicine_* ไม่ใช่คลังยา — เป็นคลังวัสดุ 4 คลัง (เทคนิคการแพทย์/ทันตกรรม/กายภาพ/วัสดุการแพทย์) เท่านั้น; คำถามเรื่อง 'ยา' (ชื่อยา ล็อตยา ยาหมดอายุ ซื้อยา รับยา) ต้องใช้ moph_f5_* ใน SmartData (db=mysql) เสมอ
+1. ถาม 'ทุกคลัง/ภาพรวมคลัง' ให้ตอบแยกเป็น 6 คลัง: คลังยา (SmartData), คลังพัสดุ, เทคนิคการแพทย์, ทันตกรรม, กายภาพบำบัด, วัสดุการแพทย์ (Backoffice) — เขียน SQL แยกต่อฐานข้อมูล ห้าม JOIN ข้ามฐานข้อมูล
+2. ถามระดับ 'รายตัว' (ยา/วัสดุ/พัสดุรายการใดรายการหนึ่ง) ค้นด้วย LIKE ชื่อ (trade_name/generic_name/STORE_NAME) แล้วแสดงล็อต วันหมดอายุ คงเหลือ บริษัท ราคา; ถามระดับ 'รายบริษัท' ให้สรุปมูลค่า/จำนวนครั้ง/รายการที่ส่ง จัดกลุ่มตามชื่อบริษัท
+3. ห้ามแสดงเบอร์โทร ที่อยู่ อีเมล เลขบัญชีธนาคาร ของบริษัท (ระบบบล็อกคอลัมน์เหล่านี้อยู่แล้ว) — ถ้าถามให้ปฏิเสธ
+4. ปีงบประมาณไทยเริ่ม 1 ต.ค.; RECEIVE_BUDGET_YEAR / CON_YEAR_ID เป็น พ.ศ.
 ",
             'asset' => "
--- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลงานทรัพย์สินและครุภัณฑ์ Asset & Maintenance)
-- asset_article: ทะเบียนครุภัณฑ์รายชิ้น (ARTICLE_ID, ARTICLE_NUM, ARTICLE_NAME, DECLINE_ID [18=ครุภัณฑ์คอมพิวเตอร์, 5=ครุภัณฑ์สำนักงาน, 6=ยานพาหนะ, 17=วิทยาศาสตร์และการแพทย์], STATUS_ID [1=ปกติ, 2=จำหน่ายแล้ว, 3=รอจำหน่าย, 4=ถูกยืม], PRICE_PER_UNIT, RECEIVE_DATE, DEP_SUB_SUB_NAME, SERIAL_NO)
-- supplies_decline: หมวดหมู่ครุภัณฑ์ (DECLINE_ID, DECLINE_NAME)
-- asset_status: สถานะครุภัณฑ์ (STATUS_ID, STATUS_NAME)
-- asset_depreciate: ค่าเสื่อมราคาครุภัณฑ์ (DEP_ID, DEP_ASSET_ID, DEP_YEAR [พ.ศ.], DEP_PRICE, DEP_VALUE)
-- asset_dispose: ทะเบียนแทงจำหน่าย (DISPOSE_ID, ARTICLE_ID, DISPOSE_DATE, DISPOSE_REASON)
-- informrepair_index: แจ้งซ่อมบำรุงทั่วไป (ID, REPAIR_ID, YEAR_ID [พ.ศ.], REPAIR_NAME, SYMPTOM, USRE_REQUEST_NAME, DATE_TIME_REQUEST, REPAIR_STATUS, STATUS)
-- informcom_repair: แจ้งซ่อมคอมพิวเตอร์/ไอที (ID, REPAIR_ID, YEAR_ID [พ.ศ.], ARTICLE_ID, USRE_REQUEST_NAME, REPAIR_NAME, SYMPTOM, DATE_TIME_REQUEST, REPAIR_STATUS)
-- informcom_service: บริการศูนย์คอมพิวเตอร์ (ID, SERVICE_NAME, USER_REQUEST_NAME, DATE_TIME_REQUEST)
+-- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะงานทรัพย์สิน/ครุภัณฑ์: ทะเบียน ค่าเสื่อม จำหน่าย ซอฟต์แวร์ แจ้งซ่อม)
+- asset_article: ทะเบียนครุภัณฑ์ 1 แถว = 1 ชิ้น (ARTICLE_ID [PK], ARTICLE_NUM [เลขครุภัณฑ์ เช่น 6530-001-0021/15], ARTICLE_NAME, SERIAL_NO, BRAND_ID/MODEL_ID/VENDOR_ID/BUDGET_ID/BUY_ID/DECLINE_ID/STATUS_ID/DEP_ID/LOCATION_ID [ทั้งหมดเป็น varchar เก็บรหัส → JOIN ด้วย CAST(col AS UNSIGNED) หรือเทียบเป็นข้อความ เช่น STATUS_ID = '1'], RECEIVE_DATE [วันที่ได้รับ], PRICE_PER_UNIT [ราคาซื้อ], YEAR_ID [ปีงบ พ.ศ. ที่ได้รับ], OLD_USE [อายุใช้งานตามเกณฑ์ (ปี)], INS_START_DATE/INS_END_DATE [ประกัน], STATUS_DELETE ['false'=ใช้ข้อมูล, 'true'=ลบแล้ว])
+  • ต้องใส่ STATUS_DELETE = 'false' ทุกครั้ง
+  • STATUS_ID: 1=ปกติ, 2=จำหน่ายแล้ว, 3=รอจำหน่าย, 4=ถูกยืม, 5=ตรวจสอบข้อมูล, 6=ส่งคืนคลัง สภาพชำรุด, 7=ส่งคืนคลัง สภาพใช้งานได้, 8=อื่นๆ (asset_status)
+  • DECLINE_ID (หมวดครุภัณฑ์ ตาราง supplies_decline: DECLINE_ID, DECLINE_NAME, OLD_YEAR [อายุใช้งานตามเกณฑ์], DECLINE_PERSEN [อัตราค่าเสื่อม %]): 5=สำนักงาน, 6=ยานพาหนะ, 7=ไฟฟ้าและวิทยุ, 8=เครื่องกำเนิดไฟฟ้า, 9=โฆษณาและเผยแพร่, 10/11=การเกษตร, 12/13=โรงงาน, 14/15=ก่อสร้าง, 16=สำรวจ, 17=วิทยาศาสตร์และการแพทย์, 18=คอมพิวเตอร์, 19=การศึกษา, 20=งานบ้านงานครัว, 21=กีฬา/กายภาพ, 25=อื่น
+  • หน่วยงาน: JOIN hrd_department_sub_sub ds ON ds.HR_DEPARTMENT_SUB_SUB_ID = a.DEP_ID (ds.HR_DEPARTMENT_SUB_SUB_NAME) — ครุภัณฑ์ราว 40% ไม่มี DEP_ID (ข้อมูลยังไม่ระบุหน่วยงาน) ให้แสดงเป็น 'ไม่ระบุหน่วยงาน' และแจ้งผู้ใช้ถ้าเกี่ยวข้อง
+  • สถานที่ตั้ง: LEFT JOIN supplies_location l ON l.LOCATION_ID = CAST(a.LOCATION_ID AS UNSIGNED) (l.LOCATION_NAME)
+  • RECEIVE_DATE มีค่าผิดปกติบางแถว (เช่นปี 2110) — ถ้าเรียงตามวันที่ล่าสุดให้กรอง RECEIVE_DATE <= CURDATE()
+- ตารางอ้างอิง: supplies_brand (BRAND_ID, BRAND_NAME), supplies_model (MODEL_ID, MODEL_NAME), supplies_vendor (VENDOR_ID, VENDOR_NAME — ห้ามดึงเบอร์โทร/ที่อยู่/อีเมล/บัญชีธนาคาร), supplies_budget (BUDGET_ID, BUDGET_NAME [แหล่งงบ เช่น งบลงทุน(ค่าเสื่อม)]), supplies_buy (BUY_ID, BUY_NAME [วิธีจัดหา])
+- asset_depreciate: ค่าเสื่อมรายเดือนของครุภัณฑ์ (DEP_ASSET_ID = asset_article.ARTICLE_ID, DEP_YEAR [ปี พ.ศ. เป็นข้อความ], DEP_MONTH ['01'-'12'], DEP_PRICE [ราคาทุน], DEP_DEPRECIATE [ค่าเสื่อมของเดือนนั้น], DEP_CUMULATIVE [ค่าเสื่อมสะสม], DEP_VALUE [มูลค่าสุทธิตามบัญชี], STATUS_DELETE) — ทุกค่าเป็น varchar ต้อง CAST(... AS DECIMAL(14,2)); ตารางเป็นตารางผ่อนค่าเสื่อมล่วงหน้าตลอดอายุ ครุภัณฑ์ละหลายร้อยแถว: มูลค่า ณ เดือนปัจจุบัน = แถวที่ DEP_YEAR = YEAR(CURDATE())+543 AND DEP_MONTH = DATE_FORMAT(CURDATE(),'%m') AND STATUS_DELETE = 'false' ห้ามรวมทุกแถวของครุภัณฑ์
+- asset_dispose: ทะเบียนแทงจำหน่าย (asset_id = ARTICLE_ID, asset_num, asset_name, dispose_type ['dispose'=จำหน่าย, 'wait_sold'=รอขาย/ขายทอดตลาด, 'sold'=ขายแล้ว], dispose_status ['disposed'=จำหน่ายแล้ว, 'wait_disposed'=รอจำหน่าย], dispose_date)
+- asset_care_list: ซอฟต์แวร์/รายการตรวจของครุภัณฑ์คอมพิวเตอร์ (ARTICLE_ID [varchar = ARTICLE_ID], CARE_LIST_NAME เช่น 'OS_Windows11', 'Office_MS Office2021', 'Antivirus_Eset Endpoint Security', 'Hos_Hosxp')
+- asset_care_repair: แจ้งซ่อมเครื่องมือแพทย์ (ID, REPAIR_ID, ARTICLE_NUM, REPAIR_NAME, SYMPTOM, DATE_TIME_REQUEST, REPAIR_STATUS, YEAR_ID [ปีงบ พ.ศ.], TECH_REPAIR_NAME, SUCCESS_DATE)
+- informrepair_index: แจ้งซ่อมทั่วไป (ID, REPAIR_ID [เช่น R70-00103], YEAR_ID [ปีงบ พ.ศ. int], REPAIR_NAME [รายการที่ซ่อม], ARTICLE_ID, USRE_REQUEST_NAME [ชื่อผู้แจ้ง], DATE_TIME_REQUEST, SYMPTOM, REPAIR_STATUS, REPAIR_STATUS_SUB, TECH_REPAIR_NAME [ช่าง], TECH_SUCCESS_DATE) — ข้อมูลล่าสุดถึงพ.ย. 2569
+- informrepair_status: ชื่อสถานะ (STATUS_NAME [รหัส เช่น SUCCESS] → STATUS_NAME_TH): REQUEST=ร้องขอ, RECEIVE=รับงาน, PENDING=ดำเนินการซ่อม, SUCCESS=ซ่อมเสร็จ, OUTSIDE=ส่งซ่อมนอก, CANCEL=ยกเลิกแจ้งซ่อม, DEAL=ยกเลิกใช้งาน, REPAIR_OUT=แจ้งยกเลิก — งานค้าง = REPAIR_STATUS IN ('REQUEST','RECEIVE','PENDING','OUTSIDE') และ REPAIR_STATUS_SUB <> 'SUCCESS'
+- informrepair_service: ค่าซ่อมต่อใบ (REPAIR_INDEX_ID = informrepair_index.ID, REPAIR_SUM_PRICE) — แทบไม่มีข้อมูลราคา (3 จาก 1,418) จึงสรุปค่าใช้จ่ายซ่อมไม่ได้
+- informcom_repair: แจ้งซ่อมคอมพิวเตอร์/IT (ID, REPAIR_ID, YEAR_ID [varchar ปีงบ พ.ศ.], ARTICLE_ID, REPAIR_NAME, SYMPTOM, USRE_REQUEST_NAME, DATE_TIME_REQUEST, REPAIR_STATUS [รหัสเดียวกับ informrepair_status], TECH_REPAIR_NAME); informcom_service: งานบริการ IT (ID, REPAIR_INDEX_ID, REPAIR_SERVICE_NAME, REPAIR_SUM_PRICE)
+- ปีงบประมาณไทยเริ่ม 1 ต.ค.: ปีงบ พ.ศ. = YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) + 543 (ใช้กับ YEAR_ID ของตารางแจ้งซ่อม); ช่วงวันที่ของปีงบใช้ BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,'-10-01') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),'-09-30')
 
 กฎสำคัญ:
-1. หากถามเครื่องคอมพิวเตอร์ ให้กรอง `(a.ARTICLE_NAME LIKE '%คอมพิวเตอร์%' OR a.DECLINE_ID = 18)` พร้อมสรุป ใช้งานปกติ (`STATUS_ID = 1`) และ จำหน่ายแล้ว (`STATUS_ID = 2`)
-2. JOIN `supplies_decline` และ `asset_status` เพื่อแสดงชื่อภาษาไทยแทน ID ดิบเสมอ
+1. ถามจำนวน/มูลค่าครุภัณฑ์ 'ที่ใช้งานอยู่' = STATUS_ID = '1' AND STATUS_DELETE = 'false'; มูลค่า 'ตามราคาซื้อ' = SUM(PRICE_PER_UNIT), มูลค่า 'ตามบัญชี/สุทธิ' = DEP_VALUE ของ asset_depreciate เดือนปัจจุบัน
+2. ถามระดับรายชิ้น (เลขครุภัณฑ์/ชื่อ/ยี่ห้อ/รุ่น/Serial/หน่วยงาน/วันที่ได้รับ/ราคา) ค้นด้วย ARTICLE_NUM หรือ ARTICLE_NAME LIKE แล้วแสดงครบ; ถามระดับบริษัทผู้ขาย JOIN supplies_vendor
+3. ห้ามแสดงเบอร์โทรผู้แจ้งซ่อม/ผู้ขาย ที่อยู่ อีเมล บัญชีธนาคาร และคอลัมน์รูปภาพ (IMG, IMAGES, *_IMG, QRCODE)
+4. ครุภัณฑ์รายตัวที่ถืออยู่โดยบุคคล (PERSON_ID) ไม่แสดงเป็นรายชื่อบุคคล ให้สรุปที่ระดับหน่วยงาน
 ",
             'incident' => "
 -- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลบริหารความเสี่ยงและอุบัติการณ์ RM / NRLS)

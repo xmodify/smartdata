@@ -3,6 +3,7 @@
 namespace App\Services\Ai\Modules;
 
 use App\Services\Ai\Context\BackofficeContextService;
+use App\Services\Ai\Context\SmartdataContextService;
 
 class WarehouseAgent extends AbstractModuleAgent
 {
@@ -43,19 +44,33 @@ class WarehouseAgent extends AbstractModuleAgent
 
     public function allowedTables(): array
     {
+        return array_values(array_merge(...array_values($this->allowedTablesByDb())));
+    }
+
+    public function allowedTablesByDb(): array
+    {
         return [
-            'warehouse_store', 'warehouse_treasury', 'warehouse_request', 'warehouse_request_sub',
-            'warehouse_treasury_pay', 'warehouse_check_receive',
-            'medicine_drug', 'medicine_warehouse_items', 'medicine_warehouse_request',
-            'medicine_warehouse_request_list', 'medicine_warehouse_receive', 'medicine_warehouse_export',
-            'medicine_purchase_order',
-            'supplies', 'supplies_type', 'supplies_con', 'supplies_con_list', 'supplies_vendor',
+            // คลังยา (ข้อมูล MOPH F5 ที่ดึงมาเก็บใน SmartData)
+            'mysql' => [
+                'moph_f5_inventory', 'moph_f5_receipt', 'moph_f5_distribution', 'moph_f5_druglist',
+            ],
+            // คลังพัสดุ + คลังวัสดุ 4 คลัง (Backoffice)
+            'backoffice' => [
+                'warehouse_store', 'warehouse_treasury', 'warehouse_request', 'warehouse_request_sub',
+                'warehouse_check_receive', 'warehouse_check_receive_sub',
+                'warehouse_store_receive_sub', 'warehouse_store_export_sub',
+                'medicine_warehouse', 'medicine_drug', 'medicine_distributor',
+                'medicine_warehouse_items', 'medicine_warehouse_request', 'medicine_warehouse_request_list',
+                'medicine_warehouse_receive', 'medicine_warehouse_receive_list', 'medicine_warehouse_export',
+                'medicine_purchase_order', 'medicine_purchase_order_list',
+                'supplies', 'supplies_type', 'supplies_unit', 'supplies_con', 'supplies_con_list', 'supplies_vendor',
+            ],
         ];
     }
 
     protected function defaultPersona(): string
     {
-        return 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลระบบคลังและเบิกจ่ายของโรงพยาบาล เชี่ยวชาญด้านคลังพัสดุ คลังยาและเวชภัณฑ์ การขอเบิก-ตัดจ่าย สัญญาจัดซื้อจัดจ้าง Reorder Point และมาตรฐานการส่งออกข้อมูล MOPH F5';
+        return 'คุณคือดองกี้ AI ผู้ช่วยประจำโมดูลระบบคลังและเบิกจ่ายของโรงพยาบาล รู้ข้อมูลครบทั้ง 6 คลัง: คลังยา (MOPH F5 ใน SmartData), คลังพัสดุ, คลังวัสดุเทคนิคการแพทย์, ทันตกรรม, กายภาพบำบัด และวัสดุการแพทย์ (Backoffice) ตอบได้ถึงระดับรายตัว (ยา/วัสดุ/พัสดุแต่ละรายการ ล็อต วันหมดอายุ คงเหลือ) และรายบริษัท (ยอดซื้อ รายการที่ส่ง ราคา) รวมถึงใบขอเบิก การตัดจ่าย สัญญาจัดซื้อ และมาตรฐาน MOPH F5';
     }
 
     protected function uiSubtitle(): string
@@ -76,30 +91,12 @@ class WarehouseAgent extends AbstractModuleAgent
     protected function uiQuickPrompts(): array
     {
         return [
-            [
-                'icon' => '📦',
-                'label' => '10 อันดับวัสดุที่เบิกมากที่สุดเดือนนี้',
-                'prompt' => 'ขอ 10 อันดับรายการวัสดุพัสดุที่มีการขอเบิกมากที่สุดเดือนนี้ พร้อมมูลค่ารวม',
-                'mode' => 'smart',
-            ],
-            [
-                'icon' => '💊',
-                'label' => 'สรุปมูลค่าการเบิกจ่ายคลังยาย้อนหลัง 30 วัน',
-                'prompt' => 'สรุปจำนวนใบขอเบิกและมูลค่ารวมการเบิกยาจากคลังยาย้อนหลัง 30 วัน',
-                'mode' => 'smart',
-            ],
-            [
-                'icon' => '🗂️',
-                'label' => 'จำนวนรายการวัสดุแยกตามหมวดหมู่พัสดุ',
-                'prompt' => 'สรุปจำนวนรายการวัสดุในทะเบียนพัสดุ แยกตามหมวดหมู่วัสดุ',
-                'mode' => 'smart',
-            ],
-            [
-                'icon' => '🧾',
-                'label' => 'สรุปสัญญาจัดซื้อจัดจ้างปีงบประมาณนี้',
-                'prompt' => 'สรุปจำนวนสัญญาจัดซื้อจัดจ้างในปีงบประมาณนี้ แยกตามฝ่ายที่ขอซื้อ',
-                'mode' => 'smart',
-            ],
+            ['icon' => '💊', 'label' => 'มูลค่ายาคงคลังล่าสุด', 'prompt' => 'มูลค่ายาคงคลังล่าสุดรวมเท่าไร มีกี่รายการ', 'mode' => 'smart'],
+            ['icon' => '🏢', 'label' => 'ซื้อยาจากบริษัทไหนมากสุด', 'prompt' => 'ปีงบนี้ซื้อยาจากบริษัทไหนมากที่สุด 10 อันดับ พร้อมมูลค่า', 'mode' => 'smart'],
+            ['icon' => '⏳', 'label' => 'ยาใกล้หมดอายุ 180 วัน', 'prompt' => 'ยาที่จะหมดอายุภายใน 180 วัน เหลือกี่ล็อต บริษัทไหน', 'mode' => 'smart'],
+            ['icon' => '📦', 'label' => 'พัสดุคงเหลือมูลค่าสูงสุด', 'prompt' => 'พัสดุคงเหลือในคลังพัสดุ 20 รายการที่มูลค่าสูงสุด', 'mode' => 'smart'],
+            ['icon' => '🧪', 'label' => 'วัสดุแต่ละคลังรับจากบริษัทไหน', 'prompt' => 'ปีงบนี้รับวัสดุทันตกรรม เทคนิคการแพทย์ กายภาพ วัสดุการแพทย์ จากบริษัทไหนมากที่สุด', 'mode' => 'smart'],
+            ['icon' => '🧾', 'label' => 'ยอดเบิกพัสดุรายหน่วยงาน', 'prompt' => 'หน่วยงานไหนขอเบิกพัสดุมากที่สุดเดือนนี้', 'mode' => 'smart'],
         ];
     }
 
@@ -129,6 +126,23 @@ class WarehouseAgent extends AbstractModuleAgent
             'warehouse' => 4,
             'supplies' => 4,
             'medicine_warehouse' => 5,
+            'คลังทันตกรรม' => 5,
+            'คลังวัสดุ' => 5,
+            'วัสดุทันตกรรม' => 5,
+            'วัสดุการแพทย์' => 5,
+            'เทคนิคการแพทย์' => 3,
+            'กายภาพบำบัด' => 3,
+            'ยาคงคลัง' => 5,
+            'ยาหมดอายุ' => 5,
+            'ใกล้หมดอายุ' => 4,
+            'ล็อต' => 3,
+            'คู่ค้า' => 4,
+            'ซื้อจากบริษัท' => 4,
+            'บริษัทยา' => 4,
+            'ใบตรวจรับ' => 4,
+            'ใบรับยา' => 4,
+            'รับยาเข้า' => 4,
+            'moph_f5' => 5,
         ];
     }
 
@@ -136,45 +150,236 @@ class WarehouseAgent extends AbstractModuleAgent
     {
         return [
             'คลัง', 'พัสดุ', 'วัสดุ', 'เบิก', 'ใบเบิก', 'ตัดจ่าย', 'รับเข้า', 'สต็อก', 'คงคลัง',
-            'คลังยา', 'จัดซื้อ', 'จัดจ้าง', 'สัญญา', 'บริษัทคู่ค้า', 'มูลค่า',
+            'คลังยา', 'จัดซื้อ', 'จัดจ้าง', 'สัญญา', 'บริษัท', 'คู่ค้า', 'มูลค่า', 'หมดอายุ', 'ล็อต', 'คงเหลือ', 'ยา', 'ตรวจรับ', 'ร้านค้า',
         ];
     }
 
     protected function capabilitiesSummary(): string
     {
-        return "- ตรวจสอบใบขอเบิกพัสดุ, การตัดจ่ายคลังย่อย และการตรวจรับพัสดุเข้าคลัง (`warehouse_*`)\n"
-            . "- ตรวจสอบข้อมูลคลังยาและเวชภัณฑ์ การรับเข้า-เบิกจ่าย และการสั่งซื้อยา (`medicine_warehouse_*`)\n"
-            . "- ค้นหาทะเบียนวัสดุพัสดุ, หมวดหมู่วัสดุ และสัญญาจัดซื้อจัดจ้าง (`supplies*`)\n"
+        return "- คลังยา: ยาคงคลังรายตัว/รายล็อต วันหมดอายุ การรับเข้า การจ่ายออกตามกลุ่มหน่วย (OPD/IPD/รพ.สต.) จากข้อมูล MOPH F5 ใน SmartData (`moph_f5_*`)\n"
+            . "- คลังพัสดุ: ทะเบียนพัสดุ ยอดคงเหลือรายตัว การตรวจรับ ใบขอเบิก-ตัดจ่าย สัญญาจัดซื้อจัดจ้าง (`warehouse_*`, `supplies*`)\n"
+            . "- คลังวัสดุเทคนิคการแพทย์/ทันตกรรม/กายภาพบำบัด/วัสดุการแพทย์: รับเข้า คงเหลือรายล็อต จ่ายออก ใบขอเบิก ใบสั่งซื้อ (`medicine_*`)\n"
+            . "- รายบริษัท/ร้านค้า: ยอดซื้อ จำนวนครั้ง รายการที่ส่ง ราคาต่อหน่วย (ไม่แสดงเบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร)\n"
             . "- ให้คำแนะนำเกี่ยวกับโครงสร้างข้อมูลและการส่งออก MOPH F5";
     }
 
     public function schemaContext(string $question = ''): string
     {
-        return app(BackofficeContextService::class)->getSchemaForDomain('warehouse', $question);
+        return trim(app(SmartdataContextService::class)->getSchemaForDomain('warehouse', $question))
+            . "
+
+"
+            . trim(app(BackofficeContextService::class)->getSchemaForDomain('warehouse', $question));
     }
 
     public function liveContext(string $question): ?array
     {
+        if (preg_match('/(ภาพรวม|ทุกคลัง|ทั้ง\s*6\s*คลัง|ทั้งหกคลัง|ทุก\s*6\s*คลัง|สรุปคลัง|เปรียบเทียบคลัง)/u', $question)) {
+            $overview = $this->overviewContext();
+            if ($overview) {
+                return $overview;
+            }
+        }
+
         return app(BackofficeContextService::class)->getContextForDomain('warehouse', $question);
+    }
+
+    /**
+     * สรุปภาพรวม 6 คลังในครั้งเดียว (คลังยาจาก SmartData moph_f5 + 5 คลังจาก Backoffice)
+     * เพราะ 1 คำสั่ง SQL ข้ามฐานข้อมูลไม่ได้ — คำนวณเตรียมไว้เป็นบริบทให้ดองกี้ตอบ
+     */
+    private function overviewContext(): ?array
+    {
+        try {
+            $now = now();
+            $fyStartYear = $now->month >= 10 ? $now->year : $now->year - 1;
+            $fyS = "{$fyStartYear}-10-01";
+            $fyE = ($fyStartYear + 1) . '-09-30';
+            $fyBe = $fyStartYear + 1 + 543;
+            $fmt = fn ($v) => number_format((float) $v, 2);
+            $rows = [];
+            $lines = ["-- ภาพรวม 6 คลัง ปีงบประมาณ {$fyBe} ({$fyS} ถึง {$fyE}) คำนวณจากฐานข้อมูลจริง ณ วันที่ " . $now->format('Y-m-d') . ' (มูลค่าเป็นบาท) — ใช้ตัวเลขนี้ตอบภาพรวม (คลังยารวมอยู่ด้วยแม้เก็บคนละฐานข้อมูล)'];
+
+            // คลังยา (SmartData)
+            $inv = \Illuminate\Support\Facades\DB::selectOne('SELECT MAX(date_onhand) d FROM moph_f5_inventory');
+            $invDate = $inv->d ?? null;
+            $stock = $invDate ? \Illuminate\Support\Facades\DB::selectOne('SELECT COUNT(DISTINCT working_code) n, SUM(value_onhand) v FROM moph_f5_inventory WHERE date_onhand = ?', [$invDate]) : null;
+            $rcv = \Illuminate\Support\Facades\DB::selectOne('SELECT COUNT(DISTINCT rcv_no) n, SUM(total_value) v FROM moph_f5_receipt WHERE date_rcv BETWEEN ? AND ?', [str_replace('-', '', $fyS), str_replace('-', '', $fyE)]);
+            $dis = \Illuminate\Support\Facades\DB::selectOne('SELECT SUM(value) v FROM moph_f5_distribution WHERE period_rpt BETWEEN ? AND ?', [substr(str_replace('-', '', $fyS), 0, 6), substr(str_replace('-', '', $fyE), 0, 6)]);
+            $rows[] = ['คลังยา', $stock->v ?? 0, $rcv->v ?? 0, $dis->v ?? 0];
+            $lines[] = "1) คลังยา [SmartData moph_f5_*]: ยาคงคลัง ณ {$invDate} = " . ($stock->n ?? 0) . ' รายการ มูลค่า ' . $fmt($stock->v ?? 0) . '; รับเข้าปีงบนี้ ' . ($rcv->n ?? 0) . ' ใบ มูลค่า ' . $fmt($rcv->v ?? 0) . '; จ่ายออกปีงบนี้ มูลค่า ' . $fmt($dis->v ?? 0);
+
+            $bo = \Illuminate\Support\Facades\DB::connection('backoffice');
+            // คลังพัสดุ
+            $sRec = $bo->selectOne("SELECT SUM(CAST(RECEIVE_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_receive_sub r JOIN warehouse_store w ON w.STORE_ID = r.STORE_ID WHERE w.STORE_TYPE = 5");
+            $sExp = $bo->selectOne("SELECT SUM(CAST(EXPORT_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_export_sub e JOIN warehouse_store w ON w.STORE_ID = e.STORE_ID WHERE w.STORE_TYPE = 5");
+            $sFyRec = $bo->selectOne("SELECT COUNT(*) n, SUM(CAST(RECEIVE_VALUE AS DECIMAL(14,2))) v FROM warehouse_check_receive WHERE RECEIVE_STORE = '5' AND RECEIVE_CHECK_DATE BETWEEN ? AND ?", [$fyS, $fyE]);
+            $sFyExp = $bo->selectOne("SELECT SUM(CAST(e.EXPORT_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_export_sub e JOIN warehouse_store w ON w.STORE_ID = e.STORE_ID WHERE w.STORE_TYPE = 5 AND e.created_at BETWEEN ? AND ?", [$fyS, $fyE . ' 23:59:59']);
+            $rows[] = ['คลังพัสดุ', max(0, ($sRec->v ?? 0) - ($sExp->v ?? 0)), $sFyRec->v ?? 0, $sFyExp->v ?? 0];
+            $lines[] = '2) คลังพัสดุ [Backoffice warehouse_*]: มูลค่าคงเหลือ ' . $fmt(max(0, ($sRec->v ?? 0) - ($sExp->v ?? 0))) . '; ตรวจรับปีงบนี้ ' . ($sFyRec->n ?? 0) . ' ใบ มูลค่า ' . $fmt($sFyRec->v ?? 0) . '; จ่ายออกปีงบนี้ มูลค่า ' . $fmt($sFyExp->v ?? 0);
+
+            // คลังวัสดุ 4 คลัง
+            $n = 3;
+            foreach ($bo->select('SELECT id, name FROM medicine_warehouse WHERE id IN (2,3,4,5) ORDER BY id') as $w) {
+                $st = $bo->selectOne('SELECT SUM(GREATEST(0, l.quantity - COALESCE(e.q,0)) * l.price) v FROM medicine_warehouse_items i JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id WHERE i.warehouse_id = ?', [$w->id]);
+                $rc = $bo->selectOne('SELECT COUNT(*) n, SUM(value) v FROM medicine_warehouse_receive WHERE status = 3 AND warehouse_id = ? AND receive_datetime BETWEEN ? AND ?', [$w->id, $fyS, $fyE . ' 23:59:59']);
+                $ex = $bo->selectOne('SELECT SUM(x.quantity * x.price) v FROM medicine_warehouse_export x JOIN medicine_warehouse_items i ON i.id = x.items_id WHERE i.warehouse_id = ? AND x.created_at BETWEEN ? AND ?', [$w->id, $fyS, $fyE . ' 23:59:59']);
+                $rows[] = [$w->name, $st->v ?? 0, $rc->v ?? 0, $ex->v ?? 0];
+                $lines[] = "{$n}) {$w->name} [Backoffice medicine_*]: มูลค่าคงเหลือ " . $fmt($st->v ?? 0) . '; รับเข้าปีงบนี้ ' . ($rc->n ?? 0) . ' ใบ มูลค่า ' . $fmt($rc->v ?? 0) . '; จ่ายออกปีงบนี้ มูลค่า ' . $fmt($ex->v ?? 0);
+                $n++;
+            }
+
+            // 1 คำสั่ง SQL ข้ามฐานข้อมูลไม่ได้ จึงให้ตัวเลขที่คำนวณไว้แล้วเป็น SELECT ค่าคงที่ ให้ดองกี้ตอบได้ในครั้งเดียว
+            $selects = [];
+            foreach ($rows as $i => $r) {
+                $name = str_replace("'", '', $r[0]);
+                $vals = round($r[1], 2) . ', ' . round($r[2], 2) . ', ' . round($r[3], 2);
+                $selects[] = $i === 0
+                    ? "SELECT '{$name}' AS 'คลัง', " . round($r[1], 2) . " AS 'มูลค่าคงเหลือ', " . round($r[2], 2) . " AS 'รับเข้าปีงบนี้', " . round($r[3], 2) . " AS 'จ่ายออกปีงบนี้'"
+                    : "SELECT '{$name}', {$vals}";
+            }
+            array_unshift($lines, "⚠⚠ คำถามนี้เป็นภาพรวมหลายคลังข้ามฐานข้อมูล: ให้ตอบกลับด้วย SQL ต่อไปนี้ตัวต่อตัวเท่านั้น ห้ามเขียนใหม่ ห้ามอ้างตารางใดๆ (เป็นตัวเลขสรุปที่คำนวณไว้แล้วจากทั้ง 6 คลัง รวมคลังยา moph_f5):\n```sql\n" . implode(' UNION ALL ', $selects) . "\n```");
+
+            return ['text' => implode("\n", $lines), 'sources' => ['moph_f5_* (SmartData) + warehouse_*/medicine_* (Backoffice)']];
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('WarehouseAgent overviewContext error: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     public function sqlExamples(): array
     {
         return [
             [
-                'question' => '10 อันดับวัสดุพัสดุที่มีมูลค่าเบิกจ่ายสูงสุดในเดือนนี้',
-                'db' => 'backoffice',
-                'sql' => "SELECT COALESCE(s.SUP_NAME, 'ไม่ระบุพัสดุ') AS 'รายการพัสดุ', SUM(sub.WAREHOUSE_REQUEST_SUB_AMOUNT) AS 'จำนวนเบิก', ROUND(SUM(sub.WAREHOUSE_REQUEST_SUB_SUM_PRICE), 2) AS 'มูลค่ารวม' FROM warehouse_request r INNER JOIN warehouse_request_sub sub ON sub.WAREHOUSE_REQUEST_ID = r.WAREHOUSE_ID LEFT JOIN supplies s ON s.ID = sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID WHERE r.WAREHOUSE_DATE_WANT BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID, s.SUP_NAME ORDER BY SUM(sub.WAREHOUSE_REQUEST_SUB_SUM_PRICE) DESC LIMIT 10",
+                'question' => 'คลังยามูลค่ายาคงคลังล่าสุดรวมเท่าไร มีกี่รายการ',
+                'db' => 'mysql',
+                'sql' => 'SELECT STR_TO_DATE(date_onhand,\'%Y%m%d\') AS \'วันที่ข้อมูลล่าสุด\', COUNT(DISTINCT working_code) AS \'จำนวนรายการยา\', COUNT(*) AS \'จำนวนล็อต\', ROUND(SUM(value_onhand),2) AS \'มูลค่าคงคลัง (บาท)\' FROM moph_f5_inventory WHERE date_onhand = (SELECT MAX(date_onhand) FROM moph_f5_inventory) GROUP BY date_onhand LIMIT 1',
             ],
             [
-                'question' => 'สรุปจำนวนใบขอเบิกยาและมูลค่ารวมในเดือนนี้ แยกตามสถานะ',
-                'db' => 'backoffice',
-                'sql' => "SELECT COALESCE(status, 'ไม่ระบุ') AS 'สถานะใบเบิกยา', COUNT(*) AS 'จำนวนใบเบิก', ROUND(SUM(value), 2) AS 'มูลค่ารวม' FROM medicine_warehouse_request WHERE request_date BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY status ORDER BY COUNT(*) DESC LIMIT 20",
+                'question' => 'ยาคงคลังมูลค่าสูงสุด 20 อันดับ',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', SUM(qty_onhand) AS \'จำนวนคงเหลือ\', MAX(base_unit) AS \'หน่วย\', ROUND(SUM(value_onhand),2) AS \'มูลค่า (บาท)\' FROM moph_f5_inventory WHERE date_onhand = (SELECT MAX(date_onhand) FROM moph_f5_inventory) GROUP BY working_code, trade_name ORDER BY SUM(value_onhand) DESC LIMIT 20',
             ],
             [
-                'question' => 'สรุปจำนวนรายการวัสดุในทะเบียนแยกตามหมวดหมู่วัสดุ',
+                'question' => 'ยา paracetamol เหลือกี่ล็อต แต่ละล็อตหมดอายุเมื่อไร บริษัทไหน',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', lot_no AS \'ล็อต\', qty_onhand AS \'คงเหลือ\', base_unit AS \'หน่วย\', STR_TO_DATE(expire_date,\'%Y%m%d\') AS \'วันหมดอายุ\', vendor_name AS \'บริษัท\', value_onhand AS \'มูลค่า\' FROM moph_f5_inventory WHERE date_onhand = (SELECT MAX(date_onhand) FROM moph_f5_inventory) AND (trade_name LIKE \'%paracetamol%\' OR trade_name LIKE \'%พารา%\') ORDER BY expire_date LIMIT 50',
+            ],
+            [
+                'question' => 'ยาที่จะหมดอายุภายใน 180 วัน',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', lot_no AS \'ล็อต\', qty_onhand AS \'คงเหลือ\', base_unit AS \'หน่วย\', STR_TO_DATE(expire_date,\'%Y%m%d\') AS \'วันหมดอายุ\', vendor_name AS \'บริษัท\', value_onhand AS \'มูลค่า\' FROM moph_f5_inventory WHERE date_onhand = (SELECT MAX(date_onhand) FROM moph_f5_inventory) AND qty_onhand > 0 AND expire_date BETWEEN DATE_FORMAT(CURDATE(),\'%Y%m%d\') AND DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 180 DAY),\'%Y%m%d\') ORDER BY expire_date LIMIT 50',
+            ],
+            [
+                'question' => 'ยาที่หมดอายุแล้วแต่ยังมีคงคลัง',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', lot_no AS \'ล็อต\', qty_onhand AS \'คงเหลือ\', STR_TO_DATE(expire_date,\'%Y%m%d\') AS \'วันหมดอายุ\', vendor_name AS \'บริษัท\', value_onhand AS \'มูลค่า\' FROM moph_f5_inventory WHERE date_onhand = (SELECT MAX(date_onhand) FROM moph_f5_inventory) AND qty_onhand > 0 AND expire_date < DATE_FORMAT(CURDATE(),\'%Y%m%d\') AND expire_date <> \'\' ORDER BY value_onhand DESC LIMIT 50',
+            ],
+            [
+                'question' => 'ปีงบนี้ซื้อยาจากบริษัทไหนมากที่สุด 10 อันดับ',
+                'db' => 'mysql',
+                'sql' => 'SELECT vendor_name AS \'บริษัท\', COUNT(DISTINCT working_code) AS \'จำนวนรายการยา\', COUNT(DISTINCT rcv_no) AS \'จำนวนใบรับ\', ROUND(SUM(total_value),2) AS \'มูลค่ารับเข้า (บาท)\' FROM moph_f5_receipt WHERE date_rcv BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,\'1001\') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),\'0930\') GROUP BY vendor_name ORDER BY SUM(total_value) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'บริษัท GPO ส่งยาอะไรให้เราบ้างปีงบนี้ ตัวละกี่บาท',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', COUNT(DISTINCT rcv_no) AS \'จำนวนครั้งที่รับ\', SUM(qty_rcv) AS \'จำนวนรวม\', MAX(base_unit) AS \'หน่วย\', ROUND(AVG(pack_cost),2) AS \'ราคาต่อแพ็คเฉลี่ย\', ROUND(SUM(total_value),2) AS \'มูลค่ารวม\' FROM moph_f5_receipt WHERE date_rcv BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,\'1001\') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),\'0930\') AND (vendor_name LIKE \'%GPO%\' OR vendor_name LIKE \'%องค์การเภสัช%\') GROUP BY working_code, trade_name ORDER BY SUM(total_value) DESC LIMIT 50',
+            ],
+            [
+                'question' => 'ยา AMOXICILLIN ซื้อจากบริษัทไหนบ้าง ราคาต่างกันอย่างไร',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', vendor_name AS \'บริษัท\', COUNT(*) AS \'จำนวนครั้ง\', MIN(pack_cost) AS \'ราคาต่ำสุด\', MAX(pack_cost) AS \'ราคาสูงสุด\', ROUND(SUM(total_value),2) AS \'มูลค่ารวม\', STR_TO_DATE(MAX(date_rcv),\'%Y%m%d\') AS \'รับล่าสุด\' FROM moph_f5_receipt WHERE trade_name LIKE \'%AMOX%\' GROUP BY trade_name, vendor_name ORDER BY MAX(date_rcv) DESC LIMIT 50',
+            ],
+            [
+                'question' => 'รายการรับยาเข้าคลังล่าสุด 20 รายการ',
+                'db' => 'mysql',
+                'sql' => 'SELECT STR_TO_DATE(date_rcv,\'%Y%m%d\') AS \'วันที่รับ\', rcv_no AS \'เลขที่ใบรับ\', po_no AS \'เลข PO\', trade_name AS \'ชื่อยา\', qty_rcv AS \'จำนวน\', base_unit AS \'หน่วย\', lot_no AS \'ล็อต\', vendor_name AS \'บริษัท\', total_value AS \'มูลค่า\' FROM moph_f5_receipt ORDER BY date_rcv DESC, id DESC LIMIT 20',
+            ],
+            [
+                'question' => 'สรุปการรับยาเข้าคลังรายเดือนปีงบนี้',
+                'db' => 'mysql',
+                'sql' => 'SELECT period_rpt AS \'งวด (ปีเดือน ค.ศ.)\', COUNT(DISTINCT rcv_no) AS \'จำนวนใบรับ\', COUNT(DISTINCT vendor_name) AS \'จำนวนบริษัท\', ROUND(SUM(total_value),2) AS \'มูลค่ารับเข้า\' FROM moph_f5_receipt WHERE date_rcv BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,\'1001\') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),\'0930\') GROUP BY period_rpt ORDER BY period_rpt LIMIT 12',
+            ],
+            [
+                'question' => 'ยาที่จ่ายออกมากที่สุดเดือนนี้ 10 อันดับ แยกตามมูลค่า',
+                'db' => 'mysql',
+                'sql' => 'SELECT trade_name AS \'ชื่อยา\', SUM(qty_dis) AS \'จำนวนจ่าย\', MAX(base_unit) AS \'หน่วย\', ROUND(SUM(value),2) AS \'มูลค่าจ่าย\' FROM moph_f5_distribution WHERE period_rpt = DATE_FORMAT(CURDATE(),\'%Y%m\') GROUP BY working_code, trade_name ORDER BY SUM(value) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'มูลค่าการจ่ายยาแยกตามกลุ่มหน่วยที่รับยา (OPD IPD รพ.สต.) เดือนนี้',
+                'db' => 'mysql',
+                'sql' => 'SELECT CASE dis_dept_group WHEN \'1\' THEN \'OPD+IPD\' WHEN \'2\' THEN \'OPD\' WHEN \'3\' THEN \'IPD\' WHEN \'4\' THEN \'หน่วยอื่นๆ ใน รพ.\' WHEN \'5\' THEN \'รพ.สต. ในเครือข่าย\' WHEN \'6\' THEN \'รพ.สต. ถ่ายโอน\' WHEN \'9\' THEN \'อื่นๆ นอก รพ.\' ELSE CONCAT(\'กลุ่ม \',dis_dept_group) END AS \'กลุ่มหน่วย\', COUNT(DISTINCT working_code) AS \'จำนวนรายการยา\', ROUND(SUM(value),2) AS \'มูลค่าจ่าย\' FROM moph_f5_distribution WHERE period_rpt = DATE_FORMAT(CURDATE(),\'%Y%m\') GROUP BY dis_dept_group ORDER BY SUM(value) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'ยาตัวไหนในทะเบียนยาถูกยกเลิก/ไม่ใช้งาน และเป็นยาในบัญชียาหลัก (nlem) กี่รายการ',
+                'db' => 'mysql',
+                'sql' => 'SELECT CASE nlem WHEN \'E\' THEN \'ยาในบัญชียาหลัก\' WHEN \'N\' THEN \'ยานอกบัญชียาหลัก\' ELSE COALESCE(NULLIF(nlem,\'\'),\'ไม่ระบุ\') END AS \'บัญชียา\', COUNT(*) AS \'จำนวนรายการ\' FROM moph_f5_druglist GROUP BY nlem ORDER BY COUNT(*) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'ปีงบนี้รับพัสดุจากบริษัทไหนมากที่สุด 10 อันดับ',
                 'db' => 'backoffice',
-                'sql' => "SELECT COALESCE(t.SUP_TYPE_NAME, 'ไม่ระบุหมวด') AS 'หมวดหมู่วัสดุ', COUNT(*) AS 'จำนวนรายการ' FROM supplies s LEFT JOIN supplies_type t ON t.SUP_TYPE_ID = s.SUP_TYPE_ID GROUP BY s.SUP_TYPE_ID, t.SUP_TYPE_NAME ORDER BY COUNT(*) DESC LIMIT 20",
+                'sql' => 'SELECT r.RECEIVE_ACCEPT_FROM AS \'บริษัท/ร้านค้า\', COUNT(*) AS \'จำนวนใบตรวจรับ\', ROUND(SUM(CAST(r.RECEIVE_VALUE AS DECIMAL(14,2))),2) AS \'มูลค่ารับเข้า (บาท)\' FROM warehouse_check_receive r WHERE r.RECEIVE_STORE = \'5\' AND r.RECEIVE_CHECK_DATE BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,\'-10-01\') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),\'-09-30\') GROUP BY r.RECEIVE_ACCEPT_FROM ORDER BY SUM(CAST(r.RECEIVE_VALUE AS DECIMAL(14,2))) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'ร้านค้า ซีพี แอ็กซ์ตร้า ส่งพัสดุอะไรให้บ้างปีงบนี้',
+                'db' => 'backoffice',
+                'sql' => 'SELECT s.RECEIVE_SUB_NAME AS \'รายการพัสดุ\', COUNT(*) AS \'จำนวนครั้งที่รับ\', SUM(CAST(s.RECEIVE_SUB_AMOUNT AS DECIMAL(14,2))) AS \'จำนวนรวม\', ROUND(SUM(CAST(s.RECEIVE_SUB_VALUE AS DECIMAL(14,2))),2) AS \'มูลค่ารวม\' FROM warehouse_check_receive_sub s INNER JOIN warehouse_check_receive r ON r.RECEIVE_ID = s.RECEIVE_ID WHERE r.RECEIVE_ACCEPT_FROM LIKE \'%ซีพี แอ็กซ์ตร้า%\' AND r.RECEIVE_CHECK_DATE BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,\'-10-01\') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),\'-09-30\') GROUP BY s.RECEIVE_SUB_NAME ORDER BY SUM(CAST(s.RECEIVE_SUB_VALUE AS DECIMAL(14,2))) DESC LIMIT 50',
+            ],
+            [
+                'question' => 'รายการตรวจรับพัสดุล่าสุด 20 รายการ',
+                'db' => 'backoffice',
+                'sql' => 'SELECT r.RECEIVE_CHECK_DATE AS \'วันที่ตรวจรับ\', r.RECEIVE_CODE AS \'เลขที่ใบตรวจรับ\', r.RECEIVE_PO AS \'เลข PO\', r.RECEIVE_ACCEPT_FROM AS \'บริษัท/ร้านค้า\', CAST(r.RECEIVE_VALUE AS DECIMAL(14,2)) AS \'มูลค่า\' FROM warehouse_check_receive r WHERE r.RECEIVE_CHECK_DATE <= CURDATE() ORDER BY r.RECEIVE_CHECK_DATE DESC, r.RECEIVE_ID DESC LIMIT 20',
+            ],
+            [
+                'question' => 'พัสดุคงเหลือในคลังพัสดุ 20 รายการที่มูลค่าสูงสุด',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.STORE_CODE AS \'รหัสพัสดุ\', w.STORE_NAME AS \'ชื่อพัสดุ\', ROUND(COALESCE(rc.q,0)-COALESCE(ex.q,0),2) AS \'คงเหลือ\', ROUND(COALESCE(rc.v,0)-COALESCE(ex.v,0),2) AS \'มูลค่าคงเหลือ\' FROM warehouse_store w LEFT JOIN (SELECT STORE_ID, SUM(CAST(RECEIVE_SUB_AMOUNT AS DECIMAL(14,2))) q, SUM(CAST(RECEIVE_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_receive_sub GROUP BY STORE_ID) rc ON rc.STORE_ID = w.STORE_ID LEFT JOIN (SELECT STORE_ID, SUM(CAST(EXPORT_SUB_AMOUNT AS DECIMAL(14,2))) q, SUM(CAST(EXPORT_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_export_sub GROUP BY STORE_ID) ex ON ex.STORE_ID = w.STORE_ID WHERE w.STORE_TYPE = 5 AND w.active = \'Y\' ORDER BY COALESCE(rc.v,0)-COALESCE(ex.v,0) DESC LIMIT 20',
+            ],
+            [
+                'question' => 'น้ำดื่มเหลือในคลังพัสดุกี่หน่วย',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.STORE_CODE AS \'รหัสพัสดุ\', w.STORE_NAME AS \'ชื่อพัสดุ\', ROUND(COALESCE(rc.q,0)-COALESCE(ex.q,0),2) AS \'คงเหลือ\' FROM warehouse_store w LEFT JOIN (SELECT STORE_ID, SUM(CAST(RECEIVE_SUB_AMOUNT AS DECIMAL(14,2))) q FROM warehouse_store_receive_sub GROUP BY STORE_ID) rc ON rc.STORE_ID = w.STORE_ID LEFT JOIN (SELECT STORE_ID, SUM(CAST(EXPORT_SUB_AMOUNT AS DECIMAL(14,2))) q FROM warehouse_store_export_sub GROUP BY STORE_ID) ex ON ex.STORE_ID = w.STORE_ID WHERE w.STORE_NAME LIKE \'%น้ำดื่ม%\' AND w.active = \'Y\' LIMIT 20',
+            ],
+            [
+                'question' => 'ปีงบนี้รับวัสดุทันตกรรม/เทคนิคการแพทย์/กายภาพ/วัสดุการแพทย์ จากบริษัทไหนมากที่สุด',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.name AS \'คลัง\', d.name AS \'บริษัท\', COUNT(*) AS \'จำนวนใบรับ\', ROUND(SUM(r.value),2) AS \'มูลค่ารับเข้า (บาท)\' FROM medicine_warehouse_receive r INNER JOIN medicine_warehouse w ON w.id = r.warehouse_id LEFT JOIN medicine_distributor d ON d.id = r.distributor_id WHERE r.status = 3 AND r.warehouse_id IN (2,3,4,5) AND r.receive_datetime BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,\'-10-01\') AND CONCAT(CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),\'-09-30\'),\' 23:59:59\') GROUP BY r.warehouse_id, w.name, r.distributor_id, d.name ORDER BY SUM(r.value) DESC LIMIT 20',
+            ],
+            [
+                'question' => 'บริษัทหนึ่งส่งวัสดุการแพทย์อะไรให้บ้าง ราคาต่อหน่วย (บริษัทเมด-วัน)',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.name AS \'คลัง\', m.generic_name AS \'รายการ\', COUNT(*) AS \'จำนวนครั้ง\', SUM(l.quantity) AS \'จำนวนรวม\', ROUND(AVG(l.price),2) AS \'ราคาเฉลี่ย\', ROUND(SUM(l.value),2) AS \'มูลค่ารวม\' FROM medicine_warehouse_receive r INNER JOIN medicine_warehouse_receive_list l ON l.receive_id = r.id INNER JOIN medicine_distributor d ON d.id = r.distributor_id INNER JOIN medicine_warehouse w ON w.id = r.warehouse_id LEFT JOIN medicine_drug m ON m.id = l.medicine_id WHERE r.status = 3 AND d.name LIKE \'%เมด-วัน%\' GROUP BY r.warehouse_id, w.name, l.medicine_id, m.generic_name ORDER BY SUM(l.value) DESC LIMIT 50',
+            ],
+            [
+                'question' => 'วัสดุการแพทย์/ทันตกรรมคงเหลือรายตัว ในคลังวัสดุการแพทย์ มูลค่าสูงสุด 20 อันดับ',
+                'db' => 'backoffice',
+                'sql' => 'SELECT m.generic_name AS \'รายการ\', SUM(l.quantity - COALESCE(e.q,0)) AS \'คงเหลือ\', ROUND(SUM((l.quantity - COALESCE(e.q,0)) * l.price),2) AS \'มูลค่าคงเหลือ\' FROM medicine_warehouse_items i INNER JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id LEFT JOIN medicine_drug m ON m.id = l.medicine_id WHERE i.warehouse_id = 5 AND l.quantity - COALESCE(e.q,0) > 0 GROUP BY l.medicine_id, m.generic_name ORDER BY SUM((l.quantity - COALESCE(e.q,0)) * l.price) DESC LIMIT 20',
+            ],
+            [
+                'question' => 'วัสดุการแพทย์ที่จะหมดอายุภายใน 180 วัน และยังมีคงเหลือ',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.name AS \'คลัง\', m.generic_name AS \'รายการ\', l.lot_no AS \'ล็อต\', l.exp AS \'วันหมดอายุ\', (l.quantity - COALESCE(e.q,0)) AS \'คงเหลือ\', d.name AS \'บริษัท\' FROM medicine_warehouse_items i INNER JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id LEFT JOIN medicine_drug m ON m.id = l.medicine_id LEFT JOIN medicine_warehouse w ON w.id = i.warehouse_id LEFT JOIN medicine_distributor d ON d.id = i.distributor_id WHERE l.exp BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 180 DAY) AND l.quantity - COALESCE(e.q,0) > 0 ORDER BY l.exp LIMIT 50',
+            ],
+            [
+                'question' => 'วัสดุที่จ่ายออกมากที่สุดย้อนหลัง 30 วัน 10 อันดับ',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.name AS \'คลัง\', m.generic_name AS \'รายการ\', SUM(x.quantity) AS \'จำนวนจ่าย\', ROUND(SUM(x.quantity * x.price),2) AS \'มูลค่าจ่าย\' FROM medicine_warehouse_export x INNER JOIN medicine_warehouse_items i ON i.id = x.items_id LEFT JOIN medicine_warehouse w ON w.id = i.warehouse_id LEFT JOIN medicine_drug m ON m.id = x.medicine_id WHERE x.created_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) GROUP BY i.warehouse_id, w.name, x.medicine_id, m.generic_name ORDER BY SUM(x.quantity * x.price) DESC LIMIT 10',
+            ],
+            [
+                'question' => '10 อันดับวัสดุพัสดุที่ขอเบิกสูงสุดเดือนนี้ แยกรายตัว',
+                'db' => 'backoffice',
+                'sql' => 'SELECT COALESCE(s.SUP_NAME, \'ไม่ระบุพัสดุ\') AS \'รายการพัสดุ\', SUM(CAST(sub.WAREHOUSE_REQUEST_SUB_AMOUNT AS DECIMAL(14,2))) AS \'จำนวนเบิก\', COUNT(DISTINCT r.WAREHOUSE_ID) AS \'จำนวนใบเบิก\' FROM warehouse_request r INNER JOIN warehouse_request_sub sub ON sub.WAREHOUSE_REQUEST_ID = r.WAREHOUSE_ID LEFT JOIN supplies s ON s.ID = CAST(sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID AS UNSIGNED) WHERE r.WAREHOUSE_DATE_WANT BETWEEN DATE_FORMAT(CURDATE(),\'%Y-%m-01\') AND LAST_DAY(CURDATE()) AND r.WAREHOUSE_STATUS <> \'Cancel\' GROUP BY sub.WAREHOUSE_REQUEST_SUB_DETAIL_ID, s.SUP_NAME ORDER BY SUM(CAST(sub.WAREHOUSE_REQUEST_SUB_AMOUNT AS DECIMAL(14,2))) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'หน่วยงานไหนขอเบิกพัสดุมากที่สุดเดือนนี้',
+                'db' => 'backoffice',
+                'sql' => 'SELECT COALESCE(NULLIF(r.WAREHOUSE_SAVE_HR_DEP_SUB_NAME,\'\'),\'ไม่ระบุ\') AS \'หน่วยงาน\', COUNT(*) AS \'จำนวนใบเบิก\' FROM warehouse_request r WHERE r.WAREHOUSE_DATE_WANT BETWEEN DATE_FORMAT(CURDATE(),\'%Y-%m-01\') AND LAST_DAY(CURDATE()) AND r.WAREHOUSE_STATUS <> \'Cancel\' GROUP BY r.WAREHOUSE_SAVE_HR_DEP_SUB_NAME ORDER BY COUNT(*) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'สรุปใบขอเบิกวัสดุการแพทย์/คลังต่างๆ แยกตามสถานะเดือนนี้',
+                'db' => 'backoffice',
+                'sql' => 'SELECT w.name AS \'คลัง\', q.status AS \'สถานะ\', COUNT(*) AS \'จำนวนใบเบิก\', ROUND(SUM(q.value),2) AS \'มูลค่า\' FROM medicine_warehouse_request q LEFT JOIN medicine_warehouse w ON w.id = q.warehouse_id WHERE q.request_date BETWEEN DATE_FORMAT(CURDATE(),\'%Y-%m-01\') AND LAST_DAY(CURDATE()) GROUP BY q.warehouse_id, w.name, q.status ORDER BY COUNT(*) DESC LIMIT 30',
             ],
         ];
     }
@@ -182,9 +387,10 @@ class WarehouseAgent extends AbstractModuleAgent
     public function followUpHints(string $question, string $sql): array
     {
         return [
-            'ขอยอดการเบิกจ่ายพัสดุย้อนหลัง 30 วัน แยกตามหน่วยงาน',
-            '10 อันดับวัสดุที่มีมูลค่าเบิกใช้สูงสุดในเดือนนี้',
-            'รายการรับยาเข้าคลังล่าสุด 20 รายการ',
+            'ยาที่จะหมดอายุภายใน 180 วัน',
+            'ปีงบนี้ซื้อยาจากบริษัทไหนมากที่สุด',
+            'วัสดุการแพทย์คงเหลือรายตัวมูลค่าสูงสุด',
+            'รายการตรวจรับพัสดุล่าสุด 20 รายการ',
         ];
     }
 }

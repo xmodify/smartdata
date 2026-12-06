@@ -1,7 +1,7 @@
 # โครงสร้างตาราง Backoffice ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=backoffice` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 6 ธ.ค. 2569 14:53 · 85 จาก 1231 ตาราง
+> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 6 ธ.ค. 2569 15:27 · 90 จาก 1231 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `backoffice_relations.md`
@@ -12,7 +12,8 @@
 | ตาราง | ที่มา | แถว (ประมาณ) | ข้อมูลล่าสุด | คำอธิบาย |
 |---|---|--:|---|---|
 | [`asset_article`](#asset_article) | 💻🫏 | 3,335 | 17 พ.ย. 2569 | เก็บข้อมูลครุภัณฑ์โรงพยาบาล |
-| [`asset_care_list`](#asset_care_list) | 💻 | 1,171 | - | วิธีปฏิบัติต่อเครื่องแต่ละเครื่อง |
+| [`asset_care_list`](#asset_care_list) | 💻🫏 | 1,171 | - | วิธีปฏิบัติต่อเครื่องแต่ละเครื่อง |
+| [`asset_care_repair`](#asset_care_repair) | 🫏 | 166 | - | การซ่อมบำรุง |
 | [`asset_depreciate`](#asset_depreciate) | 🫏 | 156,873 | - |  |
 | [`asset_dispose`](#asset_dispose) | 🫏 | 292 | - |  |
 | [`asset_status`](#asset_status) | 💻🫏 | 8 | - | สถานะ |
@@ -36,17 +37,20 @@
 | [`informcom_repair`](#informcom_repair) | 🫏 | 81 | - |  |
 | [`informcom_service`](#informcom_service) | 🫏 | 71 | - |  |
 | [`informrepair_index`](#informrepair_index) | 🫏 | 2,114 | - | ยี่ห้อยานพาหนะ |
+| [`informrepair_service`](#informrepair_service) | 🫏 | 1,418 | - |  |
+| [`informrepair_status`](#informrepair_status) | 🫏 | 8 | - |  |
 | [`map_user_hr_scan`](#map_user_hr_scan) | 💻 | 330 | - |  |
-| [`medicine_distributor`](#medicine_distributor) | 💻 | 266 | - |  |
+| [`medicine_distributor`](#medicine_distributor) | 💻🫏 | 266 | - |  |
 | [`medicine_drug`](#medicine_drug) | 💻🫏 | 1,351 | - |  |
 | [`medicine_purchase_order`](#medicine_purchase_order) | 🫏 | 563 | - |  |
+| [`medicine_purchase_order_list`](#medicine_purchase_order_list) | 🫏 | 1,678 | - |  |
 | [`medicine_unit`](#medicine_unit) | 💻 | 1,704 | - |  |
 | [`medicine_unit_name`](#medicine_unit_name) | 💻 | 91 | - |  |
-| [`medicine_warehouse`](#medicine_warehouse) | 💻 | 5 | - |  |
+| [`medicine_warehouse`](#medicine_warehouse) | 💻🫏 | 5 | - |  |
 | [`medicine_warehouse_export`](#medicine_warehouse_export) | 💻🫏 | 10,608 | - |  |
 | [`medicine_warehouse_items`](#medicine_warehouse_items) | 💻🫏 | 2,325 | - |  |
 | [`medicine_warehouse_receive`](#medicine_warehouse_receive) | 💻🫏 | 743 | - |  |
-| [`medicine_warehouse_receive_list`](#medicine_warehouse_receive_list) | 💻 | 2,939 | - |  |
+| [`medicine_warehouse_receive_list`](#medicine_warehouse_receive_list) | 💻🫏 | 2,939 | - |  |
 | [`medicine_warehouse_request`](#medicine_warehouse_request) | 💻🫏 | 1,628 | - |  |
 | [`medicine_warehouse_request_list`](#medicine_warehouse_request_list) | 💻🫏 | 22,767 | - |  |
 | [`meetingroom_service`](#meetingroom_service) | 🫏 | 1,349 | - |  |
@@ -72,27 +76,28 @@
 | [`shift_schedule_exchange_status`](#shift_schedule_exchange_status) | 🫏 | 10 | - |  |
 | [`shift_schedule_summary`](#shift_schedule_summary) | 🫏 | 180,827 | - |  |
 | [`supplies`](#supplies) | 💻🫏 | 2,026 | - | ข้อมูลพัสดุหลักทั้งหมดเป็นตัวต้นหลัก |
-| [`supplies_brand`](#supplies_brand) | 💻 | 276 | - | เก็บข้อมูลยี่ห้อ |
-| [`supplies_budget`](#supplies_budget) | 💻 | 6 | - | งบประมาณที่ใช้ |
-| [`supplies_buy`](#supplies_buy) | 💻 | 21 | - | ประเภทการซื้อจ้าง |
+| [`supplies_brand`](#supplies_brand) | 💻🫏 | 276 | - | เก็บข้อมูลยี่ห้อ |
+| [`supplies_budget`](#supplies_budget) | 💻🫏 | 6 | - | งบประมาณที่ใช้ |
+| [`supplies_buy`](#supplies_buy) | 💻🫏 | 21 | - | ประเภทการซื้อจ้าง |
 | [`supplies_con`](#supplies_con) | 🫏 | 262 | - | ทะเบียนคุมพัสดุ |
 | [`supplies_con_list`](#supplies_con_list) | 🫏 | 1,350 | - | รายการขอซื้อขอจ้าง |
 | [`supplies_decline`](#supplies_decline) | 💻🫏 | 25 | - | อัตราค่าเสื่อมราคา |
-| [`supplies_model`](#supplies_model) | 💻 | 385 | - | ข้อมูลรุ่นของครุภัณฑ์ |
+| [`supplies_location`](#supplies_location) | 💻🫏 | 93 | - | สถานที่จัดเก็บ |
+| [`supplies_model`](#supplies_model) | 💻🫏 | 385 | - | ข้อมูลรุ่นของครุภัณฑ์ |
 | [`supplies_type`](#supplies_type) | 💻🫏 | 48 | - | ประเภทพัสดุ |
-| [`supplies_unit`](#supplies_unit) | 💻 | 91 | - |  |
+| [`supplies_unit`](#supplies_unit) | 💻🫏 | 91 | - |  |
 | [`supplies_vendor`](#supplies_vendor) | 💻🫏 | 361 | - |  |
 | [`users`](#users) | 💻 | 243 | - |  |
 | [`vehicle_car_refer`](#vehicle_car_refer) | 🫏 | 7,652 | - | ยี่ห้อยานพาหนะ |
 | [`vehicle_car_reserve`](#vehicle_car_reserve) | 🫏 | 6,855 | 1 ธ.ค. 2569 | การขอใช้รถ |
 | [`warehouse_check_receive`](#warehouse_check_receive) | 💻🫏 | 2,230 | - |  |
-| [`warehouse_check_receive_sub`](#warehouse_check_receive_sub) | 💻 | 8,798 | - |  |
+| [`warehouse_check_receive_sub`](#warehouse_check_receive_sub) | 💻🫏 | 8,798 | - |  |
 | [`warehouse_request`](#warehouse_request) | 💻🫏 | 5,454 | 4 ธ.ค. 2569 | การขอซื้อขอจ้างส่วนหัว |
 | [`warehouse_request_sub`](#warehouse_request_sub) | 💻🫏 | 42,667 | - |  |
 | [`warehouse_smallhos`](#warehouse_smallhos) | 💻 | 13 | - |  |
 | [`warehouse_store`](#warehouse_store) | 💻🫏 | 1,353 | - |  |
-| [`warehouse_store_export_sub`](#warehouse_store_export_sub) | 💻 | 40,213 | - |  |
-| [`warehouse_store_receive_sub`](#warehouse_store_receive_sub) | 💻 | 5,084 | - |  |
+| [`warehouse_store_export_sub`](#warehouse_store_export_sub) | 💻🫏 | 40,213 | - |  |
+| [`warehouse_store_receive_sub`](#warehouse_store_receive_sub) | 💻🫏 | 5,084 | - |  |
 | [`warehouse_treasury`](#warehouse_treasury) | 💻🫏 | 4,007 | - |  |
 | [`warehouse_treasury_pay`](#warehouse_treasury_pay) | 🫏 | 2,806 | - | การขอซื้อขอจ้างส่วนหัว |
 | [`warehouse_treasury_receive_sub`](#warehouse_treasury_receive_sub) | 💻 | 38,138 | - |  |
@@ -153,7 +158,7 @@
 | `STATUS_ID` | varchar(10) |  |  |
 | `DEPARTMENT_SUB_ID` | varchar(20) |  | หน่วยงานที่รับผิดชอบ |
 | `PERSON_ID` | varchar(10) |  | ผู้รับผิดชอบ |
-| `IMAGES` | longblob |  | ภาพครุภัณฑ์ |
+| 🔒 `IMAGES` | longblob |  | ภาพครุภัณฑ์ |
 | `EXPIRE_DOC` | varchar(100) |  | ทะเบียนรถ |
 | `EXPIRE_DATE` | date |  |  |
 | `EXPIRE_DATE_SUBMIT` | date |  |  |
@@ -173,7 +178,7 @@
 | `VENDOR_ID` | varchar(20) |  | ผู้ผลิด/ผู้ขาย |
 | `DEP_ID` | varchar(20) |  | ประจำอยู่หน่วยงาน |
 | `LOCATION_ID` | varchar(10) |  | สถานที่จัดเก็บปัจจุบัน |
-| `IMG` | mediumblob |  | ภาพครุภัณฑ์ |
+| 🔒 `IMG` | mediumblob |  | ภาพครุภัณฑ์ |
 | `BUY_ID` | varchar(10) |  | วิธีการจัดซื้อ |
 | `LOCATION_LEVEL_ID` | varchar(10) |  | อยู่ชั้นไหน |
 | `LEVEL_ROOM_ID` | varchar(10) |  | อยู่ห้องไหน |
@@ -188,7 +193,7 @@
 | `SUP_ID` | varchar(11) |  | รหัสทะเบียนพัสดุ อ้างถึง |
 | `AR_REGIS_COUNT` | int(11) |  | นับจำนวนต่อ |
 | `TYPE_VALUE_ID` | varchar(11) |  |  |
-| `QRCODE` | tinyblob |  |  |
+| 🔒 `QRCODE` | tinyblob |  |  |
 | `PM_TYPE_ID` | varchar(10) |  |  |
 | `CAL_TYPE_ID` | varchar(10) |  |  |
 | `RISK_TYPE_ID` | varchar(10) |  |  |
@@ -214,7 +219,7 @@
 
 วิธีปฏิบัติต่อเครื่องแต่ละเครื่อง
 
-* แถว ~1,171
+* แถว ~1,171 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
 * Index: (ASSET_TYPE)
 
@@ -226,6 +231,101 @@
 | `ASSET_TYPE` | enum('build','article') | MUL |  |
 | `updated_at` | datetime |  |  |
 | `created_at` | datetime |  |  |
+
+---
+
+### asset_care_repair
+
+การซ่อมบำรุง
+
+* แถว ~166 · 🫏 asset
+* Index: (ARTICLE_ID) · (ASSET_TYPE)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ID` | int(11) NOT NULL | PRI AI |  |
+| `REPAIR_ID` | varchar(20) |  |  |
+| `ARTICLE_ID` | varchar(11) | MUL |  |
+| `ASSET_TYPE` | enum('build','article') | MUL |  |
+| `OTHER_NAME` | varchar(255) |  |  |
+| `DATE_SAVE` | date |  |  |
+| `DATE_TIME_REQUEST` | datetime |  |  |
+| `ARTICLE_NUM` | varchar(30) |  |  |
+| `REPAIR_NAME` | varchar(255) |  |  |
+| `LOCATION_SEE_ID` | varchar(11) |  |  |
+| `LOCATIONLEVEL_SEE_ID` | varchar(50) |  |  |
+| `LOCATIONLEVELROOM_SEE_ID` | varchar(50) |  |  |
+| `SYMPTOM` | varchar(300) |  | อาการที่พบ |
+| `PRIORITY_ID` | varchar(10) |  |  |
+| `TECH_REPAIR_ID` | varchar(10) |  |  |
+| `TECH_REPAIR_NAME` | varchar(50) |  |  |
+| `TECH_REPAIR_ID_AFTER` | varchar(10) |  | สรุปช่างหลักที่ซ่อมเสร็จ |
+| `TECH_REPAIR_NAME_AFTER` | varchar(255) |  | สรุปช่างหลักที่ซ่อมเสร็จ |
+| `REPAIR_HR_POSITION` | varchar(50) |  |  |
+| `REPAIR_HR_DEP` | varchar(50) |  |  |
+| `REPAIR_STATUS` | varchar(20) |  |  |
+| `REPAIR_STATUS_SUB` | enum('REQUEST','RECEIVE','PURCHASE_REQUEST','PURCHASE','WAREHOUSE','DISBURSE','PENDING','SUCCESS') |  |  |
+| `RECEIVE_DATE` | date |  |  |
+| `RECEIVE_DATE_TIME` | datetime |  |  |
+| `RECEIVE_HR_ID` | varchar(10) |  |  |
+| `RECEIVE_HR_NAME` | varchar(50) |  |  |
+| `RECEIVE_COMMENT` | text |  |  |
+| `SUCCESS_DATE` | date |  |  |
+| `SUCCESS_TIME` | time |  |  |
+| `SUCCESS_HR_ID` | varchar(10) |  |  |
+| `SUCCESS_HR_NAME` | varchar(50) |  |  |
+| `SUCCESS_HR_POSITION` | varchar(50) |  |  |
+| `SUCCESS_SAVE` | datetime |  |  |
+| `SUCCESS_COMMENT` | text |  |  |
+| `DEP_ID` | varchar(10) |  | หน่วยงานที่ตั้ง |
+| `APP_TYPE_SAVE` | varchar(5) |  |  |
+| `FANCINESS_SCORE` | int(10) |  |  |
+| `FANCINESS_REMARK` | varchar(255) |  |  |
+| `FANCINESS_PERSON_ID` | int(10) |  |  |
+| `FANCINESS_DATE` | datetime |  |  |
+| `YEAR_ID` | varchar(10) |  |  |
+| `USER_REQUEST_ID` | int(11) |  |  |
+| `USRE_REQUEST_NAME` | varchar(255) |  |  |
+| 🔒 `MED_IMG` | mediumblob |  |  |
+| `updated_at` | datetime |  |  |
+| `created_at` | datetime |  |  |
+| `CANCEL_COMMENT` | varchar(255) |  |  |
+| `CANCEL_USER_EDIT_ID` | int(11) |  |  |
+| `CANCEL_USER_DATE` | date |  |  |
+| `CANCEL_COMMENT_MANAGER` | text |  |  |
+| `CANCEL_MANAGER_EDIT_ID` | int(10) unsigned |  |  |
+| `CANCEL_MANAGER_EDIT_DATE` | date |  |  |
+| `TECH_RECEIVE_DATE` | date |  |  |
+| `TECH_RECEIVE_TIME` | time |  |  |
+| `TECH_RECEIVE_ID` | int(11) |  |  |
+| `TECH_RECEIVE_NAME` | varchar(255) |  |  |
+| `TECH_RECEIVE_COMMENT` | varchar(255) |  |  |
+| `TECH_REPAIR_DATE` | date |  |  |
+| `TECH_REPAIR_TIME` | time |  |  |
+| `TECH_SUCCESS_DATE` | date |  |  |
+| `TECH_SUCCESS_TIME` | time |  |  |
+| `REPAIR_DATE` | date |  |  |
+| `REPAIR_TIME` | time |  |  |
+| `REPAIR_COMMENT` | varchar(255) |  |  |
+| `OUTSIDE_ACTIVE` | varchar(10) |  |  |
+| `OUTSIDE_COMMENT` | varchar(255) |  |  |
+| `OUTSIDE_TOOL` | varchar(255) |  |  |
+| `OUTSIDE_SHOP` | varchar(255) |  |  |
+| `OUTSIDE_EMP` | varchar(255) |  |  |
+| `SUPPLIES_REQUEST_CREATE` | enum('yes','no') |  | สร้างคำขอจัดซื้อหรือไม่ |
+| `REPAIR_SUCCESS_REMARK` | varchar(255) |  |  |
+| `DEAL_ACTIVE` | varchar(10) |  |  |
+| `DEAL_COMMENT` | varchar(255) |  |  |
+| `GETBACK_ACTIVE` | varchar(10) |  |  |
+| `GETBACK_DATE` | date |  |  |
+| `GETBACK_PERSON` | varchar(100) |  |  |
+| `REPAIR_SYSTEM` | varchar(255) |  |  |
+| 🔒 `USER_REQUEST_TEL` | varchar(10) |  |  |
+| `notify_send` | tinyint(1) NOT NULL |  | สถานะแจ้งเตือนประเมินความพึงพอใจ |
+| `REPAIR_SUCCESS_DATE` | date |  | วันที่ซ่อมสำเร็จ |
+| `REPAIR_SUCCESS_TIME` | time |  | เวลาที่ซ่อมสำเร็จ |
+| `DEAL_REF` | varchar(100) |  | อ้างอิงการยกเลิกใช้งานแบบกลุ่ม (REF-(id ของ รายการซ่อม)-วันที่และเวลา) สร้างนำไปสร้างตารางแยกได้ |
+| `IS_DEAL_MAIN` | tinyint(1) |  | ระบุว่ารายการนี้เป็นรายการหลักของการยกเลิกใช้งานแบบกลุ่มหรือไม่ |
 
 ---
 
@@ -641,8 +741,8 @@
 
 ข้อมูลหน่วยงานซึ่งจะใช้เป็นหน่วยเบิกของงานพัสดุด้วย
 
-* แถว ~55 · 🫏 hr_payroll
-* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/StaffSearchService.php`
+* แถว ~55 · 🫏 hr_payroll, asset
+* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/Ai/Context/BackofficeContextService.php` และอีก 1 ไฟล์
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -773,7 +873,7 @@
 | 🔒 `book_bank_ot_id` | tinyint(4) |  | ธนาคารสำหรับเงินค่าตอบแทน |
 | 🔒 `BOOK_BANK_OT_NUMBER` | varchar(20) |  |  |
 | 🔒 `BOOK_BANK_OT_NAME` | varchar(50) |  |  |
-| `HR_BANK_OT_ID` | varchar(10) |  |  |
+| 🔒 `HR_BANK_OT_ID` | varchar(10) |  |  |
 | 🔒 `BOOK_BANK_OT` | varchar(100) |  |  |
 | 🔒 `BOOK_BANK_OT_BRANCH` | varchar(100) |  |  |
 | 🔒 `MARRY_CID` | varchar(13) |  |  |
@@ -901,7 +1001,7 @@
 | `ASSET_TYPE` | enum('build','article') | MUL |  |
 | `ARTICLE_NUM` | varchar(50) |  |  |
 | `OTHER_NAME` | varchar(255) |  |  |
-| `COM_IMG` | mediumblob |  |  |
+| 🔒 `COM_IMG` | mediumblob |  |  |
 | `USER_REQUEST_ID` | int(11) |  |  |
 | `USRE_REQUEST_NAME` | varchar(255) |  |  |
 | `REPAIR_NAME` | varchar(255) |  |  |
@@ -924,7 +1024,7 @@
 | `REPAIR_STATUS_SUB` | enum('REQUEST','RECEIVE','PURCHASE_REQUEST','PURCHASE','WAREHOUSE','DISBURSE','PENDING','SUCCESS') |  |  |
 | `stable_status_id` | int(11) NOT NULL |  | สถานะการใช้งาน |
 | `COM_ID` | varchar(20) |  |  |
-| `REPAIR_IMG` | mediumblob |  |  |
+| 🔒 `REPAIR_IMG` | mediumblob |  |  |
 | `RECEIVE_DATE_TIME` | datetime |  |  |
 | `RECEIVE_BY_ID` | varchar(20) |  |  |
 | `RECEIVE_BY_NAME` | varchar(255) |  |  |
@@ -1057,8 +1157,8 @@
 | `TECH_REPAIR_NAME_AFTER` | varchar(255) |  | สรุปช่างหลักที่ซ่อมเสร็จ |
 | `TECH_SUCCESS_DATE` | date |  |  |
 | `TECH_SUCCESS_TIME` | time |  |  |
-| `REPAIR_IMG` | mediumblob |  |  |
-| `REPAIR_SUCCESS_IMG` | blob |  |  |
+| 🔒 `REPAIR_IMG` | mediumblob |  |  |
+| 🔒 `REPAIR_SUCCESS_IMG` | blob |  |  |
 | `REPAIR_SUCCESS_REMARK` | varchar(255) |  |  |
 | `IS_ARTICLE` | enum('True','False') |  |  |
 | `REPAIR_SCORE` | varchar(10) |  |  |
@@ -1066,7 +1166,7 @@
 | `REPAIR_COMMENT` | varchar(500) |  |  |
 | `DEPAIR_DEP_SUB_SUB_ID` | varchar(10) |  | หน่วยงานผู้แจ้ง |
 | `BOOK_SUB_SUB_NUM` | varchar(50) |  |  |
-| `IMAGES` | mediumblob |  |  |
+| 🔒 `IMAGES` | mediumblob |  |  |
 | `APP_TYPE_SAVE` | varchar(5) |  |  |
 | `TECH_WANT_ID` | int(11) |  |  |
 | `TECH_WANT_NAME` | varchar(50) |  |  |
@@ -1103,6 +1203,40 @@
 
 ---
 
+### informrepair_service
+
+* แถว ~1,418 · 🫏 asset
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ID` | int(11) NOT NULL | PRI AI |  |
+| `REPAIR_INDEX_ID` | int(11) |  |  |
+| `REPAIR_ID` | varchar(50) |  |  |
+| `REPAIR_TYPE_ID` | varchar(50) |  |  |
+| `REPAIR_SERVICE_NAME` | varchar(150) |  |  |
+| `REPAIR_TOTAL` | int(10) |  |  |
+| `REPAIR_PRICE_PER_UNIT` | decimal(20,2) |  |  |
+| `REPAIR_SUM_PRICE` | decimal(20,2) |  |  |
+| `REPAIR_STATUS` | enum('True','False') |  |  |
+| `updated_at` | datetime |  |  |
+| `created_at` | datetime |  |  |
+
+---
+
+### informrepair_status
+
+* แถว ~8 · 🫏 asset
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `STATUS_ID` | int(10) NOT NULL | PRI AI |  |
+| `STATUS_NAME` | varchar(100) |  |  |
+| `STATUS_NAME_TH` | varchar(255) |  |  |
+| `updated_at` | datetime |  |  |
+| `created_at` | datetime |  |  |
+
+---
+
 ### map_user_hr_scan
 
 * แถว ~330
@@ -1130,8 +1264,8 @@
 
 ### medicine_distributor
 
-* แถว ~266
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~266 · 🫏 warehouse
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1141,14 +1275,14 @@
 | 🔒 `email` | varchar(255) |  | อีเมล์ |
 | 🔒 `phone` | varchar(255) |  | เบอร์โทรศัพท์ |
 | 🔒 `address` | text |  | ที่อยู่ |
-| `postcode` | varchar(255) |  | รหัสไปรษณีย์ |
+| 🔒 `postcode` | varchar(255) |  | รหัสไปรษณีย์ |
 | `vat_number` | varchar(255) |  | เลขประจำตัวผู้เสียภาษี |
 | `contact_name` | varchar(255) |  | ชื่อผู้ติดต่อ |
 | `fax` | varchar(255) |  | เบอร์แฟกซ์ |
-| `bank_account_name` | varchar(255) |  | ชื่อบัญชีธนาคาร |
-| `bank_account_number` | varchar(255) |  | เลขที่บัญชีธนาคาร |
-| `bank_name` | text |  | ชื่อธนาคาร |
-| `bank_account_type` | varchar(255) |  | ประเภทบัญชีธนาคาร |
+| 🔒 `bank_account_name` | varchar(255) |  | ชื่อบัญชีธนาคาร |
+| 🔒 `bank_account_number` | varchar(255) |  | เลขที่บัญชีธนาคาร |
+| 🔒 `bank_name` | text |  | ชื่อธนาคาร |
+| 🔒 `bank_account_type` | varchar(255) |  | ประเภทบัญชีธนาคาร |
 | `active` | enum('Y','N') NOT NULL |  | สถานะการใช้งาน |
 | `ref_id` | int(10) unsigned |  | id บริษัทผู้จัดจำหน่ายในงานพัสดุ |
 | `priority_id` | bigint(20) unsigned |  |  |
@@ -1159,7 +1293,7 @@
 ### medicine_drug
 
 * แถว ~1,351 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1252,6 +1386,27 @@
 
 ---
 
+### medicine_purchase_order_list
+
+* แถว ~1,678 · 🫏 warehouse
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `id` | bigint(20) unsigned NOT NULL | PRI AI |  |
+| `purchase_order_id` | int(10) unsigned NOT NULL |  | id การจัดซื้อ |
+| `medicine_id` | int(10) unsigned NOT NULL |  | id ยา |
+| `free` | enum('Y','N') NOT NULL |  | เป็นของแถมหรือไม่ |
+| `unit_id` | int(10) unsigned NOT NULL |  | id หน่วยนับ |
+| `price` | double unsigned NOT NULL |  | ราคา |
+| `derivation_price_id` | int(10) unsigned |  |  |
+| `amount` | int(10) unsigned NOT NULL |  | จำนวน |
+| `total` | double unsigned NOT NULL |  | ราคารวม |
+| `req_list_id` | int(10) unsigned |  | id รายการย่อยการขอซื้อ |
+| `created_at` | timestamp |  |  |
+| `updated_at` | timestamp |  |  |
+
+---
+
 ### medicine_unit
 
 * แถว ~1,704
@@ -1292,8 +1447,8 @@
 
 ### medicine_warehouse
 
-* แถว ~5
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~5 · 🫏 warehouse
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1307,7 +1462,7 @@
 ### medicine_warehouse_export
 
 * แถว ~10,608 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1328,7 +1483,7 @@
 ### medicine_warehouse_items
 
 * แถว ~2,325 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1347,7 +1502,7 @@
 ### medicine_warehouse_receive
 
 * แถว ~743 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1375,8 +1530,8 @@
 
 ### medicine_warehouse_receive_list
 
-* แถว ~2,939
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~2,939 · 🫏 warehouse
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1403,7 +1558,7 @@
 ### medicine_warehouse_request
 
 * แถว ~1,628 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1606,7 +1761,7 @@
 | `STATUS_REPEAT` | varchar(255) |  |  |
 | `STATUS_ACCEPT` | varchar(255) |  |  |
 | `BUDGET_YEAR` | varchar(255) |  |  |
-| `RISK_REP_IMG` | mediumblob |  |  |
+| 🔒 `RISK_REP_IMG` | mediumblob |  |  |
 | `RISKREP_NO` | varchar(15) |  |  |
 | `LEADER_PERSON_ID` | varchar(11) |  |  |
 | `LEADER_PERSON_NAME` | varchar(255) |  |  |
@@ -1988,7 +2143,7 @@
 ข้อมูลพัสดุหลักทั้งหมดเป็นตัวต้นหลัก
 
 * แถว ~2,026 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (ID) · (SUP_BARCODE) · (SUP_NAME) · (SUP_TYPE_ID) · (SUP_TYPE_SUP_ID) · (SUP_UNIT_ID) · (SUP_FSN_NUM) · (SUP_TYPE_MASTER_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2008,7 +2163,7 @@
 | `UNIT_TOTAL` | decimal(11,2) |  | จำนวนหน่วยใหญ่ |
 | `SUP_UNIT_ID` | varchar(15) | MUL |  |
 | `UNIT_TOTAL_SUB` | decimal(11,2) |  | จำนวนหน่วยย่อย |
-| `IMG` | longblob |  |  |
+| 🔒 `IMG` | longblob |  |  |
 | `SUP_BARCODE` | varchar(50) | MUL |  |
 | `SUP_NUM` | varchar(20) |  | รหัสอ้างอิง |
 | `ACTIVE` | enum('True','False') |  |  |
@@ -2050,7 +2205,7 @@
 
 เก็บข้อมูลยี่ห้อ
 
-* แถว ~276
+* แถว ~276 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2066,7 +2221,7 @@
 
 งบประมาณที่ใช้
 
-* แถว ~6
+* แถว ~6 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
 * Index: (BUDGET_ID) · UNIQUE (BUDGET_NUM) · (BUDGET_NAME)
 
@@ -2085,7 +2240,7 @@
 
 ประเภทการซื้อจ้าง
 
-* แถว ~21
+* แถว ~21 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2266,11 +2421,31 @@
 
 ---
 
+### supplies_location
+
+สถานที่จัดเก็บ
+
+* แถว ~93 · 🫏 asset
+* ใช้ใน: `Services/Ai/Context/BackofficeContextService.php`
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `LOCATION_ID` | int(5) NOT NULL | PRI AI |  |
+| `LOCATION_NAME` | varchar(200) |  |  |
+| 🔒 `LOCATION_PHONE` | varchar(100) |  |  |
+| `COMMENT` | varchar(255) |  |  |
+| `PERSON_CONTACT_ID` | varchar(20) |  |  |
+| `updated_at` | datetime |  |  |
+| `created_at` | datetime |  |  |
+| `STATUS_DELETE` | enum('true','false') |  |  |
+
+---
+
 ### supplies_model
 
 ข้อมูลรุ่นของครุภัณฑ์
 
-* แถว ~385
+* แถว ~385 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2304,7 +2479,7 @@
 
 ### supplies_unit
 
-* แถว ~91
+* แถว ~91 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 * Index: (SUP_UNIT_ID) · UNIQUE (SUP_UNIT_NAME)
 
@@ -2320,8 +2495,8 @@
 
 ### supplies_vendor
 
-* แถว ~361 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
+* แถว ~361 · 🫏 warehouse, asset
+* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Services/Ai/Context/BackofficeContextService.php`
 * Index: (VENDOR_ID) · (VENDOR_NAME) · (VENDOR_NUM)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2332,7 +2507,7 @@
 | 🔒 `VENDOR_EMAIL` | varchar(50) |  |  |
 | 🔒 `VENDOR_ADDRESS` | text |  |  |
 | 🔒 `VENDOR_PHONE` | varchar(80) |  |  |
-| `VENDOR_POSTCODE` | varchar(5) |  |  |
+| 🔒 `VENDOR_POSTCODE` | varchar(5) |  |  |
 | `VENDOR_NAME_SHOT` | varchar(10) |  |  |
 | `VAT_NUM` | varchar(20) |  |  |
 | `VENDOR_NUM` | varchar(20) | MUL |  |
@@ -2340,18 +2515,18 @@
 | `VENDOR_CONTECT` | varchar(100) |  | ชื่อผู้ติดต่อ |
 | `VENDOR_TAX_NUM` | varchar(50) |  |  |
 | `VENDOR_FAX` | varchar(50) |  |  |
-| `VENDOR_BANK_NAME` | varchar(100) |  | ชื่อบัญชีธนาคาร |
-| `VENDOR_BANK_NUM` | varchar(100) |  | เลขที่บัญชีธนาคาร |
-| `VENDOR_BANK` | varchar(100) |  | ธนาคาร |
-| `VENDOR_BANK_TYPE` | varchar(100) |  | ประเภทบัญชี |
+| 🔒 `VENDOR_BANK_NAME` | varchar(100) |  | ชื่อบัญชีธนาคาร |
+| 🔒 `VENDOR_BANK_NUM` | varchar(100) |  | เลขที่บัญชีธนาคาร |
+| 🔒 `VENDOR_BANK` | varchar(100) |  | ธนาคาร |
+| 🔒 `VENDOR_BANK_TYPE` | varchar(100) |  | ประเภทบัญชี |
 | `TAX_TYPE` | int(11) |  | ประเภทภาษี |
 | `updated_at` | datetime |  |  |
 | `created_at` | datetime |  |  |
 | 🔒 `VENDOR_ADDRESS_SEND` | varchar(255) |  |  |
-| `VENDOR_POSTCODE_SEND` | varchar(255) |  |  |
-| `VENDOR_BANK_CREDITOR` | varchar(255) |  |  |
-| `VENDOR_BANK_DEBTOR` | varchar(255) |  |  |
-| `VENDOR_BANK_BRANCH` | varchar(255) |  |  |
+| 🔒 `VENDOR_POSTCODE_SEND` | varchar(255) |  |  |
+| 🔒 `VENDOR_BANK_CREDITOR` | varchar(255) |  |  |
+| 🔒 `VENDOR_BANK_DEBTOR` | varchar(255) |  |  |
+| 🔒 `VENDOR_BANK_BRANCH` | varchar(255) |  |  |
 | `VENDOR_SET_BUY` | varchar(255) |  |  |
 | `VENDOR_SET_SELL` | varchar(255) |  |  |
 | `priority_id` | bigint(20) unsigned |  |  |
@@ -2535,7 +2710,7 @@
 ### warehouse_check_receive
 
 * แถว ~2,230 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -2562,8 +2737,8 @@
 
 ### warehouse_check_receive_sub
 
-* แถว ~8,798
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~8,798 · 🫏 warehouse
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -2589,7 +2764,7 @@
 การขอซื้อขอจ้างส่วนหัว
 
 * แถว ~5,454 · ข้อมูลล่าสุด (WAREHOUSE_DATE_WANT) 4 ธ.ค. 2569 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (WAREHOUSE_DATE_WANT) · (WAREHOUSE_STATUS, WAREHOUSE_PAYDAY) · (WAREHOUSE_PAYDAY, WAREHOUSE_STATUS) · (WAREHOUSE_REQUEST_CODE) · (WAREHOUSE_PAYDAY) · (WAREHOUSE_SMALLHOS)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2660,7 +2835,7 @@
 ### warehouse_request_sub
 
 * แถว ~42,667 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (WAREHOUSE_REQUEST_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2702,7 +2877,7 @@
 ### warehouse_store
 
 * แถว ~1,353 · 🫏 warehouse
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (STORE_CODE) · (STORE_SUP_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2723,8 +2898,8 @@
 
 ### warehouse_store_export_sub
 
-* แถว ~40,213
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~40,213 · 🫏 warehouse
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (RECEIVE_SUB_ID) · (WAREHOUSE_REQUEST_CODE)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2753,8 +2928,8 @@
 
 ### warehouse_store_receive_sub
 
-* แถว ~5,084
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~5,084 · 🫏 warehouse
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (RECEIVE_ID) · (STORE_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2799,7 +2974,7 @@
 
 การขอซื้อขอจ้างส่วนหัว
 
-* แถว ~2,806 · 🫏 warehouse
+* แถว ~2,806
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|

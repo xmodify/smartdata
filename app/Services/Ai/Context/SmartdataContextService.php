@@ -243,6 +243,20 @@ class SmartdataContextService
 - ใช้เฉพาะตาราง `moph_alert_detail` เท่านั้น ห้ามเข้าถึงตาราง `moph_alert` (ซึ่งเก็บ API credentials)
 - นับจำนวนครั้งการส่งใช้ `COUNT(*)` และจำนวนผู้รับรวมใช้ `SUM(recipient_count)`
 ",
+            'warehouse' => "
+-- ฐานข้อมูล SmartData (ขอบเขตเฉพาะระบบคลัง: คลังยา)
+⚠ คำถามเรื่อง 'ยา' (ชื่อยา ล็อตยา ยาหมดอายุ ยาคงคลัง ซื้อ/รับยาจากบริษัท จ่ายยา) ใช้ตาราง moph_f5_* ด้านล่าง (db=mysql) เท่านั้น — ห้ามใช้ medicine_* ของ Backoffice ซึ่งเป็นคลังวัสดุ ไม่ใช่ยา
+คลังยา — SmartData (db=mysql) hosp_code มีค่าเดียว (รพ.ตนเอง)
+วันที่ใน moph_f5_* เป็น varchar รูปแบบ YYYYMMDD (ค.ศ.) เช่น '20261203' → แสดงผลด้วย STR_TO_DATE(col,'%Y%m%d'), เปรียบเทียบช่วงด้วย BETWEEN บนสตริงตรงๆ; period_rpt = 'YYYYMM' (ค.ศ.)
+- moph_f5_inventory: ยาคงคลังแบบ snapshot รายวัน (working_code [รหัสยา], trade_name, vendor_name [บริษัท], vendor_tax_id, qty_onhand, pack_size, base_unit, pack_cost, value_onhand, lot_no, expire_date, date_onhand) — 1 แถว = 1 ล็อต ณ วัน date_onhand; ยอดคงคลังปัจจุบัน = แถวที่ date_onhand = MAX(date_onhand) เท่านั้น ห้าม SUM ข้ามวัน
+- moph_f5_receipt: รับยาเข้าคลัง (working_code, trade_name, vendor_name, vendor_tax_id, qty_rcv, base_unit, pack_cost, total_value, lot_no, expire_date, rcv_no [เลขที่ใบรับ], po_no, date_rcv, period_rpt, buy_method_id, rcv_flag [1=รับปกติ])
+- moph_f5_distribution: จ่ายยาออกรายเดือน (working_code, trade_name, qty_dis, base_unit, value, dis_dept_group, period_rpt) — dis_dept_group: 1=OPD+IPD, 2=OPD, 3=IPD, 4=หน่วยอื่นใน รพ., 5=รพ.สต.ในเครือข่าย, 6=รพ.สต.ถ่ายโอน, 9=อื่นนอก รพ.
+- moph_f5_druglist: ทะเบียนยา (working_code, generic_name, nlem [E=ยาในบัญชียาหลัก, N=นอกบัญชี], product_cat, base_unit, status)
+- เชื่อมตารางด้วย working_code; ราย 'บริษัท' ใช้ vendor_name ในตาราง inventory/receipt (ไม่มีตารางบริษัทแยก)
+- ปีงบประมาณไทย (เริ่ม 1 ต.ค.): ใช้ date_rcv BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,'1001') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),'0930')
+- ข้อมูลเริ่ม ต.ค. 2568 (snapshot เริ่ม 31 ต.ค. 2568)
+
+",
             'mra' => "
 -- ฐานข้อมูล SmartData [Connection: mysql] (ผลประเมิน Audit เวชระเบียน MRA OPD/IPD)
 - mra_audits: ผลประเมิน MRA รายเคส (
