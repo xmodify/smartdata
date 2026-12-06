@@ -99,9 +99,11 @@ class SchemaDocsCommand extends Command
         $result = [];
         try {
             foreach (app(ModuleAgentRegistry::class)->allModuleAgents() as $code => $agent) {
-                $db = $agent->targetDb();
-                foreach ($agent->allowedTables() as $t) {
-                    $result[$db][strtolower($t)][] = $code;
+                // agent ที่ใช้หลายฐาน (เช่น mra: mysql + hosxp) ต้องจัดตารางตามฐานของมันเอง
+                foreach ($agent->allowedTablesByDb() as $db => $tables) {
+                    foreach ($tables as $t) {
+                        $result[$db][strtolower($t)][] = $code;
+                    }
                 }
             }
         } catch (\Throwable $e) {
