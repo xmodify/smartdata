@@ -739,6 +739,18 @@ class WarehouseAgent extends AbstractModuleAgent
 
     public function followUpHints(string $question, string $sql): array
     {
+        // เลือกคลังแล้ว: แนะนำเฉพาะคำถามของคลังนั้น (ไม่เอาข้อที่เพิ่งถามไปซ้ำ)
+        if ($this->warehouse) {
+            $hints = [];
+            foreach (self::quickPromptsFor($this->warehouse) as $qp) {
+                if (trim($qp['prompt']) !== trim($question)) {
+                    $hints[] = $qp['prompt'];
+                }
+            }
+
+            return array_slice($hints, 0, 4);
+        }
+
         return [
             'ยาที่จะหมดอายุภายใน 180 วัน',
             'ปีงบนี้ซื้อยาจากบริษัทไหนมากที่สุด',

@@ -83,4 +83,13 @@ class WarehouseScopeTest extends TestCase
         $dental = json_encode(WarehouseAgent::quickPromptsFor('dental'), JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('ยาใกล้', $dental);
     }
+
+    #[Test]
+    public function follow_up_hints_follow_the_selected_warehouse(): void
+    {
+        $supplies = (new WarehouseAgent())->scopeTo('supplies')->followUpHints('พัสดุคงเหลือในคลังพัสดุ 20 รายการที่มูลค่าสูงสุด', '');
+        $this->assertCount(4, $supplies);
+        $this->assertStringNotContainsString('ยา', implode(' ', $supplies));
+        $this->assertNotContains('พัสดุคงเหลือในคลังพัสดุ 20 รายการที่มูลค่าสูงสุด', $supplies);
+    }
 }
