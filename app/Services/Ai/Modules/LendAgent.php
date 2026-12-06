@@ -151,6 +151,56 @@ class LendAgent extends AbstractModuleAgent
                 'db' => 'mysql',
                 'sql' => "SELECT li.name AS 'ชื่ออุปกรณ์', COUNT(*) AS 'จำนวนรายการเกินกำหนด', SUM(lt.qty) AS 'จำนวนชิ้น' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.return_date IS NULL AND lt.status <> 'cancelled' AND lt.due_date < CURDATE() GROUP BY li.id, li.name ORDER BY COUNT(*) DESC LIMIT 20",
             ],
+            [
+                'question' => 'อุปกรณ์แต่ละรายการมีทั้งหมดกี่ชิ้น ถูกยืมไปกี่ชิ้น และเหลือพร้อมให้ยืมเท่าไร',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', li.total_qty AS \'ทั้งหมด\', COALESCE(SUM(CASE WHEN lt.status = \'borrowed\' THEN lt.qty END), 0) AS \'กำลังถูกยืม\', li.total_qty - COALESCE(SUM(CASE WHEN lt.status = \'borrowed\' THEN lt.qty END), 0) AS \'คงเหลือพร้อมให้ยืม\' FROM lend_items li LEFT JOIN lend_transactions lt ON lt.lend_item_id = li.id WHERE li.active = \'Y\' GROUP BY li.id, li.name, li.total_qty ORDER BY li.sort_order, li.id LIMIT 30',
+            ],
+            [
+                'question' => 'รายการยืมที่เกินกำหนดคืน เรียงตามจำนวนวันที่ค้างมากสุด',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', lt.hn AS \'HN\', lt.patient_name AS \'ชื่อผู้ป่วย\', lt.borrower_name AS \'ผู้ยืม\', lt.borrow_date AS \'วันที่ยืม\', lt.due_date AS \'กำหนดคืน\', DATEDIFF(CURDATE(), lt.due_date) AS \'เกินกำหนด (วัน)\', lt.qty AS \'จำนวน\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.status = \'borrowed\' AND lt.due_date < CURDATE() ORDER BY lt.due_date ASC LIMIT 50',
+            ],
+            [
+                'question' => 'ใครกำลังยืมอุปกรณ์อยู่ตอนนี้ (รายตัว)',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', lt.hn AS \'HN\', lt.patient_name AS \'ชื่อผู้ป่วย\', lt.borrower_name AS \'ผู้ยืม\', lt.borrow_date AS \'วันที่ยืม\', lt.due_date AS \'กำหนดคืน\', lt.qty AS \'จำนวน\', lt.deposit_amount AS \'เงินมัดจำ\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.status = \'borrowed\' ORDER BY lt.due_date ASC LIMIT 50',
+            ],
+            [
+                'question' => 'สถิติการยืมอุปกรณ์รายเดือนในปีงบประมาณนี้',
+                'db' => 'mysql',
+                'sql' => 'SELECT DATE_FORMAT(lt.borrow_date, \'%Y-%m\') AS \'เดือน\', COUNT(*) AS \'จำนวนรายการยืม\', SUM(lt.qty) AS \'จำนวนชิ้น\', SUM(lt.deposit_amount) AS \'เงินมัดจำรับ (บาท)\' FROM lend_transactions lt WHERE lt.status <> \'cancelled\' AND lt.borrow_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, \'-10-01\') AND lt.borrow_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), \'-10-01\') GROUP BY DATE_FORMAT(lt.borrow_date, \'%Y-%m\') ORDER BY 1 LIMIT 12',
+            ],
+            [
+                'question' => 'อุปกรณ์ที่ถูกยืมบ่อยที่สุดในปีงบประมาณนี้',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', COUNT(*) AS \'จำนวนครั้งที่ถูกยืม\', SUM(lt.qty) AS \'จำนวนชิ้นรวม\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.status <> \'cancelled\' AND lt.borrow_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, \'-10-01\') AND lt.borrow_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), \'-10-01\') GROUP BY li.id, li.name ORDER BY COUNT(*) DESC LIMIT 10',
+            ],
+            [
+                'question' => 'ระยะเวลายืมเฉลี่ยของอุปกรณ์แต่ละรายการ (เฉพาะที่คืนแล้ว)',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', COUNT(*) AS \'จำนวนที่คืนแล้ว\', ROUND(AVG(DATEDIFF(lt.return_date, lt.borrow_date)), 1) AS \'ยืมเฉลี่ย (วัน)\', MAX(DATEDIFF(lt.return_date, lt.borrow_date)) AS \'นานสุด (วัน)\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.status = \'returned\' AND lt.return_date IS NOT NULL GROUP BY li.id, li.name ORDER BY AVG(DATEDIFF(lt.return_date, lt.borrow_date)) DESC LIMIT 20',
+            ],
+            [
+                'question' => 'สรุปเงินมัดจำที่ถืออยู่ในขณะนี้และเงินมัดจำที่รับในปีงบประมาณนี้',
+                'db' => 'mysql',
+                'sql' => 'SELECT COALESCE(SUM(CASE WHEN lt.status = \'borrowed\' THEN lt.deposit_amount END), 0) AS \'มัดจำที่ถืออยู่ (บาท)\', COALESCE(SUM(CASE WHEN lt.status <> \'cancelled\' AND lt.borrow_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, \'-10-01\') AND lt.borrow_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), \'-10-01\') THEN lt.deposit_amount END), 0) AS \'มัดจำรับปีงบนี้ (บาท)\' FROM lend_transactions lt LIMIT 10',
+            ],
+            [
+                'question' => 'ประวัติการยืมอุปกรณ์ของผู้ป่วย HN 000000001',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', lt.patient_name AS \'ชื่อผู้ป่วย\', lt.borrow_date AS \'วันที่ยืม\', lt.due_date AS \'กำหนดคืน\', lt.return_date AS \'วันที่คืน\', lt.status AS \'สถานะ\', lt.qty AS \'จำนวน\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.hn = \'000000001\' ORDER BY lt.borrow_date DESC LIMIT 50',
+            ],
+            [
+                'question' => 'รายการยืมที่ถูกยกเลิก พร้อมเหตุผล',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', lt.patient_name AS \'ชื่อผู้ป่วย\', lt.borrow_date AS \'วันที่ยืม\', lt.cancelled_at AS \'วันที่ยกเลิก\', lt.cancelled_reason AS \'เหตุผล\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.status = \'cancelled\' ORDER BY lt.cancelled_at DESC LIMIT 30',
+            ],
+            [
+                'question' => 'รายการรับคืนล่าสุด 20 รายการ พร้อมหมายเหตุตอนคืน',
+                'db' => 'mysql',
+                'sql' => 'SELECT li.name AS \'อุปกรณ์\', lt.patient_name AS \'ชื่อผู้ป่วย\', lt.return_date AS \'วันที่คืน\', lt.returner_name AS \'ผู้นำมาคืน\', lt.returned_note AS \'หมายเหตุตอนคืน\' FROM lend_transactions lt INNER JOIN lend_items li ON li.id = lt.lend_item_id WHERE lt.status = \'returned\' ORDER BY lt.return_date DESC, lt.id DESC LIMIT 20',
+            ],
         ];
     }
 

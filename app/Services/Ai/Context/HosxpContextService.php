@@ -284,6 +284,20 @@ class HosxpContextService
      */
     public function getSchemaForDomain(string $domain, string $query = ''): string
     {
+        if ($domain === 'incident') {
+            return "
+-- ฐานข้อมูล HOSxP (db=hosxp) — ความคลาดเคลื่อนทางยา (Med Error) ที่บันทึกในระบบ HOSxP
+- med_error: 1 แถว = 1 ความคลาดเคลื่อน (med_error_id, dep_type ['OPD'/'IPD'], med_error_process_type_id, med_error_risk_type_id, icode [รหัสยา → drugitems.icode], update_datetime [วันเวลาที่บันทึก — ใช้กรองช่วงเวลา], med_error_note_text [ข้อความ] ; hn/vn มีอยู่แต่ห้ามแสดงในสรุป)
+- med_error_process_type: ขั้นตอนที่เกิด (med_error_process_type_id 1=Prescribing, 2=Transcribing, 3=Pre-dispensing, 4=Dispensing, 5=Administration; med_error_process_type_name)
+- med_error_risk_type: ระดับ Category A–I (med_error_risk_type_id 1=A ... 9=I; med_error_risk_type_name ขึ้นต้นด้วย 'Category X: ...' ใช้ LEFT(name,10) แสดงสั้น); E–I = id 5–9
+- drugitems: ทะเบียนยา (icode, name, strength) — JOIN ด้วย icode เพื่อแสดงชื่อยา
+กฎสำคัญ:
+- กรองช่วงเวลา: m.update_datetime BETWEEN วันเริ่ม AND CONCAT(วันสิ้นสุด,' 23:59:59') ห้ามครอบ DATE()/YEAR()
+- ข้อมูล Med Error ใน HOSxP คนละชุดกับ risk_rep โปรแกรม 2 ของ RM (Backoffice) — ถามเรื่องระบบ RM/รายงานอุบัติการณ์ให้ใช้ Backoffice
+- ห้ามแสดง hn/vn ของผู้ป่วยในผลลัพธ์ ให้สรุปเป็นสถิติ
+";
+        }
+
         if ($domain === 'dashboard') {
             return "
 -- ฐานข้อมูล HOSxP (ขอบเขตเฉพาะโมดูล Dashboard / จอแสดงผล)

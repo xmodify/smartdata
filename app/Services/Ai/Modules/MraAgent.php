@@ -172,6 +172,56 @@ class MraAgent extends AbstractModuleAgent
                 'sql' => "SELECT COALESCE(NULLIF(returned_to, ''), 'ไม่ระบุกลุ่ม') AS 'กลุ่มที่ส่งคืนแก้ไข', COUNT(*) AS 'จำนวนชาร์ต' FROM mra_audits WHERE correction_status = 'returned' GROUP BY returned_to ORDER BY COUNT(*) DESC LIMIT 20",
             ],
             [
+                'question' => 'เกณฑ์ประเมินของหัวข้อ Discharge summary: Diagnosis มีข้อไหนบ้าง',
+                'db' => 'mysql',
+                'sql' => "SELECT item_no AS 'ข้อ', item_label AS 'เกณฑ์', IF(allow_na = 1, 'ระบุ NA ได้', '') AS 'หมายเหตุ NA', max_score AS 'คะแนนเต็ม' FROM mra_criteria WHERE audit_type = 'ipd' AND section_code = 'DS_DX' AND active = 'Y' ORDER BY item_no LIMIT 50",
+            ],
+            [
+                'question' => 'มาตรฐานหัวข้อประเมินเวชระเบียน IPD มีกี่หัวข้อ อะไรบ้าง และมีกี่เกณฑ์ย่อย',
+                'db' => 'mysql',
+                'sql' => "SELECT s.section_order AS 'ลำดับ', s.section_name AS 'หัวข้อ', IF(s.is_required_all = 1, 'ต้องมีทุกราย', 'เฉพาะบางราย') AS 'การบังคับ', COUNT(c.id) AS 'จำนวนเกณฑ์ย่อย' FROM mra_sections s LEFT JOIN mra_criteria c ON c.audit_type = s.audit_type AND c.section_code = s.section_code AND c.active = 'Y' WHERE s.audit_type = 'ipd' AND s.active = 'Y' GROUP BY s.id, s.section_order, s.section_name, s.is_required_all ORDER BY s.section_order LIMIT 30",
+            ],
+            [
+                'question' => 'เกณฑ์ย่อยที่ถูกประเมินไม่ผ่าน (fail) บ่อยที่สุด 10 อันดับ ปีงบนี้',
+                'db' => 'mysql',
+                'sql' => "SELECT c.section_name AS 'หัวข้อ', c.item_no AS 'ข้อ', c.item_label AS 'เกณฑ์', COUNT(*) AS 'จำนวนที่ไม่ผ่าน' FROM mra_audit_details d JOIN mra_audits a ON a.id = d.audit_id JOIN mra_criteria c ON c.id = d.criteria_id WHERE d.result = 'fail' AND a.audit_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND a.audit_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01') GROUP BY c.id, c.section_name, c.item_no, c.item_label ORDER BY COUNT(*) DESC LIMIT 10",
+            ],
+            [
+                'question' => 'คะแนนความสมบูรณ์เฉลี่ยแยกตามแพทย์ผู้สรุป ปีงบนี้ (เรียงจากต่ำสุด)',
+                'db' => 'mysql',
+                'sql' => "SELECT doctor_name AS 'แพทย์ผู้สรุป', COUNT(*) AS 'จำนวนชาร์ต', ROUND(AVG(percent_score), 2) AS 'ร้อยละความสมบูรณ์เฉลี่ย' FROM mra_audits WHERE audit_type = 'ipd' AND audit_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND audit_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01') GROUP BY doctor_code, doctor_name ORDER BY AVG(percent_score) ASC LIMIT 20",
+            ],
+            [
+                'question' => 'คะแนนความสมบูรณ์เฉลี่ยแยกตามหอผู้ป่วย',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(NULLIF(ward_name, ''), ward) AS 'หอผู้ป่วย', COUNT(*) AS 'จำนวนชาร์ต', ROUND(AVG(percent_score), 2) AS 'ร้อยละความสมบูรณ์เฉลี่ย', SUM(filing_nonstandard) AS 'จัดเรียงไม่มาตรฐาน' FROM mra_audits GROUP BY ward, ward_name ORDER BY AVG(percent_score) ASC LIMIT 30",
+            ],
+            [
+                'question' => 'แนวโน้มคะแนน MRA รายเดือนในปีงบนี้',
+                'db' => 'mysql',
+                'sql' => "SELECT DATE_FORMAT(audit_date, '%Y-%m') AS 'เดือน', COUNT(*) AS 'จำนวนใบตรวจ', ROUND(AVG(percent_score), 2) AS 'ร้อยละความสมบูรณ์เฉลี่ย' FROM mra_audits WHERE audit_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND audit_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01') GROUP BY DATE_FORMAT(audit_date, '%Y-%m') ORDER BY 1 LIMIT 12",
+            ],
+            [
+                'question' => 'ผลตรวจความถูกต้องของรหัสโรค/หัตถการ (Coding Audit) แยกตามประเภทรหัสและผล',
+                'db' => 'mysql',
+                'sql' => "SELECT CASE code_type WHEN 'pdx' THEN 'โรคหลัก' WHEN 'sdx' THEN 'โรคร่วม/แทรก' ELSE 'หัตถการ' END AS 'ประเภทรหัส', CASE result WHEN 'correct' THEN 'ถูกต้อง' WHEN 'wrong' THEN 'รหัสผิด' WHEN 'under' THEN 'ให้รหัสขาด' ELSE 'ให้รหัสเกิน' END AS 'ผล', COUNT(*) AS 'จำนวน' FROM mra_audit_codes GROUP BY code_type, result ORDER BY code_type, result LIMIT 20",
+            ],
+            [
+                'question' => 'เคสที่ AdjRW เปลี่ยนหลังแก้รหัส (Pre/Post Audit) 20 รายการล่าสุด',
+                'db' => 'mysql',
+                'sql' => "SELECT an AS 'AN', hn AS 'HN', patient_name AS 'ชื่อผู้ป่วย', pdx AS 'โรคหลัก', adjrw AS 'AdjRW เดิม', adjrw_after AS 'AdjRW หลังแก้', ROUND(adjrw_after - adjrw, 4) AS 'ผลต่าง', audit_stage AS 'ระยะ' FROM mra_audits WHERE adjrw_after IS NOT NULL AND adjrw_after <> adjrw ORDER BY audit_date DESC LIMIT 20",
+            ],
+            [
+                'question' => 'ใบตรวจที่ยังรอแก้ไข (ส่งคืนแล้วยังไม่แก้) เรียงตามวันที่ส่งคืนเก่าสุด',
+                'db' => 'mysql',
+                'sql' => "SELECT an AS 'AN', hn AS 'HN', patient_name AS 'ชื่อผู้ป่วย', returned_to AS 'ส่งคืนให้', returned_at AS 'วันที่ส่งคืน', DATEDIFF(CURDATE(), returned_at) AS 'ค้างกี่วัน', returned_note AS 'หมายเหตุ' FROM mra_audits WHERE correction_status = 'returned' ORDER BY returned_at ASC LIMIT 30",
+            ],
+            [
+                'question' => 'ผู้ตรวจแต่ละคนตรวจไปกี่ใบ และ Overall finding เป็นอย่างไร',
+                'db' => 'mysql',
+                'sql' => "SELECT auditor_name AS 'ผู้ตรวจ', COUNT(*) AS 'จำนวนใบตรวจ', SUM(overall_finding = 'no_issue') AS 'ไม่พบปัญหา', SUM(overall_finding = 'issue') AS 'พบปัญหา', SUM(overall_finding = 'inadequate') AS 'ไม่เพียงพอ' FROM mra_audits GROUP BY auditor_name ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
                 'question' => 'สรุปจำนวนชาร์ตผู้ป่วยใน (IPD) ที่จำหน่ายเดือนนี้ แยกเป็นรอแพทย์สรุป และสรุปแล้วรอ Audit',
                 'db' => 'hosxp',
                 'sql' => "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '') THEN 'รอแพทย์สรุปชาร์ต' WHEN EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '' AND (idd.audit_ok IS NULL OR idd.audit_ok <> 'Y')) THEN 'สรุปแล้วรอ Audit' ELSE 'Audit เรียบร้อยแล้ว' END AS 'สถานะชาร์ต', COUNT(*) AS 'จำนวนชาร์ต' FROM ipt i WHERE i.dchdate BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 10",

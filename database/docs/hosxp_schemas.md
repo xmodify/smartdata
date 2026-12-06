@@ -1,7 +1,7 @@
 # โครงสร้างตาราง HOSxP ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=hosxp` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 6 ธ.ค. 2569 13:50 · 114 จาก 7405 ตาราง
+> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 6 ธ.ค. 2569 15:49 · 114 จาก 7405 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `hosxp_relations.md`
@@ -56,9 +56,9 @@
 | [`lab_head`](#lab_head) | 💻🫏 | 734,974 | 29 พ.ย. 2569 |  |
 | [`lab_items`](#lab_items) | 💻🫏 | 528 | - |  |
 | [`lab_order`](#lab_order) | 💻🫏 | 12,441,026 | 1 พ.ย. 2554 ⚠ |  |
-| [`med_error`](#med_error) | 💻 | 5,126 | - |  |
-| [`med_error_process_type`](#med_error_process_type) | 💻 | 5 | - |  |
-| [`med_error_risk_type`](#med_error_risk_type) | 💻 | 9 | - |  |
+| [`med_error`](#med_error) | 💻🫏 | 5,126 | - |  |
+| [`med_error_process_type`](#med_error_process_type) | 💻🫏 | 5 | - |  |
+| [`med_error_risk_type`](#med_error_risk_type) | 💻🫏 | 9 | - |  |
 | [`name506`](#name506) | 💻🫏 | 76 | - |  |
 | [`nondrugitems`](#nondrugitems) | 💻🫏 | 1,962 | - |  |
 | [`oapp`](#oapp) | 💻🫏 | 549,194 | 29 พ.ย. 2569 |  |
@@ -607,7 +607,7 @@
 | `use_week_slot` | char(1) |  |  |
 | `can_approve_ipd_order` | char(1) |  |  |
 | `allow_appointment_over_slot` | char(1) |  |  |
-| `line_notify_token` | varchar(200) |  |  |
+| 🔒 `line_notify_token` | varchar(200) |  |  |
 | `line_notify_ipd_lab_critical` | char(1) |  |  |
 | `force_pe_entry` | char(1) |  |  |
 | `force_provider_id_login` | char(1) |  |  |
@@ -670,7 +670,7 @@
 
 ### drugitems
 
-* แถว ~1,401 · 🫏 hosxp
+* แถว ~1,401 · 🫏 hosxp, incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Hosxp/HosxpSettingController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php`, `Services/Ai/Context/HosxpContextService.php`
 * Index: (dosageform) · (drugaccount) · (drugcategory) · (drugnote) · (hintcode) · (istatus) · (check_druginteraction_history) · (generic_name) · (hos_guid_ext) · (icode_guid) · (income) · (no_discount) · (oldcode) · (show_child_notify) · (name) · (packqty) · (strength) · (therapeutic) · (therapeuticgroup) · (units)
 
@@ -2155,7 +2155,7 @@
 | `update_datetime` | datetime |  |  |
 | `cloud_update_datetime` | datetime |  |  |
 | `tmlt_code` | varchar(10) |  |  |
-| `line_notify_token` | varchar(100) |  |  |
+| 🔒 `line_notify_token` | varchar(100) |  |  |
 | `need_npo` | char(1) |  |  |
 | `npo_days_ahead` | int(11) |  |  |
 | `icd10` | varchar(9) |  |  |
@@ -2202,7 +2202,7 @@
 
 ### med_error
 
-* แถว ~5,126
+* แถว ~5,126 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 * Index: (hn) · (vn)
 
@@ -2226,7 +2226,7 @@
 
 ### med_error_process_type
 
-* แถว ~5
+* แถว ~5 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 * Index: UNIQUE (med_error_process_type_name)
 
@@ -2239,7 +2239,7 @@
 
 ### med_error_risk_type
 
-* แถว ~9
+* แถว ~9 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 * Index: UNIQUE (med_error_risk_type_name)
 
@@ -2637,7 +2637,7 @@
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
 | `anstartnumber` | varchar(5) |  |  |
-| `bankacc1` | varchar(50) |  |  |
+| 🔒 `bankacc1` | varchar(50) |  |  |
 | `dtdepname` | varchar(150) |  |  |
 | `erdepcode` | char(3) |  |  |
 | `fbscode` | varchar(7) |  |  |
@@ -2914,7 +2914,7 @@
 |---|---|---|---|
 | `loginname` | varchar(250) NOT NULL | PRI |  |
 | `name` | varchar(250) | MUL |  |
-| `password` | varchar(250) | MUL |  |
+| 🔒 `password` | varchar(250) | MUL |  |
 | `passweb` | varchar(250) |  |  |
 | `accessright` | text |  |  |
 | `department` | varchar(250) | MUL |  |
@@ -2930,13 +2930,13 @@
 | `lab_staff` | char(1) |  |  |
 | `hospital_department_id` | int(11) |  |  |
 | `nhso_user` | varchar(250) |  |  |
-| `nhso_password` | varchar(250) |  |  |
+| 🔒 `nhso_password` | varchar(250) |  |  |
 | `max_station` | int(11) |  |  |
 | `show_tip` | char(1) |  |  |
-| `password_expire_date` | date |  |  |
-| `password_recheck_date` | int(11) |  |  |
-| `new_password_date` | date |  |  |
-| `check_lab_password` | char(1) |  |  |
+| 🔒 `password_expire_date` | date |  |  |
+| 🔒 `password_recheck_date` | int(11) |  |  |
+| 🔒 `new_password_date` | date |  |  |
+| 🔒 `check_lab_password` | char(1) |  |  |
 | `pcu_user` | char(1) |  |  |
 | `account_disable` | char(1) |  |  |
 | `restrict_ward_access` | char(1) |  |  |
@@ -2948,13 +2948,13 @@
 | `announce_read_count` | int(11) |  |  |
 | `xray_staff` | char(1) |  |  |
 | `hos_guid` | varchar(38) | MUL |  |
-| `lab_check_password` | char(1) |  |  |
+| 🔒 `lab_check_password` | char(1) |  |  |
 | 🔒 `cid` | varchar(13) | MUL |  |
 | `hos_guid_ext` | varchar(64) | MUL |  |
 | `auto_logout_minute` | int(11) |  |  |
 | `iclaim_jwt` | text |  |  |
 | `moph_acc_user` | varchar(50) |  |  |
-| `moph_acc_password` | varchar(250) |  |  |
+| 🔒 `moph_acc_password` | varchar(250) |  |  |
 | `send_moph_otp` | char(1) |  |  |
 
 ---
@@ -3176,7 +3176,7 @@
 | `emergency_id` | int(11) NOT NULL | PRI |  |
 | `emergency_name` | varchar(150) | MUL |  |
 | `hos_guid` | varchar(38) | MUL |  |
-| `notify_line_token` | varchar(200) |  |  |
+| 🔒 `notify_line_token` | varchar(200) |  |  |
 
 ---
 

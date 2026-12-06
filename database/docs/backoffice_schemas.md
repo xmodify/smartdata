@@ -1,7 +1,7 @@
 # โครงสร้างตาราง Backoffice ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=backoffice` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 6 ธ.ค. 2569 15:27 · 90 จาก 1231 ตาราง
+> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 6 ธ.ค. 2569 15:49 · 90 จาก 1231 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `backoffice_relations.md`
@@ -17,7 +17,7 @@
 | [`asset_depreciate`](#asset_depreciate) | 🫏 | 156,873 | - |  |
 | [`asset_dispose`](#asset_dispose) | 🫏 | 292 | - |  |
 | [`asset_status`](#asset_status) | 💻🫏 | 8 | - | สถานะ |
-| [`budget_year`](#budget_year) | 💻 | 37 | - |  |
+| [`budget_year`](#budget_year) | 💻🫏 | 37 | - |  |
 | [`checkin_device_setting`](#checkin_device_setting) | 💻 | 4 | - |  |
 | [`checkin_device_time_attendance`](#checkin_device_time_attendance) | 💻🫏 | 344,592 | - |  |
 | [`checkin_shift_summary`](#checkin_shift_summary) | 💻🫏 | 257,088 | 29 พ.ย. 2569 |  |
@@ -55,7 +55,7 @@
 | [`medicine_warehouse_request_list`](#medicine_warehouse_request_list) | 💻🫏 | 22,767 | - |  |
 | [`meetingroom_service`](#meetingroom_service) | 🫏 | 1,349 | - |  |
 | [`operate_job`](#operate_job) | 💻🫏 | 155 | - |  |
-| [`risk_recheck`](#risk_recheck) | 💻 | 490 | - |  |
+| [`risk_recheck`](#risk_recheck) | 💻🫏 | 490 | - |  |
 | [`risk_rep`](#risk_rep) | 💻🫏 | 16,724 | - |  |
 | [`risk_rep_department_sub`](#risk_rep_department_sub) | 💻🫏 | 91 | - |  |
 | [`risk_rep_items`](#risk_rep_items) | 💻 | 190 | - |  |
@@ -64,10 +64,10 @@
 | [`risk_rep_program`](#risk_rep_program) | 💻🫏 | 9 | - |  |
 | [`risk_rep_program_sub`](#risk_rep_program_sub) | 💻🫏 | 104 | - |  |
 | [`risk_rep_program_subsub`](#risk_rep_program_subsub) | 💻🫏 | 279 | - |  |
-| [`risk_rep_typereason`](#risk_rep_typereason) | 🫏 | 8 | - |  |
+| [`risk_rep_typereason`](#risk_rep_typereason) | 💻🫏 | 8 | - |  |
 | [`risk_rep_typereason_sys`](#risk_rep_typereason_sys) | 🫏 | 10 | - |  |
 | [`risk_setupincidence_usereffect`](#risk_setupincidence_usereffect) | 💻 | 3 | - |  |
-| [`risk_status`](#risk_status) | 🫏 | 5 | - |  |
+| [`risk_status`](#risk_status) | 💻🫏 | 5 | - |  |
 | [`salary_all`](#salary_all) | 💻🫏 | 13,440 | - | รายการรับตามประเภทบุคลากร |
 | [`salary_all_pay`](#salary_all_pay) | 💻🫏 | 14,873 | - | รายการรับตามประเภทบุคลากร |
 | [`salary_all_receive`](#salary_all_receive) | 💻🫏 | 23,458 | - | รายการรับตามประเภทบุคลากร |
@@ -387,7 +387,7 @@
 
 ### budget_year
 
-* แถว ~37
+* แถว ~37 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 * Index: UNIQUE (id)
 
@@ -712,7 +712,7 @@
 
 หน่วยงาน/ฝ่าย
 
-* แถว ~25 · 🫏 hr_payroll, incident
+* แถว ~25 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Services/Ai/Context/BackofficeContextService.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -741,8 +741,8 @@
 
 ข้อมูลหน่วยงานซึ่งจะใช้เป็นหน่วยเบิกของงานพัสดุด้วย
 
-* แถว ~55 · 🫏 hr_payroll, asset
-* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/Ai/Context/BackofficeContextService.php` และอีก 1 ไฟล์
+* แถว ~55 · 🫏 hr_payroll, asset, incident
+* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/Ai/Context/BackofficeContextService.php` และอีก 2 ไฟล์
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1702,7 +1702,7 @@
 
 ### risk_recheck
 
-* แถว ~490
+* แถว ~490 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1728,7 +1728,7 @@
 ### risk_rep
 
 * แถว ~16,724 · 🫏 incident
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1749,15 +1749,15 @@
 | `RISKREP_TIME` | time |  |  |
 | `RISKREP_SEARCHLOCATE` | varchar(255) |  |  |
 | `RISKREP_DETAILRISK` | text |  |  |
-| `RISKREP_DOCFILE` | longblob |  |  |
+| 🔒 `RISKREP_DOCFILE` | longblob |  |  |
 | `RISKREP_BASICMANAGE` | text |  |  |
-| `RISKREP_DOCFILE2` | longblob |  |  |
+| 🔒 `RISKREP_DOCFILE2` | longblob |  |  |
 | `RISKREP_LEVEL` | varchar(255) |  |  |
 | `updated_at` | timestamp |  |  |
 | `created_at` | timestamp |  |  |
 | `RISKREP_CODE` | varchar(255) |  |  |
 | `RISKREP_STATUS` | varchar(255) |  |  |
-| `RISKREP_USEREFFECT_FULLNAME` | varchar(255) |  |  |
+| 🔒 `RISKREP_USEREFFECT_FULLNAME` | varchar(255) |  |  |
 | `STATUS_REPEAT` | varchar(255) |  |  |
 | `STATUS_ACCEPT` | varchar(255) |  |  |
 | `BUDGET_YEAR` | varchar(255) |  |  |
@@ -1804,7 +1804,7 @@
 
 ### risk_rep_department_sub
 
-* แถว ~91 · 🫏 incident
+* แถว ~91
 * ใช้ใน: `Services/Ai/Context/BackofficeContextService.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1842,7 +1842,7 @@
 ### risk_rep_level
 
 * แถว ~14 · 🫏 incident
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1858,7 +1858,7 @@
 ### risk_rep_location
 
 * แถว ~14 · 🫏 incident
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1875,7 +1875,7 @@
 ### risk_rep_program
 
 * แถว ~9 · 🫏 incident
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1892,7 +1892,7 @@
 ### risk_rep_program_sub
 
 * แถว ~104 · 🫏 incident
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1924,6 +1924,7 @@
 ### risk_rep_typereason
 
 * แถว ~8 · 🫏 incident
+* ใช้ใน: `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1966,6 +1967,7 @@
 ### risk_status
 
 * แถว ~5 · 🫏 incident
+* ใช้ใน: `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|

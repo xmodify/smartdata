@@ -337,7 +337,7 @@ class DonkeyModuleAgentTest extends TestCase
     public function test_sensitive_pattern_blocks_vendor_bank_contact_and_blob_columns(): void
     {
         $re = config('schema_docs.sensitive_columns');
-        foreach (['VENDOR_BANK_NUM', 'VENDOR_BANK_NAME', 'bank_account_number', 'VENDOR_PHONE', 'VENDOR_EMAIL', 'VENDOR_ADDRESS', 'VENDOR_POSTCODE', 'IMG', 'IMAGES', 'REPAIR_IMG', 'QRCODE', 'USER_REQUEST_TEL'] as $c) {
+        foreach (['VENDOR_BANK_NUM', 'VENDOR_BANK_NAME', 'bank_account_number', 'VENDOR_PHONE', 'VENDOR_EMAIL', 'VENDOR_ADDRESS', 'VENDOR_POSTCODE', 'IMG', 'IMAGES', 'REPAIR_IMG', 'QRCODE', 'USER_REQUEST_TEL', 'RISKREP_USEREFFECT_FULLNAME', 'RISKREP_DOCFILE2'] as $c) {
             $this->assertSame(1, preg_match($re, $c), "{$c} ต้องถูกบล็อก");
         }
         foreach (['VENDOR_NAME', 'vendor_name', 'vendor_tax_id', 'RECEIVE_ACCEPT_FROM', 'value_onhand'] as $c) {
@@ -359,5 +359,55 @@ class DonkeyModuleAgentTest extends TestCase
                 $this->assertContains(strtolower($t), $allowed, "{$ex['question']} → ตาราง {$t} อยู่นอกขอบเขต");
             }
         }
+    }
+    public function test_incident_agent_is_three_db_and_examples_use_only_allowed_tables(): void
+    {
+        $agent = app(ModuleAgentRegistry::class)->resolve('incident');
+        $byDb = $agent->allowedTablesByDb();
+
+        $this->assertContains('risk_rep', $byDb['backoffice']);
+        $this->assertContains('root_cause_analyses', $byDb['mysql']);
+        $this->assertContains('med_error', $byDb['hosxp']);
+        $this->assertGreaterThanOrEqual(18, count($agent->sqlExamples()));
+
+        foreach ($agent->sqlExamples() as $ex) {
+            $this->assertArrayHasKey($ex['db'], $byDb, $ex['question']);
+            preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)/i', $ex['sql'], $m);
+            foreach ($m[1] as $t) {
+                $this->assertContains(strtolower($t), $byDb[$ex['db']], "{$ex['question']} → ตาราง {$t} อยู่นอกขอบเขตของ db {$ex['db']}");
+            }
+        }
+    }
+    public function test_mra_skpcard_lend_welfare_complain_examples_use_only_allowed_tables_and_no_sensitive_columns(): void
+    {
+        $min = ['mra' => 13, 'skpcard' => 10, 'lend' => 10, 'welfare' => 15, 'complain' => 10];
+        $sensitive = config('schema_docs.sensitive_columns');
+
+        foreach ($min as $code => $count) {
+            $agent = app(ModuleAgentRegistry::class)->resolve($code);
+            $this->assertNotNull($agent, $code);
+            $byDb = method_exists($agent, 'allowedTablesByDb')
+                ? $agent->allowedTablesByDb()
+                : ['mysql' => $agent->allowedTables()];
+            $this->assertGreaterThanOrEqual($count, count($agent->sqlExamples()), "{$code} ต้องมีตัวอย่าง SQL อย่างน้อย {$count} ข้อ");
+
+            foreach ($agent->sqlExamples() as $ex) {
+                $this->assertArrayHasKey($ex['db'], $byDb, $ex['question']);
+                preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)/i', $ex['sql'], $m);
+                foreach ($m[1] as $t) {
+                    $this->assertContains(strtolower($t), $byDb[$ex['db']], "{$code}: {$ex['question']} → ตาราง {$t} อยู่นอกขอบเขต");
+                }
+                // ห้ามมี alias.คอลัมน์ หรือคอลัมน์เดี่ยวที่เป็นข้อมูลส่วนบุคคลในส่วน SELECT
+                preg_match('/^\s*SELECT\s+(.*?)\s+FROM\s/is', $ex['sql'], $sel);
+                // นับจำนวนคนด้วย COUNT(DISTINCT cid) ได้ (ไม่แสดงค่า) — ตัดออกก่อนตรวจ
+                $sel[1] = preg_replace('/COUNT\(\s*DISTINCT\s+cid\s*\)/i', 'COUNT(*)', $sel[1] ?? '');
+                foreach (['cid', 'phone', 'address', 'account_no', 'email'] as $bad) {
+                    $this->assertDoesNotMatchRegularExpression('/(^|[\s.,(])' . $bad . '($|[\s,)])/i', $sel[1] ?? '', "{$code}: {$ex['question']} เลือกคอลัมน์ {$bad}");
+                }
+            }
+        }
+
+        $this->assertSame(1, preg_match($sensitive, 'account_no'));
+        $this->assertSame(1, preg_match($sensitive, 'borrower_phone'));
     }
 }

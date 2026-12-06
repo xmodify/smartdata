@@ -67,22 +67,25 @@ class SmartdataContextService
     {
         return match ($domain) {
             'skpcard' => "
--- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบบัตรสังฆะประชาร่วมใจ)
-- skpcards: ทะเบียนบัตรสังฆะประชาร่วมใจ (
+-- ฐานข้อมูล SmartData [Connection: mysql] (ขอบเขตเฉพาะโมดูลระบบบัตรสังฆะประชาร่วมใจ)
+- skpcards: ทะเบียนบัตรสังฆะประชาร่วมใจ 1 แถว = บัตร 1 ใบ/1 ครั้งที่ซื้อ (ต่ออายุ = แถวใหม่ของคนเดิม) (
     id [PK],
     name [ชื่อผู้ถือบัตร],
-    birthday [วันเกิด YYYY-MM-DD],
+    birthday [วันเกิด YYYY-MM-DD — ใช้คำนวณช่วงอายุได้ ห้ามแสดงรายบุคคลคู่กับข้อมูลระบุตัวตนอื่น],
     buy_date [วันที่ซื้อบัตร YYYY-MM-DD],
-    ex_date [วันหมดอายุบัตร YYYY-MM-DD],
-    price [ราคาบัตร/รายได้ต่อใบ บาท],
+    ex_date [วันหมดอายุบัตร YYYY-MM-DD — ปกติ buy_date + 1 ปี],
+    price [ราคาบัตร/รายได้ต่อใบ — คอลัมน์เป็น varchar: ส่วนใหญ่ '1000' หรือ '1500' (บางแถว '1500.00'), ที่เหลือเป็นข้อความ 'บริจาค' / 'ฟรี 5 ปี' / ว่าง ซึ่งไม่ใช่รายได้],
     rcpt [เลขที่ใบเสร็จ],
     created_at, updated_at
   )
 กฎสำคัญ:
-- ห้าม SELECT คอลัมน์ข้อมูลส่วนบุคคล (cid, address, phone) เด็ดขาด (PDPA)
-- บัตรที่ยังใช้งานได้: `ex_date >= CURDATE()`
-- บัตรใกล้หมดอายุใน 30 วัน: `ex_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)`
-- คำนวณรายได้รวมใช้ `SUM(price)`
+- ห้าม SELECT คอลัมน์ข้อมูลส่วนบุคคล (cid, address, phone) เด็ดขาด (PDPA) — GROUP BY cid เพื่อนับจำนวนคนได้ แต่ห้ามแสดงค่า cid
+- รายได้ = `SUM(CAST(price AS DECIMAL(10,2)))` เสมอ (ข้อความอย่าง 'บริจาค' จะกลายเป็น 0); ตัวเลขราคาเทียบด้วย `CAST(price AS DECIMAL(10,2)) = 1500` (ใน varchar มี '1500' และ '1500.00' ปนกัน)
+- จำนวนคนที่ถือบัตร = `COUNT(DISTINCT cid)`; จำนวนบัตร/ครั้งที่ซื้อ = `COUNT(*)`; ต่ออายุ = คนที่ cid มีมากกว่า 1 แถว
+- ปีงบประมาณ (ต.ค.–ก.ย.) คือค่าเริ่มต้นของโมดูลนี้ (หน้าจอสรุปตามปีงบ): `buy_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND buy_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01')`; ปีงบ พ.ศ. = YEAR(DATE_ADD(buy_date, INTERVAL 3 MONTH)) + 543
+- ปีปฏิทิน ใช้เฉพาะเมื่อผู้ใช้พูดว่า 'ปีปฏิทิน' หรือ 'ปี 2568' แบบชัดเจน (ปี พ.ศ. 2568 = ค.ศ. 2025)
+- บัตรที่ยังใช้งานได้: `ex_date >= CURDATE()`; หมดอายุแล้ว: `ex_date < CURDATE()`; ใกล้หมดอายุใน 30 วัน: `ex_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)`
+- ข้อมูลเก่ามีวันที่ผิดปกติเล็กน้อย (เช่น buy_date ปี 1941/1954/2028) — ตัดออกเมื่อทำแนวโน้มด้วย `buy_date >= '2017-01-01' AND buy_date <= CURDATE()`
 ",
             'lend' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบศูนย์ยืม-คืนอุปกรณ์การแพทย์)
@@ -92,9 +95,10 @@ class SmartdataContextService
     category [หมวดหมู่อุปกรณ์],
     description [รายละเอียด],
     total_qty [จำนวนทั้งหมดที่มี],
-    active [สถานะเปิดใช้งาน 1/0],
+    active ['Y'=เปิดใช้งาน, 'N'=ปิด — เป็นตัวอักษร ไม่ใช่ 1/0],
     sort_order, created_at, updated_at
   )
+  * ข้อมูลจริง: 6 รายการ (ชุดถังออกซิเจนพร้อมหัว, เครื่องผลิตออกซิเจน, เตียงผู้ป่วย, ที่นอนลม, เครื่องดูดเสมหะ, เครื่องเจาะระดับน้ำตาล) category = 'equipment'
 - lend_transactions: รายการยืม-คืนอุปกรณ์ (
     id [PK],
     lend_item_id [FK เชื่อม lend_items.id],
@@ -108,14 +112,22 @@ class SmartdataContextService
     deposit_amount [เงินมัดจำ บาท],
     deposit_receipt_no [เลขใบเสร็จมัดจำ],
     note [หมายเหตุ],
-    status [สถานะ เช่น 'borrowed'=กำลังยืม, 'returned'=คืนแล้ว, 'cancelled'=ยกเลิก],
+    status ['borrowed'=กำลังยืม, 'returned'=คืนแล้ว, 'cancelled'=ยกเลิก],
+    returner_name [ชื่อผู้นำมาคืน], returned_note [หมายเหตุตอนคืน], return_time,
+    cancelled_at, cancelled_reason [เหตุผลที่ยกเลิก],
+    created_by, returned_by, cancelled_by [รหัสผู้ใช้ระบบ — ไม่มีชื่อ ไม่ต้องแสดง],
     created_at, updated_at
   )
 กฎสำคัญ:
 - JOIN `lend_items li ON li.id = lt.lend_item_id` เพื่อแสดงชื่ออุปกรณ์ `li.name` เสมอ
 - รายการกำลังยืมอยู่: `(lt.status = 'borrowed' OR (lt.return_date IS NULL AND lt.status <> 'cancelled'))`
 - รายการเกินกำหนดคืน: `lt.return_date IS NULL AND lt.status <> 'cancelled' AND lt.due_date < CURDATE()`
-- ห้าม SELECT เบอร์โทรหรือที่อยู่ส่วนบุคคลเด็ดขาด (PDPA ไม่มีข้อยกเว้น)
+- อุปกรณ์คงเหลือพร้อมให้ยืม = `li.total_qty - COALESCE(SUM(CASE WHEN lt.status = 'borrowed' THEN lt.qty END), 0)` (LEFT JOIN lend_transactions แล้ว GROUP BY li.id)
+- ปีงบประมาณ (ต.ค.–ก.ย.): `borrow_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND borrow_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01')`
+- ระยะเวลายืม (วัน) = `DATEDIFF(COALESCE(return_date, CURDATE()), borrow_date)`; ค้างเกินกำหนด (วัน) = `DATEDIFF(CURDATE(), due_date)`
+- เงินมัดจำที่ถืออยู่ = `SUM(deposit_amount)` ของ status = 'borrowed'; ระบุตัวผู้ป่วยด้วย `hn` + `patient_name` (บางรายการไม่มี hn)
+- ข้อมูลเริ่มตั้งแต่ มิ.ย. 2568 — ถ้าถามช่วงก่อนหน้านั้น ให้ตอบว่ายังไม่มีข้อมูล
+- ห้าม SELECT เบอร์โทรหรือที่อยู่ส่วนบุคคลเด็ดขาด (patient_address, patient_phone, borrower_address, borrower_phone, returner_address, returner_phone — PDPA ไม่มีข้อยกเว้น)
 ",
             'welfare' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบสวัสดิการโรงพยาบาล)
@@ -133,7 +145,8 @@ class SmartdataContextService
     id [PK],
     name [ชื่อหมวดหมู่],
     type ['income'=รายรับ, 'expense'=รายจ่าย],
-    active ['Y'/'N']
+    system_code [รหัสหมวดที่ระบบสร้างอัตโนมัติ: 'loan_repayment'=รับคืนเงินยืม, 'loan_interest'=ดอกเบี้ยเงินยืม, 'loan_disburse'=จ่ายเงินยืม, 'claim_disburse'=จ่ายเบิกสวัสดิการ, 'claim_refundable_out'/'claim_refundable_in'=เบิกแบบต้องคืน (จ่าย/รับคืน), 'transfer_in'/'transfer_out'=โอนระหว่างบัญชี; หมวดที่ผู้ใช้สร้างเอง = NULL],
+    sort_order, active ['Y'/'N']
   )
 - welfare_transactions: รายการเดินบัญชีรับ-จ่ายสวัสดิการ (
     id [PK],
@@ -141,7 +154,8 @@ class SmartdataContextService
     category_id [FK เชื่อม welfare_categories.id],
     loan_id [เชื่อม welfare_loans.id ถ้ามี],
     claim_id [เชื่อม welfare_claims.id ถ้ามี],
-    tx_date [วันที่ทำรายการ YYYY-MM-DD — มี index],
+    tx_date [วันที่ทำรายการ YYYY-MM-DD — มี index], tx_time,
+    transfer_group [รหัสคู่รายการโอนระหว่างบัญชี], counterpart_account_id [บัญชีปลายทาง/ต้นทางของการโอน], repayment_batch [รหัสชุดการรับชำระหลายงวด],
     tx_type ['income'=รายรับ, 'expense'=รายจ่าย],
     amount [จำนวนเงิน บาท],
     principal_amount [ส่วนเงินต้น],
@@ -166,6 +180,7 @@ class SmartdataContextService
     purpose [เหตุผลการขอเบิก],
     claim_type ['outright'=เบิกจ่ายขาด, 'refundable'=เบิกแบบต้องคืน],
     returned_amount [ยอดที่รับคืนแล้ว],
+    approved_at [วันที่อนุมัติ], approval_note, returned_at [วันที่รับคืน], cancelled_at, cancelled_reason,
     status ['pending'=รออนุมัติ, 'approved'=อนุมัติแล้ว, 'paid'=จ่ายแล้ว, 'rejected'=ไม่อนุมัติ, 'cancelled'=ยกเลิก]
   )
 - welfare_loans: สัญญายืม-คืนเงินสวัสดิการ (
@@ -178,15 +193,15 @@ class SmartdataContextService
     requested_amount [ยอดขอยืม],
     approved_amount [ยอดอนุมัติ],
     has_interest [คิดดอกเบี้ย 1/0],
-    interest_rate [อัตราดอกเบี้ย %],
-    installments [จำนวนงวด],
+    interest_type ['none'/'flat_per_month'/'flat_per_year'/'flat_fixed'], interest_rate [อัตราดอกเบี้ย %], interest_discount [ส่วนลดดอกเบี้ย],
+    installments [จำนวนงวด], installment_amount [ยอดต่องวด], first_due_date [วันครบกำหนดงวดแรก], closed_early [ปิดสัญญาก่อนกำหนด 1/0], returned_at [วันที่คืนครบ], guarantor_name [ผู้ค้ำประกัน],
     interest_amount [ดอกเบี้ยรวม],
     total_payable [ยอดต้องคืนรวม ต้น+ดอก],
     returned_amount [ยอดที่รับคืนสะสม],
     loan_date [วันที่ยื่นยืม],
     disbursed_date [วันที่จ่ายเงินจริง],
     due_date [วันครบกำหนดงวดสุดท้าย],
-    purpose [วัตถุประสงค์],
+    purpose [วัตถุประสงค์], approved_at, cancelled_at, cancelled_reason,
     status ['pending'=รออนุมัติ, 'approved'=อนุมัติแล้ว, 'borrowed'=กำลังยืม, 'partial'=คืนบางส่วน, 'returned'=คืนครบแล้ว, 'rejected'=ไม่อนุมัติ, 'cancelled'=ยกเลิก]
   )
 - welfare_loan_installments: ตารางงวดผ่อนชำระเงินยืม (
@@ -205,17 +220,23 @@ class SmartdataContextService
 - ห้าม SELECT คอลัมน์ข้อมูลส่วนบุคคล (cid, requester_cid, borrower_cid, phone, requester_phone, borrower_phone) และเลขบัญชีธนาคาร (`account_no`) เด็ดขาด (PDPA)
 - ทุกคิวรีบน `welfare_transactions` ต้องกรอง `deleted_at IS NULL` เสมอ!
 - ยอดคงเหลือบัญชี = `a.opening_balance + COALESCE(SUM(CASE WHEN t.tx_type = 'income' THEN t.amount ELSE -t.amount END), 0)`
+- การโอนระหว่างบัญชี (system_code 'transfer_in'/'transfer_out') ไม่ใช่รายรับ-รายจ่ายจริง: เมื่อสรุป 'รายรับรวม/รายจ่ายรวม' ต้อง LEFT JOIN welfare_categories c ON c.id = t.category_id แล้วกรอง `(c.system_code IS NULL OR c.system_code NOT IN ('transfer_in','transfer_out'))`; ยอดคงเหลือบัญชีต้องรวมรายการโอนเสมอ
+- เงินต้น/ดอกเบี้ยที่รับคืน = `SUM(principal_amount)` / `SUM(interest_part)` ของรายการ income ที่ `system_code = 'loan_repayment'`
+- ยอดค้างชำระ (งวด) = `total_due - paid_amount`; ยอดคงค้างทั้งสัญญา = `total_payable - returned_amount`
+- สมุดบัญชี 3 เล่ม: account_scope 'general' (รับ-จ่าย ธ.ก.ส.), 'loan' (เงินยืม ธ.กรุงไทย), 'cash' (เงินสดในมือ)
+- ปีงบประมาณ (ต.ค.–ก.ย.): `tx_date/claim_date/loan_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01')`
+- ระบุตัวบุคคลด้วยชื่อ (requester_name / borrower_name) + ตำแหน่ง/กลุ่มงาน เท่านั้น
 - งวดผ่อนเกินกำหนด = `i.status IN ('pending', 'partial') AND i.due_date < CURDATE()` JOIN `welfare_loans l ON l.id = i.loan_id AND l.status IN ('borrowed', 'partial')`
 ",
             'complain' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบรับเรื่องร้องเรียน/ความคิดเห็น)
 - customer_complains: รายการความคิดเห็นและข้อร้องเรียนผู้รับบริการ (
     id [PK],
-    type [ประเภทเรื่อง เช่น คำชม, ข้อเสนอแนะ, ข้อร้องเรียน],
+    type [ประเภทเรื่อง ค่าจริงมี 4 ค่า: 'คำชมเชย', 'ข้อเสนอแนะ', 'ข้อร้องเรียน', 'อื่น ๆ' — สะกด 'คำชมเชย' ไม่ใช่ 'คำชม'],
     name [ชื่อผู้แจ้ง],
     detail [รายละเอียดความคิดเห็น/ข้อร้องเรียน],
-    call_back [ขอให้ติดต่อกลับหรือไม่],
-    status [สถานะการดำเนินการ],
+    call_back [ขอให้ติดต่อกลับหรือไม่ — ค่าเป็นข้อความ เช่น 'ไม่ต้องการ'; ถ้าต้องการติดต่อกลับจะเป็นค่าอื่น (ใช้ `call_back <> 'ไม่ต้องการ'`)],
+    status [สถานะการดำเนินการ: ค่าเริ่มต้น 'รอดำเนินการ' เมื่อรับเรื่องใหม่; เมื่อมีผู้ตอบกลับ responded_at จะไม่ว่าง],
     responded_by [ผู้ตอบกลับ/ดำเนินการ],
     response_note [บันทึกการตอบกลับ],
     responded_at [วันเวลาที่ตอบกลับ],
@@ -224,6 +245,19 @@ class SmartdataContextService
 กฎสำคัญ:
 - ห้าม SELECT ข้อมูลติดต่อส่วนบุคคล (เบอร์โทร, อีเมล) เด็ดขาด (PDPA ไม่มีข้อยกเว้น)
 - สรุปตามประเภทให้ GROUP BY `type` และสรุปตามสถานะให้ GROUP BY `status`
+- เรื่องที่ยังไม่ได้ตอบกลับ = `responded_at IS NULL`; ตอบแล้ว = `responded_at IS NOT NULL`; เวลาที่ใช้ตอบ = `TIMESTAMPDIFF(HOUR, created_at, responded_at)`; ค้างมานาน = `DATEDIFF(CURDATE(), created_at)`
+- ปีงบประมาณ (ต.ค.–ก.ย.): `created_at >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND created_at < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01')`; ข้อมูลเริ่มตั้งแต่ ส.ค. 2569
+- 'ล่าสุด' ไม่ระบุจำนวน = 1 รายการ; ถามเรื่อง/คำสำคัญ (เช่น ห้องยา, ที่จอดรถ) ใช้ `detail LIKE '%คำ%'`
+- ชื่อผู้แจ้ง (name) แสดงได้ แต่หากผู้แจ้งไม่ประสงค์ออกนามจะเว้นว่าง; ห้ามแสดง phone/email
+",
+            'incident' => "
+-- ฐานข้อมูล SmartData (db=mysql) — การวิเคราะห์สาเหตุรากเหง้า RCA ของโมดูลอุบัติการณ์
+- root_cause_analyses: 1 แถว = 1 เรื่องที่ทำ RCA (id, incident_id [= risk_rep.RISKREP_ID ใน Backoffice], rca_type [เช่น 'RCA โดยคณะกรรมการ'], rca_subject [หัวข้อเรื่อง], severity [ระดับความรุนแรง A–I], error_status, department [ชื่อหน่วยงาน], incident_date [วันที่เกิดเหตุ], shift [เวร], an [AN/HN ผู้ป่วย — ห้ามนำมาแสดงในสรุป], main_risk_topic [หัวข้อความเสี่ยงหลัก], critical_point [จุดวิกฤตที่พบ (ข้อความ)], impact_details [ผลกระทบ], potential_changes [JSON], related_systems [JSON array ระบบที่เกี่ยวข้อง], recorder_name, recorder_position, record_date [วันที่บันทึก RCA], rca_status ['completed'=เสร็จสมบูรณ์, 'pending'=อยู่ระหว่างดำเนินการ])
+  • คอลัมน์ JSON/ข้อความยาว (timeline, team_members, flowchart_details, staff_voice_1-4, swiss_cheese, creative_solutions) ห้ามดึงมาสรุปทั้งก้อน ให้เลือกเฉพาะคอลัมน์ที่ระบุข้างต้น และตัดข้อความด้วย LEFT(col, 300)
+  • ข้อมูล RCA ยังมีจำนวนน้อย (เริ่มใช้งาน ต.ค. 2569)
+กฎสำคัญ:
+- RCA เป็นข้อมูลของ SmartData ส่วนอุบัติการณ์ต้นเรื่องอยู่ Backoffice — ถามว่า 'อุบัติการณ์ E-I ที่ยังไม่ทำ RCA' ระบบเตรียมรายการไว้ให้ในบริบทสด ให้ตอบตามนั้น
+- ห้ามแสดงชื่อสมาชิกทีม RCA/ชื่อผู้ป่วย
 ",
             'warehouse' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะระบบคลัง: คลังยา)
@@ -244,10 +278,10 @@ class SmartdataContextService
 - mra_audits: ผลประเมิน MRA รายเคส (
     id [PK],
     audit_type ['ipd'/'opd'],
-    an, vn, hn, ward, ward_name, los,
+    an, vn, hn, patient_name [ชื่อผู้ป่วย — ระบุตัวด้วย hn/an + ชื่อ], ward, ward_name, los,
     doctor_code, doctor_name [แพทย์ผู้สรุป],
     pttype, pdx, drg, adjrw [AdjRW เดิม], adjrw_after [AdjRW หลังแก้ไข],
-    audit_stage ['pre'/'post'],
+    audit_stage ['pre'=ตรวจก่อนส่งเบิก (Pre-Audit), 'post'=ตรวจหลังส่งเบิก (Post-Audit)], parent_audit_id [FK mra_audits.id ชี้ไปใบ Pre-Audit ของเคสเดียวกัน],
     audit_date [วันเวลาตรวจ],
     auditor_name [ผู้ตรวจ],
     full_score [คะแนนเต็ม], sum_score [คะแนนที่ได้], percent_score [ร้อยละความสมบูรณ์ 0-100],
@@ -255,23 +289,30 @@ class SmartdataContextService
     filing_nonstandard [จัดเรียงไม่มาตรฐาน 1/0], sheet_unidentified [มีเอกสารไม่ระบุตัวตน 1/0],
     overall_finding ['no_issue'/'issue'/'inadequate'],
     correction_status ['none'=ปกติ, 'returned'=ส่งคืนแก้ไข, 'corrected'=แก้ไขแล้ว],
-    returned_to [ส่งคืนให้ แพทย์/พยาบาล/ทีมรหัส],
+    returned_to [ส่งคืนให้ แพทย์/พยาบาล/ทีมรหัส], returned_note, returned_at [วันที่ส่งคืน], corrected_at [วันที่แก้ไขเสร็จ],
+    remark, overall_note,
     regdate, dchdate [มี index]
   )
 - mra_sections: มาตรฐานหัวข้อ/เรื่อง (Content) ตามแบบฟอร์ม สปสช. (
-    id, audit_type ['ipd'/'opd'], section_code, section_order, section_name [ชื่อเรื่อง เช่น Discharge summary, Nurses' note], section_desc, is_required_all, max_deduct, active
+    id, audit_type ['ipd'/'opd'], section_code, section_order, section_name [ชื่อเรื่อง เช่น Discharge summary, Nurses' note], section_desc, is_required_all [1=ต้องมีทุกราย], max_deduct, deduct_label [เงื่อนไขหักคะแนน], doc_guide [เอกสารที่ใช้ประเมิน], active
+    รหัส section IPD: DS_DX, DS_OTHER, CONSENT, HISTORY, PE, PROGRESS, CONSULT, ANES, OPNOTE, LABOUR, REHAB, NURSE (12 หัวข้อ, ฐานข้อมูลมีเกณฑ์ IPD ครบ 108 ข้อ; เกณฑ์ OPD ยังไม่มี)
   )
 - mra_audit_sections: ผลประเมินรายหัวข้อ (Content) ของแต่ละใบตรวจ (
     id, audit_id [FK mra_audits.id], section_code,
     status ['assessed'=ประเมินได้, 'na'=ไม่เกี่ยวข้อง NA, 'missing'=ไม่พบเอกสาร Missing (0 คะแนน), 'no'=ไม่มีข้อมูล/ไม่บันทึก No (0 คะแนน)],
     full_score, raw_score, deduct, score, remark
   )
-- mra_criteria: เกณฑ์ประเมินย่อยรายข้อของแต่ละหัวข้อ (id, audit_type, section_code, section_name, item_no, item_label, allow_na, max_score, active)
+- mra_criteria: เกณฑ์ประเมินย่อยรายข้อของแต่ละหัวข้อ (id, audit_type, section_code, section_name, section_order, is_required_all, item_no, item_label [ข้อความเกณฑ์], item_note [หมายเหตุ/ตัวอย่าง], allow_na, na_requires_item, max_score, active ['Y'/'N' ตัวอักษร])
+  * ถามว่า 'เกณฑ์ข้อไหน/หัวข้อ X ตรวจอะไร' → SELECT จาก mra_criteria (ไม่ต้องมีข้อมูลใบตรวจ)
 - mra_audit_details: ผลประเมินรายข้อของแต่ละใบตรวจ (id, audit_id [FK mra_audits.id], criteria_id [FK mra_criteria.id], section_code, result ['pass'/'fail'/'na'], score, remark)
 - mra_audit_codes: ผลตรวจความถูกต้องรหัสโรค/หัตถการ Coding Audit (id, audit_id [FK mra_audits.id], code_type ['pdx'/'sdx'/'proc'], original_code, expected_code, result ['correct'/'wrong'/'under'/'over'], remark)
 กฎสำคัญ MRA (SmartData):
 - คำถามเรื่องคะแนนความสมบูรณ์ MRA, ผลการ Audit, หัวข้อ Missing/No, Overall finding, การส่งคืนแก้ไข, Coding Audit → ใช้ตาราง `mra_*` ใน [Connection: mysql]
 - คำถามเรื่องคิวชาร์ต IPD รอแพทย์สรุป / สรุปแล้วรอ Audit ใน HOSxP (`ipt_doctor_diag`) → ใช้ตารางใน [Connection: hosxp]
+- ปีงบประมาณ/เดือน: กรองด้วย `audit_date` (วันตรวจ) หรือ `dchdate` (วันจำหน่าย) แบบ BETWEEN; ปีงบ = 1 ต.ค.–30 ก.ย.
+- ผลประเมินรายข้อ: `mra_audit_details.result` = 'pass'/'fail'/'na'; ข้อที่ไม่ผ่านบ่อย → JOIN mra_criteria ด้วย criteria_id
+- เปรียบเทียบ Pre/Post: `audit_stage` + `parent_audit_id`; AdjRW ที่เปลี่ยน = `adjrw_after - adjrw`
+- คะแนน: ใช้ `percent_score` (0-100) ไม่ต้องคำนวณเอง; ยังไม่มีใบตรวจ → ตอบว่ายังไม่มีข้อมูล ไม่ใช่ 0
 - ห้าม JOIN ตาราง `mra_*` (mysql) กับ `ipt`/`ovst` (hosxp) ในคำสั่ง SQL เดียวกัน! (ใน `mra_audits` มี `ward_name`, `doctor_name`, `pdx`, `dchdate`, `adjrw` snapshot ครบอยู่แล้ว)
 ",
             default => $this->getSchemaContext($query),

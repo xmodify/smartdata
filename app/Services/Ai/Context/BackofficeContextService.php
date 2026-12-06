@@ -371,24 +371,27 @@ class BackofficeContextService
 4. ครุภัณฑ์รายตัวที่ถืออยู่โดยบุคคล (PERSON_ID) ไม่แสดงเป็นรายชื่อบุคคล ให้สรุปที่ระดับหน่วยงาน
 ",
             'incident' => "
--- ฐานข้อมูล Backoffice (ขอบเขตเฉพาะโมดูลบริหารความเสี่ยงและอุบัติการณ์ RM / NRLS)
-- risk_rep: รายงานอุบัติการณ์ความเสี่ยง (RISKREP_ID, RISKREP_NO, RISKREP_DATESAVE, RISKREP_STARTDATE, RISKREP_TIME, RISKREP_DETAILRISK, RISKREP_BASICMANAGE, RISKREP_LEVEL [เชื่อม risk_rep_level.RISK_REP_LEVEL_ID], RISK_REPPROGRAM_ID [เชื่อม risk_rep_program.RISK_REPPROGRAM_ID], RISK_REPPROGRAMSUB_ID, RISKREP_DEPARTMENT_SUB [เชื่อม risk_rep_department_sub/hrd_department_sub], RISKREP_LOCATION_ID [เชื่อม risk_rep_location.RISK_LOCATION_ID], RISK_REPTYPERESON_ID, RISKREP_STATUS, LEADER_PERSON_NAME, BUDGET_YEAR [พ.ศ.])
-- risk_rep_level: ระดับความรุนแรง (RISK_REP_LEVEL_ID, RISK_REP_LEVEL_CODE, RISK_REP_LEVEL_NAME [A-I, 1-5], RISK_REP_LEVEL_DETAIL)
-- risk_rep_program: โปรแกรมความเสี่ยงหลัก (RISK_REPPROGRAM_ID, RISK_REPPROGRAM_NAME เช่น คลินิก, ความคลาดเคลื่อนทางยา/Med Error, IC, สิ่งแวดล้อม, เครื่องมือ)
-- risk_rep_program_sub: โปรแกรมความเสี่ยงย่อย (RISK_REPPROGRAMSUB_ID, RISK_REPPROGRAMSUB_NAME, RISK_REPPROGRAM_ID)
-- risk_rep_program_subsub: โปรแกรมย่อยเฉพาะ (RISK_REPPROGRAMSUBSUB_ID, RISK_REPPROGRAMSUBSUB_NAME)
-- risk_rep_department_sub: หน่วยงานความเสี่ยง (RISK_REP_DEPARTMENT_SUBID, RISK_REP_DEPARTMENT_SUBNAME)
-- hrd_department_sub: หน่วยงานย่อย Backoffice (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME)
-- risk_rep_location: สถานที่เกิดเหตุ (RISK_LOCATION_ID, RISK_LOCATION_NAME)
-- risk_rep_typereason: สาเหตุความเสี่ยง (RISK_REPTYPERESON_ID, RISK_REPTYPERESON_NAME)
-- risk_rep_typereason_sys: ระบบสาเหตุ (RISK_REPTYPERESONSYS_ID, RISK_REPTYPERESONSYS_NAME)
-- risk_status: สถานะความเสี่ยง (RISK_STATUS_ID, RISK_STATUS_NAME, RISK_STATUS_NAME_TH)
+-- ฐานข้อมูล Backoffice (บริหารความเสี่ยง/อุบัติการณ์ RM) — ใช้ตารางและคอลัมน์ตามนี้เท่านั้น
+- risk_rep: รายงานอุบัติการณ์ 1 แถว = 1 เหตุการณ์ (RISKREP_ID [PK], RISKREP_NO [เลขที่ เช่น R70-00041], RISKREP_DATESAVE [วันที่รายงาน], RISKREP_STARTDATE [วันที่เกิดเหตุ], RISKREP_TIME, RISKREP_DETAILRISK [รายละเอียดเหตุการณ์ (ข้อความอิสระ อาจมี HN/AN)], RISKREP_BASICMANAGE [การแก้ไขเบื้องต้น], RISKREP_LEVEL, RISKREP_DEPARTMENT_SUB, RISKREP_LOCAL, RISK_REPPROGRAM_ID, RISK_REPPROGRAMSUB_ID, RISK_REPPROGRAMSUBSUB_ID, RISK_REPTYPERESON_ID, RISK_REPTYPERESONSYS_ID, RISKREP_STATUS, BUDGET_YEAR [ปีงบ พ.ศ. varchar], LEADER_PERSON_NAME [หัวหน้าผู้รับผิดชอบ], RISKREP_TYPE) — คอลัมน์รหัสทั้งหมดเป็น varchar → JOIN ด้วย CAST(col AS UNSIGNED)
+  • ต้องกรอง RISKREP_STATUS <> 'CANCEL' (ยกเลิก; มีค่า 'CANCELED' อีก 1 แถว) ทุกครั้งที่นับอุบัติการณ์
+  • ช่วงเวลา: ใช้ RISKREP_DATESAVE BETWEEN วันเริ่ม–สิ้นสุดปีงบ (ห้ามครอบ YEAR()/MONTH()); ปีงบ พ.ศ. = BUDGET_YEAR
+  • ระดับ: LEFT JOIN risk_rep_level l ON l.RISK_REP_LEVEL_ID = CAST(r.RISKREP_LEVEL AS UNSIGNED) → l.RISK_REP_LEVEL_NAME: A–I = อุบัติการณ์ทางคลินิก (A,B=ยังไม่ถึงผู้ป่วย, C,D=ถึงผู้ป่วยไม่เป็นอันตราย, E–I = เป็นอันตราย/รุนแรง), 1–5 = ความเสี่ยงทั่วไป (ตามมูลค่าความเสียหาย) — 'รุนแรง' ในความหมายเริ่มต้น = E,F,G,H,I; ไม่มีระดับ (NULL) ประมาณ 3%
+  • หน่วยงาน: LEFT JOIN hrd_department_sub_sub ds ON ds.HR_DEPARTMENT_SUB_SUB_ID = CAST(r.RISKREP_DEPARTMENT_SUB AS UNSIGNED) → ds.HR_DEPARTMENT_SUB_SUB_NAME (ใช้ตารางนี้เท่านั้น ไม่ใช่ hrd_department_sub)
+  • สถานที่เกิดเหตุ: LEFT JOIN risk_rep_location loc ON loc.RISK_LOCATION_ID = CAST(r.RISKREP_LOCAL AS UNSIGNED) (RISKREP_LOCATION_ID เป็นอีกชุดรหัส ห้ามใช้ JOIN กับ risk_rep_location)
+  • สถานะ: RISKREP_STATUS = REPORT (รายงาน) → CHECK (ตรวจสอบ) → CONFIRM (ยืนยันความเสี่ยง) → SUCCESS (สรุปรายงาน) | CANCEL; ชื่อไทยใน risk_status (RISK_STATUS_NAME = รหัส, RISK_STATUS_NAME_TH); 'ยังไม่ปิด' = REPORT/CHECK/CONFIRM
+- risk_rep_level (RISK_REP_LEVEL_ID, RISK_REP_LEVEL_NAME, RISK_REP_LEVEL_DETAIL), risk_rep_program: โปรแกรมความเสี่ยง (RISK_REPPROGRAM_ID, RISK_REPPROGRAM_NAME): 1=ด้านคลินิก, 2=ความคลาดเคลื่อนทางยา (Med Error), 3=ควบคุมป้องกันการติดเชื้อ, 4=สิ่งแวดล้อม/ความปลอดภัย/สาธารณูปโภค, 5=เครื่องมือ/อุปกรณ์การแพทย์, 6=บุคลากรและการสื่อสาร, 7=ข้อมูลและสารสนเทศ, 8=สิทธิผู้ป่วย/จริยธรรม/ข้อร้องเรียน, 9=การเงินและพัสดุ
+- risk_rep_program_sub: หัวข้อย่อย (RISK_REPPROGRAMSUB_ID, RISK_REPPROGRAMSUB_NAME, RISK_REPPROGRAM_ID) — ของโปรแกรม 2 คือขั้นตอน Med Error: Prescribing, Transcribing, Pre-Dispensing, Dispensing, Administration; risk_rep_program_subsub: (RISK_REPPROGRAMSUBSUB_ID, RISK_REPPROGRAMSUBSUB_NAME, RISK_REPPROGRAMSUB_ID)
+- risk_rep_typereason: กลุ่มสาเหตุ (RISK_REPTYPERESON_ID, RISK_REPTYPERESON_NAME: ผู้ป่วย/เจ้าหน้าที่/ทีมงาน/กระบวนการทำงาน/เครื่องมือ/สิ่งแวดล้อม/ปัจจัยภายนอก/อื่นๆ); risk_rep_typereason_sys: สาเหตุเชิงระบบ (RISK_REPTYPERESONSYS_ID, RISK_REPTYPERESONSYS_NAME)
+- risk_rep_location: สถานที่เกิดเหตุ (RISK_LOCATION_ID, RISK_LOCATION_NAME เช่น OPD, IPD, อุบัติเหตุ-ฉุกเฉิน, ห้องคลอด, ห้องผ่าตัด)
+- risk_recheck: บันทึกการทบทวน/ติดตามอุบัติการณ์ (RISK_RECHECK_ID, RISK_RECHECK_RISKID = risk_rep.RISKREP_ID, RISK_RECHECK_DATE, RISK_RECHECK_HEAD, RISK_RECHECK_DETAIL)
+- budget_year: ปีงบประมาณ (LEAVE_YEAR_ID [พ.ศ.], LEAVE_YEAR_NAME, DATE_BEGIN, DATE_END)
 
 กฎสำคัญ:
-1. ห้ามแสดง `RISKREP_LEVEL` เป็น ID ดิบ! ต้อง LEFT JOIN `risk_rep_level lvl ON lvl.RISK_REP_LEVEL_ID = r.RISKREP_LEVEL` แล้วแสดง `COALESCE(CONCAT('ระดับ ', lvl.RISK_REP_LEVEL_NAME, ' : ', lvl.RISK_REP_LEVEL_DETAIL), 'ไม่ระบุระดับความรุนแรง')`
-2. ระดับรุนแรง E ถึง I กรองด้วย `lvl.RISK_REP_LEVEL_NAME IN ('E','F','G','H','I')`
-3. โปรแกรมความเสี่ยงต้อง LEFT JOIN `risk_rep_program prog ON prog.RISK_REPPROGRAM_ID = r.RISK_REPPROGRAM_ID` (Med Error ให้กรอง `prog.RISK_REPPROGRAM_NAME LIKE '%ยา%' OR prog.RISK_REPPROGRAM_NAME LIKE '%Med%'`)
-4. หน่วยงานให้ LEFT JOIN ทั้ง `risk_rep_department_sub` และ `hrd_department_sub` แล้วใช้ COALESCE
+1. ห้ามแสดงระดับ/โปรแกรม/หน่วยงานเป็นรหัสดิบ ต้อง JOIN แสดงชื่อ; ถ้าไม่มีให้ COALESCE เป็น 'ไม่ระบุ...'
+2. ห้ามแสดงชื่อผู้ป่วย/ผู้ได้รับผลกระทบ (คอลัมน์ RISKREP_USEREFFECT_FULLNAME ถูกบล็อก) — รายละเอียดเหตุการณ์ให้ตัดสั้น LEFT(RISKREP_DETAILRISK, 150) และสรุปเป็นสถิติเมื่อถามภาพรวม
+3. ปีงบประมาณไทยเริ่ม 1 ต.ค.: ช่วงวันที่ BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH))-1,'-10-01') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)),'-09-30')
+4. Med Error จากระบบ HOSxP (ตาราง med_error ละเอียดถึงรายยา) ใช้ db=hosxp; Med Error ที่รายงานเข้าระบบ RM ใช้ risk_rep โปรแกรม 2 (db=backoffice) — สองแหล่งนี้คนละชุดข้อมูล ห้าม JOIN ข้ามฐาน
+5. RCA (การวิเคราะห์สาเหตุรากเหง้า) เก็บใน SmartData (db=mysql ตาราง root_cause_analyses) เชื่อมกับ risk_rep ด้วย incident_id = RISKREP_ID แต่ JOIN ข้ามฐานข้อมูลไม่ได้
 ",
             default => $this->getSchemaContext($query),
         };
