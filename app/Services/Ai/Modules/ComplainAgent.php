@@ -121,7 +121,8 @@ class ComplainAgent extends AbstractModuleAgent
     {
         return "- สรุปสถิติคำชม, ข้อเสนอแนะ และข้อร้องเรียน (`customer_complains`) แยกตามประเภท, สถานะ และช่วงเวลา\n"
             . "- ตรวจสอบรายการที่รอการดำเนินการหรือขอให้ติดต่อกลับ (`call_back`)\n"
-            . "- ช่วยร่างข้อความตอบกลับและแนวทางบริหารจัดการข้อร้องเรียนอย่างสุภาพตามมาตรฐานโรงพยาบาล";
+            . "- ช่วยร่างข้อความตอบกลับและแนวทางบริหารจัดการข้อร้องเรียนอย่างสุภาพตามมาตรฐานโรงพยาบาล\n"
+            . "- ถามว่า \"เรื่องล่าสุด\" โดยไม่ระบุจำนวน ให้ดึงเพียง 1 รายการล่าสุด (ORDER BY created_at DESC LIMIT 1) แสดงรายละเอียดเต็ม แล้วบอกท้ายคำตอบว่าพิมพ์ \"ล่าสุด 5 เรื่อง\" เพื่อดูเพิ่ม · ถ้าระบุจำนวน/พูดว่า \"รายการล่าสุด\" ให้ดึงตามจำนวนนั้น (ไม่ระบุ = 5)";
     }
 
     public function schemaContext(string $question = ''): string
@@ -141,6 +142,22 @@ class ComplainAgent extends AbstractModuleAgent
                 'question' => 'สรุปจำนวนข้อร้องเรียนแยกตามสถานะการดำเนินการ',
                 'db' => 'mysql',
                 'sql' => "SELECT COALESCE(status, 'รอดำเนินการ') AS 'สถานะ', COUNT(*) AS 'จำนวนเรื่อง' FROM customer_complains GROUP BY status ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            // "ล่าสุด" ไม่ระบุจำนวน (เอกพจน์) = 1 รายการ · ระบุจำนวนหรือพูดว่า "รายการล่าสุด" = ตามจำนวนนั้น (ไม่ระบุ = 5)
+            [
+                'question' => 'เรื่องร้องเรียนล่าสุด / ข้อร้องเรียนล่าสุดคืออะไร (ไม่ระบุจำนวน = 1 รายการ)',
+                'db' => 'mysql',
+                'sql' => "SELECT created_at AS 'วันเวลาที่แจ้ง', type AS 'ประเภท', detail AS 'รายละเอียด', COALESCE(status, 'รอดำเนินการ') AS 'สถานะ' FROM customer_complains WHERE type = 'ข้อร้องเรียน' ORDER BY created_at DESC LIMIT 1",
+            ],
+            [
+                'question' => 'ความคิดเห็น/เรื่องล่าสุดทุกประเภท (ไม่ระบุว่าเป็นร้องเรียน คำชม หรือข้อเสนอแนะ) — กรองประเภทเฉพาะเมื่อผู้ใช้ระบุ',
+                'db' => 'mysql',
+                'sql' => "SELECT created_at AS 'วันเวลาที่แจ้ง', type AS 'ประเภท', detail AS 'รายละเอียด', COALESCE(status, 'รอดำเนินการ') AS 'สถานะ' FROM customer_complains ORDER BY created_at DESC LIMIT 1",
+            ],
+            [
+                'question' => 'ขอดูข้อร้องเรียนล่าสุด 5 เรื่อง / รายการล่าสุด',
+                'db' => 'mysql',
+                'sql' => "SELECT created_at AS 'วันเวลาที่แจ้ง', type AS 'ประเภท', detail AS 'รายละเอียด', COALESCE(status, 'รอดำเนินการ') AS 'สถานะ' FROM customer_complains WHERE type = 'ข้อร้องเรียน' ORDER BY created_at DESC LIMIT 5",
             ],
         ];
     }

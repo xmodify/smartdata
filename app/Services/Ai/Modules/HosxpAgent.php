@@ -172,6 +172,15 @@ class HosxpAgent extends AbstractModuleAgent
             'an' => 2,
             'ราคายา' => 3,
             'drugitems' => 4,
+            'รอสรุปชาร์ต' => 5,
+            'รอสรุป chart' => 5,
+            'สรุปชาร์ต' => 4,
+            'สรุป chart' => 4,
+            'dchsummary' => 5,
+            'ตารางนัดหมาย' => 4,
+            'นัดหมายผู้ป่วย' => 4,
+            'ใบนัด' => 3,
+            'oapp' => 4,
             'ovst' => 4,
             'vn_stat' => 4,
             'an_stat' => 4,
@@ -183,6 +192,7 @@ class HosxpAgent extends AbstractModuleAgent
         return [
             'opd', 'ipd', 'er', 'icu', 'ncd', 'hn', 'vn', 'an', 'ผู้ป่วย', 'คนไข้', 'โรค', 'icd',
             'สิทธิ', 'pttype', 'admit', 'เตียง', 'วอร์ด', 'คลินิก', 'refer', 'ยา', 'แล็บ', 'lab',
+            'ชาร์ต', 'chart', 'สรุปชาร์ต', 'นัด', 'ใบนัด', 'นัดหมาย', 'oapp',
             'xray', 'ct scan', 'ผ่าตัด', 'คลอด', 'ทันตกรรม', 'กายภาพ', 'แผนไทย', 'เสียชีวิต',
             '43 แฟ้ม', 'provis', 'cmi', 'adjrw', 'revisit', 'readmit', 'แพ้ยา', 'ค่ารักษา',
         ];
@@ -193,6 +203,7 @@ class HosxpAgent extends AbstractModuleAgent
         return "- วิเคราะห์สถิติผู้ป่วยนอก (OPD), ผู้ป่วยใน (IPD), ฉุกเฉิน (ER), ICU, ห้องคลอด (LR), ห้องผ่าตัด (OR) และคลินิกโรคเรื้อรัง (NCD)\n"
             . "- ตรวจสอบอันดับโรค ICD-10, กลุ่มโรค 506, การส่งต่อ Refer, อัตราครองเตียง, CMI, AdjRW, Re-visit/Re-admit\n"
             . "- ค้นหาข้อมูลยา, ประวัติแพ้ยา, ผลแล็บ, X-ray/CT Scan, สิทธิการรักษา/กลุ่มราคา และโครงสร้าง 43 แฟ้ม (provis_*)\n"
+            . "- ติดตามผู้ป่วยในที่จำหน่ายแล้วแต่ยังรอแพทย์สรุป Chart (`ipt_doctor_diag`) และตารางนัดหมายผู้ป่วย (`oapp`) แยกตามคลินิก/แพทย์\n"
             . "- สืบค้นแนวทางเวชปฏิบัติ CPG และคู่มือทางการแพทย์จากคลังความรู้ RAG";
     }
 
@@ -235,6 +246,16 @@ class HosxpAgent extends AbstractModuleAgent
                 'db' => 'hosxp',
                 'note' => 'adjrw อยู่ในตาราง ipt (ไม่ใช่ an_stat)',
                 'sql' => "SELECT COALESCE(w.name, i.ward) AS 'หอผู้ป่วย', COUNT(DISTINCT i.an) AS 'จำนวนจำหน่าย', ROUND(AVG(a.los), 2) AS 'วันนอนเฉลี่ย', ROUND(SUM(i.adjrw) / NULLIF(COUNT(DISTINCT i.an), 0), 2) AS 'ค่า CMI' FROM ipt i INNER JOIN an_stat a ON a.an = i.an LEFT JOIN ward w ON w.ward = i.ward WHERE i.dchdate BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) GROUP BY i.ward, w.name ORDER BY COUNT(DISTINCT i.an) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'ยอดผู้ป่วยนัดหมายวันนี้ แยกตามคลินิก',
+                'db' => 'hosxp',
+                'sql' => "SELECT COALESCE(c.name, o.clinic, 'ไม่ระบุคลินิก') AS 'คลินิก', COUNT(*) AS 'จำนวนผู้นัดหมาย' FROM oapp o LEFT JOIN clinic c ON c.clinic = o.clinic WHERE o.nextdate = CURDATE() GROUP BY o.clinic, c.name ORDER BY COUNT(*) DESC LIMIT 20",
+            ],
+            [
+                'question' => 'จำนวนชาร์ตผู้ป่วยในที่รอแพทย์สรุปในเดือนนี้ แยกตามหอผู้ป่วย',
+                'db' => 'hosxp',
+                'sql' => "SELECT COALESCE(w.name, i.ward) AS 'หอผู้ป่วย', COUNT(DISTINCT i.an) AS 'จำนวนชาร์ตรอสรุป' FROM ipt i LEFT JOIN ward w ON w.ward = i.ward WHERE i.dchdate BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND LAST_DAY(CURDATE()) AND NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '') GROUP BY i.ward, w.name ORDER BY COUNT(DISTINCT i.an) DESC LIMIT 20",
             ],
         ];
     }

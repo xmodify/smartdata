@@ -240,8 +240,9 @@ class CustomerComplainController extends Controller
             $detail   = $request->detail   ?: '-';
             $callBack = $request->call_back ?? 'ไม่ต้องการ';
 
-            if (mb_strlen($detail) > 150) {
-                $detail = mb_substr($detail, 0, 150) . '...';
+            // ข้อความ LINE จำกัด 5,000 ตัวอักษร — เหลือที่ให้ส่วนหัว/ท้ายข้อความ
+            if (mb_strlen($detail) > 3000) {
+                $detail = mb_substr($detail, 0, 3000) . '... (ดูต่อในระบบ)';
             }
 
             // ─── วันที่ภาษาไทย ───

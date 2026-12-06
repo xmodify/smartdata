@@ -22,7 +22,6 @@ class ModuleAgentRegistry
         'warehouse' => WarehouseAgent::class,
         'asset' => AssetAgent::class,
         'incident' => IncidentAgent::class,
-        'dashboard' => DashboardAgent::class,
         'skpcard' => SkpcardAgent::class,
         'lend' => LendAgent::class,
         'welfare' => WelfareAgent::class,
@@ -92,7 +91,7 @@ class ModuleAgentRegistry
                 continue;
             }
 
-            // Allow hosxp <-> dashboard <-> mra mild overlap when current module already matches strongly
+            // Allow hosxp <-> mra mild overlap when current module already matches strongly
             $score = $candidate->matchScore($question);
             if ($score > $bestScore) {
                 $bestScore = $score;

@@ -26,7 +26,7 @@ class DonkeyModuleAgentTest extends TestCase
         \App\Services\PermissionService::clearAllCaches();
     }
 
-    public function test_registry_resolves_all_12_modules_with_isolated_ui_and_no_global_agent(): void
+    public function test_registry_resolves_all_donkey_modules_with_isolated_ui_and_no_global_agent(): void
     {
         $registry = app(ModuleAgentRegistry::class);
 
@@ -38,7 +38,7 @@ class DonkeyModuleAgentTest extends TestCase
 
         $expectedCodes = [
             'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
-            'dashboard', 'skpcard', 'lend', 'welfare', 'complain', 'moph_alert', 'mra', 'admin',
+            'skpcard', 'lend', 'welfare', 'complain', 'moph_alert', 'mra', 'admin',
         ];
 
         foreach ($expectedCodes as $code) {
@@ -62,8 +62,8 @@ class DonkeyModuleAgentTest extends TestCase
      */
     public function test_every_main_module_has_its_own_donkey(): void
     {
-        // ทุกโมดูลหลักใน sys_modules มีดองกี้ครบ 100% แล้ว!
-        $modulesWithoutDonkeyYet = [];
+        // dashboard: ตั้งใจไม่มีดองกี้ — ข้อมูลซ้ำกับ HOSxP (ถามที่ดองกี้ HOSxP แทน)
+        $modulesWithoutDonkeyYet = ['dashboard'];
 
         $registry = app(ModuleAgentRegistry::class);
         $missing = SysModule::pluck('code')

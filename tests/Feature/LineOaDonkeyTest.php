@@ -192,13 +192,13 @@ class LineOaDonkeyTest extends TestCase
             ->post(route('admin.ai.line_groups.store'), [
                 'group_id' => 'C9999999999',
                 'group_name' => 'กลุ่มงานบริหาร',
-                'module_code' => 'dashboard',
+                'module_code' => 'hosxp',
                 'is_active' => '1',
             ])
             ->assertRedirect(route('admin.ai.settings'));
 
         $grp = AiLineGroup::where('group_id', 'C9999999999')->firstOrFail();
-        $this->assertSame('dashboard', $grp->module_code);
+        $this->assertSame('hosxp', $grp->module_code);
         $this->assertTrue($grp->is_active);
 
         $this->actingAs($admin)
