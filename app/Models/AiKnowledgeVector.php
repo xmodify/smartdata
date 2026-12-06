@@ -17,6 +17,7 @@ class AiKnowledgeVector extends Model
         'embedding',
         'embedding_dim',
         'embed_model',
+        'content_hash',
     ];
 
     protected $casts = [

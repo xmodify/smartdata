@@ -6531,6 +6531,13 @@
                 "default": null,
                 "extra": ""
             },
+            "content_hash": {
+                "type": "char",
+                "length": 64,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "created_at": {
                 "type": "timestamp",
                 "length": null,

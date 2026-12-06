@@ -102,6 +102,7 @@ return new class extends Migration
                 $table->longText('embedding')->nullable();
                 $table->integer('embedding_dim')->nullable();
                 $table->string('embed_model', 100)->nullable()->index();
+                $table->char('content_hash', 64)->nullable()->comment('sha256 ของ หัวข้อ+เนื้อหา ที่ใช้สร้าง vector — ใช้ข้ามหัวข้อที่ไม่เปลี่ยน');
                 $table->timestamps();
             });
         }

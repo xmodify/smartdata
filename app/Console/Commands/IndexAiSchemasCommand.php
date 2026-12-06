@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class IndexAiSchemasCommand extends Command
 {
-    protected $signature = 'ai:index-schemas {--module= : Index only a single module_code} {--fresh : (คงไว้เพื่อความเข้ากันได้) ปัจจุบันสลับชุดใหม่แทนชุดเดิมแบบปลอดภัยเสมอ}';
+    protected $signature = 'ai:index-schemas {--module= : Index only a single module_code} {--force : embed ใหม่ทุกหัวข้อ แม้เนื้อหาไม่เปลี่ยน} {--fresh : (คงไว้เพื่อความเข้ากันได้) ปัจจุบันสลับชุดใหม่แทนชุดเดิมแบบปลอดภัยเสมอ}';
 
     protected $description = 'สร้าง Vector ของโครงสร้างตารางจริง (SchemaCatalog) และตัวอย่าง SQL แยกตามโมดูลลงตาราง ai_knowledge_vectors ผ่าน Go AI Service (hospital-embed)';
 
@@ -31,6 +31,7 @@ class IndexAiSchemasCommand extends Command
         $llm = $go->buildLlmConfig();
         $embedModel = $llm['embed_model'];
         $onlyModule = trim((string) $this->option('module'));
+        $force = (bool) $this->option('force');
 
         $agents = $registry->allModuleAgents();
         if ($onlyModule !== '') {
@@ -57,24 +58,41 @@ class IndexAiSchemasCommand extends Command
             $domainsLabel = implode('+', array_keys($agent->allowedTablesByDb()) ?: [$agent->targetDb() ?: 'mysql']);
             $this->line("• [{$code}] ({$domainsLabel}) — " . count($sections) . ' sections');
 
-            // 1) embed ทุกหัวข้อไว้ในหน่วยความจำก่อน — ถ้าล้มกลางทาง (เช่น โควตา) ชุดเดิมใน DB ยังอยู่ครบ ไม่แตะต้อง
+            // หัวข้อเดิมใน DB (โมเดล embed เดียวกัน) — ใช้เทียบ hash เพื่อข้ามหัวข้อที่ไม่เปลี่ยน (ประหยัดเวลา/โควตา)
+            $existing = $force ? collect() : AiKnowledgeVector::where('module_code', $code)
+                ->where('embed_model', $embedModel)
+                ->get(['source_key', 'content_hash', 'embedding_dim'])
+                ->keyBy('source_key');
+
+            // 1) embed หัวข้อที่เปลี่ยนไว้ในหน่วยความจำก่อน — ถ้าล้มกลางทาง (เช่น โควตา) ชุดเดิมใน DB ยังอยู่ครบ ไม่แตะต้อง
             $prepared = [];
+            $skipped = 0;
             foreach ($sections as $sec) {
+                $hash = hash('sha256', $sec['domain'] . "\n" . $sec['title'] . "\n" . $sec['content']);
+                $old = $existing->get($sec['key']);
+                if ($old && $old->content_hash === $hash && (int) $old->embedding_dim > 0) {
+                    $prepared[] = [$sec, null, $hash]; // ไม่เปลี่ยน — คง vector เดิม
+                    $skipped++;
+                    continue;
+                }
                 try {
-                    $vec = $go->embed($sec['title'] . "
-" . $sec['content']);
+                    $vec = $go->embed($sec['title'] . "\n" . $sec['content']);
                 } catch (\Throwable $e) {
                     $this->error("  ✗ {$sec['key']}: {$e->getMessage()}");
                     $this->warn("  ไม่ได้แก้ไขข้อมูลเดิมของโมดูล {$code} (ชุดเดิมยังใช้งานได้)");
 
                     return self::FAILURE;
                 }
-                $prepared[] = [$sec, $vec];
+                $prepared[] = [$sec, $vec, $hash];
             }
+            $this->line('  embed ใหม่ ' . (count($prepared) - $skipped) . " · ข้าม (ไม่เปลี่ยน) {$skipped}");
 
             // 2) สลับชุดใหม่แทนชุดเดิมในครั้งเดียว (transaction) — ดองกี้ไม่เคยเห็นชุดที่ขาดครึ่งเดียว
             DB::transaction(function () use ($prepared, $code, $embedModel) {
-                foreach ($prepared as [$sec, $vec]) {
+                foreach ($prepared as [$sec, $vec, $hash]) {
+                    if ($vec === null) {
+                        continue;
+                    }
                     AiKnowledgeVector::updateOrCreate(
                         [
                             'module_code' => $code,
@@ -87,6 +105,7 @@ class IndexAiSchemasCommand extends Command
                             'content' => $sec['content'],
                             'embedding' => $vec,
                             'embedding_dim' => count($vec),
+                            'content_hash' => $hash,
                         ]
                     );
                 }

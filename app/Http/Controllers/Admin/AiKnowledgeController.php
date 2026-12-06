@@ -164,7 +164,7 @@ class AiKnowledgeController extends Controller
         @set_time_limit(300);
         try {
             $output = new \Symfony\Component\Console\Output\BufferedOutput();
-            $exit = \Illuminate\Support\Facades\Artisan::call('ai:index-schemas', ['--module' => $module], $output);
+            $exit = \Illuminate\Support\Facades\Artisan::call('ai:index-schemas', ['--module' => $module, '--force' => true], $output);
             $text = trim($output->fetch());
 
             // สร้างใหม่สำเร็จแล้ว → ลบ vector ของโมเดลเก่าที่ค้างอยู่ของโมดูลนี้ (ค้นไม่ได้อยู่แล้ว)
