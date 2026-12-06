@@ -38,7 +38,7 @@ class DonkeyModuleAgentTest extends TestCase
 
         $expectedCodes = [
             'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
-            'skpcard', 'lend', 'welfare', 'complain', 'moph_alert', 'mra', 'admin',
+            'skpcard', 'lend', 'welfare', 'complain', 'mra', 'admin',
         ];
 
         foreach ($expectedCodes as $code) {
@@ -49,11 +49,6 @@ class DonkeyModuleAgentTest extends TestCase
             $this->assertNotEmpty($ui['quick_prompts']);
         }
 
-        // Verify MOPH Alert quick prompts are module-specific and not hardcoded OPD/IPD
-        $mophUi = $registry->resolve('moph_alert')->uiConfig();
-        $allLabels = implode(' ', array_column($mophUi['quick_prompts'], 'label'));
-        $this->assertStringContainsString('MOPH Alert', $allLabels);
-        $this->assertStringNotContainsString('OPD', $allLabels);
     }
 
     /**
@@ -63,7 +58,8 @@ class DonkeyModuleAgentTest extends TestCase
     public function test_every_main_module_has_its_own_donkey(): void
     {
         // dashboard: ตั้งใจไม่มีดองกี้ — ข้อมูลซ้ำกับ HOSxP (ถามที่ดองกี้ HOSxP แทน)
-        $modulesWithoutDonkeyYet = ['dashboard'];
+        // moph_alert: ตั้งใจไม่มีดองกี้ — เป็นโมดูลส่งข้อความ ข้อมูลน้อย ไม่คุ้มกับการดูแล
+        $modulesWithoutDonkeyYet = ['dashboard', 'moph_alert'];
 
         $registry = app(ModuleAgentRegistry::class);
         $missing = SysModule::pluck('code')
@@ -80,14 +76,12 @@ class DonkeyModuleAgentTest extends TestCase
     {
         $registry = app(ModuleAgentRegistry::class);
 
-        $mophTables = $registry->resolve('moph_alert')->allowedTables();
         $warehouseTables = $registry->resolve('warehouse')->allowedTables();
         $hospitalInfo = $registry->resolve('hospital_info');
 
-        // MOPH Alert can read its detail log table, never credential table or clinical HOSxP tables
-        $this->assertContains('moph_alert_detail', $mophTables);
-        $this->assertNotContains('moph_alert', $mophTables);
-        $this->assertNotContains('ovst', $mophTables);
+        // MOPH Alert ไม่มีดองกี้ — ตารางที่เก็บ API credentials ต้องไม่หลุดเข้าขอบเขตของโมดูลอื่น
+        $this->assertNull($registry->resolve('moph_alert'));
+        $this->assertNotContains('moph_alert', $warehouseTables);
 
         // Warehouse cannot touch HR salary tables even though both live on backoffice DB
         $this->assertContains('supplies', $warehouseTables);
@@ -113,10 +107,10 @@ class DonkeyModuleAgentTest extends TestCase
             '*/health' => Http::response(['ok' => true, 'version' => '1.0.0'], 200),
         ]);
 
-        $mophMod = SysModule::where('code', 'moph_alert')->firstOrFail();
+        $lendMod = SysModule::where('code', 'lend')->firstOrFail();
         $hosxpMod = SysModule::where('code', 'hosxp')->firstOrFail();
 
-        // User A: has access to BOTH moph_alert and hosxp
+        // User A: has access to BOTH lend and hosxp
         $userWithAccess = User::factory()->create([
             'username' => 'donkey_user_a',
             'role' => 'user',
@@ -124,21 +118,21 @@ class DonkeyModuleAgentTest extends TestCase
             'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert([
-            ['user_id' => $userWithAccess->id, 'module_id' => $mophMod->id],
+            ['user_id' => $userWithAccess->id, 'module_id' => $lendMod->id],
             ['user_id' => $userWithAccess->id, 'module_id' => $hosxpMod->id],
         ]);
 
         // Verify full chat page renders module-specific UI cleanly
         $this->actingAs($userWithAccess)
-            ->get(route('ai.chat', ['module' => 'moph_alert']))
+            ->get(route('ai.chat', ['module' => 'lend']))
             ->assertOk()
-            ->assertSee('MOPH Alert')
-            ->assertSee('ช่วยร่างข้อความแจ้งเตือนประชุมประจำเดือน');
+            ->assertSee('ศูนย์ยืม-คืน')
+            ->assertSee('สรุปยอดอุปกรณ์ที่กำลังถูกยืมแยกตามรายการ');
 
         $resp1 = $this->actingAs($userWithAccess)->postJson(route('ai.chat.message'), [
             'message' => 'ขอกราฟ 10 อันดับโรคผู้ป่วยนอก (OPD) เดือนนี้',
             'session_uuid' => 'test-sess-1',
-            'module_code' => 'moph_alert',
+            'module_code' => 'lend',
             'mode' => 'smart',
         ]);
 
@@ -149,7 +143,7 @@ class DonkeyModuleAgentTest extends TestCase
             ->assertJsonPath('recommended_module.can_access', true);
         $this->assertNotEmpty($resp1->json('recommended_module.chat_url'));
 
-        // User B: has access ONLY to moph_alert (NO hosxp access)
+        // User B: has access ONLY to lend (NO hosxp access)
         $userWithoutAccess = User::factory()->create([
             'username' => 'donkey_user_b',
             'role' => 'user',
@@ -157,13 +151,13 @@ class DonkeyModuleAgentTest extends TestCase
             'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert([
-            ['user_id' => $userWithoutAccess->id, 'module_id' => $mophMod->id],
+            ['user_id' => $userWithoutAccess->id, 'module_id' => $lendMod->id],
         ]);
 
         $resp2 = $this->actingAs($userWithoutAccess)->postJson(route('ai.chat.message'), [
             'message' => 'ขอกราฟ 10 อันดับโรคผู้ป่วยนอก (OPD) เดือนนี้',
             'session_uuid' => 'test-sess-2',
-            'module_code' => 'moph_alert',
+            'module_code' => 'lend',
             'mode' => 'smart',
         ]);
 
@@ -178,14 +172,14 @@ class DonkeyModuleAgentTest extends TestCase
     public function test_chat_requires_a_module_the_user_can_access(): void
     {
         AiSetting::set('copilot_enabled', 'Y');
-        $mophMod = SysModule::where('code', 'moph_alert')->firstOrFail();
+        $lendMod = SysModule::where('code', 'lend')->firstOrFail();
         $user = User::factory()->create([
             'username' => 'donkey_user_c',
             'role' => 'user',
             'active' => 'Y',
             'allow_copilot' => 'Y',
         ]);
-        DB::table('sys_user_modules')->insert([['user_id' => $user->id, 'module_id' => $mophMod->id]]);
+        DB::table('sys_user_modules')->insert([['user_id' => $user->id, 'module_id' => $lendMod->id]]);
 
         // ไม่ระบุโมดูล / โมดูลที่ไม่มีสิทธิ์ / 'global' → ไม่เปิดแชท กลับไปหน้า Hub
         foreach ([[], ['module' => 'global'], ['module' => 'hosxp']] as $query) {

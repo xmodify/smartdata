@@ -225,24 +225,6 @@ class SmartdataContextService
 - ห้าม SELECT ข้อมูลติดต่อส่วนบุคคล (เบอร์โทร, อีเมล) เด็ดขาด (PDPA ไม่มีข้อยกเว้น)
 - สรุปตามประเภทให้ GROUP BY `type` และสรุปตามสถานะให้ GROUP BY `status`
 ",
-            'moph_alert' => "
--- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบแจ้งเตือนบุคลากร MOPH Alert)
-- moph_alert_detail: ประวัติการส่งข้อความแจ้งเตือนบุคลากรผ่าน MOPH Alert (
-    id [PK],
-    moph_alert_id [รหัสตั้งค่าช่องทาง],
-    user_id [รหัสผู้ส่ง],
-    title [หัวข้อแจ้งเตือน],
-    message_text [ข้อความแจ้งเตือนที่ส่ง],
-    recipient_count [จำนวนผู้รับทั้งหมด (คน)],
-    status [สถานะการส่ง เช่น success / failed],
-    response_message [ข้อความตอบกลับจาก API],
-    created_at [วันเวลาที่ส่งแจ้งเตือน],
-    updated_at
-  )
-กฎสำคัญ:
-- ใช้เฉพาะตาราง `moph_alert_detail` เท่านั้น ห้ามเข้าถึงตาราง `moph_alert` (ซึ่งเก็บ API credentials)
-- นับจำนวนครั้งการส่งใช้ `COUNT(*)` และจำนวนผู้รับรวมใช้ `SUM(recipient_count)`
-",
             'warehouse' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะระบบคลัง: คลังยา)
 ⚠ คำถามเรื่อง 'ยา' (ชื่อยา ล็อตยา ยาหมดอายุ ยาคงคลัง ซื้อ/รับยาจากบริษัท จ่ายยา) ใช้ตาราง moph_f5_* ด้านล่าง (db=mysql) เท่านั้น — ห้ามใช้ medicine_* ของ Backoffice ซึ่งเป็นคลังวัสดุ ไม่ใช่ยา
@@ -318,7 +300,6 @@ class SmartdataContextService
 - lend_items: รายการอุปกรณ์ให้ยืม (id, name, category, total_qty, active)
 - lend_transactions: รายการยืม-คืนอุปกรณ์ (id, lend_item_id, hn, borrower_name, patient_name, borrow_date, due_date, return_date, qty, deposit_amount, status)
 - customer_complains: ข้อร้องเรียน/ความคิดเห็น (id, type, detail, status, responded_at, created_at)
-- moph_alert_detail: ประวัติการส่งแจ้งเตือน MOPH Alert (id, title, recipient_count, status, created_at)
 - ai_knowledge_docs: เอกสารคลังความรู้ (id, title, category, module_code, file_type, status, chunks_count, created_at)
 - sys_modules: โมดูลหลักของระบบ (id, code, name, short_name, group_code, is_active)
 ";

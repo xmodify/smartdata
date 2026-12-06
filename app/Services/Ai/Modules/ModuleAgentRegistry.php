@@ -26,7 +26,6 @@ class ModuleAgentRegistry
         'lend' => LendAgent::class,
         'welfare' => WelfareAgent::class,
         'complain' => ComplainAgent::class,
-        'moph_alert' => MophAlertAgent::class,
         'mra' => MraAgent::class,
         'admin' => AdminAgent::class,
         'hospital_info' => HospitalInfoAgent::class,
