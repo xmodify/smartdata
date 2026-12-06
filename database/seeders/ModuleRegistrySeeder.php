@@ -292,6 +292,7 @@ class ModuleRegistrySeeder extends Seeder
 
                     ['code' => 'admin.ai_settings', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ตั้งค่า AI Engine (GB10 / Gemini)', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 20],
                     ['code' => 'admin.ai_bms_sessions', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'BMS Session (HOSxP)', 'icon' => 'fas fa-shield-alt', 'route_name' => 'admin.ai.bms_sessions', 'active_pattern' => 'admin.ai.bms_sessions*', 'sort_order' => 22],
+                    ['code' => 'admin.ai_failures', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'คำถามที่ดองกี้ตอบพลาด', 'icon' => 'fas fa-bug', 'route_name' => 'admin.ai.failures', 'active_pattern' => 'admin.ai.failures*', 'sort_order' => 23],
                     ['code' => 'admin.ai_knowledge', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 21],
 
                     ['code' => 'admin.licenses', 'group_label' => 'ลิขสิทธิ์ระบบ', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 30],

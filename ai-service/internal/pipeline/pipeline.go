@@ -327,10 +327,12 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 	}
 
 	// Validate safety + module table whitelist (multi-DB aware) + PDPA output check. Attempt 1 self-repair on non-PII errors.
+	firstSQL := sqlStr
 	sqlStr = sqlguard.OptimizeDates(sqlStr)
 	resolvedConn, activeWhitelist, mixedDB := resolveAgentDB(req.Agent, sqlStr, conn)
 	var vRes sqlguard.Result
 	var cleanSQL string
+	validationRepairs := 0
 	if mixedDB {
 		vRes = sqlguard.Result{Safe: false, Kind: "table", Reason: "ห้าม JOIN ตารางข้ามฐานข้อมูล (เช่น mysql กับ hosxp) ในคำสั่ง SQL เดียวกัน กรุณาเลือกใช้ตารางจากฐานข้อมูลเดียวที่ตรงคำถามที่สุด"}
 		cleanSQL = sqlStr
@@ -342,6 +344,7 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 			repaired = sqlguard.OptimizeDates(repaired)
 			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
 			if !mix2 {
+				validationRepairs++
 				if v2, c2 := guard.Validate(repaired, wl2); v2.Safe {
 					resolvedConn, activeWhitelist, vRes, cleanSQL = rc2, wl2, v2, c2
 				}
@@ -354,13 +357,15 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 			msg = "ขออภัยครับ ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ระบบไม่อนุญาตให้ดึงคอลัมน์ข้อมูลส่วนบุคคลหรือใช้ SELECT * ครับ 🔒"
 		}
 		return api.ChatResult{
-			Success:  false,
-			Mode:     "sql",
-			TargetDB: resolvedConn,
-			SQL:      sqlStr,
-			Model:    fastModel,
-			Content:  msg,
-			RawError: vRes.Reason,
+			Success:      false,
+			Mode:         "sql",
+			TargetDB:     resolvedConn,
+			SQL:          sqlStr,
+			Model:        fastModel,
+			Content:      msg,
+			RawError:     vRes.Reason,
+			FirstSQL:     firstSQL,
+			RepairRounds: validationRepairs,
 		}
 	}
 
@@ -382,7 +387,11 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 		}
 	}
 
-	return p.executeAndSummarizeSQL(ctx, req, guard, resolvedConn, cleanSQL, schemaText, liveText, timings, notify)
+	res := p.executeAndSummarizeSQL(ctx, req, guard, resolvedConn, cleanSQL, schemaText, liveText, timings, notify)
+	res.FirstSQL = firstSQL
+	res.RepairRounds += validationRepairs
+
+	return res
 }
 
 func resolveAgentDB(agent api.AgentInfo, sqlStr, fallbackConn string) (string, []string, bool) {
@@ -392,6 +401,35 @@ func resolveAgentDB(agent api.AgentInfo, sqlStr, fallbackConn string) (string, [
 	return fallbackConn, agent.AllowedTables, false
 }
 
+// maxSQLRepairs caps how many times a failing generated query is sent back to the model (each round = 1 LLM call).
+const maxSQLRepairs = 2
+
+// emptyResultReason is the repair hint used when a valid query returns no rows.
+const emptyResultReason = "คำสั่ง SQL นี้รันได้แต่ไม่พบข้อมูลเลย (0 แถว) กรุณาตรวจสอบว่าเงื่อนไขกรองผิดหรือไม่ เช่น ค่าสถานะ/รหัสที่ไม่มีอยู่จริง รูปแบบวันที่ ช่วงเวลาแคบเกินไป หรือชื่อคอลัมน์ผิด " +
+	"โดยต้องคงความหมายของคำถามเดิมไว้ ห้ามเพิ่มหรือเปลี่ยนเงื่อนไขที่ผู้ใช้ไม่ได้ขอ ถ้าเงื่อนไขถูกต้องแล้วและข้อมูลไม่มีจริง ให้ตอบ SQL เดิมกลับมา"
+
+// repairAndValidate asks the model to fix badSQL and returns a query that already passed the same gates as a fresh one:
+// SQL guard + module whitelist, no cross-DB JOIN, Cloud PDPA identity gate, and LIMIT. ok=false means keep the original.
+func (p *Pipeline) repairAndValidate(ctx context.Context, req api.ChatRequest, guard *sqlguard.Guard, conn, schemaText, liveText, badSQL, reason string) (rc, cleaned string, ok bool) {
+	repaired, err := p.repairSQL(ctx, req, resolveFastModel(req.LLM), conn, schemaText, liveText, badSQL, reason)
+	if err != nil || repaired == "" {
+		return "", "", false
+	}
+	repaired = sqlguard.OptimizeDates(repaired)
+	rc, wl, mixed := resolveAgentDB(req.Agent, repaired, conn)
+	if mixed {
+		return "", "", false
+	}
+	v, c := guard.Validate(repaired, wl)
+	if !v.Safe {
+		return "", "", false
+	}
+	if IsCloudProvider(req.LLM) && (rc == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra") && sqlSelectsPatientIdentity(c) {
+		return "", "", false
+	}
+
+	return rc, sqlguard.EnsureLimit(c, p.Cfg.DefaultLimit, p.Cfg.MaxLimit), true
+}
 func (p *Pipeline) executeAndSummarizeSQL(
 	ctx context.Context,
 	req api.ChatRequest,
@@ -428,22 +466,30 @@ func (p *Pipeline) executeAndSummarizeSQL(
 	notify(api.Event{Type: "status", Text: fmt.Sprintf("กำลังสืบค้นข้อมูลจากฐานข้อมูล %s (Read-Only)...", strings.ToUpper(conn))})
 	tExec := time.Now()
 	cols, rows, err := p.DB.Query(ctx, conn, cleanSQL, p.Cfg.SQLTimeout, p.Cfg.MaxLimit)
-	// Automatic 1-shot SQL self-repair when MySQL rejects a generated query (e.g. wrong column/alias), never for timeout or predefined SQL.
-	if err != nil && !errors.Is(err, dbexec.ErrTimeout) && strings.TrimSpace(req.PredefinedSQL) == "" && p.LLM != nil {
-		fastModel := resolveFastModel(req.LLM)
-		if repaired, rErr := p.repairSQL(ctx, req, fastModel, conn, schemaText, liveText, cleanSQL, "MySQL Execution Error: "+err.Error()); rErr == nil && repaired != "" {
-			repaired = sqlguard.OptimizeDates(repaired)
-			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
-			if !mix2 {
-				if v2, c2 := guard.Validate(repaired, wl2); v2.Safe {
-					cloudClinical := IsCloudProvider(req.LLM) && (rc2 == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra")
-					if !cloudClinical || !sqlSelectsPatientIdentity(c2) {
-						c2 = sqlguard.EnsureLimit(c2, p.Cfg.DefaultLimit, p.Cfg.MaxLimit)
-						if cols2, rows2, err2 := p.DB.Query(ctx, rc2, c2, p.Cfg.SQLTimeout, p.Cfg.MaxLimit); err2 == nil {
-							conn, cleanSQL, cols, rows, err = rc2, c2, cols2, rows2, nil
-						}
-					}
-				}
+	// Automatic SQL self-repair (up to maxSQLRepairs rounds) when MySQL rejects a generated query (e.g. wrong
+	// column/alias). Each round feeds the latest error back; never for timeout or predefined SQL.
+	canRepair := p.LLM != nil && strings.TrimSpace(req.PredefinedSQL) == ""
+	repairRounds := 0
+	emptyReview := ""
+	for attempt := 0; err != nil && canRepair && !errors.Is(err, dbexec.ErrTimeout) && attempt < maxSQLRepairs; attempt++ {
+		notify(api.Event{Type: "status", Text: "คำสั่งสืบค้นผิดพลาด กำลังให้ดองกี้แก้ไขและลองใหม่..."})
+		rc2, c2, ok := p.repairAndValidate(ctx, req, guard, conn, schemaText, liveText, cleanSQL, "MySQL Execution Error: "+err.Error())
+		if !ok || c2 == cleanSQL {
+			break
+		}
+		repairRounds++
+		conn, cleanSQL = rc2, c2
+		cols, rows, err = p.DB.Query(ctx, conn, cleanSQL, p.Cfg.SQLTimeout, p.Cfg.MaxLimit)
+	}
+	// One-shot review of an empty result: a query that runs but returns 0 rows is often a wrong filter value or
+	// date format. The revised query is accepted only if it returns real rows; otherwise the original empty result stays.
+	if err == nil && len(rows) == 0 && canRepair {
+		notify(api.Event{Type: "status", Text: "ไม่พบข้อมูล กำลังตรวจสอบเงื่อนไขการค้นหาอีกครั้ง..."})
+		emptyReview = "still_empty"
+		if rc2, c2, ok := p.repairAndValidate(ctx, req, guard, conn, schemaText, liveText, cleanSQL, emptyResultReason); ok && c2 != cleanSQL {
+			if cols2, rows2, err2 := p.DB.Query(ctx, rc2, c2, p.Cfg.SQLTimeout, p.Cfg.MaxLimit); err2 == nil && len(rows2) > 0 {
+				conn, cleanSQL, cols, rows = rc2, c2, cols2, rows2
+				emptyReview = "fixed"
 			}
 		}
 	}
@@ -464,6 +510,8 @@ func (p *Pipeline) executeAndSummarizeSQL(
 			SQL:      cleanSQL,
 			Content:  msg,
 			RawError: err.Error(),
+
+			RepairRounds: repairRounds,
 		}
 	}
 
@@ -527,6 +575,8 @@ func (p *Pipeline) executeAndSummarizeSQL(
 		Model:          usedModel,
 		Tier:           tier,
 		MetricsSummary: metricsBlock,
+		RepairRounds:   repairRounds,
+		EmptyReview:    emptyReview,
 	}
 }
 

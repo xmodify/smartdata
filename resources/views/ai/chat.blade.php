@@ -687,6 +687,11 @@ function appendAssistantMessage(data) {
         extraHtml += `<div class="copilot-vis-container w-100" id="${visContainerId}"></div>`;
     }
 
+    // ปุ่มแจ้งว่าคำตอบไม่ถูกต้อง (เก็บให้ผู้ดูแลตรวจ) — มีเฉพาะคำตอบที่บันทึกในประวัติแล้ว
+    if (data.message_id) {
+        extraHtml += `<div class="mt-2"><button type="button" class="btn btn-link btn-sm text-muted p-0 text-decoration-none" style="font-size: 0.75rem;" onclick="reportBadAnswer(${Number(data.message_id)}, this)"><i class="far fa-thumbs-down me-1"></i>คำตอบไม่ถูกต้อง</button></div>`;
+    }
+
     // Admin เห็นว่าคำตอบนี้มาจากโมเดลไหน
     if (isAdmin && data.model) {
         extraHtml += `<div class="small text-muted mt-1" style="font-size: 0.72rem;"><i class="fas fa-microchip me-1"></i>โมเดล: ${escapeHtml(String(data.model))}${data.tier ? ' (' + escapeHtml(String(data.tier)) + ')' : ''}</div>`;
@@ -811,6 +816,20 @@ function appendAssistantMessage(data) {
     if (visContainerId) {
         renderVisContainer(visContainerId, data, window.lastUserQuestion || data.user_prompt || '');
     }
+}
+
+function reportBadAnswer(messageId, btn) {
+    const note = prompt('คำตอบนี้ไม่ถูกต้องอย่างไร? (ไม่บังคับ — ห้ามใส่ข้อมูลส่วนบุคคลของผู้ป่วย)', '');
+    if (note === null) return;
+    btn.disabled = true;
+    fetch('{{ route('ai.chat.feedback') }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        body: JSON.stringify({ message_id: messageId, note: note })
+    })
+    .then(r => r.json())
+    .then(d => { btn.innerHTML = d.success ? '<i class="fas fa-check me-1"></i>แจ้งผู้ดูแลแล้ว ขอบคุณครับ' : escapeHtml(d.content || 'แจ้งไม่สำเร็จ'); })
+    .catch(() => { btn.disabled = false; btn.textContent = 'แจ้งไม่สำเร็จ ลองใหม่'; });
 }
 
 function scrollChatToBottom() {

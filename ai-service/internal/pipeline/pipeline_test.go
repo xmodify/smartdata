@@ -57,10 +57,15 @@ type fakeDB struct {
 	rows []api.Row
 	err  error
 	sqls []string
+	// queryFn (optional) overrides the canned result per query, e.g. to simulate a bad column on the first try.
+	queryFn func(query string) ([]string, []api.Row, error)
 }
 
 func (f *fakeDB) Query(ctx context.Context, conn, query string, timeout time.Duration, maxRows int) ([]string, []api.Row, error) {
 	f.sqls = append(f.sqls, query)
+	if f.queryFn != nil {
+		return f.queryFn(query)
+	}
 	if f.err != nil {
 		return nil, nil, f.err
 	}
@@ -376,5 +381,117 @@ func TestLLMFailContentQuota(t *testing.T) {
 	}
 	if got := llmFailContent("prefix: ", &llm.APIError{Status: 400, Message: "bad"}); !strings.HasPrefix(got, "prefix: ") {
 		t.Fatalf("non-quota error should keep prefix, got %q", got)
+	}
+}
+
+func sqlReply(sql string) string { return `{"sql": "` + sql + `"}` }
+
+func TestSQLRepairsExecutionErrorUpToTwoRounds(t *testing.T) {
+	calls := 0
+	fl := &fakeLLM{chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+		calls++
+		switch calls {
+		case 1:
+			return sqlReply("SELECT bad_col1 AS ประเภท FROM customer_complains"), nil
+		case 2:
+			return "```sql\nSELECT bad_col2 AS ประเภท FROM customer_complains\n```", nil
+		default:
+			return "```sql\nSELECT type_name AS ประเภท FROM customer_complains\n```", nil
+		}
+	}}
+	cols := []string{"ประเภท"}
+	db := &fakeDB{queryFn: func(q string) ([]string, []api.Row, error) {
+		if strings.Contains(q, "bad_col") {
+			return nil, nil, errors.New("Unknown column 'bad_col' in 'field list'")
+		}
+		return cols, []api.Row{{Keys: cols, Vals: []any{"คำชม"}}}, nil
+	}}
+	p := New(fl, db, nil, nil, fakeCtx{schema: "table customer_complains"}, Config{})
+	req := baseReq("complain")
+	req.Question = "ขอรายการประเภทเรื่องร้องเรียนทั้งหมด"
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || res.Count != 1 || !strings.Contains(res.SQL, "type_name") {
+		t.Fatalf("expected success after 2 repair rounds, got %+v", res)
+	}
+	if res.RepairRounds != 2 || !strings.Contains(res.FirstSQL, "bad_col1") {
+		t.Fatalf("expected repair_rounds=2 and first_sql recorded, got rounds=%d first=%q", res.RepairRounds, res.FirstSQL)
+	}
+	if len(db.sqls) != 3 {
+		t.Fatalf("expected 1 original + 2 repaired queries, got %d: %v", len(db.sqls), db.sqls)
+	}
+}
+
+func TestSQLRepairStopsAfterTwoRounds(t *testing.T) {
+	fl := &fakeLLM{chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+		return sqlReply("SELECT bad_col AS ประเภท FROM customer_complains WHERE 1=" + time.Now().Format("150405.000000000")), nil
+	}}
+	db := &fakeDB{queryFn: func(q string) ([]string, []api.Row, error) {
+		return nil, nil, errors.New("Unknown column 'bad_col'")
+	}}
+	p := New(fl, db, nil, nil, fakeCtx{schema: "table customer_complains"}, Config{})
+	req := baseReq("complain")
+	req.Question = "ขอรายการประเภทเรื่องร้องเรียนทั้งหมด"
+
+	res := p.Handle(context.Background(), req, nil)
+	if res.Success {
+		t.Fatalf("expected failure when every attempt errors, got %+v", res)
+	}
+	if len(db.sqls) > 1+maxSQLRepairs {
+		t.Fatalf("repair must be capped at %d rounds, ran %d queries", maxSQLRepairs, len(db.sqls))
+	}
+}
+
+func TestEmptyResultReviewedOnceAndAcceptedOnlyIfRowsFound(t *testing.T) {
+	cols := []string{"จำนวน"}
+	mk := func(revised string) (*fakeLLM, *fakeDB) {
+		n := 0
+		fl := &fakeLLM{chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			n++
+			if n == 1 {
+				return sqlReply("SELECT COUNT(*) AS จำนวน FROM customer_complains WHERE status = 'closed'"), nil
+			}
+			return "```sql\n" + revised + "\n```", nil
+		}}
+		db := &fakeDB{queryFn: func(q string) ([]string, []api.Row, error) {
+			if strings.Contains(q, "'done'") {
+				return cols, []api.Row{{Keys: cols, Vals: []any{int64(7)}}}, nil
+			}
+			return cols, nil, nil // 0 แถว
+		}}
+		return fl, db
+	}
+	req := baseReq("complain")
+	req.Question = "มีเรื่องร้องเรียนที่ปิดแล้วกี่เรื่อง"
+
+	// revised query finds rows → accepted
+	fl, db := mk("SELECT COUNT(*) AS จำนวน FROM customer_complains WHERE status = 'done'")
+	res := New(fl, db, nil, nil, fakeCtx{schema: "table customer_complains"}, Config{}).Handle(context.Background(), req, nil)
+	if !res.Success || res.Count != 1 || !strings.Contains(res.SQL, "'done'") || res.EmptyReview != "fixed" {
+		t.Fatalf("expected revised query to be used (empty_review=fixed), got %+v", res)
+	}
+
+	// revised query also empty → keep the original empty result (no endless retry)
+	fl, db = mk("SELECT COUNT(*) AS จำนวน FROM customer_complains WHERE status = 'other'")
+	res = New(fl, db, nil, nil, fakeCtx{schema: "table customer_complains"}, Config{}).Handle(context.Background(), req, nil)
+	if !res.Success || res.Count != 0 || !strings.Contains(res.SQL, "'closed'") || res.EmptyReview != "still_empty" {
+		t.Fatalf("expected original empty result kept, got %+v", res)
+	}
+	if len(db.sqls) != 2 {
+		t.Fatalf("empty-result review must run exactly once (2 queries total), got %d", len(db.sqls))
+	}
+}
+
+func TestPredefinedSQLIsNeverRewrittenOnEmptyResult(t *testing.T) {
+	fl := &fakeLLM{}
+	db := &fakeDB{cols: []string{"จำนวน"}}
+	p := New(fl, db, nil, nil, fakeCtx{}, Config{})
+	req := baseReq("complain")
+	req.Question = "สรุปจำนวน"
+	req.PredefinedSQL = "SELECT COUNT(*) AS จำนวน FROM customer_complains"
+
+	p.Handle(context.Background(), req, nil)
+	if len(fl.modelsUsed) != 0 || len(db.sqls) != 1 {
+		t.Fatalf("predefined SQL must not call the LLM or be rewritten: models=%v queries=%v", fl.modelsUsed, db.sqls)
 	}
 }

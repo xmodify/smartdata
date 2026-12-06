@@ -348,6 +348,30 @@ class ChatController extends Controller
     }
 
     /**
+     * ผู้ใช้กด "คำตอบไม่ถูกต้อง" ที่คำตอบของดองกี้ — เก็บคู่คำถาม/SQL ไว้ให้ผู้ดูแลตรวจ (ไม่เก็บผลลัพธ์ข้อมูล)
+     */
+    public function feedback(Request $request, \App\Services\Ai\AiFailureLogger $logger)
+    {
+        if (!AiSetting::isCopilotEnabled() || !auth()->check() || !auth()->user()->hasAccessCopilot()) {
+            return response()->json(['success' => false, 'content' => 'คุณไม่มีสิทธิ์เข้าใช้งานระบบ SmartData Copilot'], 403);
+        }
+        $data = $request->validate([
+            'message_id' => ['required', 'integer'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        // ต้องเป็นข้อความตอบของดองกี้ในแชตของผู้ใช้คนนี้เท่านั้น
+        $msg = \App\Models\AiChatMessage::where('id', $data['message_id'])->where('role', 'assistant')
+            ->whereHas('session', fn ($q) => $q->where('user_id', auth()->id()))->first();
+        if (!$msg) {
+            return response()->json(['success' => false, 'content' => 'ไม่พบข้อความที่ต้องการแจ้ง'], 404);
+        }
+        $logger->recordThumbsDown($msg, auth()->id(), $data['note'] ?? null, strtolower((string) AiSetting::get('active_provider', '')));
+
+        return response()->json(['success' => true, 'content' => 'ขอบคุณครับ บันทึกให้ผู้ดูแลตรวจสอบแล้ว']);
+    }
+
+    /**
      * Load messages for a session.
      */
     public function loadSession(string $uuid)

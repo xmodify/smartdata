@@ -581,6 +581,7 @@ Route::post('/chat/stream', [App\Http\Controllers\Ai\ChatController::class, 'str
 Route::get('/line-link/status', [App\Http\Controllers\Ai\LineLinkController::class, 'status'])->name('ai.line_link.status');
 Route::post('/line-link/generate', [App\Http\Controllers\Ai\LineLinkController::class, 'generate'])->name('ai.line_link.generate');
 Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::class, 'unlink'])->name('ai.line_link.unlink');
+        Route::post('/chat/feedback', [App\Http\Controllers\Ai\ChatController::class, 'feedback'])->name('ai.chat.feedback');
         Route::post('/chat/session/new', [App\Http\Controllers\Ai\ChatController::class, 'newSession'])->name('ai.chat.session.new');
         Route::match(['DELETE', 'POST'], '/chat/sessions/clear-all', [App\Http\Controllers\Ai\ChatController::class, 'clearAllSessions'])->name('ai.chat.session.clear_all');
         Route::get('/chat/session/{uuid}', [App\Http\Controllers\Ai\ChatController::class, 'loadSession'])->name('ai.chat.session.load');
@@ -658,6 +659,9 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
             Route::post('/bms-sessions/sync', [App\Http\Controllers\Admin\BmsSessionController::class, 'sync'])->name('admin.ai.bms_sessions.sync');
             Route::post('/bms-sessions/purge', [App\Http\Controllers\Admin\BmsSessionController::class, 'purge'])->name('admin.ai.bms_sessions.purge');
             Route::delete('/bms-sessions/{id}', [App\Http\Controllers\Admin\BmsSessionController::class, 'destroy'])->name('admin.ai.bms_sessions.destroy');
+            Route::get('/failures', [App\Http\Controllers\Admin\AiFailureController::class, 'index'])->name('admin.ai.failures');
+            Route::put('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'update'])->name('admin.ai.failures.update');
+            Route::delete('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'destroy'])->name('admin.ai.failures.destroy');
             Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
             Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
             Route::post('/settings/gemini-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGeminiModels'])->name('admin.ai.settings.gemini_models');

@@ -160,6 +160,34 @@ return new class extends Migration
                 $table->index(['is_active'], 'idx_bms_is_active');
             });
         }
+
+        // คำถามที่ดองกี้ตอบพลาด/ต้องแก้ — ใช้ปรับปรุงโมดูลและเป็นชุดทดสอบเทียบโมเดล (ไม่เก็บผลลัพธ์ข้อมูล ตาม PDPA)
+        if (!Schema::hasTable('ai_failure_logs')) {
+            Schema::create('ai_failure_logs', function (Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->unsignedBigInteger('message_id')->nullable()->comment('ข้อความตอบใน ai_chat_messages (อ้างอิงบริบท)');
+                $table->unsignedBigInteger('user_id')->nullable()->comment('ผู้ถาม');
+                $table->string('module_code', 50)->nullable()->comment('โมดูลที่ถาม');
+                $table->string('kind', 20)->comment('error=SQL ผิดพลาด, refused=ผิดกฎความปลอดภัย, empty=ผลว่าง, repaired=ต้องแก้ SQL, thumbs_down=ผู้ใช้ไม่พอใจ');
+                $table->string('provider', 20)->nullable()->comment('gb10/gemini/bms');
+                $table->string('model', 100)->nullable()->comment('โมเดลที่ตอบ');
+                $table->text('question')->comment('คำถาม (ปิดเลขบัตร/เบอร์โทรแล้ว)');
+                $table->text('reason')->nullable()->comment('สาเหตุ/ข้อความ error/หมายเหตุผู้ใช้');
+                $table->text('first_sql')->nullable()->comment('SQL แรกที่โมเดลสร้าง');
+                $table->text('final_sql')->nullable()->comment('SQL สุดท้ายที่ใช้');
+                $table->unsignedTinyInteger('repair_rounds')->default(0)->comment('จำนวนรอบที่ให้โมเดลแก้ SQL');
+                $table->unsignedInteger('execution_ms')->nullable()->comment('เวลารัน SQL (ms)');
+                $table->text('expected_sql')->nullable()->comment('SQL ที่ถูกต้อง (แอดมินกรอก — ใช้เป็นเฉลยทดสอบโมเดล)');
+                $table->enum('status', ['new', 'reviewed', 'fixed', 'ignored'])->default('new')->comment('สถานะการตรวจ');
+                $table->text('admin_note')->nullable()->comment('หมายเหตุผู้ดูแล');
+                $table->unsignedBigInteger('reviewed_by')->nullable()->comment('ผู้ตรวจ');
+                $table->timestamps();
+
+                $table->index(['status', 'created_at'], 'idx_ai_fail_status');
+                $table->index(['module_code', 'kind'], 'idx_ai_fail_module_kind');
+                $table->index(['message_id'], 'idx_ai_fail_message');
+            });
+        }
     }
 
     /**
@@ -167,6 +195,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('ai_failure_logs');
         Schema::dropIfExists('bms_sessions');
         Schema::dropIfExists('ai_line_users');
         Schema::dropIfExists('ai_line_groups');

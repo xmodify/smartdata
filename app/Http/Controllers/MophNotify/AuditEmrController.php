@@ -51,7 +51,7 @@ class AuditEmrController extends Controller
                 . "  - Audit แล้ว: " . ($chart->non_icd10_audited ?? 0) . " AN 🟢\n"
                 . "  - รอ Audit: " . ($chart->non_icd10_wait_audit ?? 0) . " AN 🔴\n"
                 . "--------------------------------\n"
-                . route('ipd.wait_dchsummary') . "\n";
+                . url('dashboard/ipd_wait_dchsummary/summary') . '?openExternalBrowser=1' . "\n";
 
             // Send to MOPH Notify ID 1
             $client = DB::table('moph_notify')

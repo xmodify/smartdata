@@ -114,7 +114,8 @@ class ChatOrchestrator
             $prep['agent'],
             $messageText,
             $prep['allowed_module_codes'],
-            $goResult
+            $goResult,
+            (string) ($prep['payload']['llm']['provider'] ?? '')
         );
     }
 
@@ -202,7 +203,8 @@ class ChatOrchestrator
             $prep['agent'],
             $messageText,
             $prep['allowed_module_codes'],
-            $goResult
+            $goResult,
+            (string) ($prep['payload']['llm']['provider'] ?? '')
         );
         $onEvent('result', ['type' => 'result', 'data' => $final]);
 
@@ -352,7 +354,36 @@ class ChatOrchestrator
     /**
      * Persist assistant reply and enrich with Laravel-only fields (module redirect URLs, follow-up hints).
      */
+    /**
+     * บันทึกคำตอบ + แนบ message_id ให้หน้าแชต (ใช้ปุ่ม "คำตอบไม่ถูกต้อง") + เก็บเคสที่ตอบพลาดไว้ใน ai_failure_logs
+     */
     protected function finalizeGoResult(
+        User $user,
+        AiChatSession $session,
+        ModuleAgentInterface $agent,
+        string $messageText,
+        array $allowedModuleCodes,
+        array $go,
+        string $provider = ''
+    ): array {
+        $result = $this->persistGoResult($user, $session, $agent, $messageText, $allowedModuleCodes, $go);
+
+        $messageId = AiChatMessage::where('session_id', $session->id)->where('role', 'assistant')->orderByDesc('id')->value('id');
+        if ($messageId && is_array($result)) {
+            $result['message_id'] = (int) $messageId;
+        }
+        app(AiFailureLogger::class)->recordFromResult($go, [
+            'message_id' => $messageId,
+            'user_id' => $user->id,
+            'module_code' => $agent->code(),
+            'provider' => $provider !== '' ? $provider : null,
+            'question' => $messageText,
+        ]);
+
+        return $result;
+    }
+
+    protected function persistGoResult(
         User $user,
         AiChatSession $session,
         ModuleAgentInterface $agent,

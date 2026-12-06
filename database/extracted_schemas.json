@@ -6965,5 +6965,174 @@
                 "primary": false
             }
         }
+    },
+    "ai_failure_logs": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "message_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "module_code": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "kind": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "provider": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "model": {
+                "type": "varchar",
+                "length": 100,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "question": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "reason": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "first_sql": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "final_sql": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "repair_rounds": {
+                "type": "tinyint",
+                "length": 3,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "execution_ms": {
+                "type": "int",
+                "length": 10,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "expected_sql": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "status": {
+                "type": "enum",
+                "length": "'new','reviewed','fixed','ignored'",
+                "nullable": false,
+                "default": "new",
+                "extra": ""
+            },
+            "admin_note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "reviewed_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "idx_ai_fail_status": {
+                "columns": [
+                    "status",
+                    "created_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "idx_ai_fail_module_kind": {
+                "columns": [
+                    "module_code",
+                    "kind"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "idx_ai_fail_message": {
+                "columns": [
+                    "message_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
     }
 }

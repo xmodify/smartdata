@@ -119,6 +119,13 @@ type ChatResult struct {
 	MetricsSummary   string           `json:"metrics_summary,omitempty"`
 	TimingsMS        map[string]int64 `json:"timings_ms,omitempty"`
 
+	// ข้อมูลสำหรับบันทึกคำถามที่ตอบพลาด/ต้องแก้ (Laravel เก็บลงตาราง ai_failure_logs)
+	// FirstSQL = SQL แรกที่โมเดลสร้าง, RepairRounds = จำนวนรอบที่ให้โมเดลแก้ SQL,
+	// EmptyReview = "" | "fixed" (ผลว่างแล้วตรวจเงื่อนไขใหม่เจอข้อมูล) | "still_empty"
+	FirstSQL     string `json:"first_sql,omitempty"`
+	RepairRounds int    `json:"repair_rounds,omitempty"`
+	EmptyReview  string `json:"empty_review,omitempty"`
+
 	// LLMCalls = จำนวนคำขอ HTTP ไปยัง LLM ต่อโมเดล (ใช้ติดตามโควตาของผู้ให้บริการ)
 	LLMCalls map[string]int `json:"llm_calls,omitempty"`
 	// เมื่อผู้ให้บริการตอบ 429: เวลาที่ต้องรอ (วินาที), เต็มแบบรายวันหรือไม่, และโมเดลที่เต็ม
