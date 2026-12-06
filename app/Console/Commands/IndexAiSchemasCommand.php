@@ -7,6 +7,7 @@ use App\Services\Ai\GoAiClient;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
 use App\Services\Ai\SchemaCatalogService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class IndexAiSchemasCommand extends Command
 {
-    protected $signature = 'ai:index-schemas {--module= : Index only a single module_code} {--fresh : Delete existing vectors for the target embed_model first}';
+    protected $signature = 'ai:index-schemas {--module= : Index only a single module_code} {--fresh : (คงไว้เพื่อความเข้ากันได้) ปัจจุบันสลับชุดใหม่แทนชุดเดิมแบบปลอดภัยเสมอ}';
 
     protected $description = 'สร้าง Vector ของโครงสร้างตารางจริง (SchemaCatalog) และตัวอย่าง SQL แยกตามโมดูลลงตาราง ai_knowledge_vectors ผ่าน Go AI Service (hospital-embed)';
 
@@ -49,12 +50,6 @@ class IndexAiSchemasCommand extends Command
                 continue;
             }
 
-            if ($this->option('fresh')) {
-                AiKnowledgeVector::where('module_code', $code)
-                    ->where('embed_model', $embedModel)
-                    ->delete();
-            }
-
             $sections = $catalog->buildVectorSections($agent);
             if (empty($sections)) {
                 continue;
@@ -62,31 +57,46 @@ class IndexAiSchemasCommand extends Command
             $domainsLabel = implode('+', array_keys($agent->allowedTablesByDb()) ?: [$agent->targetDb() ?: 'mysql']);
             $this->line("• [{$code}] ({$domainsLabel}) — " . count($sections) . ' sections');
 
+            // 1) embed ทุกหัวข้อไว้ในหน่วยความจำก่อน — ถ้าล้มกลางทาง (เช่น โควตา) ชุดเดิมใน DB ยังอยู่ครบ ไม่แตะต้อง
+            $prepared = [];
             foreach ($sections as $sec) {
                 try {
-                    $vec = $go->embed($sec['title'] . "\n" . $sec['content']);
+                    $vec = $go->embed($sec['title'] . "
+" . $sec['content']);
                 } catch (\Throwable $e) {
                     $this->error("  ✗ {$sec['key']}: {$e->getMessage()}");
+                    $this->warn("  ไม่ได้แก้ไขข้อมูลเดิมของโมดูล {$code} (ชุดเดิมยังใช้งานได้)");
 
                     return self::FAILURE;
                 }
-
-                AiKnowledgeVector::updateOrCreate(
-                    [
-                        'module_code' => $code,
-                        'source_key' => $sec['key'],
-                        'embed_model' => $embedModel,
-                    ],
-                    [
-                        'domain' => $sec['domain'],
-                        'title' => mb_substr($sec['title'], 0, 250),
-                        'content' => $sec['content'],
-                        'embedding' => $vec,
-                        'embedding_dim' => count($vec),
-                    ]
-                );
-                $totalSaved++;
+                $prepared[] = [$sec, $vec];
             }
+
+            // 2) สลับชุดใหม่แทนชุดเดิมในครั้งเดียว (transaction) — ดองกี้ไม่เคยเห็นชุดที่ขาดครึ่งเดียว
+            DB::transaction(function () use ($prepared, $code, $embedModel) {
+                foreach ($prepared as [$sec, $vec]) {
+                    AiKnowledgeVector::updateOrCreate(
+                        [
+                            'module_code' => $code,
+                            'source_key' => $sec['key'],
+                            'embed_model' => $embedModel,
+                        ],
+                        [
+                            'domain' => $sec['domain'],
+                            'title' => mb_substr($sec['title'], 0, 250),
+                            'content' => $sec['content'],
+                            'embedding' => $vec,
+                            'embedding_dim' => count($vec),
+                        ]
+                    );
+                }
+                // หัวข้อที่ไม่มีในชุดใหม่แล้ว (เช่น ตารางที่เอาออกจาก whitelist) ลบทิ้ง
+                AiKnowledgeVector::where('module_code', $code)
+                    ->where('embed_model', $embedModel)
+                    ->whereNotIn('source_key', array_map(fn ($p) => $p[0]['key'], $prepared))
+                    ->delete();
+            });
+            $totalSaved += count($prepared);
         }
 
         $this->info("เสร็จสิ้น! บันทึก Schema Vectors ทั้งหมด {$totalSaved} รายการ ({$embedModel})");

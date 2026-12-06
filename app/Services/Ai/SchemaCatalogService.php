@@ -197,6 +197,87 @@ class SchemaCatalogService
     }
 
     /**
+     * เทียบโครงสร้างจริงใน DB กับเอกสาร schema ที่ดองกี้ใช้ (md / extracted_schemas.json) เฉพาะตารางใน whitelist ของโมดูล
+     * คืน null เมื่อเช็กไม่ได้ (เช่น ต่อ DB ไม่ได้ / ไม่ใช่ MySQL) — ไม่ throw
+     *
+     * @return array{new_tables: array<int,string>, new_columns: array<string,array<int,string>>, removed_columns: array<string,array<int,string>>, doc_mtime: int}|null
+     */
+    public function driftReport(ModuleAgentInterface $agent): ?array
+    {
+        $report = ['new_tables' => [], 'new_columns' => [], 'removed_columns' => [], 'doc_mtime' => 0];
+
+        foreach ($agent->allowedTablesByDb() as $db => $tables) {
+            $tables = array_values(array_unique(array_map('strtolower', $tables)));
+            if (empty($tables)) {
+                continue;
+            }
+
+            try {
+                $conn = \Illuminate\Support\Facades\DB::connection($db);
+                if ($conn->getDriverName() !== 'mysql') {
+                    return null;
+                }
+                $in = implode(',', array_fill(0, count($tables), '?'));
+                $rows = $conn->select(
+                    "SELECT LOWER(TABLE_NAME) AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) IN ($in)",
+                    $tables
+                );
+            } catch (\Throwable $e) {
+                return null;
+            }
+
+            $actual = [];
+            foreach ($rows as $r) {
+                if (!$this->isSensitiveColumn($r->c)) {
+                    $actual[$r->t][] = strtolower($r->c);
+                }
+            }
+
+            $catalog = $this->loadCatalog($db);
+            foreach ($tables as $t) {
+                if (!isset($actual[$t])) {
+                    continue; // ตารางไม่มีใน DB นี้ (ไม่ใช่เรื่อง drift ของ schema)
+                }
+                if (!isset($catalog[$t])) {
+                    $report['new_tables'][] = $t;
+                    continue;
+                }
+                $documented = array_map(fn ($c) => strtolower($c['name']), $catalog[$t]['columns'] ?? []);
+                $new = array_values(array_diff($actual[$t], $documented));
+                $removed = array_values(array_diff($documented, $actual[$t]));
+                if ($new) {
+                    $report['new_columns'][$t] = $new;
+                }
+                if ($removed) {
+                    $report['removed_columns'][$t] = $removed;
+                }
+            }
+
+            $file = match ($db) {
+                'mysql' => database_path('extracted_schemas.json'),
+                'hosxp', 'backoffice' => $this->schemaDocPath($db),
+                default => null,
+            };
+            if ($file && is_file($file)) {
+                $report['doc_mtime'] = max($report['doc_mtime'], (int) filemtime($file));
+            }
+        }
+
+        return $report;
+    }
+
+    /**
+     * ไฟล์เอกสาร schema ที่ใช้อยู่จริง — storage/app/schema_docs/ (สร้างจากปุ่มบนหน้า admin, ไม่ติด git) ชนะไฟล์ที่ commit ไว้ใน database/docs/
+     */
+    public function schemaDocPath(string $db): string
+    {
+        $file = $db . '_schemas.md';
+        $override = storage_path('app/schema_docs/' . $file);
+
+        return is_file($override) ? $override : database_path('docs/' . $file);
+    }
+
+    /**
      * Clear in-memory cache (helpful in tests).
      */
     public static function clearCache(): void
@@ -217,12 +298,8 @@ class SchemaCatalogService
             return self::$parsedCache[$db] = $this->parseExtractedJson(database_path('extracted_schemas.json'));
         }
 
-        if ($db === 'hosxp') {
-            return self::$parsedCache[$db] = $this->parseSchemaMarkdown('hosxp', database_path('docs/hosxp_schemas.md'));
-        }
-
-        if ($db === 'backoffice') {
-            return self::$parsedCache[$db] = $this->parseSchemaMarkdown('backoffice', database_path('docs/backoffice_schemas.md'));
+        if ($db === 'hosxp' || $db === 'backoffice') {
+            return self::$parsedCache[$db] = $this->parseSchemaMarkdown($db, $this->schemaDocPath($db));
         }
 
         return self::$parsedCache[$db] = [];
@@ -265,8 +342,9 @@ class SchemaCatalogService
                 if (str_contains($line, '🔒')) {
                     continue;
                 }
-                $cells = array_map('trim', explode('|', trim($line, "| \t")));
-                if (count($cells) < 3) {
+                // ตัดเฉพาะขอบ '|' ซ้าย/ขวา — ห้ามตัดช่องว่างท้ายทิ้ง ไม่งั้นคอลัมน์ที่ไม่มีคีย์/คำอธิบายจะหาย
+                $cells = array_map('trim', explode('|', substr(trim($line), 1, -1)));
+                if (count($cells) < 2) {
                     continue;
                 }
                 $colName = trim($cells[0], "` \t");

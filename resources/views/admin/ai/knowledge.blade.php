@@ -4,6 +4,9 @@
 
 @push('styles')
 <style>
+    .kb-tabs { overflow-x: auto; scrollbar-width: none; }
+    .kb-tabs::-webkit-scrollbar { display: none; }
+    .kb-tabs .nav-link { white-space: nowrap; font-weight: 600; }
     .kb-module-strip .kb-chip {
         display: inline-flex; align-items: center; gap: .25rem;
         padding: .35rem .75rem; border-radius: 999px; border: 1px solid #e2e8f0;
@@ -145,6 +148,24 @@
         </div>
     </div>
 
+    @php $activeTab = request('tab') === 'schema' ? 'schema' : 'docs'; @endphp
+@php $svMissing = collect($schemaVectors['rows'])->where('current', 0)->count(); @endphp
+    <ul class="nav nav-pills kb-tabs gap-2 mb-3 flex-nowrap" id="kbTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {{ $activeTab === 'docs' ? 'active' : '' }}" id="kb-tab-docs" data-bs-toggle="pill" data-bs-target="#kb-pane-docs" type="button" role="tab">
+                <i class="fas fa-folder-open me-1"></i>เอกสารความรู้
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {{ $activeTab === 'schema' ? 'active' : '' }}" id="kb-tab-schema" data-bs-toggle="pill" data-bs-target="#kb-pane-schema" type="button" role="tab">
+                <i class="fas fa-database me-1"></i>ความรู้ด้านข้อมูล
+                @if($svMissing > 0)<span class="badge bg-danger rounded-pill ms-1" title="มี {{ $svMissing }} โมดูลที่ยังไม่ได้สร้าง">{{ $svMissing }}</span>@endif
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane fade {{ $activeTab === 'docs' ? 'show active' : '' }}" id="kb-pane-docs" role="tabpanel">
     <!-- Knowledge per Donkey module (1 main module = 1 Donkey) -->
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-body p-3 p-md-4">
@@ -305,6 +326,82 @@
             </div>
         </div>
     </div>
+    </div>
+    <div class="tab-pane fade {{ $activeTab === 'schema' ? 'show active' : '' }}" id="kb-pane-schema" role="tabpanel">
+    <!-- Schema & SQL-example vectors per Donkey module (แยกจากเอกสารความรู้) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-database text-success me-2"></i>ความรู้ด้านข้อมูล (โครงสร้างตาราง &amp; ตัวอย่าง SQL)</h6>
+                <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="schema-docs-refresh" title="อ่านโครงสร้างตารางจริงจากฐาน HOSxP/Backoffice (ไม่ดึงข้อมูลผู้ป่วย)">
+                    <i class="fas fa-file-circle-check me-1"></i>อัปเดตเอกสารโครงสร้างจากฐานจริง
+                </button>
+                <button type="button" class="btn btn-success rounded-pill px-3" id="schema-reindex-all" @if(empty($schemaVectors['has_table'])) disabled @endif>
+                    <i class="fas fa-rotate me-1"></i>สร้างใหม่ทั้งหมด
+                </button>
+                </div>
+            </div>
+            <p class="small text-muted mb-3">
+                สร้างโดยผู้ดูแลระบบจากโค้ดของแต่ละโมดูล ไม่ใช่เอกสารที่อัปโหลด · โมเดล Embedding ปัจจุบัน:
+                <code>{{ $schemaVectors['embed_model'] ?: '-' }}</code>
+                · ถ้าเปลี่ยนโมเดล ต้องสร้างใหม่ มิฉะนั้นดองกี้จะหาโครงสร้างตารางไม่เจอ
+            </p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>โมดูล</th><th class="text-center">หัวข้อที่ใช้งานได้</th><th>สร้างล่าสุด</th><th>สถานะ</th><th>ความสดใหม่ของโครงสร้าง</th><th class="text-end">จัดการ</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($schemaVectors['rows'] as $sv)
+                            <tr data-module="{{ $sv['code'] }}">
+                                <td class="fw-semibold">{{ $sv['name'] }}</td>
+                                <td class="text-center">{{ $sv['current'] }}</td>
+                                <td class="small text-muted">{{ $sv['last_at'] ? \Carbon\Carbon::parse($sv['last_at'])->format('d/m/Y H:i') : '-' }}</td>
+                                <td class="small sv-status">
+                                    @if($sv['current'] > 0 && $sv['current'] < $sv['expected'])
+                                        <span class="badge bg-danger-subtle text-danger" title="ดองกี้เห็น schema ไม่ครบ — กดสร้างใหม่">สร้างไม่ครบ ({{ $sv['current'] }}/{{ $sv['expected'] }})</span>
+                                    @elseif($sv['current'] === 0)
+                                        <span class="badge bg-danger-subtle text-danger">ยังไม่ได้สร้าง{{ $sv['other'] > 0 ? ' (มีแต่ของโมเดลเก่า ' . $sv['other'] . ')' : '' }}</span>
+                                    @elseif($sv['other'] > 0)
+                                        <span class="badge bg-warning-subtle text-warning-emphasis" title="{{ $sv['other_models'] }}">มีของโมเดลเก่าค้าง {{ $sv['other'] }}</span>
+                                    @else
+                                        <span class="badge bg-success-subtle text-success">พร้อมใช้งาน</span>
+                                    @endif
+                                </td>
+                                <td class="small">
+                                    @php
+                                        $dr = $sv['drift'];
+                                        $nNew = $dr ? count($dr['new_tables']) + count($dr['new_columns']) : 0;
+                                        $nGone = $dr ? count($dr['removed_columns']) : 0;
+                                        $tip = $dr ? collect($dr['new_tables'])->map(fn ($t) => "ตารางใหม่: $t")
+                                            ->merge(collect($dr['new_columns'])->map(fn ($c, $t) => "$t + " . implode(', ', array_slice($c, 0, 6))))
+                                            ->merge(collect($dr['removed_columns'])->map(fn ($c, $t) => "$t − " . implode(', ', array_slice($c, 0, 6))))
+                                            ->take(12)->implode("\n") : '';
+                                    @endphp
+                                    @if($dr === null)
+                                        <span class="text-muted">ตรวจไม่ได้</span>
+                                    @elseif($nNew + $nGone > 0)
+                                        <span class="badge bg-warning-subtle text-warning-emphasis" title="{{ $tip }}">ฐานข้อมูลเปลี่ยน — ควรรัน schema:docs/extract แล้วสร้างใหม่</span>
+                                    @elseif($sv['doc_newer'])
+                                        <span class="badge bg-warning-subtle text-warning-emphasis">เอกสาร schema ใหม่กว่า vector — ควรสร้างใหม่</span>
+                                    @else
+                                        <span class="badge bg-success-subtle text-success">ตรงกับฐานข้อมูล</span>
+                                    @endif
+                                </td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill sv-reindex" data-module="{{ $sv['code'] }}" @if(empty($schemaVectors['has_table'])) disabled @endif>สร้างใหม่</button>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    </div>
+    </div>
 </div>
 
 <!-- Upload Modal -->
@@ -407,6 +504,57 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+// สร้าง Vector ของ schema ใหม่ทีละโมดูล (ไม่ให้ request เดียวนานเกินไป)
+(function () {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+    const urlFor = (m) => @json(route('admin.ai.knowledge.schema_reindex', ['module' => '__M__'])).replace('__M__', encodeURIComponent(m));
+    async function run(btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        try {
+            const r = await fetch(urlFor(btn.dataset.module), { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } });
+            const j = await r.json();
+            btn.innerHTML = j.success ? '<i class="fas fa-check"></i>' : '<i class="fas fa-triangle-exclamation"></i>';
+            btn.title = j.message || '';
+            return !!j.success;
+        } catch (e) {
+            btn.innerHTML = '<i class="fas fa-triangle-exclamation"></i>';
+            btn.title = e.message;
+            return false;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+    document.querySelectorAll('.sv-reindex').forEach(b => b.addEventListener('click', async () => {
+        const ok = await run(b);
+        if (ok) setTimeout(() => { const u = new URL(location.href); u.searchParams.set('tab', 'schema'); location.href = u.toString(); }, 600);
+    }));
+    document.getElementById('schema-docs-refresh')?.addEventListener('click', async function () {
+        const old = this.innerHTML;
+        this.disabled = true;
+        this.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>กำลังอ่านโครงสร้าง...';
+        try {
+            const r = await fetch(@json(route('admin.ai.knowledge.schema_docs_refresh')), { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } });
+            const j = await r.json();
+            alert(j.message || (j.success ? 'สำเร็จ' : 'ไม่สำเร็จ'));
+            if (j.success) { const u = new URL(location.href); u.searchParams.set('tab', 'schema'); location.href = u.toString(); return; }
+        } catch (e) { alert('เกิดข้อผิดพลาด: ' + e.message); }
+        this.disabled = false;
+        this.innerHTML = old;
+    });
+    document.getElementById('schema-reindex-all')?.addEventListener('click', async function () {
+        this.disabled = true;
+        let fail = 0;
+        for (const b of document.querySelectorAll('.sv-reindex')) { if (!(await run(b))) fail++; }
+        this.innerHTML = fail ? 'บางโมดูลไม่สำเร็จ' : 'เสร็จแล้ว';
+        setTimeout(() => { const u = new URL(location.href); u.searchParams.set('tab', 'schema'); location.href = u.toString(); }, 1200);
+    });
+})();
+</script>
+@endpush
 
 @push('scripts')
 <script>

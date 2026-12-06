@@ -63,7 +63,126 @@ class AiKnowledgeController extends Controller
             'active_provider' => app(GoAiClient::class)->activeProviderLabel(),
         ];
 
-        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule'));
+        $schemaVectors = $this->schemaVectorStats();
+
+        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule', 'schemaVectors'));
+    }
+
+    /**
+     * สถานะ Vector ของ schema/ตัวอย่าง SQL ต่อโมดูล (ตาราง ai_knowledge_vectors) — แยกจากเอกสารความรู้
+     * ดองกี้ค้นเฉพาะ vector ที่ embed_model ตรงกับโมเดลที่ตั้งอยู่ตอนนี้
+     *
+     * @return array{embed_model: string, rows: array<int, array<string, mixed>>}
+     */
+    protected function schemaVectorStats(): array
+    {
+        $embedModel = (string) (app(GoAiClient::class)->buildLlmConfig()['embed_model'] ?? '');
+        $rows = [];
+        $hasTable = \Illuminate\Support\Facades\Schema::hasTable('ai_knowledge_vectors');
+
+        $byModule = $hasTable
+            ? \App\Models\AiKnowledgeVector::query()
+                ->selectRaw('module_code, embed_model, COUNT(*) AS cnt, MAX(updated_at) AS last_at')
+                ->groupBy('module_code', 'embed_model')
+                ->get()
+                ->groupBy('module_code')
+            : collect();
+
+        foreach (app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->allModuleAgents() as $code => $agent) {
+            if (empty($agent->allowedTables())) {
+                continue; // เช่น ข้อมูล รพ. — ไม่ใช้ SQL จึงไม่มี schema vector
+            }
+            $groups = $byModule->get($code, collect());
+            $current = $groups->firstWhere('embed_model', $embedModel);
+            $other = $groups->where('embed_model', '!=', $embedModel);
+
+            // ตรวจโครงสร้างจริงเทียบเอกสาร schema (cache 5 นาที — ไม่ให้หน้านี้ถ่วงฐาน HOSxP)
+            $drift = \Illuminate\Support\Facades\Cache::remember(
+                "ai_schema_drift_{$code}",
+                300,
+                fn () => app(\App\Services\Ai\SchemaCatalogService::class)->driftReport($agent)
+            );
+            $expected = count(app(\App\Services\Ai\SchemaCatalogService::class)->buildVectorSections($agent));
+            $lastTs = !empty($current->last_at) ? \Carbon\Carbon::parse($current->last_at)->timestamp : 0;
+
+            $rows[] = [
+                'expected' => $expected,
+                'drift' => $drift,
+                'doc_newer' => $drift && $lastTs > 0 && $drift['doc_mtime'] > $lastTs,
+                'code' => $code,
+                'name' => $agent->shortName(),
+                'current' => (int) ($current->cnt ?? 0),
+                'other' => (int) $other->sum('cnt'),
+                'other_models' => $other->pluck('embed_model')->implode(', '),
+                'last_at' => $current->last_at ?? null,
+            ];
+        }
+
+        return ['embed_model' => $embedModel, 'rows' => $rows, 'has_table' => $hasTable];
+    }
+
+    /**
+     * สร้างเอกสารโครงสร้างตาราง HOSxP/Backoffice ใหม่จากฐานข้อมูลจริง ลง storage (ไม่ชนกับ git) — อ่านโครงสร้างเท่านั้น ไม่ดึงข้อมูลผู้ป่วย
+     */
+    public function refreshSchemaDocs(Request $request)
+    {
+        if (auth()->user()->role !== 'admin') {
+            abort(403);
+        }
+
+        @set_time_limit(300);
+        try {
+            $output = new \Symfony\Component\Console\Output\BufferedOutput();
+            $exit = \Illuminate\Support\Facades\Artisan::call('schema:docs', ['--out' => 'storage', '--no-stats' => true], $output);
+            \App\Services\Ai\SchemaCatalogService::clearCache();
+            foreach (array_keys(app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->allModuleAgents()) as $code) {
+                \Illuminate\Support\Facades\Cache::forget("ai_schema_drift_{$code}");
+            }
+
+            return response()->json([
+                'success' => $exit === 0,
+                'message' => $exit === 0 ? 'อัปเดตเอกสารโครงสร้างจากฐานข้อมูลจริงแล้ว — กด "สร้างใหม่ทั้งหมด" เพื่ออัปเดตความรู้ดองกี้' : 'อัปเดตเอกสารไม่สำเร็จ',
+                'output' => trim($output->fetch()),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * สร้าง Vector ของ schema ให้ดองกี้ 1 โมดูลใหม่ (เรียก ai:index-schemas) — ตอบ JSON ให้ปุ่มเรียกต่อทีละโมดูลได้
+     */
+    public function reindexSchema(Request $request, string $module)
+    {
+        if (auth()->user()->role !== 'admin') {
+            abort(403);
+        }
+        if (!app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->has($module)) {
+            return response()->json(['success' => false, 'message' => 'ไม่พบดองกี้ของโมดูลนี้'], 404);
+        }
+
+        @set_time_limit(300);
+        try {
+            $output = new \Symfony\Component\Console\Output\BufferedOutput();
+            $exit = \Illuminate\Support\Facades\Artisan::call('ai:index-schemas', ['--module' => $module], $output);
+            $text = trim($output->fetch());
+
+            // สร้างใหม่สำเร็จแล้ว → ลบ vector ของโมเดลเก่าที่ค้างอยู่ของโมดูลนี้ (ค้นไม่ได้อยู่แล้ว)
+            if ($exit === 0) {
+                $embedModel = (string) (app(GoAiClient::class)->buildLlmConfig()['embed_model'] ?? '');
+                \App\Models\AiKnowledgeVector::where('module_code', $module)
+                    ->where('embed_model', '!=', $embedModel)
+                    ->delete();
+            }
+
+            return response()->json([
+                'success' => $exit === 0,
+                'message' => $exit === 0 ? 'สร้าง Vector ของโมดูลนี้ใหม่เรียบร้อย' : 'สร้างไม่สำเร็จ — ตรวจว่า Go AI Service เปิดอยู่',
+                'output' => $text,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+        }
     }
 
     /**

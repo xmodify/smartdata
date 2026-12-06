@@ -301,6 +301,17 @@ class StructureController extends Controller
 
             $steps[] = ['id' => 'sync_seed_data', 'name' => 'นำเข้าข้อมูลตั้งต้นระบบ...'];
             $steps[] = ['id' => 'check_go_ai_service', 'name' => 'ตรวจสอบบริการ Go AI Microservice (smartdata-ai)...'];
+
+            // สร้าง Vector ของ schema/ตัวอย่าง SQL ใหม่ทีละโมดูล (แยกขั้นเพื่อไม่ให้ request เดียวนานเกินไป)
+            foreach (app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->allModuleAgents() as $code => $agent) {
+                if (!empty($agent->allowedTables())) {
+                    $steps[] = [
+                        'id' => 'index_ai_schemas_' . $code,
+                        'name' => "อัปเดตความรู้ดองกี้ ({$agent->shortName()})...",
+                    ];
+                }
+            }
+
             $steps[] = ['id' => 'finalize', 'name' => 'เคลียร์ระบบแคชและออปติไมซ์...'];
 
             return response()->json(['success' => true, 'steps' => $steps]);
@@ -313,6 +324,10 @@ class StructureController extends Controller
                 $tableName = substr($step, 11);
                 $msg = $this->syncTableSchema($tableName);
                 return response()->json(['success' => true, 'message' => $msg]);
+            }
+
+            if (strpos($step, 'index_ai_schemas_') === 0) {
+                return $this->indexAiSchemasStep(substr($step, strlen('index_ai_schemas_')));
             }
 
             switch ($step) {
@@ -355,6 +370,34 @@ class StructureController extends Controller
             }
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * สร้าง Vector ของ schema ให้ดองกี้ 1 โมดูล — ล้มเหลว (เช่น Go AI ไม่เปิด) ต้องไม่ทำให้การอัปเกรดทั้งหมดล้ม
+     */
+    private function indexAiSchemasStep(string $moduleCode)
+    {
+        @set_time_limit(300);
+
+        try {
+            $output = new BufferedOutput();
+            $exit = Artisan::call('ai:index-schemas', ['--module' => $moduleCode], $output);
+            $text = trim($output->fetch());
+
+            if ($exit === 0) {
+                return response()->json(['success' => true, 'message' => $text !== '' ? $text : "อัปเดตความรู้ดองกี้ ({$moduleCode}) แล้ว"]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => "[แจ้งเตือน] อัปเดตความรู้ดองกี้ ({$moduleCode}) ไม่สำเร็จ — รันซ้ำภายหลังด้วย php artisan ai:index-schemas --module={$moduleCode}. " . $text,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => true,
+                'message' => "[แจ้งเตือน] อัปเดตความรู้ดองกี้ ({$moduleCode}) ไม่สำเร็จ: " . $e->getMessage(),
+            ]);
         }
     }
 

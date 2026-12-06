@@ -192,4 +192,98 @@ class GoAiServiceTest extends TestCase
         // Artisan watchdog command succeeds when service is healthy
         $this->artisan('ai:ensure-running')->assertExitCode(0);
     }
+
+    public function test_upgrade_reindexes_donkey_schemas_per_module_and_never_fails_the_upgrade(): void
+    {
+        $admin = User::factory()->create([
+            'username' => 'idx_admin',
+            'role' => 'admin',
+            'active' => 'Y',
+            'allow_copilot' => 'Y',
+        ]);
+
+        $stepIds = array_column(
+            $this->actingAs($admin)
+                ->postJson(route('admin.upgrade_structure'), ['action' => 'get_steps'])
+                ->assertOk()
+                ->json('steps'),
+            'id'
+        );
+
+        // ทุกโมดูลที่มีดองกี้ได้ขั้นตอนของตัวเอง (dashboard ไม่มีดองกี้แล้ว) และอยู่ก่อน finalize
+        $this->assertContains('index_ai_schemas_hosxp', $stepIds);
+        $this->assertContains('index_ai_schemas_complain', $stepIds);
+        $this->assertNotContains('index_ai_schemas_dashboard', $stepIds);
+        $this->assertLessThan(
+            array_search('finalize', $stepIds, true),
+            array_search('index_ai_schemas_hosxp', $stepIds, true)
+        );
+
+        // Go AI ใช้ไม่ได้ → ต้องตอบ success=true พร้อมข้อความแจ้งเตือน (การอัปเกรดต้องไม่ล้ม)
+        Http::fake(['*' => Http::response('down', 500)]);
+        $this->actingAs($admin)
+            ->postJson(route('admin.upgrade_structure'), ['step' => 'index_ai_schemas_hosxp'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+    }
+    public function test_knowledge_page_lists_schema_vectors_per_module_and_reindex_endpoint_is_admin_only(): void
+    {
+        $admin = User::factory()->create(['username' => 'kb_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $user = User::factory()->create(['username' => 'kb_user', 'role' => 'user', 'active' => 'Y']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.ai.knowledge'))
+            ->assertOk()
+            ->assertSee('ความรู้ด้านข้อมูล')
+            ->assertSee('ยังไม่ได้สร้าง');
+
+        // โมดูลที่ไม่มีดองกี้ → 404, ผู้ใช้ทั่วไป → 403
+        $this->actingAs($admin)->postJson(route('admin.ai.knowledge.schema_reindex', ['module' => 'nope']))->assertStatus(404);
+        $this->actingAs($user)->postJson(route('admin.ai.knowledge.schema_reindex', ['module' => 'hosxp']))->assertStatus(403);
+
+        // Go AI ใช้ไม่ได้ → success=false พร้อมข้อความ ไม่ throw
+        Http::fake(['*' => Http::response('down', 500)]);
+        $this->actingAs($admin)
+            ->postJson(route('admin.ai.knowledge.schema_reindex', ['module' => 'hosxp']))
+            ->assertOk()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_reindex_failure_keeps_existing_vectors_and_incomplete_set_is_flagged(): void
+    {
+        $embedModel = app(GoAiClient::class)->buildLlmConfig()['embed_model'];
+        foreach (['table_mysql_customer_complains', 'example_1'] as $key) {
+            \App\Models\AiKnowledgeVector::create([
+                'module_code' => 'complain', 'domain' => 'mysql', 'source_key' => $key, 'title' => $key,
+                'content' => 'x', 'embedding' => [0.1, 0.2], 'embedding_dim' => 2, 'embed_model' => $embedModel,
+            ]);
+        }
+
+        // embed ล้ม (เช่น โควตา) → ต้องไม่ลบ/แก้ชุดเดิมเลย
+        Http::fake(['*' => Http::response('quota', 429)]);
+        $this->artisan('ai:index-schemas', ['--module' => 'complain'])->assertExitCode(1);
+        $this->assertSame(2, \App\Models\AiKnowledgeVector::where('module_code', 'complain')->count());
+
+        // ชุดที่มีน้อยกว่าที่โค้ดคาดหวัง ต้องถูกป้ายว่า "สร้างไม่ครบ"
+        $admin = User::factory()->create(['username' => 'inc_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $this->actingAs($admin)->get(route('admin.ai.knowledge'))->assertOk()->assertSee('สร้างไม่ครบ (2/');
+    }
+
+    public function test_schema_doc_path_prefers_storage_override_over_committed_file(): void
+    {
+        $catalog = app(\App\Services\Ai\SchemaCatalogService::class);
+        $override = storage_path('app/schema_docs/hosxp_schemas.md');
+        @unlink($override);
+
+        $this->assertSame(database_path('docs/hosxp_schemas.md'), $catalog->schemaDocPath('hosxp'));
+
+        @mkdir(dirname($override), 0775, true);
+        file_put_contents($override, "# test
+");
+        try {
+            $this->assertSame($override, $catalog->schemaDocPath('hosxp'));
+        } finally {
+            @unlink($override);
+        }
+    }
 }

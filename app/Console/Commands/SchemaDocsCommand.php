@@ -18,7 +18,8 @@ class SchemaDocsCommand extends Command
 {
     protected $signature = 'schema:docs
                             {--connection= : เลือกฐานเดียว (hosxp หรือ backoffice) ค่าเริ่มต้น = ทุกฐานใน config}
-                            {--no-stats : ไม่นับแถว/ไม่หาวันที่ข้อมูลล่าสุด (เร็วขึ้น)}';
+                            {--no-stats : ไม่นับแถว/ไม่หาวันที่ข้อมูลล่าสุด (เร็วขึ้น)}
+                            {--out= : ใส่ storage เพื่อเขียนไป storage/app/schema_docs/ (ไม่ติด git — ใช้บนเซิร์ฟเวอร์) ค่าเริ่มต้น = database/docs/}';
 
     protected $description = 'สร้างเอกสารโครงสร้างตาราง HOSxP / Backoffice ที่ระบบใช้จริง ลง database/docs/*_schemas.md';
 
@@ -230,7 +231,15 @@ class SchemaDocsCommand extends Command
             }
         }
 
-        $path = database_path('docs' . DIRECTORY_SEPARATOR . $meta['file']);
+        if ($this->option('out') === 'storage') {
+            $dir = storage_path('app' . DIRECTORY_SEPARATOR . 'schema_docs');
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $path = $dir . DIRECTORY_SEPARATOR . $meta['file'];
+        } else {
+            $path = database_path('docs' . DIRECTORY_SEPARATOR . $meta['file']);
+        }
         file_put_contents($path, $md);
         $this->line('เขียน ' . str_replace(base_path() . DIRECTORY_SEPARATOR, '', $path) . ' (' . number_format(strlen($md) / 1024, 1) . ' KB)'
             . ($missing ? ' · ชื่อที่ไม่มีในฐาน: ' . implode(', ', $missing) : ''));
