@@ -51,7 +51,11 @@ class LoginController extends Controller
                 ]);
 
                 // Send OTP via SmartData Moph Alert to user's CID (username)
-                $this->sendMophAlertOTP($user->username, $otp, $smartDataAlert->id);
+                if (!$this->sendMophAlertOTP($user->username, $otp, $smartDataAlert->id)) {
+                    session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts', '2fa_remember']);
+                    return back()->withInput($request->only('username'))
+                        ->withErrors(['username' => 'ส่งรหัส OTP ไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ']);
+                }
 
                 // Redirect to 2FA page
                 return redirect()->route('login.verify_2fa');
@@ -108,7 +112,10 @@ class LoginController extends Controller
                 '2fa_attempts' => 0,
             ]);
 
-            $this->sendMophAlertOTP($user->username, $otp, $smartDataAlert?->id);
+            if (!$this->sendMophAlertOTP($user->username, $otp, $smartDataAlert?->id)) {
+                session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts']);
+                return $this->otpSendFailedResponse();
+            }
 
             return response()->json([
                 'success' => true,
@@ -124,7 +131,10 @@ class LoginController extends Controller
                 'otp_attempts' => 0,
             ]);
 
-            $this->sendMophAlertOTP($user->username, $otp, $smartDataAlert?->id);
+            if (!$this->sendMophAlertOTP($user->username, $otp, $smartDataAlert?->id)) {
+                session()->forget(['otp_pending_user_id', 'otp_code', 'otp_expires_at', 'otp_attempts']);
+                return $this->otpSendFailedResponse();
+            }
 
             return response()->json([
                 'success' => true,
@@ -291,6 +301,14 @@ class LoginController extends Controller
         }
 
         return substr(preg_replace('/[^0-9]/', '', $str), 0, 6);
+    }
+
+    private function otpSendFailedResponse()
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'ส่งรหัส OTP ไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ'
+        ], 502);
     }
 
     private function sendMophAlertOTP($cid, $otp, $alertId = null)
