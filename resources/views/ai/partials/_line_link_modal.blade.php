@@ -79,6 +79,39 @@ function openLineLinkModal() {
     loadLineLinkStatus();
 }
 
+// ปุ่ม "ผูก LINE" ในหัวหน้าแชต: ผูกแล้ว → เขียว "เชื่อมแล้ว ✓" · ยังไม่ผูก → "ผูก LINE" · แอดมินปิด LINE และยังไม่ผูก → ซ่อนปุ่ม
+function applyLineLinkButtonState(data) {
+    if (!data || !data.success) return;
+    document.querySelectorAll('.sd-line-link-btn').forEach(function (btn) {
+        const label = btn.querySelector('.line-btn-label');
+        const linkedText = btn.dataset.linkedText || 'LINE เชื่อมแล้ว ✓';
+        const unlinkedText = btn.dataset.unlinkedText || 'ผูก LINE';
+        if (data.linked) {
+            btn.style.display = '';
+            btn.classList.remove('btn-outline-success');
+            btn.classList.add('btn-success');
+            if (label) label.textContent = linkedText;
+            btn.title = 'บัญชี LINE ผูกแล้ว — ดูวิธีใช้งานหรือยกเลิกการผูก';
+        } else if (!data.line_enabled) {
+            btn.style.display = 'none';
+        } else {
+            btn.style.display = '';
+            btn.classList.remove('btn-success');
+            btn.classList.add('btn-outline-success');
+            if (label) label.textContent = unlinkedText;
+            btn.title = 'ผูกบัญชี LINE ส่วนตัวเพื่อคุยกับดองกี้บนมือถือ';
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    if (!document.querySelector('.sd-line-link-btn')) return;
+    fetch('{{ route('ai.line_link.status') }}', { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(applyLineLinkButtonState)
+        .catch(() => {});
+});
+
 function loadLineLinkStatus() {
     const loading = document.getElementById('line-link-loading');
     const conn = document.getElementById('line-link-connected');
@@ -92,6 +125,7 @@ function loadLineLinkStatus() {
         .then(data => {
             if (loading) loading.style.display = 'none';
             if (!data.success) return;
+            applyLineLinkButtonState(data);
             if (data.linked) {
                 if (conn) conn.style.display = 'block';
                 document.getElementById('line-connected-name').textContent = data.line_display_name || '(เชื่อมต่อแล้ว)';

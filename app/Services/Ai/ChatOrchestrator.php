@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Services\Ai\Modules\WarehouseAgent;
 use App\Models\AiChatMessage;
 use App\Models\AiChatSession;
 use App\Models\AiSetting;
@@ -69,7 +70,8 @@ class ChatOrchestrator
         ?int $docId = null,
         ?string $predefinedSql = null,
         ?string $forceTier = null,
-        string $channel = 'web'
+        string $channel = 'web',
+        ?string $warehouse = null
     ): array {
         $prep = $this->prepareSessionAndPayload(
             $user,
@@ -81,7 +83,8 @@ class ChatOrchestrator
             $predefinedSql,
             $forceTier,
             false,
-            $channel
+            $channel,
+            $warehouse
         );
 
         if (isset($prep['early_response'])) {
@@ -133,7 +136,8 @@ class ChatOrchestrator
         ?int $docId,
         ?string $predefinedSql,
         ?string $forceTier,
-        callable $onEvent
+        callable $onEvent,
+        ?string $warehouse = null
     ): array {
         $prep = $this->prepareSessionAndPayload(
             $user,
@@ -144,7 +148,9 @@ class ChatOrchestrator
             $docId,
             $predefinedSql,
             $forceTier,
-            true
+            true,
+            'web',
+            $warehouse
         );
 
         if (isset($prep['early_response'])) {
@@ -224,7 +230,8 @@ class ChatOrchestrator
         ?string $predefinedSql,
         ?string $forceTier,
         bool $stream,
-        string $channel = 'web'
+        string $channel = 'web',
+        ?string $warehouse = null
     ): array {
         $allowedModuleCodes = PermissionService::getAccessibleModuleCodes($user);
         $agent = $this->resolveAgentForUser($user, $requestedModuleCode);
@@ -236,6 +243,24 @@ class ChatOrchestrator
                     'content' => 'ดองกี้ทำงานแยกตามโมดูลหลัก กรุณาเปิดดองกี้จากหน้าโมดูลที่คุณมีสิทธิ์ใช้งานครับ 🙏',
                 ],
             ];
+        }
+
+        // ระบบคลัง: ต้องเลือกคลังก่อนถาม (1 คำถาม = 1 คลัง) เพื่อให้ค้นเฉพาะคลังนั้นได้แม่นยำ
+        $taggedQuestion = $messageText;
+        if ($agent instanceof WarehouseAgent) {
+            $choices = WarehouseAgent::warehouses();
+            if ($warehouse === null || !isset($choices[$warehouse])) {
+                return [
+                    'early_response' => [
+                        'success' => false,
+                        'mode' => 'select_warehouse',
+                        'content' => 'กรุณาเลือกคลังที่ต้องการถามก่อนครับ 🏬 (' . implode(', ', array_column($choices, 'label')) . ')',
+                        'warehouses' => array_map(fn ($c, $k) => ['code' => $k, 'label' => $c['label']], $choices, array_keys($choices)),
+                    ],
+                ];
+            }
+            $agent = $agent->scopeTo($warehouse);
+            $taggedQuestion = WarehouseAgent::tagQuestion($messageText, $warehouse);
         }
 
         $moduleCode = $agent->code();
@@ -308,7 +333,7 @@ class ChatOrchestrator
 
         $payload = [
             'module_code' => $moduleCode,
-            'question' => $messageText,
+            'question' => $taggedQuestion,
             'mode' => $mode,
             'agent' => [
                 'code' => $moduleCode,

@@ -327,6 +327,7 @@ class BackofficeContextService
 ### C) คลังวัสดุ 4 คลัง (เทคนิคการแพทย์/ทันตกรรม/กายภาพบำบัด/วัสดุการแพทย์) — Backoffice ตาราง medicine_*
 - medicine_warehouse: คลัง (id: 2=คลังทันตกรรม, 3=คลังวัสดุเทคนิคการแพทย์, 4=คลังวัสดุกายภาพบำบัด, 5=คลังวัสดุการแพทย์; name; id 1 ปิดใช้งาน)
 - medicine_drug: ทะเบียนรายการ (id, drug_code, generic_name, trade_name, thai_name, med_warehouse_id, price, min_num, max_num, active 'Y'/'N')
+  ⚠ ชื่อวัสดุส่วนใหญ่เป็นภาษาอังกฤษ (เช่น Disposable Glove size. M) และ thai_name ว่างเกือบทั้งหมด — เมื่อผู้ใช้ค้นด้วยชื่อไทย ต้องค้น generic_name/trade_name ด้วยคำอังกฤษที่เทียบเคียง (OR กับคำไทย) เช่น ถุงมือ→glove, เข็ม→needle, กระบอกฉีดยา→syringe, หน้ากาก→mask, ผ้าก๊อซ→gauze, สำลี→cotton
 - medicine_distributor: ทะเบียนบริษัท (id, name, short_name, vat_number, contact_name, active 'Y'/'N' — ห้ามดึงเบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร)
 - medicine_warehouse_receive: ใบรับเข้า (id, code, warehouse_id, po_code, invoice_code, distributor_id [= medicine_distributor.id], receive_datetime, value, status [3=รับเข้าคลังแล้ว — ใช้ status = 3 เสมอ])
 - medicine_warehouse_receive_list: รายการรับเข้า (id, receive_id, medicine_id [= medicine_drug.id], quantity, price, value, lot_no, mfg, exp)

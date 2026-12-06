@@ -71,7 +71,9 @@
                 <p class="text-secondary small mb-3" style="font-size: 0.8rem; line-height: 1.55;">
                     {{ $aiAgentConfig['welcome_desc'] }}
                 </p>
-                @if(!empty($aiQuickPrompts))
+                @if(($aiModuleCode ?? '') === 'warehouse')
+                <div id="widgetWarehousePrompts"></div>
+                @elseif(!empty($aiQuickPrompts))
                 <hr class="my-2 border-secondary-subtle opacity-25">
                 <div class="small fw-bold text-muted mb-2 d-flex align-items-center" style="font-size: 0.75rem;">
                     <span class="me-1">💡</span> คำถามแนะนำสำหรับ {{ $aiModuleName }}:
@@ -93,6 +95,9 @@
 
         <!-- Footer Input -->
         <div class="card-footer p-3 bg-white border-top border-light-subtle">
+            @if(($aiModuleCode ?? '') === 'warehouse')
+                @include('ai.partials._warehouse_picker')
+            @endif
             <form id="widgetChatForm" onsubmit="handleWidgetSubmit(event)">
                 <div class="d-flex align-items-center gap-2">
                     <input type="text" id="widgetMessageInput" class="form-control rounded-pill border py-2 px-3 shadow-none flex-grow-1" placeholder="{{ $aiAgentConfig['placeholder'] ?? 'พิมพ์คำถามที่นี่... (กด Enter เพื่อส่ง)' }}" style="font-size: 0.85rem; border-color: #d1d5db; background: #ffffff;" autocomplete="off">
@@ -258,7 +263,7 @@ function resetWidgetConversation() {
         </button>`;
     }).join('');
 
-    const chipsBlock = chips ? `
+    const chipsBlock = (widgetModuleCode === 'warehouse') ? '<div id="widgetWarehousePrompts"></div>' : chips ? `
         <hr class="my-2 border-secondary-subtle opacity-25">
         <div class="small fw-bold text-muted mb-2 d-flex align-items-center" style="font-size: 0.75rem;">
             <span class="me-1">💡</span> คำถามแนะนำสำหรับ ${escapeHtmlWidget(widgetAgentConfig.short_name || '')}:
@@ -282,6 +287,7 @@ function resetWidgetConversation() {
             ${chipsBlock}
         </div>
     `;
+    if (widgetModuleCode === 'warehouse' && typeof renderWidgetWarehousePrompts === 'function') renderWidgetWarehousePrompts();
 }
 
 function buildWidgetRedirectCard(rec) {
@@ -335,6 +341,13 @@ function handleWidgetSubmit(e) {
     const text = input.value.trim();
     if (!text) return;
 
+    // ระบบคลัง: ต้องเลือกคลังก่อนถาม
+    const widgetWarehouse = (widgetModuleCode === 'warehouse' && window.DonkeyWarehouse) ? window.DonkeyWarehouse.get() : null;
+    if (widgetModuleCode === 'warehouse' && !widgetWarehouse) {
+        window.DonkeyWarehouse.require();
+        return;
+    }
+
     input.value = '';
     const modeToSend = widgetNextMode || 'smart';
     widgetNextMode = 'smart';
@@ -357,7 +370,8 @@ function handleWidgetSubmit(e) {
             session_uuid: widgetSessionUuid,
             mode: modeToSend,
             target_db: targetDb,
-            module_code: widgetModuleCode
+            module_code: widgetModuleCode,
+            warehouse: widgetWarehouse
         })
     })
     .then(async response => {
@@ -452,6 +466,22 @@ function handleWidgetSubmit(e) {
         appendWidgetMessage('assistant', 'ขออภัย เกิดข้อผิดพลาด: ' + (err.message || 'ไม่สามารถติดต่อ AI ได้'));
     });
 }
+
+// ระบบคลัง: คำถามแนะนำตามคลังที่เลือก
+function renderWidgetWarehousePrompts() {
+    const box = document.getElementById('widgetWarehousePrompts');
+    if (!box || !window.DonkeyWarehouse) return;
+    const code = window.DonkeyWarehouse.get();
+    if (!code) {
+        box.innerHTML = '<hr class="my-2 border-secondary-subtle opacity-25"><div class="small text-muted fw-bold" style="font-size: 0.75rem;">👇 เลือกคลังด้านล่างก่อน เพื่อดูคำถามแนะนำของคลังนั้น</div>';
+        return;
+    }
+    const items = window.DonkeyWarehouse.prompts(code).map(qp =>
+        `<button type="button" class="btn btn-sm btn-white border rounded-pill text-start py-2 px-3 shadow-xs widget-chip-btn" data-prompt="${escapeHtmlWidget(qp.prompt)}" data-mode="${escapeHtmlWidget(qp.mode || 'smart')}" onclick="sendWidgetQuickPrompt(this.dataset.prompt, this.dataset.mode)"><span class="me-2">${escapeHtmlWidget(qp.icon)}</span>${escapeHtmlWidget(qp.label)}</button>`
+    ).join('');
+    box.innerHTML = `<hr class="my-2 border-secondary-subtle opacity-25"><div class="small fw-bold text-muted mb-2" style="font-size: 0.75rem;"><span class="me-1">💡</span> คำถามแนะนำสำหรับ ${escapeHtmlWidget(window.DonkeyWarehouse.label(code))}:</div><div class="d-flex flex-column gap-2" id="widgetQuickChips">${items}</div>`;
+}
+document.addEventListener('donkey-warehouse-change', renderWidgetWarehousePrompts);
 
 function sendWidgetQuickPrompt(text, mode = 'smart') {
     const input = document.getElementById('widgetMessageInput');

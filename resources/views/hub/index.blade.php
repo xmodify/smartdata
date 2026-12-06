@@ -137,8 +137,8 @@
                 </div>
             </div>
             <div class="modal-footer border-0 bg-light px-4 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" data-bs-dismiss="modal" onclick="setTimeout(openLineLinkModal, 180)">
-                    <i class="fab fa-line me-1"></i> ผูก LINE ส่วนตัว (1:1)
+                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 sd-line-link-btn" data-linked-text="LINE เชื่อมแล้ว ✓ (ดูวิธีใช้/ยกเลิก)" data-unlinked-text="ผูก LINE ส่วนตัว (1:1)" data-bs-dismiss="modal" onclick="setTimeout(openLineLinkModal, 180)">
+                    <i class="fab fa-line me-1"></i> <span class="line-btn-label">ผูก LINE ส่วนตัว (1:1)</span>
                 </button>
                 <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-bs-dismiss="modal">ปิด</button>
             </div>

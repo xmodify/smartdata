@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ai;
 use App\Http\Controllers\Controller;
 use App\Services\Ai\GoAiClient;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
+use App\Services\Ai\Modules\WarehouseAgent;
 use App\Services\Ai\SchemaCatalogService;
 use Illuminate\Http\Request;
 
@@ -42,6 +43,14 @@ class InternalContextController extends Controller
         $agent = $this->registry->resolve($moduleCode);
         if ($agent === null) {
             return response()->json(['error' => 'Unknown module agent'], 404);
+        }
+
+        // ระบบคลัง: คำถามถูกแนบรหัสคลังที่ผู้ใช้เลือกไว้ ([[wh:xxx]]) → ผูกตัวแทนกับคลังนั้นก่อนสร้างบริบท
+        if ($agent instanceof WarehouseAgent) {
+            [$warehouse, $question] = WarehouseAgent::untagQuestion($question);
+            if ($warehouse !== null) {
+                $agent = $agent->scopeTo($warehouse);
+            }
         }
 
         $schema = $this->schemaCatalog->buildAgentSchemaPack($agent, $question);

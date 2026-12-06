@@ -10,6 +10,8 @@ use App\Models\AiSetting;
 use App\Models\User;
 use App\Services\Ai\Modules\ModuleAgentRegistry;
 use App\Services\PermissionService;
+use App\Services\Ai\Modules\WarehouseAgent;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -324,7 +326,7 @@ class LineOaService
      */
     public function buildModuleMenuFlex(array $agents, string $activeCode, ?string $welcomeHeader = null): array
     {
-        $rows = [];
+        $cells = [];
         foreach ($agents as $code => $agent) {
             $isActive = ($code === $activeCode);
             $emoji = $this->moduleEmoji($code);
@@ -333,11 +335,12 @@ class LineOaService
             if ($subtitle === '') {
                 $subtitle = $agent->displayName() ?: $code;
             }
-            $rows[] = [
+            $cells[] = [
                 'type' => 'box',
-                'layout' => 'horizontal',
-                'spacing' => 'sm',
-                'paddingAll' => '10px',
+                'layout' => 'vertical',
+                'flex' => 1,
+                'spacing' => 'xs',
+                'paddingAll' => '8px',
                 'backgroundColor' => $isActive ? '#e0f2fe' : '#f8fafc',
                 'cornerRadius' => '10px',
                 'borderWidth' => '1px',
@@ -349,43 +352,42 @@ class LineOaService
                 ],
                 'contents' => [
                     [
-                        'type' => 'text',
-                        'text' => $emoji,
-                        'size' => 'md',
-                        'flex' => 0,
-                        'gravity' => 'center',
-                    ],
-                    [
                         'type' => 'box',
-                        'layout' => 'vertical',
-                        'flex' => 1,
+                        'layout' => 'horizontal',
+                        'spacing' => 'xs',
                         'contents' => [
+                            ['type' => 'text', 'text' => $emoji, 'size' => 'md', 'flex' => 0, 'gravity' => 'center'],
                             [
                                 'type' => 'text',
                                 'text' => $agent->shortName() . ($isActive ? ' ✓' : ''),
                                 'weight' => 'bold',
                                 'size' => 'sm',
+                                'flex' => 1,
+                                'wrap' => true,
+                                'gravity' => 'center',
                                 'color' => $isActive ? '#0369a1' : '#0f172a',
-                            ],
-                            [
-                                'type' => 'text',
-                                'text' => $subtitle,
-                                'size' => 'xxs',
-                                'color' => '#64748b',
-                                'wrap' => false,
                             ],
                         ],
                     ],
                     [
                         'type' => 'text',
-                        'text' => '›',
-                        'size' => 'lg',
+                        'text' => $subtitle,
+                        'size' => 'xxs',
                         'color' => $accent,
-                        'flex' => 0,
-                        'gravity' => 'center',
+                        'wrap' => true,
+                        'maxLines' => 2,
                     ],
                 ],
             ];
+        }
+
+        // จัดเป็น 2 คอลัมน์ (เติมช่องว่างเมื่อจำนวนคี่เพื่อให้ความกว้างเท่ากัน)
+        $rows = [];
+        foreach (array_chunk($cells, 2) as $pair) {
+            if (count($pair) === 1) {
+                $pair[] = ['type' => 'filler', 'flex' => 1];
+            }
+            $rows[] = ['type' => 'box', 'layout' => 'horizontal', 'spacing' => 'sm', 'contents' => $pair];
         }
 
         $activeName = isset($agents[$activeCode])
@@ -585,10 +587,35 @@ class LineOaService
             }
             $promptChips[] = ['label' => '🔄 สลับโมดูล', 'text' => '/mode'];
 
+            if ($targetCode === 'warehouse') {
+                return $this->warehousePickReply($lineUser, "{$emoji} สลับเป็นดองกี้ประจำโมดูล {$agent->displayName()} เรียบร้อยแล้วครับ");
+            }
+
             return [
                 'reply' => "{$emoji} สลับเป็นดองกี้ประจำโมดูล {$agent->displayName()} เรียบร้อยแล้วครับ\nพิมพ์คำถามเกี่ยวกับ {$agent->shortName()} หรือแตะคำถามแนะนำด้านล่างได้เลยครับ 👇",
                 'quick_replies' => $promptChips,
             ];
+        }
+
+        // 2.5 ระบบคลัง: เลือกคลังก่อนถาม (/คลัง เปิดเมนู · /wh <รหัส|ชื่อคลัง> เลือกคลัง) — 1 คำถาม = 1 คลัง
+        if ($lineUser->active_module_code === 'warehouse' && isset($accessible['warehouse'])) {
+            if (preg_match('/^\/(?:wh|คลัง)(?:\s+(.+))?$/iu', $text, $m)) {
+                $arg = trim((string) ($m[1] ?? ''));
+                $picked = $arg !== '' ? $this->matchWarehouse($arg) : null;
+                if ($picked === null) {
+                    return $this->warehousePickReply($lineUser, $arg !== '' ? "ไม่พบคลัง \"{$arg}\" ครับ" : null);
+                }
+                Cache::forever($this->warehouseCacheKey($lineUser), $picked);
+                $w = WarehouseAgent::warehouses()[$picked];
+
+                return [
+                    'reply' => "{$w['icon']} เลือก{$w['label']} เรียบร้อยแล้วครับ\nพิมพ์คำถามเกี่ยวกับ{$w['label']}ได้เลย (ค้นเฉพาะคลังนี้) หรือพิมพ์ /คลัง เพื่อเปลี่ยนคลังครับ 👇",
+                    'quick_replies' => $this->warehouseChips($picked),
+                ];
+            }
+            if ($this->currentWarehouse($lineUser) === null) {
+                return $this->warehousePickReply($lineUser, null);
+            }
         }
 
         // 3. Normal 1:1 question -> strip optional trigger prefix if typed, then run through unified ChatOrchestrator -> Go AI
@@ -613,7 +640,8 @@ class LineOaService
             null,
             null,
             null,
-            'line'
+            'line',
+            $activeCode === 'warehouse' ? $this->currentWarehouse($lineUser) : null
         );
 
         $lineUser->forceFill([
@@ -631,14 +659,79 @@ class LineOaService
                 ];
             }
         }
+        if ($activeCode === 'warehouse') {
+            $quickReplies[] = ['label' => '🏬 เปลี่ยนคลัง', 'text' => '/คลัง'];
+        }
         $quickReplies[] = ['label' => '🔄 สลับโมดูล', 'text' => '/mode'];
 
         $redirectName = $result['recommended_module']['name'] ?? null;
         $replyText = $this->formatForLine($result, $activeAgent->displayName(), $redirectName);
+        if ($activeCode === 'warehouse' && ($wh = $this->currentWarehouse($lineUser)) && ($result['mode'] ?? '') !== 'redirect') {
+            $replyText = '🏬 ' . WarehouseAgent::warehouses()[$wh]['label'] . "\n" . $replyText;
+        }
 
         return [
             'reply' => $replyText,
             'quick_replies' => $quickReplies,
+        ];
+    }
+
+    private function warehouseCacheKey(AiLineUser $lineUser): string
+    {
+        return 'line_donkey_warehouse:' . $lineUser->id;
+    }
+
+    /** คลังที่ผู้ใช้ LINE คนนี้เลือกไว้ล่าสุด (null = ยังไม่เลือก) */
+    protected function currentWarehouse(AiLineUser $lineUser): ?string
+    {
+        $code = Cache::get($this->warehouseCacheKey($lineUser));
+
+        return is_string($code) && isset(WarehouseAgent::warehouses()[$code]) ? $code : null;
+    }
+
+    /** แปลงข้อความที่ผู้ใช้พิมพ์ (รหัส/ชื่อคลัง/ชื่อย่อ) เป็นรหัสคลัง */
+    protected function matchWarehouse(string $input): ?string
+    {
+        $needle = mb_strtolower(trim($input));
+        foreach (WarehouseAgent::warehouses() as $code => $w) {
+            if ($needle === $code || $needle === mb_strtolower($w['label']) || $needle === mb_strtolower($w['short'])) {
+                return $code;
+            }
+        }
+        foreach (WarehouseAgent::warehouses() as $code => $w) {
+            if (mb_stripos($w['label'], $needle) !== false || mb_stripos($needle, $w['short']) !== false) {
+                return $code;
+            }
+        }
+
+        return null;
+    }
+
+    /** ปุ่มลัดหลังเลือกคลัง: คำถามแนะนำของคลังนั้น + เปลี่ยนคลัง */
+    protected function warehouseChips(string $code): array
+    {
+        $chips = [];
+        foreach (array_slice(WarehouseAgent::quickPromptsFor($code), 0, 4) as $qp) {
+            $chips[] = ['label' => mb_substr($qp['icon'] . ' ' . $qp['label'], 0, 20), 'text' => $qp['prompt']];
+        }
+        $chips[] = ['label' => '🏬 เปลี่ยนคลัง', 'text' => '/คลัง'];
+
+        return $chips;
+    }
+
+    /** ข้อความให้เลือกคลัง + ปุ่มลัดทุกคลัง */
+    protected function warehousePickReply(AiLineUser $lineUser, ?string $intro): array
+    {
+        $chips = [];
+        foreach (WarehouseAgent::warehouses() as $code => $w) {
+            $chips[] = ['label' => mb_substr($w['icon'] . ' ' . $w['short'], 0, 20), 'text' => '/wh ' . $code];
+        }
+        $cur = $this->currentWarehouse($lineUser);
+        $curLine = $cur ? "\nคลังที่เลือกอยู่ตอนนี้: " . WarehouseAgent::warehouses()[$cur]['label'] : '';
+
+        return [
+            'reply' => trim(($intro ? $intro . "\n" : '') . "🏬 กรุณาเลือกคลังที่ต้องการถามก่อนครับ (ดองกี้จะค้นเฉพาะคลังที่เลือก เพื่อให้ได้ข้อมูลแม่นยำ){$curLine}\n👇 แตะเลือกคลังด้านล่างได้เลย"),
+            'quick_replies' => $chips,
         ];
     }
 

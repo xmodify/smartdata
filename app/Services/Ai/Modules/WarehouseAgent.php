@@ -12,6 +12,137 @@ class WarehouseAgent extends AbstractModuleAgent
         return 'warehouse';
     }
 
+    /**
+     * รายการคลังที่ผู้ใช้ต้องเลือกก่อนถาม (1 คำถาม = 1 คลัง) — kind: drug = SmartData moph_f5, supplies/medicine = Backoffice
+     *
+     * @var array<string, array{label:string, short:string, db:string, kind:string, id:?int, icon:string}>
+     */
+    private const WAREHOUSES = [
+        'drug' => ['label' => 'คลังยา', 'short' => 'คลังยา', 'db' => 'mysql', 'kind' => 'drug', 'id' => null, 'icon' => '💊'],
+        'supplies' => ['label' => 'คลังพัสดุ', 'short' => 'คลังพัสดุ', 'db' => 'backoffice', 'kind' => 'supplies', 'id' => null, 'icon' => '📦'],
+        'dental' => ['label' => 'คลังทันตกรรม', 'short' => 'ทันตกรรม', 'db' => 'backoffice', 'kind' => 'medicine', 'id' => 2, 'icon' => '🦷'],
+        'medtech' => ['label' => 'คลังวัสดุเทคนิคการแพทย์', 'short' => 'เทคนิคการแพทย์', 'db' => 'backoffice', 'kind' => 'medicine', 'id' => 3, 'icon' => '🧪'],
+        'physio' => ['label' => 'คลังวัสดุกายภาพบำบัด', 'short' => 'กายภาพบำบัด', 'db' => 'backoffice', 'kind' => 'medicine', 'id' => 4, 'icon' => '🦽'],
+        'medsup' => ['label' => 'คลังวัสดุการแพทย์', 'short' => 'วัสดุการแพทย์', 'db' => 'backoffice', 'kind' => 'medicine', 'id' => 5, 'icon' => '🩺'],
+    ];
+
+    /** คลังที่ผู้ใช้ตัวนี้กำลังถาม (null = ยังไม่เลือก) */
+    private ?string $warehouse = null;
+
+    /** @return array<string, array{label:string, short:string, db:string, kind:string, id:?int, icon:string}> */
+    public static function warehouses(): array
+    {
+        return self::WAREHOUSES;
+    }
+
+    public function warehouseCode(): ?string
+    {
+        return $this->warehouse;
+    }
+
+    /** ตัวแทนที่ผูกกับคลังเดียว — ตาราง/ฐาน/ตัวอย่าง/กฎกรองจะจำกัดเฉพาะคลังนี้ */
+    public function scopeTo(string $code): static
+    {
+        if (!isset(self::WAREHOUSES[$code])) {
+            throw new \InvalidArgumentException("Unknown warehouse '{$code}'");
+        }
+        $clone = clone $this;
+        $clone->warehouse = $code;
+
+        return $clone;
+    }
+
+    /**
+     * คำถามแนะนำเฉพาะคลัง (แสดงตามคลังที่ผู้ใช้เลือก — ทุกข้อต้องตอบได้จากข้อมูลของคลังนั้นเท่านั้น)
+     *
+     * @return array<int, array{icon:string,label:string,prompt:string,mode:string}>
+     */
+    public static function quickPromptsFor(string $code): array
+    {
+        $p = fn (string $icon, string $label, string $prompt) => ['icon' => $icon, 'label' => $label, 'prompt' => $prompt, 'mode' => 'smart'];
+
+        return match (self::WAREHOUSES[$code]['kind'] ?? null) {
+            'drug' => [
+                $p('💊', 'มูลค่ายาคงคลังล่าสุด', 'มูลค่ายาคงคลังล่าสุดรวมเท่าไร มีกี่รายการ'),
+                $p('🏢', 'ซื้อยาจากบริษัทไหนมากสุด', 'ปีงบนี้ซื้อยาจากบริษัทไหนมากที่สุด 10 อันดับ พร้อมมูลค่า'),
+                $p('⏳', 'ยาใกล้หมดอายุ 180 วัน', 'ยาที่จะหมดอายุภายใน 180 วัน เหลือกี่ล็อต บริษัทไหน'),
+                $p('📤', 'ยาจ่ายออกมากสุดเดือนนี้', 'ยาที่จ่ายออกมากที่สุดเดือนนี้ 10 อันดับ แยกตามมูลค่า'),
+                $p('📥', 'รับยาเข้าล่าสุด', 'รายการรับยาเข้าคลังล่าสุด 20 รายการ'),
+                $p('🏥', 'จ่ายยาแยกกลุ่มหน่วย', 'มูลค่าการจ่ายยาแยกตามกลุ่มหน่วยที่รับยา เดือนนี้'),
+            ],
+            'supplies' => [
+                $p('📦', 'พัสดุคงเหลือมูลค่าสูงสุด', 'พัสดุคงเหลือในคลังพัสดุ 20 รายการที่มูลค่าสูงสุด'),
+                $p('🧾', 'หน่วยงานที่ขอเบิกมากสุด', 'หน่วยงานไหนขอเบิกพัสดุมากที่สุดเดือนนี้'),
+                $p('📝', 'ตรวจรับพัสดุล่าสุด', 'รายการตรวจรับพัสดุล่าสุด 20 รายการ'),
+                $p('🏢', 'รับพัสดุจากบริษัทไหนมากสุด', 'ปีงบนี้รับพัสดุจากบริษัทไหนมากที่สุด 10 อันดับ'),
+                $p('📊', 'พัสดุที่ขอเบิกสูงสุด', '10 อันดับวัสดุพัสดุที่ขอเบิกสูงสุดเดือนนี้ แยกรายตัว'),
+            ],
+            'medicine' => [
+                $p('📦', 'วัสดุคงเหลือมูลค่าสูงสุด', 'วัสดุคงเหลือรายตัวมูลค่าสูงสุด 20 อันดับ'),
+                $p('⏳', 'วัสดุใกล้หมดอายุ 180 วัน', 'วัสดุที่จะหมดอายุภายใน 180 วัน และยังมีคงเหลือ'),
+                $p('🏢', 'รับจากบริษัทไหนมากสุด', 'ปีงบนี้รับวัสดุจากบริษัทไหนมากที่สุด'),
+                $p('📤', 'วัสดุจ่ายออกมากสุด 30 วัน', 'วัสดุที่จ่ายออกมากที่สุดย้อนหลัง 30 วัน 10 อันดับ'),
+                $p('🧾', 'ใบขอเบิกแยกสถานะ', 'สรุปใบขอเบิกแยกตามสถานะย้อนหลัง 3 เดือน'),
+            ],
+            default => [],
+        };
+    }
+
+    /** ใส่คลังที่เลือกไว้หน้าคำถามเพื่อส่งผ่าน Go service (Go เรียกกลับ Laravel ด้วย module + question เท่านั้น) */
+    public static function tagQuestion(string $question, string $code): string
+    {
+        return "[[wh:{$code}]] " . $question;
+    }
+
+    /** @return array{0: ?string, 1: string} [รหัสคลัง|null, คำถามที่ตัดตัวระบุออกแล้ว] */
+    public static function untagQuestion(string $question): array
+    {
+        if (preg_match('/^\s*\[\[wh:([a-z]+)\]\]\s*/', $question, $m) && isset(self::WAREHOUSES[$m[1]])) {
+            return [$m[1], substr($question, strlen($m[0]))];
+        }
+
+        return [null, $question];
+    }
+
+    /** @return string[] ตารางที่คลังนี้ใช้ */
+    private function scopeTables(): array
+    {
+        $by = $this->fullTablesByDb();
+        $kind = self::WAREHOUSES[$this->warehouse]['kind'];
+        if ($kind === 'drug') {
+            return $by['mysql'];
+        }
+        $bo = $by['backoffice'];
+        $isMedicine = fn (string $t) => str_starts_with($t, 'medicine_');
+
+        return array_values($kind === 'medicine' ? array_filter($bo, $isMedicine) : array_filter($bo, fn ($t) => !$isMedicine($t)));
+    }
+
+    public function targetDb(): ?string
+    {
+        return $this->warehouse ? self::WAREHOUSES[$this->warehouse]['db'] : parent::targetDb();
+    }
+
+    /** ข้อความกำกับขอบเขตคลัง ต่อท้าย system prompt */
+    private function scopePrompt(): string
+    {
+        $w = self::WAREHOUSES[$this->warehouse];
+        $out = "\n\n[ขอบเขตคลังที่ผู้ใช้เลือก: {$w['label']}]\n"
+            . "- ผู้ใช้เลือกถามเฉพาะ \"{$w['label']}\" เท่านั้น ตอบและสืบค้นเฉพาะคลังนี้ ห้ามรวมข้อมูลคลังอื่น\n"
+            . "- ข้อความที่ขึ้นต้นด้วย [[wh:...]] เป็นตัวระบุคลังของระบบ ห้ามนำไปแสดงหรือค้นหา\n"
+            . "- ถ้าผู้ใช้ถามถึงคลังอื่น ให้แจ้งให้เปลี่ยนคลังที่เลือกก่อน แล้วค่อยถามใหม่";
+        if ($w['kind'] === 'medicine') {
+            $out .= "\n- ข้อมูลคลังนี้อยู่ใน Backoffice ตาราง medicine_* ทุกคำสั่ง SQL ต้องกรองด้วยรหัสคลัง = {$w['id']} (medicine_warehouse_items.warehouse_id / medicine_warehouse_receive.warehouse_id / medicine_warehouse_request.warehouse_id) เสมอ"
+                . "\n- ชื่อวัสดุส่วนใหญ่เป็นภาษาอังกฤษ ถ้าค้นด้วยคำไทยให้ค้นคำอังกฤษเทียบเคียงด้วย (เช่น ถุงมือ→glove)";
+        } elseif ($w['kind'] === 'supplies') {
+            $out .= "\n- ข้อมูลคลังพัสดุอยู่ใน Backoffice ตาราง warehouse_*/supplies* โดยพัสดุอยู่ใน warehouse_store ที่ STORE_TYPE = 5 เท่านั้น";
+        } else {
+            $out .= "\n- ข้อมูลคลังยาอยู่ใน SmartData ตาราง moph_f5_* (ยอดคงคลังใช้รอบล่าสุดของ moph_f5_inventory)";
+        }
+
+        return $out;
+    }
+
     protected function defaultName(): string
     {
         return 'ระบบคลังและเบิกจ่าย';
@@ -49,6 +180,16 @@ class WarehouseAgent extends AbstractModuleAgent
 
     public function allowedTablesByDb(): array
     {
+        if ($this->warehouse) {
+            return [self::WAREHOUSES[$this->warehouse]['db'] => $this->scopeTables()];
+        }
+
+        return $this->fullTablesByDb();
+    }
+
+    /** @return array<string, string[]> */
+    private function fullTablesByDb(): array
+    {
         return [
             // คลังยา (ข้อมูล MOPH F5 ที่ดึงมาเก็บใน SmartData)
             'mysql' => [
@@ -66,6 +207,11 @@ class WarehouseAgent extends AbstractModuleAgent
                 'supplies', 'supplies_type', 'supplies_unit', 'supplies_con', 'supplies_con_list', 'supplies_vendor',
             ],
         ];
+    }
+
+    public function systemPrompt(): string
+    {
+        return parent::systemPrompt() . ($this->warehouse ? $this->scopePrompt() : '');
     }
 
     protected function defaultPersona(): string
@@ -90,6 +236,10 @@ class WarehouseAgent extends AbstractModuleAgent
 
     protected function uiQuickPrompts(): array
     {
+        if ($this->warehouse) {
+            return self::quickPromptsFor($this->warehouse);
+        }
+
         return [
             ['icon' => '💊', 'label' => 'มูลค่ายาคงคลังล่าสุด', 'prompt' => 'มูลค่ายาคงคลังล่าสุดรวมเท่าไร มีกี่รายการ', 'mode' => 'smart'],
             ['icon' => '🏢', 'label' => 'ซื้อยาจากบริษัทไหนมากสุด', 'prompt' => 'ปีงบนี้ซื้อยาจากบริษัทไหนมากที่สุด 10 อันดับ พร้อมมูลค่า', 'mode' => 'smart'],
@@ -165,6 +315,14 @@ class WarehouseAgent extends AbstractModuleAgent
 
     public function schemaContext(string $question = ''): string
     {
+        if ($this->warehouse) {
+            $svc = self::WAREHOUSES[$this->warehouse]['db'] === 'mysql'
+                ? app(SmartdataContextService::class)
+                : app(BackofficeContextService::class);
+
+            return trim($svc->getSchemaForDomain('warehouse', $question));
+        }
+
         return trim(app(SmartdataContextService::class)->getSchemaForDomain('warehouse', $question))
             . "
 
@@ -174,8 +332,21 @@ class WarehouseAgent extends AbstractModuleAgent
 
     public function liveContext(string $question): ?array
     {
-        if (preg_match('/(ภาพรวม|ทุกคลัง|ทั้ง\s*6\s*คลัง|ทั้งหกคลัง|ทุก\s*6\s*คลัง|สรุปคลัง|เปรียบเทียบคลัง)/u', $question)) {
-            $overview = $this->overviewContext();
+        if ($this->warehouse) {
+            // เลือกคลังแล้ว: ไม่ใช้สรุปภาพรวมข้ามฐาน/ค้นข้ามฐาน — ค้นเฉพาะคลังที่เลือกผ่าน text-to-SQL
+            return self::WAREHOUSES[$this->warehouse]['kind'] === 'supplies'
+                ? app(BackofficeContextService::class)->getContextForDomain('warehouse', $question)
+                : null;
+        }
+
+        $cross = $this->crossDbStockContext($question);
+        if ($cross) {
+            return $cross;
+        }
+
+        if (preg_match('/(ภาพรวม|กี่\s*คลัง|เข้าถึง[^ ]{0,10}คลัง|คลัง[^ ]{0,6}กี่|มีคลัง(อะไร|ไหน)|คลังอะไรบ้าง|คลังทั้งหมด|รายชื่อคลัง|รู้จักคลัง|ทุกคลัง|ทั้ง\s*6\s*คลัง|ทั้งหกคลัง|ทุก\s*6\s*คลัง|สรุปคลัง|เปรียบเทียบคลัง)/u', $question)) {
+            $listOnly = !preg_match('/(ภาพรวม|สรุปคลัง|เปรียบเทียบคลัง)/u', $question);
+            $overview = $this->overviewContext($listOnly);
             if ($overview) {
                 return $overview;
             }
@@ -184,11 +355,147 @@ class WarehouseAgent extends AbstractModuleAgent
         return app(BackofficeContextService::class)->getContextForDomain('warehouse', $question);
     }
 
+    /** คำที่ไม่ใช่ชื่อสินค้า — ตัดออกเพื่อให้เหลือเฉพาะชื่อรายการที่จะค้น */
+    private const ITEM_STOPWORDS = '/(เหลืออยู่|คงเหลือ|เหลือ|คงคลัง|สต็อก|สต๊อก|stock|เท่าไหร่|เท่าไร|กี่|ตอนนี้|ล่าสุด|ทุกคลัง|ทุกฐาน|ทั้งหมด|ทั้ง\s*6\s*คลัง|ในคลัง[^\s]*|คลัง[^\s]*|ช่วยดู|ช่วยเช็ค|เช็ค|ขอดู|ขอ|หน่อย|ครับ|ค่ะ|คะ|นะ|อะไรบ้าง|มีอยู่|มีไหม|มี|จำนวน|หน่วย|กล่อง|ชิ้น|อัน|ขวด|แผง|ซอง|ถุง(?=\s|$)|ของ|ที่|อยู่|ใน)/iu';
+
+    /** ชื่อไทย → คำอังกฤษเทียบเคียง (ชื่อวัสดุใน medicine_drug / ยาใน moph_f5 ส่วนมากเป็นอังกฤษ) */
+    private const ITEM_ALIASES = [
+        'ถุงมือ' => ['glove'], 'เข็ม' => ['needle'], 'กระบอกฉีดยา' => ['syringe'], 'ไซริงค์' => ['syringe'],
+        'หน้ากาก' => ['mask'], 'ผ้าก๊อซ' => ['gauze'], 'ก๊อซ' => ['gauze'], 'สำลี' => ['cotton'],
+        'ไหมเย็บ' => ['suture'], 'ไหม' => ['suture'], 'สายสวน' => ['catheter'], 'พลาสเตอร์' => ['plaster', 'tape'],
+        'แอลกอฮอล์' => ['alcohol'], 'น้ำเกลือ' => ['saline', 'n-s-s'], 'พารา' => ['paracetamol'],
+        'อะม็อกซี' => ['amoxi'], 'วัคซีน' => ['vaccine'], 'ชุดน้ำเกลือ' => ['iv set'],
+    ];
+
+    /**
+     * คำถามแนว "ของ X เหลือเท่าไร" ที่ไม่ระบุคลังเดียว → ค้นข้ามฐานข้อมูลทั้ง 2 ฐานในคราวเดียว
+     * (smartdata: คลังยา moph_f5 + backoffice: คลังพัสดุและคลังวัสดุ 4 คลัง) แล้วคืนผลเป็น SQL ค่าคงที่ให้ดองกี้ตอบ
+     * เพราะ 1 คำสั่ง SQL ข้ามฐานข้อมูลไม่ได้ — คืน null เมื่อไม่ใช่คำถามประเภทนี้ ให้ไหลไปทางเดิม
+     */
+    public function itemSearchTerm(string $question): ?string
+    {
+        $q = trim($question);
+        if (!preg_match('/(เหลือ|คงเหลือ|คงคลัง|สต็อก|สต๊อก|stock|มีกี่|มีเท่า)/iu', $q)) {
+            return null;
+        }
+        // คำถามเชิงสรุป/วิเคราะห์ (มูลค่ารวม อันดับ หมดอายุ เบิก-จ่าย บริษัท ฯลฯ) ไม่ใช่การค้นยอดคงเหลือรายชื่อสินค้า → ทางเดิม
+        if (preg_match('/(มูลค่า|รวม|อันดับ|มากที่สุด|สูงสุด|ต่ำสุด|หมดอายุ|เบิก|จ่าย|รับ|บริษัท|ซื้อ|เดือน|ปีงบ|ย้อนหลัง|ราคา|หน่วยงาน|เปรียบเทียบ|สรุป)/u', $q)) {
+            return null;
+        }
+        $wantsAll = (bool) preg_match('/(ทุกคลัง|ทุกฐาน|ทั้งหมด|ทั้ง\s*6\s*คลัง)/u', $q);
+        // ระบุคลังเดียวชัดเจน → ให้ทางเดิมค้นเฉพาะคลังนั้น (แม่นกว่า)
+        if (!$wantsAll && preg_match('/(คลังยา|คลังพัสดุ|ทันตกรรม|เทคนิคการแพทย์|กายภาพ|วัสดุการแพทย์|คลังวัสดุ)/u', $q)) {
+            return null;
+        }
+        $term = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace(self::ITEM_STOPWORDS, ' ', $q)));
+        $term = trim($term, " \t\n\r\0\x0B?!.,\"'");
+
+        return (mb_strlen($term) >= 2 && mb_strlen($term) <= 40) ? $term : null;
+    }
+
+    /** @return string[] คำค้นทั้งหมด (ชื่อที่พิมพ์ + คำอังกฤษเทียบเคียง) */
+    public function itemSearchTerms(string $term): array
+    {
+        $terms = [$term];
+        foreach (self::ITEM_ALIASES as $th => $en) {
+            if (mb_stripos($term, $th) !== false) {
+                $terms = array_merge($terms, $en);
+            }
+        }
+
+        return array_values(array_unique($terms));
+    }
+
+    private function crossDbStockContext(string $question): ?array
+    {
+        $term = $this->itemSearchTerm($question);
+        if ($term === null) {
+            return null;
+        }
+        $terms = $this->itemSearchTerms($term);
+        $like = fn (string $t) => '%' . addcslashes($t, '%_\\') . '%';
+        $likes = array_map($like, $terms);
+        $ors = fn (array $cols) => '(' . implode(' OR ', array_map(
+            fn ($c) => implode(' OR ', array_fill(0, count($terms), "{$c} LIKE ?")),
+            $cols
+        )) . ')';
+        $bindFor = fn (int $cols) => array_merge(...array_fill(0, $cols, $likes));
+
+        try {
+            $rows = []; // [คลัง, รายการ, คงเหลือ, หน่วย, มูลค่า]
+
+            // 1) คลังยา — SmartData (ยอดรอบล่าสุดที่ส่งเข้า)
+            $inv = \Illuminate\Support\Facades\DB::select(
+                'SELECT trade_name n, SUM(qty_onhand) q, MAX(base_unit) u, SUM(value_onhand) v FROM moph_f5_inventory '
+                . 'WHERE date_onhand = (SELECT MAX(date_onhand) FROM moph_f5_inventory) AND ' . $ors(['trade_name'])
+                . ' GROUP BY working_code, trade_name HAVING SUM(qty_onhand) > 0 ORDER BY SUM(value_onhand) DESC LIMIT 25',
+                $bindFor(1)
+            );
+            foreach ($inv as $r) {
+                $rows[] = ['คลังยา', trim((string) $r->n), (float) $r->q, (string) $r->u, (float) $r->v];
+            }
+
+            $bo = \Illuminate\Support\Facades\DB::connection('backoffice');
+
+            // 2) คลังพัสดุ — Backoffice
+            $sup = $bo->select(
+                'SELECT w.STORE_NAME n, COALESCE(rc.q,0)-COALESCE(ex.q,0) q, COALESCE(rc.v,0)-COALESCE(ex.v,0) v FROM warehouse_store w '
+                . 'LEFT JOIN (SELECT STORE_ID, SUM(CAST(RECEIVE_SUB_AMOUNT AS DECIMAL(14,2))) q, SUM(CAST(RECEIVE_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_receive_sub GROUP BY STORE_ID) rc ON rc.STORE_ID = w.STORE_ID '
+                . 'LEFT JOIN (SELECT STORE_ID, SUM(CAST(EXPORT_SUB_AMOUNT AS DECIMAL(14,2))) q, SUM(CAST(EXPORT_SUB_VALUE AS DECIMAL(14,2))) v FROM warehouse_store_export_sub GROUP BY STORE_ID) ex ON ex.STORE_ID = w.STORE_ID '
+                . "WHERE w.STORE_TYPE = 5 AND w.active = 'Y' AND " . $ors(['w.STORE_NAME'])
+                . ' HAVING q > 0 ORDER BY v DESC LIMIT 25',
+                $bindFor(1)
+            );
+            foreach ($sup as $r) {
+                $rows[] = ['คลังพัสดุ', trim((string) $r->n), (float) $r->q, '', (float) $r->v];
+            }
+
+            // 3) คลังวัสดุ 4 คลัง — Backoffice (รายล็อต: รับเข้า − จ่ายออก)
+            $med = $bo->select(
+                'SELECT w.name wh, m.generic_name n, SUM(l.quantity - COALESCE(e.q,0)) q, SUM((l.quantity - COALESCE(e.q,0)) * l.price) v '
+                . 'FROM medicine_warehouse_items i INNER JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id '
+                . 'LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id '
+                . 'LEFT JOIN medicine_drug m ON m.id = l.medicine_id LEFT JOIN medicine_warehouse w ON w.id = i.warehouse_id '
+                . 'WHERE i.warehouse_id IN (2,3,4,5) AND ' . $ors(['m.generic_name', 'm.trade_name', 'm.thai_name'])
+                . ' GROUP BY i.warehouse_id, w.name, l.medicine_id, m.generic_name HAVING SUM(l.quantity - COALESCE(e.q,0)) > 0 ORDER BY v DESC LIMIT 40',
+                $bindFor(3)
+            );
+            foreach ($med as $r) {
+                $rows[] = [trim((string) $r->wh), trim((string) $r->n), (float) $r->q, '', (float) $r->v];
+            }
+
+            $esc = fn (string $v) => str_replace(['\\', "'"], ['\\\\', "''"], $v);
+            $label = $esc(implode(' / ', $terms));
+            if (!$rows) {
+                $sql = "SELECT 'ไม่พบรายการที่มีคงเหลือ' AS 'ผลการค้น', '{$label}' AS 'คำที่ค้น', 'คลังยา, คลังพัสดุ, คลังวัสดุทั้ง 4 คลัง' AS 'ค้นครบทุกคลังแล้ว'";
+            } else {
+                $selects = [];
+                foreach (array_slice($rows, 0, 60) as $i => $r) {
+                    $qty = rtrim(rtrim(number_format($r[2], 2, '.', ','), '0'), '.');
+                    $val = number_format($r[4], 2);
+                    $vals = "'" . $esc($r[0]) . "', '" . $esc($r[1]) . "', '{$qty}', '" . $esc($r[3]) . "', '{$val}'";
+                    $selects[] = $i === 0
+                        ? "SELECT '" . $esc($r[0]) . "' AS 'คลัง', '" . $esc($r[1]) . "' AS 'รายการ', '{$qty}' AS 'คงเหลือ', '" . $esc($r[3]) . "' AS 'หน่วย', '{$val}' AS 'มูลค่าคงเหลือ (บาท)'"
+                        : "SELECT {$vals}";
+                }
+                $sql = implode(' UNION ALL ', $selects);
+            }
+            $text = "⚠⚠ คำถามนี้ค้นรายการ \"{$term}\" ข้ามฐานข้อมูล (คลังยาใน SmartData + คลังพัสดุ/คลังวัสดุ 4 คลังใน Backoffice) ผลสรุปจากฐานจริงเตรียมไว้แล้ว: ให้ตอบกลับด้วย SQL ต่อไปนี้ตัวต่อตัวเท่านั้น ห้ามเขียนใหม่ ห้ามอ้างตารางใดๆ "
+                . "(ยอดคลังยาเป็นยอดรอบล่าสุดที่ส่งเข้าระบบ ส่วนคลังอื่นคำนวณสด = รับเข้า − จ่ายออก; ตารางมีคอลัมน์ 'คลัง' บอกว่าอยู่คลังไหน):\n```sql\n{$sql}\n```";
+
+            return ['text' => $text, 'sources' => ['moph_f5_inventory (SmartData) + warehouse_store*/medicine_warehouse_* (Backoffice)']];
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('WarehouseAgent crossDbStockContext error: ' . $e->getMessage());
+
+            return null;
+        }
+    }
+
     /**
      * สรุปภาพรวม 6 คลังในครั้งเดียว (คลังยาจาก SmartData moph_f5 + 5 คลังจาก Backoffice)
      * เพราะ 1 คำสั่ง SQL ข้ามฐานข้อมูลไม่ได้ — คำนวณเตรียมไว้เป็นบริบทให้ดองกี้ตอบ
      */
-    private function overviewContext(): ?array
+    private function overviewContext(bool $listOnly = false): ?array
     {
         try {
             $now = now();
@@ -231,14 +538,26 @@ class WarehouseAgent extends AbstractModuleAgent
 
             // 1 คำสั่ง SQL ข้ามฐานข้อมูลไม่ได้ จึงให้ตัวเลขที่คำนวณไว้แล้วเป็น SELECT ค่าคงที่ ให้ดองกี้ตอบได้ในครั้งเดียว
             $selects = [];
+            $asOf = [0 => ($invDate ? substr($invDate, 0, 4) . '-' . substr($invDate, 4, 2) . '-' . substr($invDate, 6, 2) : $now->format('Y-m-d'))];
             foreach ($rows as $i => $r) {
                 $name = str_replace("'", '', $r[0]);
+                $date = $asOf[$i] ?? $now->format('Y-m-d');
+                if ($listOnly) {
+                    // ตอบเป็นรายชื่อคลัง: มูลค่าเป็นข้อความ เพื่อไม่ให้ตัวสรุปรวมยอดทุกคลังเป็น "ยอดรวมทั้งสิ้น"
+                    $v = $fmt($r[1]);
+                    $selects[] = $i === 0
+                        ? "SELECT '{$name}' AS 'คลัง', '{$date}' AS 'ข้อมูล ณ วันที่', '{$v}' AS 'มูลค่าคงเหลือ (บาท)'"
+                        : "SELECT '{$name}', '{$date}', '{$v}'";
+
+                    continue;
+                }
                 $vals = round($r[1], 2) . ', ' . round($r[2], 2) . ', ' . round($r[3], 2);
                 $selects[] = $i === 0
-                    ? "SELECT '{$name}' AS 'คลัง', " . round($r[1], 2) . " AS 'มูลค่าคงเหลือ', " . round($r[2], 2) . " AS 'รับเข้าปีงบนี้', " . round($r[3], 2) . " AS 'จ่ายออกปีงบนี้'"
+                    ? "SELECT '{$name}' AS 'คลัง', " . round($r[1], 2) . " AS 'มูลค่าคงเหลือ (บาท)', " . round($r[2], 2) . " AS 'รับเข้าปีงบนี้ (บาท)', " . round($r[3], 2) . " AS 'จ่ายออกปีงบนี้ (บาท)'"
                     : "SELECT '{$name}', {$vals}";
             }
-            array_unshift($lines, "⚠⚠ คำถามนี้เป็นภาพรวมหลายคลังข้ามฐานข้อมูล: ให้ตอบกลับด้วย SQL ต่อไปนี้ตัวต่อตัวเท่านั้น ห้ามเขียนใหม่ ห้ามอ้างตารางใดๆ (เป็นตัวเลขสรุปที่คำนวณไว้แล้วจากทั้ง 6 คลัง รวมคลังยา moph_f5):\n```sql\n" . implode(' UNION ALL ', $selects) . "\n```");
+
+            array_unshift($lines, "⚠⚠ คำถามนี้เป็นภาพรวมหลายคลังข้ามฐานข้อมูล: ให้ตอบกลับด้วย SQL ต่อไปนี้ตัวต่อตัวเท่านั้น (มูลค่าคลังยา ณ วันที่ข้อมูลล่าสุดที่ส่งเข้าระบบ ส่วนคลังอื่นคำนวณสด = รับเข้า − จ่ายออก) ห้ามเขียนใหม่ ห้ามอ้างตารางใดๆ (เป็นตัวเลขสรุปที่คำนวณไว้แล้วจากทั้ง 6 คลัง รวมคลังยา moph_f5):\n```sql\n" . implode(' UNION ALL ', $selects) . "\n```");
 
             return ['text' => implode("\n", $lines), 'sources' => ['moph_f5_* (SmartData) + warehouse_*/medicine_* (Backoffice)']];
         } catch (\Throwable $e) {
@@ -249,6 +568,35 @@ class WarehouseAgent extends AbstractModuleAgent
     }
 
     public function sqlExamples(): array
+    {
+        $all = $this->allSqlExamples();
+        if (!$this->warehouse) {
+            return $all;
+        }
+        $w = self::WAREHOUSES[$this->warehouse];
+        $out = [];
+        foreach ($all as $ex) {
+            $isMed = str_contains($ex['sql'], 'medicine_');
+            $keep = match ($w['kind']) {
+                'drug' => $ex['db'] === 'mysql',
+                'medicine' => $ex['db'] === 'backoffice' && $isMed,
+                default => $ex['db'] === 'backoffice' && !$isMed,
+            };
+            if (!$keep) {
+                continue;
+            }
+            if ($w['kind'] === 'medicine') {
+                // ตัวอย่างเดิมกรองรหัสคลังแบบกำหนดตายตัวหรือ IN (2,3,4,5) → ผูกกับคลังที่เลือก
+                $ex['sql'] = preg_replace('/warehouse_id\s*(=\s*\d+|IN\s*\(2,3,4,5\))/', 'warehouse_id = ' . $w['id'], $ex['sql']);
+            }
+            $out[] = $ex;
+        }
+
+        return $out;
+    }
+
+    /** @return array<int, array{question:string, db:string, sql:string}> */
+    private function allSqlExamples(): array
     {
         return [
             [
@@ -357,6 +705,11 @@ class WarehouseAgent extends AbstractModuleAgent
                 'sql' => 'SELECT m.generic_name AS \'รายการ\', SUM(l.quantity - COALESCE(e.q,0)) AS \'คงเหลือ\', ROUND(SUM((l.quantity - COALESCE(e.q,0)) * l.price),2) AS \'มูลค่าคงเหลือ\' FROM medicine_warehouse_items i INNER JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id LEFT JOIN medicine_drug m ON m.id = l.medicine_id WHERE i.warehouse_id = 5 AND l.quantity - COALESCE(e.q,0) > 0 GROUP BY l.medicine_id, m.generic_name ORDER BY SUM((l.quantity - COALESCE(e.q,0)) * l.price) DESC LIMIT 20',
             ],
             [
+                'question' => 'ถุงมือเหลือในคลังวัสดุการแพทย์กี่กล่อง แต่ละไซส์ (ค้นชื่อไทยต้องค้นคำอังกฤษด้วย เพราะชื่อวัสดุเป็นอังกฤษ)',
+                'db' => 'backoffice',
+                'sql' => 'SELECT m.generic_name AS \'รายการ\', SUM(l.quantity - COALESCE(e.q,0)) AS \'คงเหลือ\', ROUND(SUM((l.quantity - COALESCE(e.q,0)) * l.price),2) AS \'มูลค่าคงเหลือ\' FROM medicine_warehouse_items i INNER JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id LEFT JOIN medicine_drug m ON m.id = l.medicine_id WHERE i.warehouse_id = 5 AND (m.generic_name LIKE \'%glove%\' OR m.trade_name LIKE \'%glove%\' OR m.generic_name LIKE \'%ถุงมือ%\' OR m.thai_name LIKE \'%ถุงมือ%\') GROUP BY l.medicine_id, m.generic_name HAVING SUM(l.quantity - COALESCE(e.q,0)) > 0 ORDER BY m.generic_name LIMIT 50',
+            ],
+            [
                 'question' => 'วัสดุการแพทย์ที่จะหมดอายุภายใน 180 วัน และยังมีคงเหลือ',
                 'db' => 'backoffice',
                 'sql' => 'SELECT w.name AS \'คลัง\', m.generic_name AS \'รายการ\', l.lot_no AS \'ล็อต\', l.exp AS \'วันหมดอายุ\', (l.quantity - COALESCE(e.q,0)) AS \'คงเหลือ\', d.name AS \'บริษัท\' FROM medicine_warehouse_items i INNER JOIN medicine_warehouse_receive_list l ON l.id = i.ref_id LEFT JOIN (SELECT items_id, SUM(quantity) q FROM medicine_warehouse_export GROUP BY items_id) e ON e.items_id = i.id LEFT JOIN medicine_drug m ON m.id = l.medicine_id LEFT JOIN medicine_warehouse w ON w.id = i.warehouse_id LEFT JOIN medicine_distributor d ON d.id = i.distributor_id WHERE l.exp BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 180 DAY) AND l.quantity - COALESCE(e.q,0) > 0 ORDER BY l.exp LIMIT 50',
@@ -379,7 +732,7 @@ class WarehouseAgent extends AbstractModuleAgent
             [
                 'question' => 'สรุปใบขอเบิกวัสดุการแพทย์/คลังต่างๆ แยกตามสถานะเดือนนี้',
                 'db' => 'backoffice',
-                'sql' => 'SELECT w.name AS \'คลัง\', q.status AS \'สถานะ\', COUNT(*) AS \'จำนวนใบเบิก\', ROUND(SUM(q.value),2) AS \'มูลค่า\' FROM medicine_warehouse_request q LEFT JOIN medicine_warehouse w ON w.id = q.warehouse_id WHERE q.request_date BETWEEN DATE_FORMAT(CURDATE(),\'%Y-%m-01\') AND LAST_DAY(CURDATE()) GROUP BY q.warehouse_id, w.name, q.status ORDER BY COUNT(*) DESC LIMIT 30',
+                'sql' => 'SELECT w.name AS \'คลัง\', q.status AS \'สถานะ\', COUNT(*) AS \'จำนวนใบเบิก\' FROM medicine_warehouse_request q LEFT JOIN medicine_warehouse w ON w.id = q.warehouse_id WHERE q.request_date BETWEEN DATE_FORMAT(CURDATE(),\'%Y-%m-01\') AND LAST_DAY(CURDATE()) GROUP BY q.warehouse_id, w.name, q.status ORDER BY COUNT(*) DESC LIMIT 30',
             ],
         ];
     }

@@ -82,10 +82,12 @@
                     <!-- Header Actions -->
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <button type="button"
-                                class="btn btn-outline-success btn-sm rounded-pill px-2 px-sm-3 shadow-xs"
+                                id="lineLinkBtn"
+                                data-linked-text="LINE เชื่อมแล้ว ✓" data-unlinked-text="ผูก LINE"
+                                class="btn btn-outline-success btn-sm rounded-pill px-2 px-sm-3 shadow-xs sd-line-link-btn"
                                 onclick="openLineLinkModal()"
                                 title="ผูกบัญชี LINE ส่วนตัวเพื่อคุยกับดองกี้บนมือถือ">
-                            <i class="fab fa-line"></i><span class="d-none d-sm-inline ms-1">ผูก LINE</span>
+                            <i class="fab fa-line"></i><span class="d-none d-sm-inline ms-1 line-btn-label">ผูก LINE</span>
                         </button>
                         <button type="button"
                                 class="btn btn-primary btn-sm rounded-pill px-2 px-sm-3 shadow-xs d-md-none"
@@ -138,7 +140,10 @@
                             {{ $agentConfig['welcome_desc'] }}
                         </p>
 
-                        @if(!empty($agentConfig['quick_prompts']))
+                        @if(($activeModuleCode ?? '') === 'warehouse')
+                        {{-- ระบบคลัง: คำถามแนะนำเปลี่ยนตามคลังที่เลือก (เรนเดอร์ด้วย JS จาก _warehouse_picker) --}}
+                        <div id="whHeroPrompts"></div>
+                        @elseif(!empty($agentConfig['quick_prompts']))
                         <div class="text-muted small fw-bold mb-3 text-uppercase">คำถามแนะนำสำหรับ {{ $agentConfig['short_name'] }}:</div>
                         <div class="d-flex flex-wrap justify-content-center gap-2 mx-auto" style="max-width: 860px;">
                             @foreach($agentConfig['quick_prompts'] as $qp)
@@ -269,6 +274,9 @@
 
                 <!-- Input Footer -->
                 <div class="p-2 p-md-3 border-top bg-white ai-chat-footer">
+                    @if(($activeModuleCode ?? '') === 'warehouse')
+                        @include('ai.partials._warehouse_picker')
+                    @endif
                     <form id="chatForm" onsubmit="handleChatSubmit(event); return false;" action="javascript:void(0);">
                         <div class="input-group shadow-sm rounded-4 overflow-hidden border">
                             <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-3 px-md-4 bg-light" rows="1" placeholder="{{ $agentConfig['placeholder'] ?? 'พิมพ์คำถามภาษาไทย...' }}" style="resize: none;"></textarea>
@@ -501,6 +509,23 @@ document.getElementById('messageInput').addEventListener('input', function() {
     this.style.height = (this.scrollHeight) + 'px';
 });
 
+// ระบบคลัง: เรนเดอร์คำถามแนะนำตามคลังที่เลือก
+function renderWarehouseHeroPrompts() {
+    const box = document.getElementById('whHeroPrompts');
+    if (!box || !window.DonkeyWarehouse) return;
+    const code = window.DonkeyWarehouse.get();
+    if (!code) {
+        box.innerHTML = '<div class="text-muted small fw-bold">👇 เลือกคลังด้านล่างก่อน เพื่อดูคำถามแนะนำของคลังนั้น</div>';
+        return;
+    }
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const items = window.DonkeyWarehouse.prompts(code).map(qp =>
+        `<button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 bg-white shadow-sm fw-medium" data-prompt="${esc(qp.prompt)}" data-mode="${esc(qp.mode || 'smart')}" onclick="sendQuickPrompt(this.dataset.prompt, this.dataset.mode)"><span class="me-1">${esc(qp.icon)}</span> ${esc(qp.label)}</button>`
+    ).join('');
+    box.innerHTML = `<div class="text-muted small fw-bold mb-3 text-uppercase">คำถามแนะนำสำหรับ ${esc(window.DonkeyWarehouse.label(code))}:</div><div class="d-flex flex-wrap justify-content-center gap-2 mx-auto" style="max-width: 860px;">${items}</div>`;
+}
+document.addEventListener('donkey-warehouse-change', renderWarehouseHeroPrompts);
+
 function handleChatSubmit(e) {
     if (e) {
         e.preventDefault();
@@ -510,6 +535,13 @@ function handleChatSubmit(e) {
     const input = document.getElementById('messageInput');
     const message = input.value.trim();
     if (!message) return false;
+
+    // ระบบคลัง: ต้องเลือกคลังก่อนถาม
+    const activeWarehouse = (@json($activeModuleCode) === 'warehouse' && window.DonkeyWarehouse) ? window.DonkeyWarehouse.get() : null;
+    if (@json($activeModuleCode) === 'warehouse' && !activeWarehouse) {
+        window.DonkeyWarehouse.require();
+        return false;
+    }
 
     window.lastUserQuestion = message;
 
@@ -547,7 +579,8 @@ function handleChatSubmit(e) {
             session_uuid: currentSessionUuid,
             mode: mode,
             target_db: targetDb,
-            module_code: activeModuleCode
+            module_code: activeModuleCode,
+            warehouse: activeWarehouse
         })
     })
     .then(async res => {

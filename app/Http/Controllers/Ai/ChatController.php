@@ -174,6 +174,7 @@ class ChatController extends Controller
         $requestedModuleCode = trim((string) $request->input('module_code', ''));
         $predefinedSql = $request->filled('predefined_sql') ? (string) $request->input('predefined_sql') : null;
         $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
+        $warehouse = $request->filled('warehouse') ? (string) $request->input('warehouse') : null;
 
         // 1. User Anti-Spam / In-Flight Lock
         $userLock = $this->concurrency->acquireUser($userId);
@@ -204,7 +205,9 @@ class ChatController extends Controller
                 $targetDb,
                 $docId,
                 $predefinedSql,
-                $forceTier
+                $forceTier,
+                'web',
+                $warehouse
             );
 
             return response()->json($result);
@@ -244,6 +247,7 @@ class ChatController extends Controller
         $requestedModuleCode = trim((string) $request->input('module_code', ''));
         $predefinedSql = $request->filled('predefined_sql') ? (string) $request->input('predefined_sql') : null;
         $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
+        $warehouse = $request->filled('warehouse') ? (string) $request->input('warehouse') : null;
 
         return response()->stream(function () use (
             $user,
@@ -297,7 +301,8 @@ class ChatController extends Controller
                     $docId,
                     $predefinedSql,
                     $forceTier,
-                    $emit
+                    $emit,
+                    $warehouse
                 );
             } finally {
                 $slotLock->release();
