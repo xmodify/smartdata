@@ -43,7 +43,10 @@ class AiSettingController extends Controller
             ->map(fn ($agent) => ['code' => $agent->code(), 'name' => $agent->displayName()])
             ->values();
 
-        return view('admin.ai.settings', compact('settings', 'goStatus', 'lineGroups', 'lineUsers', 'donkeyModules'));
+        $gcfg = $this->goClient->buildLlmConfig(['provider' => 'gemini']);
+        $geminiQuota = app(\App\Services\Ai\GeminiQuota::class)->status([$gcfg['fast_model'], $gcfg['deep_model'], $gcfg['embed_model']]);
+
+        return view('admin.ai.settings', compact('settings', 'goStatus', 'lineGroups', 'lineUsers', 'donkeyModules', 'geminiQuota'));
     }
 
     public function goStatus()
@@ -117,6 +120,11 @@ class AiSettingController extends Controller
             'gemini_model',
             'gemini_deep_model',
             'gemini_embed_model',
+            'bms_model_fast',
+            'bms_model_deep',
+            'bms_hospital_code',
+            'gemini_limits',
+            'ai_alert_usernames',
             'openai_api_key',
             'openai_model',
             'openai_embed_model',
@@ -136,6 +144,7 @@ class AiSettingController extends Controller
         ];
 
         AiSetting::set('copilot_enabled', $request->has('copilot_enabled') ? 'Y' : 'N', 'เปิด/ปิดการใช้งาน SmartData Copilot ทั่วทั้งระบบ');
+        AiSetting::set('ai_fallback_bms', $request->has('ai_fallback_bms') ? 'Y' : 'N', 'Gemini โควตาเต็ม → สลับไปตอบผ่าน BMS Session อัตโนมัติ (ไม่ค้นฐานความรู้)');
         AiSetting::set('go_ai_deep_fallback', $request->has('go_ai_deep_fallback') ? 'Y' : 'N', 'สลับไปใช้ hospital-fast อัตโนมัติเมื่อ hospital-deep คิวเต็มหรือไม่พร้อม');
         AiSetting::set('go_ai_enable_analysis', $request->has('go_ai_enable_analysis') ? 'Y' : 'N', 'ให้โมเดลช่วยวิเคราะห์คำอธิบายเพิ่มหลังสืบค้น SQL ทุกครั้ง');
         if ($section === 'all') {
@@ -183,9 +192,11 @@ class AiSettingController extends Controller
                     'gemini_model',
                     'gemini_deep_model',
                     'gemini_embed_model',
+                    'bms_model_fast',
+                    'bms_model_deep',
                 ]),
                 true,
-                true
+                $provider !== 'bms' // BMS ไม่มี Embed
             );
 
             return response()->json($res);

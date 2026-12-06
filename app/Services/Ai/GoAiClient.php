@@ -84,6 +84,26 @@ class GoAiClient
             ];
         }
 
+        if ($provider === 'bms') {
+            // BMS Cloud AI Gateway (OpenAI-compatible) — Bearer = bms-session-id ที่เก็บไว้ใน bms_sessions
+            $session = \Illuminate\Support\Facades\Schema::hasTable('bms_sessions')
+                // _rotate = นับเป็นการใช้งานจริง (ตอนส่งคำถามให้ AI) → หมุนเวียน session ระหว่างผู้ใช้
+                ? \App\Models\BmsSession::pickSession((bool) ($overrides['_rotate'] ?? false))
+                : null;
+            $fast = trim((string) AiSetting::get('bms_model_fast', '')) ?: 'gemma4';
+            $deep = trim((string) AiSetting::get('bms_model_deep', '')) ?: 'glm-5.1';
+            $embed = ''; // BMS Gateway ไม่มีโมเดล Embedding → ปิดการค้น vector/RAG ทั้งหมด
+
+            return [
+                'provider' => 'bms',
+                'base_url' => \App\Services\Bms\BmsSessionService::AI_GATEWAY_URL,
+                'api_key' => (string) ($session?->session_id ?? ''),
+                'fast_model' => $fast,
+                'deep_model' => $deep,
+                'embed_model' => $embed,
+            ];
+        }
+
         // Default: Acer GX10 / GB10 F1 via LiteLLM OpenAI-compatible endpoint
         $baseUrl = trim((string) ($overrides['gb10_base_url'] ?? AiSetting::get('gb10_base_url', config('ai.api_url', 'http://192.168.1.100:4000/v1'))));
         if ($baseUrl !== '' && !preg_match('#/v1$#i', $baseUrl)) {
@@ -120,6 +140,10 @@ class GoAiClient
 
         if ($provider === 'gemini') {
             return "Go AI → Gemini ({$cfg['fast_model']})";
+        }
+
+        if ($provider === 'bms') {
+            return "Go AI → BMS Session ({$cfg['fast_model']})";
         }
 
         return "Go AI → Acer GX10 / GB10 ({$cfg['fast_model']})";
@@ -198,6 +222,63 @@ class GoAiClient
             'restart_command' => $restartCmd,
             'error' => $health['error'] ?? null,
         ];
+    }
+
+    /**
+     * BMS: ถ้าผลลัพธ์คือ "โควตาเต็ม/หนาแน่น" (429/503) ให้พัก session ที่ใช้อยู่แล้วสลับ payload ไปใช้ session ตัวถัดไป
+     * คืน true เมื่อสลับได้ (ผู้เรียกควรลองส่งใหม่) — ใช้ซ้ำได้สูงสุดตามจำนวน session
+     */
+    public function failoverBmsPayload(array &$payload, ?array $result): bool
+    {
+        $llm = $payload['llm'] ?? [];
+        if (($llm['provider'] ?? '') !== 'bms' || !is_array($result) || ($result['success'] ?? true) !== false) {
+            return false;
+        }
+        if (!str_contains((string) ($result['content'] ?? ''), 'โควตาการใช้งาน AI')) {
+            return false;
+        }
+
+        $failed = (string) ($llm['api_key'] ?? '');
+        if ($failed === '') {
+            return false;
+        }
+        \App\Models\BmsSession::markCooldown($failed);
+
+        $next = \App\Models\BmsSession::pickSession(true);
+        if (!$next || $next->session_id === $failed || \App\Models\BmsSession::isCoolingDown($next->session_id)) {
+            return false;
+        }
+        $payload['llm']['api_key'] = $next->session_id;
+
+        return true;
+    }
+
+    /**
+     * สำรองอัตโนมัติ: Gemini โควตาเต็ม/หนาแน่น → สลับ payload ไปตอบผ่าน BMS (ถ้าเปิดไว้และมี Session ที่ใช้ได้)
+     * BMS ไม่มี embedding จึงตอบแบบไม่ค้นฐานความรู้ (Go ข้าม RAG เมื่อ embed_model ว่าง) — คืน true เมื่อสลับสำเร็จ
+     */
+    public function fallbackToBms(array &$payload): bool
+    {
+        if (($payload['llm']['provider'] ?? '') !== 'gemini') {
+            return false;
+        }
+        if (AiSetting::get('ai_fallback_bms', 'Y') === 'N' || !\Illuminate\Support\Facades\Schema::hasTable('bms_sessions')) {
+            return false;
+        }
+        $llm = $this->buildLlmConfig(['provider' => 'bms', '_rotate' => true]);
+        if (($llm['api_key'] ?? '') === '') {
+            return false;
+        }
+        $payload['llm'] = $llm;
+
+        return true;
+    }
+
+    /** ผลลัพธ์จาก Gemini ที่ควรสลับไปใช้ BMS สำรอง (โควตาเต็ม/หนาแน่น) */
+    public function geminiQuotaFailed(array $payload, ?array $result): bool
+    {
+        return ($payload['llm']['provider'] ?? '') === 'gemini'
+            && is_array($result) && ($result['success'] ?? true) === false && !empty($result['quota_hit']);
     }
 
     /**
@@ -328,7 +409,11 @@ class GoAiClient
      */
     public function embed(string|array $input, array $llmOverrides = []): array
     {
-        $body = ['llm' => $this->buildLlmConfig($llmOverrides)];
+        $llm = $this->buildLlmConfig($llmOverrides);
+        if (trim((string) $llm['embed_model']) === '') {
+            throw new Exception('ผู้ให้บริการ AI ที่เลือกอยู่ (BMS Session) ไม่รองรับการสร้าง Embedding — สลับไปใช้ GX10/Gemini เพื่อทำ RAG');
+        }
+        $body = ['llm' => $llm];
         if (is_array($input)) {
             $body['inputs'] = array_values($input);
         } else {

@@ -687,6 +687,11 @@ function appendAssistantMessage(data) {
         extraHtml += `<div class="copilot-vis-container w-100" id="${visContainerId}"></div>`;
     }
 
+    // Admin เห็นว่าคำตอบนี้มาจากโมเดลไหน
+    if (isAdmin && data.model) {
+        extraHtml += `<div class="small text-muted mt-1" style="font-size: 0.72rem;"><i class="fas fa-microchip me-1"></i>โมเดล: ${escapeHtml(String(data.model))}${data.tier ? ' (' + escapeHtml(String(data.tier)) + ')' : ''}</div>`;
+    }
+
     // Show SQL only for Admin in a collapsed details toggle
     if (isAdmin && data.sql) {
         let errorAlert = '';

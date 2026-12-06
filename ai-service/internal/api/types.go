@@ -19,17 +19,17 @@ type LLMConfig struct {
 
 // AgentInfo is the module "brain pack" exported by Laravel for the module the user is in.
 type AgentInfo struct {
-	Code           string         `json:"code"`
-	Name           string         `json:"name"`
-	ShortName      string         `json:"short_name"`
-	Subtitle       string         `json:"subtitle"`
+	Code              string              `json:"code"`
+	Name              string              `json:"name"`
+	ShortName         string              `json:"short_name"`
+	Subtitle          string              `json:"subtitle"`
 	TargetDB          string              `json:"target_db"`
 	SQLCapable        bool                `json:"sql_capable"`
 	AllowedTables     []string            `json:"allowed_tables"`
 	AllowedTablesByDB map[string][]string `json:"allowed_tables_by_db,omitempty"`
 	SQLKeywords       []string            `json:"sql_keywords"`
-	DomainKeywords map[string]int `json:"domain_keywords"`
-	SystemPrompt   string         `json:"system_prompt"`
+	DomainKeywords    map[string]int      `json:"domain_keywords"`
+	SystemPrompt      string              `json:"system_prompt"`
 }
 
 // DirectoryEntry describes another module (used for cross-module redirect and the general prompt).
@@ -118,6 +118,14 @@ type ChatResult struct {
 	Tier             string           `json:"tier,omitempty"`
 	MetricsSummary   string           `json:"metrics_summary,omitempty"`
 	TimingsMS        map[string]int64 `json:"timings_ms,omitempty"`
+
+	// LLMCalls = จำนวนคำขอ HTTP ไปยัง LLM ต่อโมเดล (ใช้ติดตามโควตาของผู้ให้บริการ)
+	LLMCalls map[string]int `json:"llm_calls,omitempty"`
+	// เมื่อผู้ให้บริการตอบ 429: เวลาที่ต้องรอ (วินาที), เต็มแบบรายวันหรือไม่, และโมเดลที่เต็ม
+	QuotaHit           bool   `json:"quota_hit,omitempty"`
+	QuotaRetryAfterSec int    `json:"quota_retry_after_sec,omitempty"`
+	QuotaDaily         bool   `json:"quota_daily,omitempty"`
+	QuotaModel         string `json:"quota_model,omitempty"`
 }
 
 // Row is a result row that keeps the column order when serialised (Go maps would sort the keys).

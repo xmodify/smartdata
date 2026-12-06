@@ -18,6 +18,9 @@ Route::post('/login/verify-2fa', [App\Http\Controllers\Auth\LoginController::cla
 Route::get('/login/provider-id', [App\Http\Controllers\Auth\LoginController::class, 'redirectToProviderId'])->name('login.provider_id');
 Route::get('/login/provider-id/callback', [App\Http\Controllers\Auth\LoginController::class, 'handleProviderIdCallback'])->name('login.provider_id.callback');
 
+// HOSxP → SmartData: รับ bms-session-id (ตั้งใน HOSxP Dashboard Setting)
+Route::get('/bms/launch', [App\Http\Controllers\Admin\BmsSessionController::class, 'launch'])->middleware('throttle:30,1')->name('bms.launch');
+
 Route::get('/register', [App\Http\Controllers\Auth\RegisterController::class, 'showRegistrationForm'])->name('register');
 Route::post('/register', [App\Http\Controllers\Auth\RegisterController::class, 'register'])->middleware('throttle:5,1');
 
@@ -301,6 +304,7 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('module.access:backoffice.incident.rca,view')->group(function () {
             Route::get('/rca', [App\Http\Controllers\Backoffice\IncidentController::class, 'rca'])->name('backoffice.incident.rca');
             Route::get('/rca/detail/{id}', [App\Http\Controllers\Backoffice\IncidentController::class, 'rca_detail'])->name('backoffice.incident.rca.detail');
+            Route::get('/rca/print/{id}', [App\Http\Controllers\Backoffice\IncidentController::class, 'rca_print'])->name('backoffice.incident.rca.print');
             Route::get('/rca/file/{filename}', [App\Http\Controllers\Backoffice\IncidentController::class, 'rca_file'])->name('backoffice.incident.rca.file');
             Route::get('/rca/search_person', [App\Http\Controllers\Backoffice\IncidentController::class, 'search_person'])->name('backoffice.incident.rca.search_person');
         });
@@ -650,6 +654,10 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
         // Admin AI Engine & RAG Knowledge Base
         Route::prefix('admin/ai')->group(function () {
             Route::get('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'index'])->name('admin.ai.settings');
+            Route::get('/bms-sessions', [App\Http\Controllers\Admin\BmsSessionController::class, 'index'])->name('admin.ai.bms_sessions');
+            Route::post('/bms-sessions/sync', [App\Http\Controllers\Admin\BmsSessionController::class, 'sync'])->name('admin.ai.bms_sessions.sync');
+            Route::post('/bms-sessions/purge', [App\Http\Controllers\Admin\BmsSessionController::class, 'purge'])->name('admin.ai.bms_sessions.purge');
+            Route::delete('/bms-sessions/{id}', [App\Http\Controllers\Admin\BmsSessionController::class, 'destroy'])->name('admin.ai.bms_sessions.destroy');
             Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
             Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
             Route::post('/settings/gemini-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGeminiModels'])->name('admin.ai.settings.gemini_models');

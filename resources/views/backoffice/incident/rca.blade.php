@@ -131,30 +131,6 @@
             background-color: #f0f4ff;
             color: #2e59d9 !important;
         }
-        /* Styles for Print Mode */
-        @media print {
-            body * {
-                visibility: hidden;
-            }
-            #modalRcaForm, #modalRcaForm * {
-                visibility: visible;
-            }
-            #modalRcaForm {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .modal-header {
-                border-bottom: none !important;
-            }
-            .modal-footer {
-                display: none !important;
-            }
-        }
     </style>
 @endpush
 
@@ -250,7 +226,7 @@
                                     <th class="text-center">ระดับความรุนแรง</th>
                                     <th>หน่วยงานที่เกิดเหตุ</th>
                                     <th>สถานะ RCA</th>
-                                    <th class="text-center" style="width: 120px;">จัดการ</th>
+                                    <th class="text-center" style="width: 160px;">จัดการ</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -283,11 +259,14 @@
                                                 <span class="badge bg-secondary text-white badge-status"><i class="fas fa-clock me-1"></i>ยังไม่ได้ทำ RCA</span>
                                             @endif
                                         </td>
-                                        <td class="text-center">
+                                        <td class="text-center text-nowrap">
                                             @if ($row->rca)
                                                 <button class="btn btn-sm btn-success fw-bold px-2 py-1" onclick="openRcaModal('{{ $row->RISKREP_ID }}')">
                                                     <i class="fas fa-edit me-1"></i>แก้ไข RCA
                                                 </button>
+                                                <a href="{{ route('backoffice.incident.rca.print', $row->RISKREP_ID) }}" target="_blank" class="btn btn-sm btn-outline-secondary px-2 py-1 ms-1" title="พิมพ์แบบฟอร์ม RCA (A4)">
+                                                    <i class="fas fa-print"></i>
+                                                </a>
                                             @else
                                                 <button class="btn btn-sm btn-primary fw-bold px-2 py-1" onclick="openRcaModal('{{ $row->RISKREP_ID }}')">
                                                     <i class="fas fa-plus-circle me-1"></i>ทำ RCA
@@ -424,13 +403,13 @@
                                         </td>
                                         <td>{{ $rca->department ?? 'ไม่ระบุ' }}</td>
                                         <td>{{ $rca->recorder_name }}</td>
-                                        <td class="text-center">
+                                        <td class="text-center text-nowrap">
                                             <button class="btn btn-sm btn-outline-primary px-2 me-1" onclick="openRcaModal('{{ $rca->incident_id }}')">
                                                 <i class="fas fa-edit me-1"></i>แก้ไขข้อมูล
                                             </button>
-                                            <button class="btn btn-sm btn-outline-secondary px-2" onclick="printRcaForm('{{ $rca->incident_id }}')">
+                                            <a href="{{ route('backoffice.incident.rca.print', $rca->incident_id) }}" target="_blank" class="btn btn-sm btn-outline-secondary px-2">
                                                 <i class="fas fa-print me-1"></i>พิมพ์
-                                            </button>
+                                            </a>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -456,12 +435,6 @@
                     <form id="formRca" enctype="multipart/form-data" method="POST">
                         @csrf
                         <input type="hidden" name="incident_id" id="form_incident_id">
-                        
-                        <!-- Page Title Header (Print Mode Only) -->
-                        <div class="d-none d-print-block text-center mb-4">
-                            <h3 class="fw-bold text-dark">RCA ความเสี่ยงทางคลินิกโรงพยาบาลหัวตะพาน</h3>
-                            <h5 class="text-muted">งาน PCT โรงพยาบาลหัวตะพาน</h5>
-                        </div>
 
                         <!-- SECTION 1: ข้อมูลทั่วไป (General Information) -->
                         <div class="card card-custom-form">
@@ -758,12 +731,13 @@
                                     <table class="table table-bordered table-striped align-middle" id="tableSolutionForm" style="font-size: 0.85rem; width: 100%;">
                                         <thead class="table-light">
                                             <tr>
-                                                <th style="width: 18%;">รากของปัญหา (Root Cause)</th>
-                                                <th style="width: 16%;">กระบวนการ</th>
-                                                <th style="width: 22%;">หน่วยงานรับผิดชอบ</th>
-                                                <th style="width: 10%;">ระบบ</th>
-                                                <th style="width: 20%;">การปรับปรุง/ออกแบบงานใหม่</th>
+                                                <th style="width: 15%;">รากของปัญหา (Root Cause)</th>
+                                                <th style="width: 13%;">กระบวนการ</th>
+                                                <th style="width: 17%;">หน่วยงานรับผิดชอบ</th>
+                                                <th style="width: 8%;">ระบบ</th>
+                                                <th style="width: 18%;">การปรับปรุง/ออกแบบงานใหม่</th>
                                                 <th style="width: 10%;">ตัวชี้วัด/ความถี่</th>
+                                                <th style="width: 15%;">แนบไฟล์ (PDF)</th>
                                                 <th class="text-center no-print" style="width: 4%;">ลบ</th>
                                             </tr>
                                         </thead>
@@ -806,6 +780,9 @@
                     </form>
                 </div>
                 <div class="modal-footer bg-light no-print">
+                    <a id="btnPrintRcaModal" href="#" target="_blank" class="btn btn-outline-secondary px-3 me-auto d-none">
+                        <i class="fas fa-print me-1"></i> พิมพ์แบบฟอร์ม (A4)
+                    </a>
                     <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal"><i class="fas fa-times me-1"></i> ปิด</button>
                     @if(auth()->user()->canModule('backoffice.incident.rca', 'edit'))
                     <button type="button" class="btn btn-warning px-3" onclick="resetRcaForm()"><i class="fas fa-undo me-1"></i> ล้างข้อมูล</button>
@@ -1177,6 +1154,12 @@
             const sysVal = data && data.system && data.system !== 'null' ? data.system : '';
             const impVal = data && data.improvement && data.improvement !== 'null' ? data.improvement : '';
             const freqVal = data && data.frequency && data.frequency !== 'null' ? data.frequency : '';
+            let fileLink = '';
+            if (data && data.file_path) {
+                const fileNameOnly = data.file_path.split('/').pop();
+                const fileUrl = "{{ route('backoffice.incident.rca.file', ':filename') }}".replace(':filename', encodeURIComponent(fileNameOnly));
+                fileLink = `<a href="${fileUrl}" target="_blank" class="btn btn-xs btn-outline-info p-1"><i class="fas fa-file-pdf"></i> ไฟล์แนบเดิม</a><input type="hidden" name="creative_solutions[${rowId}][existing_file]" value="${data.file_path}">`;
+            }
 
             // Generate department items list from Backoffice
             let departmentItemsHtml = `
@@ -1227,6 +1210,12 @@
                     <td><input type="text" name="creative_solutions[${rowId}][system]" class="form-control form-control-sm" value="${sysVal}" placeholder="เช่น IC, PTC..."></td>
                     <td><textarea name="creative_solutions[${rowId}][improvement]" class="form-control form-control-sm" rows="2" placeholder="แนวทางปรับปรุง...">${impVal}</textarea></td>
                     <td><input type="text" name="creative_solutions[${rowId}][frequency]" class="form-control form-control-sm" value="${freqVal}" placeholder="เช่น ทุก 1 เดือน..."></td>
+                    <td>
+                        <div class="d-flex flex-column gap-1">
+                            <input type="file" name="creative_solutions[${rowId}][file]" class="form-control form-control-sm" accept="application/pdf">
+                            ${fileLink}
+                        </div>
+                    </td>
                     <td class="text-center no-print">
                         <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow('solution-row-${rowId}')"><i class="fas fa-trash"></i></button>
                     </td>
@@ -1371,7 +1360,12 @@
                             }
 
                             // Pre-populate fields from saved RCA record
+                            const printModalBtn = document.getElementById('btnPrintRcaModal');
                             if (rca) {
+                                if (printModalBtn) {
+                                    printModalBtn.href = "{{ route('backoffice.incident.rca.print', ':id') }}".replace(':id', encodeURIComponent(incidentId));
+                                    printModalBtn.classList.remove('d-none');
+                                }
                                 // RCA Type radio
                                 if (rca.rca_type) {
                                     const typeRadio = document.querySelector(`input[name="rca_type"][value="${rca.rca_type}"]`);
@@ -1482,6 +1476,10 @@
                                     });
                                 }
                             } else {
+                                if (printModalBtn) {
+                                    printModalBtn.href = '#';
+                                    printModalBtn.classList.add('d-none');
+                                }
                                 // If no RCA saved, add default blank rows
                                 addTimelineRow();
                                 addTeamRow();
@@ -1510,6 +1508,11 @@
 
         // Reset RCA Form values
         function resetRcaForm() {
+            const printModalBtn = document.getElementById('btnPrintRcaModal');
+            if (printModalBtn) {
+                printModalBtn.href = '#';
+                printModalBtn.classList.add('d-none');
+            }
             document.getElementById('formRca').reset();
             document.querySelector('#tableTimelineForm tbody').innerHTML = '';
             document.querySelector('#tableTeamForm tbody').innerHTML = '';
@@ -1577,15 +1580,10 @@
             });
         }
 
-        // Local Print Trigger
+        // Open dedicated A4 print page in new tab
         function printRcaForm(incidentId) {
-            // Load detail first
-            openRcaModal(incidentId);
-            
-            // Wait for modal to show and populate before printing
-            setTimeout(() => {
-                window.print();
-            }, 1000);
+            const printUrl = "{{ route('backoffice.incident.rca.print', ':id') }}".replace(':id', encodeURIComponent(incidentId));
+            window.open(printUrl, '_blank');
         }
 
         // Show Full Incident Detail Modal

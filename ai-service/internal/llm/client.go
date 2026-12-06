@@ -71,7 +71,8 @@ func endpoint(cfg api.LLMConfig, path string) (string, error) {
 	return base + path, nil
 }
 
-func (c *Client) do(ctx context.Context, cfg api.LLMConfig, path string, body any, stream bool) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, cfg api.LLMConfig, model string, path string, body any, stream bool) (*http.Response, error) {
+	usage := usageFrom(ctx)
 	url, err := endpoint(cfg, path)
 	if err != nil {
 		return nil, err
@@ -101,6 +102,7 @@ func (c *Client) do(ctx context.Context, cfg api.LLMConfig, path string, body an
 		if k := strings.TrimSpace(cfg.APIKey); k != "" {
 			req.Header.Set("Authorization", "Bearer "+k)
 		}
+		usage.add(model) // ทุก attempt นับเป็นคำขอที่หักโควตาของผู้ให้บริการ
 		resp, err := c.HTTP.Do(req)
 		if err != nil {
 			lastErr = err
@@ -112,13 +114,20 @@ func (c *Client) do(ctx context.Context, cfg api.LLMConfig, path string, body an
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			return resp, nil
 		}
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
 		resp.Body.Close()
 		apiErr := &APIError{Status: resp.StatusCode, Message: errorMessage(raw)}
 		lastErr = apiErr
-			if resp.StatusCode == http.StatusTooManyRequests {
-				wait = c.Backoff * 5 // quota/rate limit: wait longer before retrying
+		if resp.StatusCode == http.StatusTooManyRequests {
+			ra, daily := parse429(raw, resp.Header)
+			usage.record429(model, ra, daily)
+			if daily {
+				return nil, apiErr // โควตารายวันเต็ม ลองซ้ำก็ไม่ได้ผล
 			}
+		}
+		if resp.StatusCode == http.StatusTooManyRequests {
+			wait = c.Backoff * 5 // quota/rate limit: wait longer before retrying
+		}
 		if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
 			return nil, apiErr // client errors are not retried
 		}
@@ -160,7 +169,7 @@ func newChatBody(model string, msgs []Message, opt Options, stream bool) chatBod
 
 // Chat runs a non-streaming completion and returns the visible answer (reasoning stripped).
 func (c *Client) Chat(ctx context.Context, cfg api.LLMConfig, model string, msgs []Message, opt Options) (string, error) {
-	resp, err := c.do(ctx, cfg, "/chat/completions", newChatBody(model, msgs, opt, false), false)
+	resp, err := c.do(ctx, cfg, model, "/chat/completions", newChatBody(model, msgs, opt, false), false)
 	if err != nil {
 		return "", err
 	}
@@ -183,7 +192,7 @@ func (c *Client) Chat(ctx context.Context, cfg api.LLMConfig, model string, msgs
 
 // Stream runs a streaming completion, calling onToken for every visible text piece, and returns the full text.
 func (c *Client) Stream(ctx context.Context, cfg api.LLMConfig, model string, msgs []Message, opt Options, onToken func(string)) (string, error) {
-	resp, err := c.do(ctx, cfg, "/chat/completions", newChatBody(model, msgs, opt, true), true)
+	resp, err := c.do(ctx, cfg, model, "/chat/completions", newChatBody(model, msgs, opt, true), true)
 	if err != nil {
 		return "", err
 	}
@@ -236,7 +245,7 @@ func (c *Client) Embed(ctx context.Context, cfg api.LLMConfig, input string) ([]
 	if model == "" {
 		return nil, errors.New("ยังไม่ได้ตั้งค่าโมเดล embedding")
 	}
-	resp, err := c.do(ctx, cfg, "/embeddings", map[string]any{"model": model, "input": input}, false)
+	resp, err := c.do(ctx, cfg, model, "/embeddings", map[string]any{"model": model, "input": input}, false)
 	if err != nil {
 		return nil, err
 	}

@@ -85,16 +85,16 @@ func New(llmClient LLMClient, db dbexec.Runner, ragStore rag.Store, schemaStore 
 }
 
 var (
-	piiRequestRe          = regexp.MustCompile(`(?i)(เลขบัตรประชาชน|เลขประจำตัวประชาชน|บัตรประชาชน|\bcid\b|เบอร์โทร|เบอร์มือถือ|หมายเลขโทรศัพท์|ที่อยู่ผู้ป่วย|ที่อยู่เจ้าหน้าที่|ที่อยู่บ้าน|อีเมล|passport)`)
-	piiAggSafeRe          = regexp.MustCompile(`(?i)(จำนวน|กี่คน|กี่ราย|สถิติ|สรุปยอด|ไม่ระบุ|ว่าง|missing|null|count)`)
-	thaiPIIHdrRe          = regexp.MustCompile(`(?i)(เลขบัตร|บัตรประชาชน|เบอร์โทร|โทรศัพท์|มือถือ|ที่อยู่|อีเมล|email|passport)`)
-	patientNameColRe      = regexp.MustCompile(`(?i)(fname|lname|ptname|patient_name|fullname|ชื่อ.*สกุล|ชื่อผู้ป่วย|ชื่อคนไข้)`)
-	thaiPrefixRe          = regexp.MustCompile(`^(ด\.ญ\.|ด\.ช\.|น\.ส\.|นางสาว|นาง|นาย|พระ|นพ\.|พญ\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.)\s*`)
-	individualPatientQRe  = regexp.MustCompile(`(?i)(\b(hn|an|vn)\s*[:#-]?\s*\d{4,}|รายชื่อ\s*(ผู้ป่วย|คนไข้|ผู้รับบริการ)|คนไข้.*มีใครบ้าง|ผู้ป่วย.*มีใครบ้าง|ประวัติ\s*(ผู้ป่วย|คนไข้|การรักษา|แล็บ|ยา)\s*(ราย|คน|hn|an)|วิเคราะห์\s*(ผู้ป่วย|คนไข้)\s*(ราย|hn|an)|ผลแล็บ\s*(hn|an|ผู้ป่วย|คนไข้))`)
-	sqlPatientIdentityRe  = regexp.MustCompile(`(?i)(\bfname\b|\blname\b|\bptname\b|\bpname\b|ชื่อ.?สกุล|ชื่อผู้ป่วย|ชื่อคนไข้|\bhn\b|\ban\b)`)
-	sqlAggregateRe        = regexp.MustCompile(`(?i)\b(count|sum|avg|group\s+by)\b`)
-	cloudPDPARefusalMsg   = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud (Gemini) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (Acer GX10 / GB10) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
-	deepKeywords          = []string{
+	piiRequestRe         = regexp.MustCompile(`(?i)(เลขบัตรประชาชน|เลขประจำตัวประชาชน|บัตรประชาชน|\bcid\b|เบอร์โทร|เบอร์มือถือ|หมายเลขโทรศัพท์|ที่อยู่ผู้ป่วย|ที่อยู่เจ้าหน้าที่|ที่อยู่บ้าน|อีเมล|passport)`)
+	piiAggSafeRe         = regexp.MustCompile(`(?i)(จำนวน|กี่คน|กี่ราย|สถิติ|สรุปยอด|ไม่ระบุ|ว่าง|missing|null|count)`)
+	thaiPIIHdrRe         = regexp.MustCompile(`(?i)(เลขบัตร|บัตรประชาชน|เบอร์โทร|โทรศัพท์|มือถือ|ที่อยู่|อีเมล|email|passport)`)
+	patientNameColRe     = regexp.MustCompile(`(?i)(fname|lname|ptname|patient_name|fullname|ชื่อ.*สกุล|ชื่อผู้ป่วย|ชื่อคนไข้)`)
+	thaiPrefixRe         = regexp.MustCompile(`^(ด\.ญ\.|ด\.ช\.|น\.ส\.|นางสาว|นาง|นาย|พระ|นพ\.|พญ\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.)\s*`)
+	individualPatientQRe = regexp.MustCompile(`(?i)(\b(hn|an|vn)\s*[:#-]?\s*\d{4,}|รายชื่อ\s*(ผู้ป่วย|คนไข้|ผู้รับบริการ)|คนไข้.*มีใครบ้าง|ผู้ป่วย.*มีใครบ้าง|ประวัติ\s*(ผู้ป่วย|คนไข้|การรักษา|แล็บ|ยา)\s*(ราย|คน|hn|an)|วิเคราะห์\s*(ผู้ป่วย|คนไข้)\s*(ราย|hn|an)|ผลแล็บ\s*(hn|an|ผู้ป่วย|คนไข้))`)
+	sqlPatientIdentityRe = regexp.MustCompile(`(?i)(\bfname\b|\blname\b|\bptname\b|\bpname\b|ชื่อ.?สกุล|ชื่อผู้ป่วย|ชื่อคนไข้|\bhn\b|\ban\b)`)
+	sqlAggregateRe       = regexp.MustCompile(`(?i)\b(count|sum|avg|group\s+by)\b`)
+	cloudPDPARefusalMsg  = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud (Gemini) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (Acer GX10 / GB10) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
+	deepKeywords         = []string{
 		"แนวโน้ม", "คาดการณ์", "พยากรณ์", "วิเคราะห์เชิงลึก", "วิเคราะห์",
 		"ความเสี่ยงทางคลินิก", "surveillance", "pre-audit", "pre audit",
 		"icd-10", "icd10", "เวชระเบียน", "เคลม", "สปสช", "สต็อกยา",
@@ -118,7 +118,7 @@ func IsDirectPIIRequest(q string) bool {
 // IsCloudProvider returns true when requests leave the hospital network to an external cloud LLM (e.g. Gemini).
 func IsCloudProvider(cfg api.LLMConfig) bool {
 	p := strings.ToLower(strings.TrimSpace(cfg.Provider))
-	if p == "gemini" || p == "openai" || p == "cloud" {
+	if p == "gemini" || p == "openai" || p == "cloud" || p == "bms" {
 		return true
 	}
 	u := strings.ToLower(strings.TrimSpace(cfg.BaseURL))
@@ -182,6 +182,7 @@ func resolveDeepModel(cfg api.LLMConfig) string {
 func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(api.Event)) api.ChatResult {
 	start := time.Now()
 	timings := map[string]int64{}
+	ctx, usage := llm.WithUsage(ctx)
 	notify := func(ev api.Event) {
 		if emit != nil {
 			emit(ev)
@@ -190,6 +191,10 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 	finish := func(res api.ChatResult) api.ChatResult {
 		timings["total"] = time.Since(start).Milliseconds()
 		res.TimingsMS = timings
+		res.LLMCalls = usage.Calls()
+		if hit, ra, daily, m := usage.Quota429(); hit {
+			res.QuotaHit, res.QuotaRetryAfterSec, res.QuotaDaily, res.QuotaModel = true, ra, daily, m
+		}
 		if res.ModuleCode == "" {
 			res.ModuleCode = req.ModuleCode
 		}
@@ -242,7 +247,7 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 	}
 
 	// General question: check module + global knowledge base first (matching DonkeyKnowledgeTest).
-	if !decision.SkipRAG && p.RAG != nil {
+	if !decision.SkipRAG && p.RAG != nil && strings.TrimSpace(req.LLM.EmbedModel) != "" {
 		scope := rag.Scope(req.Agent.Code, req.AllowedModuleCodes)
 		if has, err := p.RAG.Has(ctx, scope); err == nil && has {
 			ragRes := p.handleRAG(ctx, req, timings, notify)
@@ -679,6 +684,10 @@ func (p *Pipeline) acquireDeepSlot(ctx context.Context) (func(), bool) {
 func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings map[string]int64, notify func(api.Event)) api.ChatResult {
 	if p.RAG == nil {
 		return api.ChatResult{Success: false, Mode: "rag", Content: "ยังไม่ได้เชื่อมต่อฐานข้อมูลคลังความรู้"}
+	}
+	if strings.TrimSpace(req.LLM.EmbedModel) == "" {
+		// provider ที่ไม่มีโมเดล Embedding (เช่น BMS Session) ค้นเอกสารคลังความรู้ไม่ได้
+		return api.ChatResult{Success: false, Mode: "rag", Content: "ขณะนี้ระบบ AI ใช้ผู้ให้บริการที่ยังไม่รองรับการค้นเอกสารคลังความรู้ (RAG) จึงตอบจากเอกสารไม่ได้ — ยังถามข้อมูลสถิติ/ตัวเลขของโมดูลได้ตามปกติ"}
 	}
 	topK := req.RAG.TopK
 	if topK <= 0 {

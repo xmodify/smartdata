@@ -136,6 +136,30 @@ return new class extends Migration
                 $table->timestamps();
             });
         }
+
+        // Session Pool ของ BMS (HOSxP) — เก็บ bms-session-id ที่ได้จากการเปิดผ่าน HOSxP เพื่อใช้เรียก BMS Cloud AI
+        if (!Schema::hasTable('bms_sessions')) {
+            Schema::create('bms_sessions', function (Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->string('session_id', 100)->comment('bms-session-id จาก HOSxP');
+                $table->unsignedBigInteger('user_id')->nullable()->comment('ผู้ใช้ SmartData ที่เปิด (ถ้าจับคู่ได้)');
+                $table->string('hospital_code', 10)->nullable()->comment('รหัส รพ.');
+                $table->string('doctor_code', 20)->nullable()->comment('รหัสผู้ใช้/แพทย์ใน HOSxP');
+                $table->string('user_name', 191)->nullable()->comment('ชื่อผู้ใช้ HOSxP');
+                $table->string('department', 191)->nullable()->comment('หน่วยงาน');
+                $table->string('bms_url', 191)->nullable()->comment('BMS Tunnel URL');
+                $table->mediumText('bms_session_code')->nullable()->comment('รหัส session ของ BMS Tunnel');
+                $table->dateTime('expires_at')->nullable()->comment('เวลาหมดอายุ');
+                $table->enum('is_active', ['Y', 'N'])->default('Y')->comment('สถานะใช้งาน');
+                $table->dateTime('last_used_at')->nullable()->comment('ใช้งานล่าสุด (ใช้หมุนเวียนเลือก session)');
+                $table->unsignedInteger('use_count')->default(0)->comment('จำนวนครั้งที่ถูกเลือกใช้เรียก AI');
+                $table->timestamps();
+
+                $table->unique(['session_id'], 'idx_bms_session_id');
+                $table->index(['expires_at'], 'idx_bms_expires_at');
+                $table->index(['is_active'], 'idx_bms_is_active');
+            });
+        }
     }
 
     /**
@@ -143,6 +167,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('bms_sessions');
         Schema::dropIfExists('ai_line_users');
         Schema::dropIfExists('ai_line_groups');
         Schema::dropIfExists('ai_knowledge_vectors');

@@ -96,6 +96,16 @@
                 "name_th": "Telegram Chat ID Register",
                 "value": "xxxxx"
             }
+        },
+        {
+            "match_by": [
+                "name"
+            ],
+            "data": {
+                "name": "telegram_chat_id_ai_alert",
+                "name_th": "Telegram Chat ID แจ้งเตือนดองกี้ (AI)",
+                "value": "xxxxx"
+            }
         }
     ],
     "lookup_hospcode": [

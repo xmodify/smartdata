@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Storage;
@@ -1243,11 +1244,126 @@ class IncidentController extends Controller
         ]);
     }
 
+    /**
+     * พิมพ์แบบฟอร์ม RCA ความเสี่ยงทางคลินิก (A4)
+     */
+    public function rca_print($id)
+    {
+        $rca = DB::connection('mysql')->table('root_cause_analyses')
+            ->where('incident_id', $id)
+            ->first();
+
+        $incident = null;
+        try {
+            $rows = DB::connection('backoffice')->select('
+                SELECT r.RISKREP_ID, r.RISKREP_DATESAVE, r.RISKREP_STARTDATE, r.RISKREP_DETAILRISK,
+                       l.RISK_REP_LEVEL_NAME AS severity, p.RISK_REPPROGRAM_NAME AS program_name,
+                       ps.RISK_REPPROGRAMSUB_NAME AS sub_name, rl.RISK_LOCATION_NAME AS location_name,
+                       ds.HR_DEPARTMENT_SUB_SUB_NAME AS department
+                FROM risk_rep r
+                LEFT JOIN risk_rep_level l ON l.RISK_REP_LEVEL_ID = r.RISKREP_LEVEL
+                LEFT JOIN risk_rep_program p ON p.RISK_REPPROGRAM_ID = r.RISK_REPPROGRAM_ID
+                LEFT JOIN risk_rep_program_sub ps ON ps.RISK_REPPROGRAMSUB_ID = r.RISK_REPPROGRAMSUB_ID
+                LEFT JOIN risk_rep_location rl ON rl.RISK_LOCATION_ID = r.RISKREP_LOCAL
+                LEFT JOIN hrd_department_sub_sub ds ON ds.HR_DEPARTMENT_SUB_SUB_ID = r.RISKREP_DEPARTMENT_SUB
+                WHERE r.RISKREP_ID = ?
+            ', [$id]);
+            $incident = $rows[0] ?? null;
+        } catch (\Throwable $e) {
+            $incident = null;
+        }
+
+        if (!$rca && !$incident) {
+            abort(404, 'ไม่พบข้อมูลแบบฟอร์ม RCA');
+        }
+
+        $decodeArray = static function ($value): array {
+            if (is_array($value)) {
+                return $value;
+            }
+            if (is_string($value) && $value !== '') {
+                $decoded = json_decode($value, true);
+                return is_array($decoded) ? $decoded : [];
+            }
+            return [];
+        };
+
+        $timeline = array_values(array_filter(
+            $decodeArray($rca->timeline ?? null),
+            static fn ($row) => is_array($row) && (
+                trim((string) ($row['date'] ?? '')) !== '' ||
+                trim((string) ($row['time'] ?? '')) !== '' ||
+                trim((string) ($row['story'] ?? '')) !== '' ||
+                trim((string) ($row['file_path'] ?? '')) !== ''
+            )
+        ));
+
+        $teamMembers = array_values(array_filter(
+            $decodeArray($rca->team_members ?? null),
+            static fn ($row) => is_array($row) && (
+                trim((string) ($row['name'] ?? '')) !== '' ||
+                trim((string) ($row['position'] ?? '')) !== '' ||
+                trim((string) ($row['department'] ?? '')) !== '' ||
+                trim((string) ($row['work_system'] ?? '')) !== ''
+            )
+        ));
+
+        $potentialChanges = $decodeArray($rca->potential_changes ?? null);
+        $swissCheese = $decodeArray($rca->swiss_cheese ?? null);
+        $relatedSystems = $decodeArray($rca->related_systems ?? null);
+
+        $creativeSolutions = array_values(array_filter(
+            $decodeArray($rca->creative_solutions ?? null),
+            static fn ($row) => is_array($row) && (
+                trim((string) ($row['root_cause'] ?? '')) !== '' ||
+                trim((string) ($row['process'] ?? '')) !== '' ||
+                trim((string) ($row['department'] ?? '')) !== '' ||
+                trim((string) ($row['system'] ?? '')) !== '' ||
+                trim((string) ($row['improvement'] ?? '')) !== '' ||
+                trim((string) ($row['frequency'] ?? '')) !== '' ||
+                trim((string) ($row['file_path'] ?? '')) !== ''
+            )
+        ));
+
+        $hospitalName = 'โรงพยาบาลหัวตะพาน';
+        if (Schema::hasTable('welfare_settings')) {
+            $settingName = \App\Models\WelfareSetting::getValue('hospital_name');
+            if (!empty($settingName)) {
+                $hospitalName = $settingName;
+            }
+        }
+
+        $shiftMap = [
+            'เวรเช้า'  => 'เวรเช้า (08:00 - 16:00 น.)',
+            'เวรบ่าย'  => 'เวรบ่าย (16:00 - 24:00 น.)',
+            'เวรดึก'   => 'เวรดึก (00:00 - 08:00 น.)',
+            'นอกเวลา'  => 'นอกเวลาราชการ',
+            'ในเวลา'   => 'ในเวลาราชการ',
+        ];
+        $rawShift = (string) ($rca->shift ?? '');
+        $shiftLabel = $shiftMap[$rawShift] ?? ($rawShift !== '' ? $rawShift : '-');
+
+        return view('backoffice.incident.rca_print', [
+            'incidentId'        => $id,
+            'rca'               => $rca,
+            'incident'          => $incident,
+            'hospitalName'      => $hospitalName,
+            'shiftLabel'        => $shiftLabel,
+            'timeline'          => $timeline,
+            'teamMembers'       => $teamMembers,
+            'potentialChanges'  => $potentialChanges,
+            'swissCheese'       => $swissCheese,
+            'relatedSystems'    => $relatedSystems,
+            'creativeSolutions' => $creativeSolutions,
+        ]);
+    }
+
     public function save_rca(Request $request)
     {
         $request->validate([
             'incident_id' => 'required',
             'timeline.*.file' => 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
+            'creative_solutions.*.file' => 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
         ]);
 
         $incident_id = $request->input('incident_id');
@@ -1279,9 +1395,35 @@ class IncidentController extends Controller
             }
         }
 
+        // Process creative solutions data & handle file uploads
+        $creative_solutions = [];
+        $solution_inputs = $request->input('creative_solutions', []);
+        if (is_array($solution_inputs)) {
+            foreach ($solution_inputs as $index => $row) {
+                $filePath = $row['existing_file'] ?? null;
+
+                if ($request->hasFile("creative_solutions.{$index}.file")) {
+                    $file = $request->file("creative_solutions.{$index}.file");
+                    $originalName = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $file->getClientOriginalName());
+                    $filename = time() . '_sol_' . $index . '_' . $originalName;
+                    $file->storeAs('rca', $filename);
+                    $filePath = $filename;
+                }
+
+                $creative_solutions[] = [
+                    'root_cause' => $row['root_cause'] ?? null,
+                    'process' => $row['process'] ?? null,
+                    'department' => $row['department'] ?? null,
+                    'system' => $row['system'] ?? null,
+                    'improvement' => $row['improvement'] ?? null,
+                    'frequency' => $row['frequency'] ?? null,
+                    'file_path' => $filePath,
+                ];
+            }
+        }
+
         // Decode other dynamic lists
         $team_members = $request->input('team_members', []);
-        $creative_solutions = $request->input('creative_solutions', []);
         $potential_changes = $request->input('potential_changes', []);
         $swiss_cheese = $request->input('swiss_cheese', []);
         $related_systems = $request->input('related_systems', []);

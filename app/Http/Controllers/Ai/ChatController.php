@@ -20,7 +20,8 @@ class ChatController extends Controller
 {
     public function __construct(
         protected ChatOrchestrator $orchestrator,
-        protected ModuleAgentRegistry $registry
+        protected ModuleAgentRegistry $registry,
+        protected \App\Services\Ai\CopilotConcurrency $concurrency
     ) {
     }
 
@@ -175,40 +176,21 @@ class ChatController extends Controller
         $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
 
         // 1. User Anti-Spam / In-Flight Lock
-        $userLock = Cache::lock("copilot_user_active_{$userId}", 45);
-        if (!$userLock->get()) {
+        $userLock = $this->concurrency->acquireUser($userId);
+        if (!$userLock) {
             return response()->json([
                 'success' => false,
                 'content' => 'ระบบกำลังประมวลผลคำถามก่อนหน้าของคุณอยู่ กรุณารอสักครู่ครับ ⏳',
             ], 429);
         }
 
-        // 2. System-wide Concurrency Limiter
-        $maxConcurrent = (int) AiSetting::get('copilot_max_concurrent', 5);
-        if ($maxConcurrent < 1) {
-            $maxConcurrent = 5;
-        }
-
-        $slotLock = null;
-        $waitStart = microtime(true);
-        $maxWaitSeconds = 6.0;
-
-        while ((microtime(true) - $waitStart) < $maxWaitSeconds) {
-            for ($i = 1; $i <= $maxConcurrent; $i++) {
-                $candidate = Cache::lock("copilot_concurrency_slot_{$i}", 45);
-                if ($candidate->get()) {
-                    $slotLock = $candidate;
-                    break 2;
-                }
-            }
-            usleep(200000);
-        }
-
+        // 2. System-wide Concurrency Limiter (ความจุปรับตามจำนวน session เมื่อใช้ BMS)
+        $slotLock = $this->concurrency->acquireSlot();
         if (!$slotLock) {
             $userLock->release();
             return response()->json([
                 'success' => false,
-                'content' => 'ขณะนี้มีผู้ใช้งาน SmartData Copilot พร้อมกันจำนวนมาก ระบบกำลังจัดคิวให้บริการ กรุณารอสักครู่ (ประมาณ 3-5 วินาที) แล้วลองส่งใหม่อีกครั้งครับ 🙏 ⏳',
+                'content' => $this->concurrency->busyMessage(),
             ], 429);
         }
 
@@ -279,24 +261,48 @@ class ChatController extends Controller
             }
             @ini_set('zlib.output_compression', '0');
 
-            $this->orchestrator->streamMessage(
-                $user,
-                $sessionUuid,
-                $messageText,
-                $requestedModuleCode,
-                $mode,
-                $docId,
-                $predefinedSql,
-                $forceTier,
-                function (string $eventType, array $eventData): void {
-                    echo "event: {$eventType}\n";
-                    echo 'data: ' . json_encode($eventData, JSON_UNESCAPED_UNICODE) . "\n\n";
-                    if (ob_get_level() > 0) {
-                        @ob_flush();
-                    }
-                    flush();
+            $emit = function (string $eventType, array $eventData): void {
+                echo "event: {$eventType}\n";
+                echo 'data: ' . json_encode($eventData, JSON_UNESCAPED_UNICODE) . "\n\n";
+                if (ob_get_level() > 0) {
+                    @ob_flush();
                 }
+                flush();
+            };
+
+            // จัดคิวเหมือนเส้นทางปกติ: 1 ผู้ใช้ 1 คำถาม + จำกัดจำนวนพร้อมกัน (รอคิวแล้วแจ้งสถานะให้ผู้ใช้เห็น)
+            $userLock = $this->concurrency->acquireUser((int) $user->id);
+            if (!$userLock) {
+                $emit('result', ['type' => 'result', 'data' => ['success' => false, 'mode' => 'general', 'content' => 'ระบบกำลังประมวลผลคำถามก่อนหน้าของคุณอยู่ กรุณารอสักครู่ครับ ⏳']]);
+
+                return;
+            }
+            $slotLock = $this->concurrency->acquireSlot(
+                fn () => $emit('status', ['type' => 'status', 'text' => 'กำลังรอคิวประมวลผล... (มีผู้ใช้งานพร้อมกันหลายคน)'])
             );
+            if (!$slotLock) {
+                $userLock->release();
+                $emit('result', ['type' => 'result', 'data' => ['success' => false, 'mode' => 'general', 'content' => $this->concurrency->busyMessage()]]);
+
+                return;
+            }
+
+            try {
+                $this->orchestrator->streamMessage(
+                    $user,
+                    $sessionUuid,
+                    $messageText,
+                    $requestedModuleCode,
+                    $mode,
+                    $docId,
+                    $predefinedSql,
+                    $forceTier,
+                    $emit
+                );
+            } finally {
+                $slotLock->release();
+                $userLock->release();
+            }
         }, 200, [
             'Content-Type' => 'text/event-stream; charset=utf-8',
             'Cache-Control' => 'no-cache, no-transform',

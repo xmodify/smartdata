@@ -88,8 +88,22 @@ class ChatOrchestrator
             return $prep['early_response'];
         }
 
+        if (($blocked = app(GeminiQuota::class)->blockedMessage($prep['payload'])) && !$this->goClient->fallbackToBms($prep['payload'])) {
+            return $this->saveNotice($prep['session'], $prep['agent'], $blocked);
+        }
+
         try {
             $goResult = $this->goClient->chat($prep['payload']);
+            for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($prep['payload'], $goResult); $retry++) {
+                $goResult = $this->goClient->chat($prep['payload']); // BMS session โดนโควตา → ลอง session ถัดไป
+            }
+            $goResult = app(GeminiQuota::class)->afterChat($prep['payload'], $goResult);
+            if ($this->goClient->geminiQuotaFailed($prep['payload'], $goResult) && $this->goClient->fallbackToBms($prep['payload'])) {
+                $goResult = $this->goClient->chat($prep['payload']); // Gemini เต็ม → ตอบผ่าน BMS สำรอง
+                for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($prep['payload'], $goResult); $retry++) {
+                    $goResult = $this->goClient->chat($prep['payload']);
+                }
+            }
         } catch (\Throwable $e) {
             return $this->saveGoUnavailableError($prep['session'], $prep['agent'], $e->getMessage());
         }
@@ -138,15 +152,36 @@ class ChatOrchestrator
             return $prep['early_response'];
         }
 
+        if (($blocked = app(GeminiQuota::class)->blockedMessage($prep['payload'])) && !$this->goClient->fallbackToBms($prep['payload'])) {
+            $notice = $this->saveNotice($prep['session'], $prep['agent'], $blocked);
+            $onEvent('result', ['type' => 'result', 'data' => $notice]);
+
+            return $notice;
+        }
+
         try {
+            $forward = function (string $eventType, array $eventData) use ($onEvent): void {
+                if ($eventType !== 'result') {
+                    $onEvent($eventType, $eventData);
+                }
+            };
             $goResult = $this->goClient->streamChat(
                 $prep['payload'],
-                function (string $eventType, array $eventData) use ($onEvent): void {
-                    if ($eventType !== 'result') {
-                        $onEvent($eventType, $eventData);
-                    }
-                }
+                $forward
             );
+            for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($prep['payload'], $goResult); $retry++) {
+                $onEvent('status', ['type' => 'status', 'text' => 'สลับไปใช้ Session สำรอง...']);
+                $goResult = $this->goClient->streamChat($prep['payload'], $forward);
+            }
+            $goResult = app(GeminiQuota::class)->afterChat($prep['payload'], $goResult);
+            if ($this->goClient->geminiQuotaFailed($prep['payload'], $goResult) && $this->goClient->fallbackToBms($prep['payload'])) {
+                $onEvent('status', ['type' => 'status', 'text' => 'โควตา Gemini เต็ม สลับไปใช้ระบบสำรอง (ไม่ค้นฐานความรู้)...']);
+                $goResult = $this->goClient->streamChat($prep['payload'], $forward);
+                for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($prep['payload'], $goResult); $retry++) {
+                    $onEvent('status', ['type' => 'status', 'text' => 'สลับไปใช้ Session สำรอง...']);
+                    $goResult = $this->goClient->streamChat($prep['payload'], $forward);
+                }
+            }
         } catch (\Throwable $e) {
             $err = $this->saveGoUnavailableError($prep['session'], $prep['agent'], $e->getMessage());
             $onEvent('result', ['type' => 'result', 'data' => $err]);
@@ -290,7 +325,7 @@ class ChatOrchestrator
             'allowed_module_codes' => array_values($allowedModuleCodes),
             'history' => $history,
             'doc_id' => $docId,
-            'llm' => $this->goClient->buildLlmConfig(),
+            'llm' => $this->goClient->buildLlmConfig(['_rotate' => true]),
             'rag' => [
                 'top_k' => (int) AiSetting::get('rag_top_k', 4),
                 'min_score' => (float) AiSetting::get('rag_min_score', 0.55),
@@ -450,6 +485,20 @@ class ChatOrchestrator
             'tier' => $go['tier'] ?? null,
             'timings_ms' => $go['timings_ms'] ?? null,
         ];
+    }
+
+    /** บันทึกข้อความแจ้งผู้ใช้ (เช่น โควตาเต็ม + เวลาที่ใช้ได้อีกครั้ง) โดยไม่เรียก AI */
+    protected function saveNotice(AiChatSession $session, ModuleAgentInterface $agent, string $msg): array
+    {
+        AiChatMessage::create([
+            'session_id' => $session->id,
+            'role' => 'assistant',
+            'content' => $msg,
+            'message_type' => 'text',
+        ]);
+        $session->touch();
+
+        return ['success' => false, 'mode' => 'general', 'module_code' => $agent->code(), 'content' => $msg];
     }
 
     protected function saveGoUnavailableError(AiChatSession $session, ModuleAgentInterface $agent, string $rawErr): array

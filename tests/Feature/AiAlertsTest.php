@@ -1,0 +1,130 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AiLineUser;
+use App\Models\AiSetting;
+use App\Models\BmsSession;
+use App\Models\TelegramNotify;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class AiAlertsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function setupAdminWithLine(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'username' => 'admin-main', 'active' => 'Y']);
+        AiLineUser::create(['user_id' => $admin->id, 'line_user_id' => 'Uabc123', 'is_active' => 1]);
+        AiSetting::set('ai_alert_usernames', 'admin-main');
+        AiSetting::set('line_channel_access_token', 'tok');
+    }
+
+    public function test_bms_session_near_expiry_pushes_line_once(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'bms');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'user_name' => 'ทดสอบ', 'expires_at' => now()->addMinutes(30), 'is_active' => 'Y']);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->artisan('ai:check-alerts')->assertSuccessful(); // รอบสอง ไม่เตือนซ้ำ
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/message/push')
+            && $r['to'] === 'Uabc123' && str_contains($r['messages'][0]['text'], 'จะหมดอายุ'));
+        $this->assertStringNotContainsString('AAAAAAAA-1', json_encode(Http::recorded()[0][0]->data()));
+    }
+
+    public function test_no_alert_when_session_has_plenty_of_time_or_other_provider(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'expires_at' => now()->addHours(5), 'is_active' => 'Y']);
+
+        AiSetting::set('active_provider', 'bms');
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        AiSetting::set('active_provider', 'gb10');
+        BmsSession::query()->update(['expires_at' => now()->addMinutes(5)]);
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_alert_when_no_active_bms_session(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'bms');
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertSent(fn ($r) => str_contains($r['messages'][0]['text'], 'ไม่มี BMS Session'));
+    }
+
+    public function test_gemini_quota_80_percent_alert(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('gemini_model', 'gemini-3.1-flash-lite');
+        AiSetting::set('gemini_deep_model', 'gemini-3.1-flash-lite');
+        $q = app(\App\Services\Ai\GeminiQuota::class);
+        $q->afterChat(['llm' => ['provider' => 'gemini']], ['success' => true, 'llm_calls' => ['gemini-3.1-flash-lite' => 410]]);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertSent(fn ($r) => str_contains($r['messages'][0]['text'], '82%'));
+    }
+
+    public function test_without_recipients_nothing_is_sent(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        AiSetting::set('active_provider', 'bms');
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertNothingSent();
+    }
+
+    protected function tearDown(): void
+    {
+        Cache::flush();
+        parent::tearDown();
+    }
+    public function test_alert_also_goes_to_telegram_and_falls_back_to_register_chat(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200), 'api.telegram.org/*' => Http::response(['ok' => true], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'bms');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'user_name' => 'ทดสอบ', 'expires_at' => now()->addMinutes(30), 'is_active' => 'Y']);
+        TelegramNotify::create(['name' => 'telegram_bot_token', 'value' => '123:abc']);
+        TelegramNotify::create(['name' => 'telegram_chat_id_ai_alert', 'value' => 'xxxxx']); // placeholder = ยังไม่ตั้ง
+        TelegramNotify::create(['name' => 'telegram_chat_id_register', 'value' => '-100111,-100222']);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'bot123:abc/sendMessage')
+            && $r['chat_id'] === '-100111' && str_contains($r['text'], 'จะหมดอายุ'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'sendMessage') && $r['chat_id'] === '-100222');
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/message/push'));
+    }
+
+    public function test_telegram_only_works_without_line_recipient(): void
+    {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true], 200)]);
+        AiSetting::set('active_provider', 'bms');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'expires_at' => now()->addMinutes(30), 'is_active' => 'Y']);
+        TelegramNotify::create(['name' => 'telegram_bot_token', 'value' => '123:abc']);
+        TelegramNotify::create(['name' => 'telegram_chat_id_ai_alert', 'value' => '-100999']);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r['chat_id'] === '-100999');
+    }
+}

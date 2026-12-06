@@ -253,6 +253,35 @@ class LineOaService
     }
 
     /**
+     * ส่งข้อความเชิงรุก (Push) หาผู้ใช้ LINE รายบุคคล — ใช้แจ้งเตือนผู้ดูแลระบบ (นับโควตาข้อความของ LINE OA)
+     */
+    public function pushText(string $lineUserId, string $text): bool
+    {
+        $token = $this->channelAccessToken();
+        if ($token === '' || $lineUserId === '' || trim($text) === '') {
+            return false;
+        }
+
+        try {
+            $resp = Http::timeout(10)->withToken($token)->acceptJson()
+                ->post('https://api.line.me/v2/bot/message/push', [
+                    'to' => $lineUserId,
+                    'messages' => [['type' => 'text', 'text' => mb_substr($text, 0, 4900)]],
+                ]);
+            if (!$resp->successful()) {
+                Log::warning('LINE push failed', ['status' => $resp->status(), 'body' => $resp->body()]);
+
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('LINE push exception: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+    /**
      * Send a text reply (with optional Quick Reply buttons) via LINE Reply API (free & unlimited).
      *
      * @param array<int, array{label: string, text: string}> $quickReplies
@@ -773,7 +802,7 @@ class LineOaService
             'allowed_module_codes' => [$moduleCode],
             'history' => $history,
             'doc_id' => null,
-            'llm' => $this->goClient->buildLlmConfig(),
+            'llm' => $this->goClient->buildLlmConfig(['_rotate' => true]),
             'rag' => [
                 'top_k' => (int) AiSetting::get('rag_top_k', 4),
                 'min_score' => (float) AiSetting::get('rag_min_score', 0.55),
@@ -787,8 +816,23 @@ class LineOaService
             'user_id' => 0,
         ];
 
+        $quota = app(GeminiQuota::class);
+        if (($blocked = $quota->blockedMessage($payload)) && !$this->goClient->fallbackToBms($payload)) {
+            return ['success' => false, 'reply' => $blocked];
+        }
+
         try {
             $goResult = $this->goClient->chat($payload);
+            for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($payload, $goResult); $retry++) {
+                $goResult = $this->goClient->chat($payload);
+            }
+            $goResult = $quota->afterChat($payload, $goResult);
+            if ($this->goClient->geminiQuotaFailed($payload, $goResult) && $this->goClient->fallbackToBms($payload)) {
+                $goResult = $this->goClient->chat($payload);
+                for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($payload, $goResult); $retry++) {
+                    $goResult = $this->goClient->chat($payload);
+                }
+            }
         } catch (\Throwable $e) {
             $errMsg = 'ขออภัยครับ ขณะนี้บริการ Go AI Engine ยังไม่พร้อมใช้งาน กรุณาแจ้งผู้ดูแลระบบตรวจสอบครับ';
 

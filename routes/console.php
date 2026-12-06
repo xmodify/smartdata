@@ -77,4 +77,5 @@ Schedule::call(function () {
 
 // 9. Watchdog ดูแล Go AI Microservice (smartdata-ai) ให้ทำงานอัตโนมัติ (รันตรงจาก bin/ หลัง reboot หรือหลุด)
 Schedule::command('ai:ensure-running')->everyMinute()->withoutOverlapping();
+Schedule::command('ai:check-alerts')->everyFifteenMinutes()->withoutOverlapping();
 
