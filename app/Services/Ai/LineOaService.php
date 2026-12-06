@@ -440,7 +440,7 @@ class LineOaService
                     'contents' => [
                         [
                             'type' => 'text',
-                            'text' => 'แตะโมดูลที่ต้องการ หรือพิมพ์ /mode เพื่อเปิดเมนูนี้ได้ตลอด',
+                            'text' => 'แตะโมดูลที่ต้องการ หรือพิมพ์ /home เพื่อเปิดเมนูนี้ได้ตลอด',
                             'size' => 'xxs',
                             'color' => '#64748b',
                             'align' => 'center',
@@ -531,6 +531,37 @@ class LineOaService
      */
     public function handleDirectUserMessage(AiLineUser $lineUser, string $rawText): array
     {
+        return $this->withHomeButton($this->handleDirectUserMessageCore($lineUser, $rawText));
+    }
+
+    /**
+     * ทุกหน้าจอย่อยบน LINE ต้องมีปุ่ม "🏠 หน้าหลัก" (กลับเมนูเลือกโมดูล) — ยกเว้นหน้าเมนูหลักเอง
+     * /home เป็นคำสั่งหลัก — /mode และคำไทยเดิม (สลับโมดูล/เมนู) ยังรับไว้เป็นนามแฝง แต่ไม่แสดงให้ผู้ใช้เห็น
+     *
+     * @param array{reply: string, quick_replies?: array<int, array{label: string, text: string}>, flex?: array} $res
+     */
+    protected function withHomeButton(array $res): array
+    {
+        if (!empty($res['flex'])) {
+            return $res;
+        }
+        $chips = [];
+        foreach ((array) ($res['quick_replies'] ?? []) as $q) {
+            if (in_array($q['text'] ?? '', ['/mode', '/home'], true)) {
+                continue;
+            }
+            $chips[] = $q;
+        }
+        // LINE จำกัด quick reply 13 ปุ่ม — เหลือที่ให้ปุ่มหน้าหลักเสมอ
+        $chips = array_slice($chips, 0, 12);
+        $chips[] = ['label' => '🏠 หน้าหลัก', 'text' => '/home'];
+        $res['quick_replies'] = $chips;
+
+        return $res;
+    }
+
+    protected function handleDirectUserMessageCore(AiLineUser $lineUser, string $rawText): array
+    {
         $user = $lineUser->user;
         if (!$lineUser->is_active || !$user || $user->active !== 'Y' || !$user->hasAccessCopilot()) {
             return [
@@ -549,22 +580,6 @@ class LineOaService
 
         $text = trim($rawText);
         $lower = mb_strtolower($text);
-
-        // 0. ลิงก์เปิด SmartData บนเว็บ (หน้าหลัก + หน้าดองกี้ของโมดูลที่ใช้อยู่)
-        if (in_array($lower, ['/web', '/link', '/smartdata', 'เปิดเว็บ', 'เว็บ', 'ลิงก์', 'ลิงค์', 'link', 'smartdata'], true)) {
-            $curCode = ($lineUser->active_module_code && isset($accessible[$lineUser->active_module_code]))
-                ? $lineUser->active_module_code
-                : $this->defaultActiveModuleCode($accessible);
-
-            return [
-                'reply' => "🌐 เปิด SmartData บนเว็บ
-"
-                    . "• หน้าหลัก (เลือกโมดูล): " . route('hub.index') . "
-"
-                    . "• ดองกี้ {$accessible[$curCode]->shortName()}: " . route('ai.chat', ['module' => $curCode]),
-                'quick_replies' => [['label' => '🏠 หน้าแรก', 'text' => '/home'], ['label' => '🔄 สลับโมดูล', 'text' => '/mode']],
-            ];
-        }
 
         // 1. Module switcher menu (หน้าแรกบน LINE = เมนูเลือกโมดูล) -> send rich Flex Message card + Emoji Quick Replies
         if (in_array($lower, ['/mode', '/module', '/modules', '/home', '/start', 'สลับโมดูล', 'เปลี่ยนโมดูล', 'เมนู', 'หน้าแรก', 'หน้าหลัก', 'home', 'เมนูหลัก'], true)) {
@@ -601,7 +616,7 @@ class LineOaService
                     $promptChips[] = ['label' => $pLabel, 'text' => $pText];
                 }
             }
-            $promptChips[] = ['label' => '🔄 สลับโมดูล', 'text' => '/mode'];
+            $promptChips[] = ['label' => '🏠 หน้าหลัก', 'text' => '/home'];
 
             if ($targetCode === 'warehouse') {
                 return $this->warehousePickReply($lineUser, "{$emoji} สลับเป็นดองกี้ประจำโมดูล {$agent->displayName()} เรียบร้อยแล้วครับ");
@@ -678,8 +693,7 @@ class LineOaService
         if ($activeCode === 'warehouse') {
             $quickReplies[] = ['label' => '🏬 เปลี่ยนคลัง', 'text' => '/คลัง'];
         }
-        $quickReplies[] = ['label' => '🌐 เปิดเว็บ', 'text' => '/web'];
-        $quickReplies[] = ['label' => '🔄 สลับโมดูล', 'text' => '/mode'];
+        $quickReplies[] = ['label' => '🏠 หน้าหลัก', 'text' => '/home'];
 
         $redirectName = $result['recommended_module']['name'] ?? null;
         $replyText = $this->formatForLine($result, $activeAgent->displayName(), $redirectName);
@@ -744,7 +758,6 @@ class LineOaService
             $chips[] = ['label' => mb_substr($w['icon'] . ' ' . $w['short'], 0, 20), 'text' => '/wh ' . $code];
         }
         $chips[] = ['label' => '🏠 หน้าแรก', 'text' => '/home'];
-        $chips[] = ['label' => '🌐 เปิดเว็บ', 'text' => '/web'];
         $cur = $this->currentWarehouse($lineUser);
         $curLine = $cur ? "\nคลังที่เลือกอยู่ตอนนี้: " . WarehouseAgent::warehouses()[$cur]['label'] : '';
 
@@ -994,6 +1007,8 @@ class LineOaService
         }
 
         $text = trim((string) ($go['content'] ?? ''));
+        // LINE ไม่แสดงบล็อก "คำถามแนะนำเพื่อเจาะลึกข้อมูลต่อ" ที่ต่อท้ายคำตอบ (สับสน/ขัดกับคลังที่เลือก) — ใช้ปุ่มลัดแทน
+        $text = trim((string) preg_replace('/\s*💡\s*\**\s*คำถามแนะนำเพื่อเจาะลึกข้อมูลต่อ.*$/us', '', $text));
         // Clean markdown **bold** and *italic* markers so LINE text looks tidy
         $text = preg_replace('/\*\*(.+?)\*\*/u', '$1', $text);
         $text = preg_replace('/(?<!\S)\*(.+?)\*(?!\S)/u', '$1', (string) $text);
