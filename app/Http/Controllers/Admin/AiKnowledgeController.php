@@ -175,9 +175,18 @@ class AiKnowledgeController extends Controller
                     ->delete();
             }
 
+            // สาเหตุจริงอยู่ในบรรทัดที่ขึ้นต้นด้วย ✗ / error ของคำสั่ง — ส่งกลับให้หน้าเว็บแสดงใต้แถว
+            $reason = '';
+            if ($exit !== 0) {
+                $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text) ?: [])));
+                $errs = array_values(array_filter($lines, fn ($l) => str_contains($l, '✗') || stripos($l, 'error') !== false || stripos($l, 'ไม่พบ') !== false || stripos($l, 'ยังไม่มี') !== false));
+                $reason = trim(ltrim(implode(' | ', $errs ?: array_slice($lines, -2)), '✗ '));
+            }
+
             return response()->json([
                 'success' => $exit === 0,
-                'message' => $exit === 0 ? 'สร้าง Vector ของโมดูลนี้ใหม่เรียบร้อย' : 'สร้างไม่สำเร็จ — ตรวจว่า Go AI Service เปิดอยู่',
+                'message' => $exit === 0 ? 'สร้าง Vector ของโมดูลนี้ใหม่เรียบร้อย' : 'สร้างไม่สำเร็จ' . ($reason !== '' ? ' — ' . $reason : ' — ตรวจว่า Go AI Service เปิดอยู่'),
+                'reason' => $reason,
                 'output' => $text,
             ]);
         } catch (\Throwable $e) {

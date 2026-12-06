@@ -511,18 +511,35 @@
 (function () {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
     const urlFor = (m) => @json(route('admin.ai.knowledge.schema_reindex', ['module' => '__M__'])).replace('__M__', encodeURIComponent(m));
+    // แสดงสาเหตุที่ล้มใต้ปุ่มของแถวนั้นเลย (ไม่ต้องเอาเมาส์ไปชี้)
+    function showErr(btn, msg) {
+        const td = btn.closest('td');
+        let el = td.querySelector('.sv-err');
+        if (!msg) { el?.remove(); return; }
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'sv-err small text-danger text-end mt-1';
+            el.style.cssText = 'max-width:360px;margin-left:auto;white-space:normal;word-break:break-word;';
+            td.appendChild(el);
+        }
+        el.textContent = msg;
+    }
     async function run(btn) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        showErr(btn, '');
         try {
             const r = await fetch(urlFor(btn.dataset.module), { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } });
-            const j = await r.json();
+            let j;
+            try { j = await r.json(); } catch (_) { j = { success: false, message: 'เซิร์ฟเวอร์ตอบผิดปกติ (HTTP ' + r.status + ')' }; }
             btn.innerHTML = j.success ? '<i class="fas fa-check"></i>' : '<i class="fas fa-triangle-exclamation"></i>';
             btn.title = j.message || '';
+            if (!j.success) showErr(btn, j.message || 'สร้างไม่สำเร็จ');
             return !!j.success;
         } catch (e) {
             btn.innerHTML = '<i class="fas fa-triangle-exclamation"></i>';
             btn.title = e.message;
+            showErr(btn, 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + e.message);
             return false;
         } finally {
             btn.disabled = false;

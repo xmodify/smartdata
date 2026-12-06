@@ -16,12 +16,27 @@ class IndexAiSchemasSkipUnchangedTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.url' => 'http://localhost']);
+        \Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
         $this->seed(ModuleRegistrySeeder::class);
+        \App\Services\PermissionService::clearAllCaches();
     }
 
     private function embedCalls(): int
     {
         return Http::recorded(fn (Request $r) => str_contains($r->url(), '/v1/embed'))->count();
+    }
+
+    public function test_reindex_endpoint_returns_real_failure_reason(): void
+    {
+        $admin = \App\Models\User::factory()->create(['username' => 'rx_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        Http::fake(['*' => Http::response(['success' => false, 'message' => 'quota exceeded'], 429)]);
+
+        $res = $this->actingAs($admin)->postJson(route('admin.ai.knowledge.schema_reindex', ['module' => 'hosxp']))->assertOk();
+
+        $this->assertFalse($res->json('success'));
+        $this->assertStringContainsString('quota exceeded', $res->json('message'));
+        $this->assertStringContainsString('quota exceeded', $res->json('reason'));
     }
 
     public function test_second_run_skips_unchanged_sections_and_force_reembeds_all(): void
