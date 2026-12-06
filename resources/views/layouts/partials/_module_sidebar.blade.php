@@ -4,7 +4,8 @@
     $sidebarGroups = [];
     if ($currentModule && isset($currentModule->activeSubModules)) {
         foreach ($currentModule->activeSubModules as $sub) {
-            $grp = $sub->group_label ?: 'เมนูหลัก';
+            // null = ใช้หัวข้อ "เมนูหลัก", สตริงว่าง = ไม่แสดงหัวข้อกลุ่ม
+            $grp = $sub->group_label ?? 'เมนูหลัก';
             $sidebarGroups[$grp][] = $sub;
         }
     }
@@ -109,7 +110,9 @@
             </div>
         @else
             @foreach($sidebarGroups as $groupLabel => $items)
-                <div class="sd-nav-group-label">{{ $groupLabel }}</div>
+                @if((string) $groupLabel !== '')
+                    <div class="sd-nav-group-label">{{ $groupLabel }}</div>
+                @endif
                 @foreach($items as $sub)
                     @php
                         $isActive = $sub->isCurrentActive();

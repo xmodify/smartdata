@@ -280,15 +280,15 @@ class ModuleRegistrySeeder extends Seeder
                 'group_code' => 'admin',
                 'icon' => 'fas fa-shield-halved',
                 'color' => '#334155',
-                'entry_route' => 'admin.monitor.index',
+                'entry_route' => 'admin.users.index',
                 'ai_target_db' => 'mysql',
                 'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำผู้ดูแลระบบ SmartData ช่วยวิเคราะห์สถานะระบบ การตั้งค่า AI/RAG โครงสร้างสิทธิ์ผู้ใช้ และการแก้ปัญหาเชิงเทคนิค',
                 'sort_order' => 90,
                 'sub_modules' => [
-                    ['code' => 'admin.monitor', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 1],
-                    ['code' => 'admin.users', 'group_label' => 'ภาพรวมและผู้ใช้งาน', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 2],
+                    ['code' => 'admin.users', 'group_label' => '', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 1],
 
                     ['code' => 'admin.system', 'group_label' => 'โครงสร้างระบบ', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
+                    ['code' => 'admin.monitor', 'group_label' => 'โครงสร้างระบบ', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 11],
 
                     ['code' => 'admin.ai_settings', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ตั้งค่า AI Engine (GB10 / Gemini)', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 20],
                     ['code' => 'admin.ai_bms_sessions', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'BMS Session (HOSxP)', 'icon' => 'fas fa-shield-alt', 'route_name' => 'admin.ai.bms_sessions', 'active_pattern' => 'admin.ai.bms_sessions*', 'sort_order' => 22],
