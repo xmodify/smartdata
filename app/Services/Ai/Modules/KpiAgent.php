@@ -132,6 +132,11 @@ class KpiAgent extends AbstractModuleAgent
 
         return [
             [
+                'question' => 'ตัวชี้วัดองค์กรมีกี่ตัว',
+                'db' => 'mysql',
+                'sql' => "SELECT COUNT(*) AS 'จำนวนตัวชี้วัดองค์กร', SUM(CASE WHEN i.owner_type = 'org' THEN 1 ELSE 0 END) AS 'องค์กรโดยตรง', SUM(CASE WHEN i.owner_type <> 'org' THEN 1 ELSE 0 END) AS 'ยกจากทีม/หน่วยงาน' FROM kpi_items i WHERE {$live} AND i.show_org = 1 AND i.budget_year = {$year}",
+            ],
+            [
                 'question' => 'สรุปจำนวนตัวชี้วัดยุทธศาสตร์แยกตามยุทธศาสตร์ S1–S4 และน้ำหนัก',
                 'db' => 'mysql',
                 'sql' => "SELECT s.code AS 'รหัสยุทธศาสตร์', s.name AS 'ยุทธศาสตร์', s.weight AS 'น้ำหนัก (%)', COUNT(DISTINCT l.item_id) AS 'จำนวน KPI' FROM kpi_strategic_nodes s JOIN kpi_strategic_nodes g ON g.parent_id = s.id AND g.deleted_at IS NULL JOIN kpi_strategic_nodes tc ON tc.parent_id = g.id AND tc.deleted_at IS NULL LEFT JOIN kpi_strategy_links l ON l.tactic_id = tc.id AND l.is_primary = 1 LEFT JOIN kpi_items i ON i.id = l.item_id AND {$live} WHERE s.node_type = 'strategy' AND s.deleted_at IS NULL GROUP BY s.id, s.code, s.name, s.weight ORDER BY s.sort_order, s.id LIMIT 20",
