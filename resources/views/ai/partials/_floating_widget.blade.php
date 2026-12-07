@@ -392,7 +392,11 @@ function handleWidgetSubmit(e) {
             if (data.rows && data.rows.length > 0 && data.columns && data.columns.length > 1) {
                 let ths = data.columns.map(c => `<th class="p-1 px-2 text-nowrap">${escapeHtmlWidget(c)}</th>`).join('');
                 let trs = data.rows.slice(0, 12).map(r => {
-                    let tds = data.columns.map(c => `<td class="p-1 px-2 text-nowrap">${escapeHtmlWidget(String(r[c] !== null ? r[c] : ''))}</td>`).join('');
+                    let tds = data.columns.map(c => {
+                        const v = String(r[c] ?? '');
+                        const shown = /^\d{4}-\d{2}-\d{2}([ T][\d:.+Z-]+)?$/.test(v) ? sdDateThai(v) : v;
+                        return `<td class="p-1 px-2 text-nowrap">${escapeHtmlWidget(shown)}</td>`;
+                    }).join('');
                     return `<tr>${tds}</tr>`;
                 }).join('');
 

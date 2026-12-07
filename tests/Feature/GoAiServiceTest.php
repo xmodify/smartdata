@@ -134,7 +134,7 @@ class GoAiServiceTest extends TestCase
     public function test_admin_can_save_three_models_and_upgrade_checks_go_status(): void
     {
         $admin = User::factory()->create([
-            'username' => 'go_admin',
+            'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
             'allow_copilot' => 'Y',
@@ -196,7 +196,7 @@ class GoAiServiceTest extends TestCase
     public function test_upgrade_reindexes_donkey_schemas_per_module_and_never_fails_the_upgrade(): void
     {
         $admin = User::factory()->create([
-            'username' => 'idx_admin',
+            'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
             'allow_copilot' => 'Y',

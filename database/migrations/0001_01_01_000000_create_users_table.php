@@ -32,6 +32,15 @@ return new class extends Migration {
                 $table->char('allow_mra', 1)->default('N');
                 $table->char('allow_moph_alert', 1)->default('N');
                 $table->char('allow_copilot', 1)->default('N');
+                $table->unsignedBigInteger('hr_person_id')->nullable()->comment('รหัสบุคลากรใน backoffice.hrd_person');
+                $table->string('position_name')->nullable()->comment('ตำแหน่ง (คัดลอกจากระบบบุคลากร)');
+                $table->unsignedInteger('department_id')->nullable()->comment('รหัสหน่วยงานย่อยใน backoffice');
+                $table->string('department_name')->nullable()->comment('หน่วยงาน (คัดลอกจากระบบบุคลากร)');
+                $table->string('person_type_name')->nullable()->comment('ประเภทบุคลากร');
+                $table->string('hr_status_name')->nullable()->comment('สถานะการทำงาน');
+                $table->string('profession_code', 30)->nullable()->comment('วิชาชีพ ตาม config/professions.php');
+                $table->boolean('profession_is_manual')->default(false)->comment('ผู้ดูแลกำหนดวิชาชีพเอง (ห้ามเขียนทับเมื่อดึงข้อมูล)');
+                $table->dateTime('hr_synced_at')->nullable()->comment('ดึงข้อมูลบุคลากรล่าสุดเมื่อ');
                 $table->timestamps();
             });
         }

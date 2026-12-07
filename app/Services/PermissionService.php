@@ -16,6 +16,12 @@ class PermissionService
     public const CACHE_VERSION_KEY = 'smartdata_module_access_cache_version';
     public const SUPER_ADMIN_USERNAME = '1341800003078';
 
+    /** เมนูของโมดูลผู้ดูแลระบบที่เฉพาะผู้ดูแลโปรแกรมเข้าได้ (ผู้ดูแลระบบ = จัดการผู้ใช้ + ฐานความรู้ AI + ทุกโมดูลงาน) */
+    public const SUPER_ADMIN_SUB_MODULES = [
+        'admin.system', 'admin.monitor', 'admin.ai_settings',
+        'admin.ai_bms_sessions', 'admin.ai_failures', 'admin.licenses',
+    ];
+
     private static ?bool $tablesReady = null;
     private static ?bool $subTableReady = null;
     private static array $requestUserProfileCache = [];
@@ -274,9 +280,9 @@ class PermissionService
             return $user->role === 'admin';
         }
 
-        // License System strictly restricted to Super Admin
-        if ($code === 'admin.licenses') {
-            return $user->username === self::SUPER_ADMIN_USERNAME;
+        // หน้าโครงสร้างระบบ / License เฉพาะผู้ดูแลโปรแกรม
+        if (in_array($code, self::SUPER_ADMIN_SUB_MODULES, true)) {
+            return $user->role === 'admin' && $user->username === self::SUPER_ADMIN_USERNAME;
         }
 
         $mainCode = self::resolveMainModuleCode($code);
@@ -364,7 +370,7 @@ class PermissionService
             $restrictedSubs = $subRestrictions[$mod->code] ?? null;
 
             $visibleSubs = $mod->activeSubModules->filter(function (SysSubModule $sub) use ($user, $restrictedSubs) {
-                if ($sub->code === 'admin.licenses' && $user->username !== self::SUPER_ADMIN_USERNAME) {
+                if (in_array($sub->code, self::SUPER_ADMIN_SUB_MODULES, true) && $user->username !== self::SUPER_ADMIN_USERNAME) {
                     return false;
                 }
                 if (!empty($restrictedSubs) && !in_array($sub->code, $restrictedSubs, true)) {

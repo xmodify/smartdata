@@ -36,6 +36,15 @@ class User extends Authenticatable
         'allow_mra',
         'allow_moph_alert',
         'allow_copilot',
+        'hr_person_id',
+        'position_name',
+        'department_id',
+        'department_name',
+        'person_type_name',
+        'hr_status_name',
+        'profession_code',
+        'profession_is_manual',
+        'hr_synced_at',
     ];
 
     /**
@@ -58,6 +67,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'profession_is_manual' => 'boolean',
+            'hr_synced_at' => 'datetime',
         ];
     }
 

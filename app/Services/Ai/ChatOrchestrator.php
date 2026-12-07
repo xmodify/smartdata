@@ -284,7 +284,7 @@ class ChatOrchestrator
         }
 
         $recentMessages = $session->messages()
-            ->orderBy('created_at', 'desc')
+            ->reorder('id', 'desc') // relation เรียง asc ไว้แล้ว ต้องล้างก่อน ไม่งั้นได้ข้อความแรกสุดของเซสชัน
             ->take(6)
             ->get()
             ->reverse()

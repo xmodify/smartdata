@@ -223,7 +223,7 @@ class DonkeyModuleAgentTest extends TestCase
 
         // Verify Admin AI Settings page renders Go Engine, 3-model GB10/GX10 & Gemini cleanly
         $admin = User::factory()->create([
-            'username' => 'donkey_admin',
+            'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
             'allow_copilot' => 'Y',
@@ -316,6 +316,51 @@ class DonkeyModuleAgentTest extends TestCase
             $this->assertNotContains($t, $tables);
         }
     }
+
+    public function test_hr_payroll_examples_use_only_allowed_tables(): void
+    {
+        $agent = app(ModuleAgentRegistry::class)->resolve('hr_payroll');
+        $allowed = array_merge($agent->allowedTables(), ['roster']); // roster = ชื่อ CTE
+
+        foreach ($agent->sqlExamples() as $ex) {
+            preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)/i', $ex['sql'], $m);
+            foreach ($m[1] as $t) {
+                $this->assertContains(strtolower($t), $allowed, "{$ex['question']} → ตาราง {$t} อยู่นอกขอบเขต");
+            }
+        }
+    }
+
+    public function test_chat_history_sends_latest_messages_in_chronological_order(): void
+    {
+        $user = User::factory()->create(['username' => 'history_order', 'role' => 'admin']);
+        $session = \App\Models\AiChatSession::create(['session_uuid' => 'history-order', 'user_id' => $user->id, 'title' => 't']);
+        foreach (range(1, 10) as $i) {
+            $session->messages()->create(['role' => 'user', 'content' => "ข้อความ {$i}", 'message_type' => 'text']);
+        }
+
+        $prepare = new \ReflectionMethod(\App\Services\Ai\ChatOrchestrator::class, 'prepareSessionAndPayload');
+        $prep = $prepare->invoke(app(\App\Services\Ai\ChatOrchestrator::class), $user, 'history-order', 'ต่อ', 'hr_payroll', 'smart', null, null, null, false);
+
+        $history = array_column($prep['payload']['history'], 'content');
+        $this->assertSame(array_map(fn ($i) => "ข้อความ {$i}", range(5, 10)), $history);
+    }
+
+    public function test_chat_stream_endpoint_runs_without_server_error(): void
+    {
+        AiSetting::set('copilot_enabled', 'Y');
+        $user = User::factory()->create(['username' => 'stream_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+
+        // คลังที่ยังไม่เลือกจะตอบกลับก่อนเรียก Go — ใช้ทดสอบเส้นทาง SSE ของ controller ได้โดยไม่ต้องมีบริการ AI
+        $response = $this->actingAs($user)->post(route('ai.chat.stream'), [
+            'message' => 'ทดสอบ',
+            'session_uuid' => 'stream-test',
+            'module_code' => 'warehouse',
+        ]);
+
+        $response->assertOk();
+        $this->assertStringContainsString('select_warehouse', $response->streamedContent());
+    }
+
     public function test_warehouse_agent_is_multi_db_and_examples_use_only_allowed_tables(): void
     {
         $agent = app(ModuleAgentRegistry::class)->resolve('warehouse');

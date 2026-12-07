@@ -47,6 +47,19 @@
         gap: 4px;
         white-space: nowrap;
     }
+    .mod-filter {
+        font-size: 0.78rem;
+        padding: 5px 12px;
+        cursor: pointer;
+        background: #fff;
+        color: var(--mod-color);
+        border: 1px solid color-mix(in srgb, var(--mod-color) 35%, transparent);
+    }
+    .mod-filter.active { background: var(--mod-color); color: #fff; }
+    @media (max-width: 991.98px) {
+        .mod-filter-bar { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+        .mod-filter { flex: 0 0 auto; }
+    }
     .perm-chip {
         font-size: 0.66rem;
         font-weight: 700;
@@ -90,9 +103,14 @@
             </h4>
             <small class="text-muted">กำหนดสิทธิ์การเข้าถึงโมดูลหลัก โมดูลย่อย และสิทธิ์ เพิ่ม/แก้ไข/ลบ ให้ผู้ใช้แต่ละราย</small>
         </div>
-        <button class="btn btn-success shadow-sm rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addUserModal" id="btnOpenAddUser">
-            <i class="fas fa-user-plus me-2"></i>เพิ่มผู้ใช้งาน
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary shadow-sm rounded-pill px-4" id="btnHrSyncAll">
+                <i class="fas fa-rotate me-2"></i>ดึงข้อมูลบุคลากรทุกคน
+            </button>
+            <button class="btn btn-success shadow-sm rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addUserModal" id="btnOpenAddUser">
+                <i class="fas fa-user-plus me-2"></i>เพิ่มผู้ใช้งาน
+            </button>
+        </div>
     </div>
 
     {{-- Tabs --}}
@@ -111,7 +129,29 @@
         </ul>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden p-4">
+    {{-- กรองตามโมดูลหลัก --}}
+    <div class="mb-3">
+        <div class="mod-filter-bar d-flex flex-wrap align-items-center gap-2">
+            <button type="button" class="mod-pill mod-filter active" style="--mod-color: #334155;" data-filter="">ทุกโมดูล</button>
+            @foreach($assignableModules as $mod)
+                <button type="button" class="mod-pill mod-filter" style="--mod-color: {{ $mod->color }};" data-filter="{{ $mod->id }}">
+                    <i class="{{ $mod->icon }}"></i> {{ $mod->short_name ?: $mod->name }} <span class="mod-count"></span>
+                </button>
+            @endforeach
+            <button type="button" class="mod-pill mod-filter" style="--mod-color: #0d6efd;" data-filter="copilot">
+                Copilot <span class="mod-count"></span>
+            </button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-2 d-none" id="modFilterOptions">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="modFilterAdmins" checked>
+                <label class="form-check-label small" for="modFilterAdmins">รวมผู้ดูแลระบบ (เข้าได้ทุกโมดูล)</label>
+            </div>
+            <small class="text-muted d-none" id="modFilterNote"></small>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4">
         <div class="tab-content" id="userTabsContent">
             @foreach([
                 ['id' => 'active-users', 'tableId' => 'tableActiveUsers', 'active' => true, 'list' => $users->where('active', 'Y'), 'statusHtml' => '<span class="badge bg-success-subtle text-success rounded-pill px-3"><i class="fas fa-check-circle me-1"></i>ใช้งานอยู่</span>'],
@@ -125,10 +165,12 @@
                                 <th class="px-3 py-3">#</th>
                                 <th>ชื่อ-นามสกุล</th>
                                 <th>Username</th>
-                                <th>โมดูลที่เข้าถึงได้</th>
+                                <th>ตำแหน่ง / หน่วยงาน</th>
+                                <th>โมดูลหลัก</th>
+                                <th>โมดูลย่อย</th>
                                 <th>ระดับผู้ใช้</th>
                                 <th>สถานะ</th>
-                                <th class="text-center px-3">จัดการ</th>
+                                <th class="text-center px-3">ทำรายการ</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -155,15 +197,37 @@
                                     'allow_copilot' => $user->allow_copilot ?? 'N',
                                     'module_ids'    => $user->sysModules->pluck('id')->values()->all(),
                                     'sub_perms'     => $subPermsPayload,
+                                    'hr' => [
+                                        'position_name' => $user->position_name,
+                                        'department_name' => $user->department_name,
+                                        'person_type_name' => $user->person_type_name,
+                                        'hr_status_name' => $user->hr_status_name,
+                                        'profession_code' => $user->profession_code,
+                                        'profession_is_manual' => (bool) $user->profession_is_manual,
+                                        'hr_synced_at' => $user->hr_synced_at?->format('Y-m-d H:i'),
+                                    ],
                                 ];
                             @endphp
-                            <tr>
+                            <tr data-modules="{{ $user->sysModules->pluck('id')->merge($user->sysSubModules->pluck('module_id'))->unique()->implode(',') }}"
+                                data-admin="{{ $user->role === 'admin' ? 1 : 0 }}"
+                                data-copilot="{{ $user->hasAccessCopilot() ? 1 : 0 }}">
                                 <td class="px-3">{{ $i++ }}</td>
                                 <td>
                                     <div class="fw-bold">{{ $user->name }}</div>
                                     <small class="text-muted">{{ $user->email }}</small>
                                 </td>
                                 <td><code>{{ $user->username }}</code></td>
+                                <td class="hr-cell">
+                                    @if($user->hr_synced_at)
+                                        <div class="small fw-semibold text-dark">{{ $user->position_name ?: '-' }}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ $user->department_name ?: '-' }}</div>
+                                        @if($user->hr_status_name && $user->hr_status_name !== 'ทำงานปกติ')
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">{{ $user->hr_status_name }}</span>
+                                        @endif
+                                    @else
+                                        <span class="text-muted small">ยังไม่ได้ดึงข้อมูล</span>
+                                    @endif
+                                </td>
                                 <td>
                                     <div class="d-flex flex-wrap gap-1">
                                         @if($user->role === 'admin')
@@ -203,38 +267,65 @@
                                         @endif
                                     </div>
                                 </td>
+                                <td class="sub-cell small"></td>
                                 <td>
-                                    @if($user->role === 'admin')
-                                        <span class="badge bg-danger-subtle text-danger rounded-pill px-3">Administrator</span>
+                                    @if($user->role === 'admin' && $user->isSuperAdmin())
+                                        <span class="badge bg-dark rounded-pill px-3 text-nowrap">ผู้ดูแลโปรแกรม</span>
+                                    @elseif($user->role === 'admin')
+                                        <span class="badge bg-danger-subtle text-danger rounded-pill px-3 text-nowrap">ผู้ดูแลระบบ</span>
                                     @else
-                                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3">User</span>
+                                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3">ผู้ใช้งาน</span>
                                     @endif
                                 </td>
                                 <td>{!! $tab['statusHtml'] !!}</td>
                                 <td class="px-3 text-center">
-                                    <div class="btn-group shadow-sm">
-                                        <button class="btn btn-white btn-sm edit-user"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#editUserModal"
-                                            data-user='@json($userPayload)'
-                                            title="แก้ไขข้อมูลและสิทธิ์โมดูล">
-                                            <i class="fas fa-edit text-primary"></i>
+                                    @if($user->isSuperAdmin() && !auth()->user()->isSuperAdmin())
+                                    <span class="text-muted small text-nowrap" title="แก้ไขได้เฉพาะเจ้าของบัญชี"><i class="fas fa-lock me-1"></i>ป้องกันไว้</span>
+                                    @else
+                                    <div class="dropdown">
+                                        {{-- strategy fixed: ไม่ให้เมนูถูกตัดโดย .table-responsive --}}
+                                        <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 text-nowrap dropdown-toggle"
+                                            data-bs-toggle="dropdown"
+                                            data-bs-popper-config='{"strategy":"fixed"}'
+                                            aria-expanded="false">
+                                            ทำรายการ
                                         </button>
-                                        <form action="{{ route('admin.users.reset_password', $user) }}" method="POST" class="d-inline reset-password-form">
-                                            @csrf
-                                            @method('PUT')
-                                            <button type="button" class="btn btn-white btn-sm btn-reset-password" title="รีเซ็ตรหัสผ่านเป็น 12345678">
-                                                <i class="fas fa-key text-warning"></i>
-                                            </button>
-                                        </form>
-                                        <form action="{{ route('admin.users.destroy', $user) }}" method="POST" class="d-inline delete-user-form">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="button" class="btn btn-white btn-sm btn-delete-user" title="ลบผู้ใช้งาน">
-                                                <i class="fas fa-trash-alt text-danger"></i>
-                                            </button>
-                                        </form>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 small">
+                                            <li>
+                                                <button type="button" class="dropdown-item py-2 edit-user"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#editUserModal"
+                                                    data-user='@json($userPayload)'>
+                                                    <i class="fas fa-edit fa-fw me-2 text-primary"></i>แก้ไขข้อมูลและสิทธิ์
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <button type="button" class="dropdown-item py-2 btn-hr-sync-row" data-user-id="{{ $user->id }}">
+                                                    <i class="fas fa-rotate fa-fw me-2 text-info"></i>ดึงข้อมูลบุคลากร
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <form action="{{ route('admin.users.reset_password', $user) }}" method="POST" class="reset-password-form">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <button type="button" class="dropdown-item py-2 btn-reset-password">
+                                                        <i class="fas fa-key fa-fw me-2 text-warning"></i>รีเซ็ตรหัสผ่าน
+                                                    </button>
+                                                </form>
+                                            </li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST" class="delete-user-form">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="button" class="dropdown-item py-2 text-danger btn-delete-user">
+                                                        <i class="fas fa-trash-alt fa-fw me-2"></i>ลบผู้ใช้งาน
+                                                    </button>
+                                                </form>
+                                            </li>
+                                        </ul>
                                     </div>
+                                    @endif
                                 </td>
                             </tr>
                             @endforeach
@@ -549,12 +640,83 @@
             renderSubTable(prefix);
         });
 
+        // ─── กรองตามโมดูลหลัก ───
+        let moduleFilter = '';
+        const includeAdmins = () => document.getElementById('modFilterAdmins').checked;
+
+        function rowMatches(tr, filter) {
+            const isAdmin = tr.dataset.admin === '1';
+            if (!filter) return true;
+            if (isAdmin && !includeAdmins()) return false;
+            if (filter === 'copilot') return tr.dataset.copilot === '1';
+            return isAdmin || tr.dataset.modules.split(',').includes(filter);
+        }
+
+        $.fn.dataTable.ext.search.push((settings, data, dataIndex) => rowMatches(settings.aoData[dataIndex].nTr, moduleFilter));
+
+        // คอลัมน์โมดูลย่อย: แสดงเฉพาะตอนกรองโมดูลหลัก บอกว่าแต่ละคนเข้าเมนูไหนและทำอะไรได้
+        const SUB_COLUMN = 5;
+        function permissionDetail(tr) {
+            if (tr.dataset.admin === '1') return ['ผู้ดูแลระบบ: ทุกเมนู เพิ่ม/แก้ไข/ลบ ได้'];
+
+            const moduleId = Number(moduleFilter);
+            const user = JSON.parse(tr.querySelector('.edit-user').dataset.user);
+            const lines = (user.sub_perms || [])
+                .filter(p => SUB_BY_ID[p.sub_module_id]?.module_id === moduleId)
+                .map(p => {
+                    const sub = SUB_BY_ID[p.sub_module_id];
+                    const actions = [p.can_create && 'เพิ่ม', p.can_edit && 'แก้ไข', p.can_delete && 'ลบ'].filter(Boolean);
+                    return `• ${sub.name}: ดู${actions.length ? ' / ' + actions.join(' / ') : ''}`;
+                });
+            if (lines.length) return lines;
+            if (MODULE_BY_ID[moduleId].code === 'welfare') return ['เฉพาะขอเบิกสวัสดิการของตนเอง'];
+            const hasCrud = MODULE_BY_ID[moduleId].subs.some(s => s.has_crud);
+            return [hasCrud ? 'ทุกเมนู (ดูอย่างเดียว)' : 'ทุกเมนูของโมดูล'];
+        }
+
+        // ต้องเติมทุกแถว (ไม่ใช่เฉพาะหน้าที่เห็น) แล้วให้ DataTables อ่านใหม่ จึงเรียงลำดับ/ค้นหาได้
+        function renderPermissionDetails(api) {
+            api.rows().nodes().toArray().forEach(tr => {
+                const cell = tr.querySelector('.sub-cell');
+                cell.replaceChildren();
+                permissionDetail(tr).forEach(line => cell.appendChild(document.createElement('div')).textContent = line);
+            });
+            api.rows().invalidate('dom');
+        }
+
+        function updateModuleCounts() {
+            // ระบุเฉพาะตารางผู้ใช้ — ในหน้าต่างแก้ไขก็มี .tab-pane และตาราง ห้ามให้ถูกทำเป็น DataTables
+            const table = $('#userTabsContent > .tab-pane.active table[id]').DataTable();
+            const rows = table.rows().nodes().toArray();
+            document.querySelectorAll('.mod-filter').forEach(button => {
+                const count = button.querySelector('.mod-count');
+                if (count) count.textContent = `(${rows.filter(tr => rowMatches(tr, button.dataset.filter)).length})`;
+            });
+        }
+
+        function applyModuleFilter() {
+            const selected = MODULE_BY_ID[moduleFilter];
+            const note = document.getElementById('modFilterNote');
+            document.getElementById('modFilterOptions').classList.toggle('d-none', !moduleFilter);
+            note.classList.toggle('d-none', selected?.code !== 'welfare');
+            note.textContent = 'พนักงานที่เปิดใช้งานทุกคนขอเบิกสวัสดิการของตนเองได้อยู่แล้ว รายการนี้แสดงเฉพาะผู้ที่ถูกกำหนดสิทธิ์';
+            const tables = $('#tableActiveUsers, #tablePendingUsers').DataTable();
+            tables.columns(SUB_COLUMN).visible(!!selected, false);
+            if (selected) {
+                ['#tableActiveUsers', '#tablePendingUsers'].forEach(id => renderPermissionDetails($(id).DataTable()));
+            }
+            tables.draw();
+            tables.columns.adjust();
+            updateModuleCounts();
+        }
+
         const tableConfig = {
             language: {
                 search: "ค้นหา:",
                 lengthMenu: "แสดง _MENU_ รายการ",
                 info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
                 infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
+                infoFiltered: "(กรองจากทั้งหมด _MAX_ รายการ)",
                 zeroRecords: "ไม่พบข้อมูลที่ต้องการ",
                 paginate: {
                     previous: "ก่อนหน้า",
@@ -562,15 +724,29 @@
                 }
             },
             pageLength: 10,
-            responsive: true
+            responsive: true,
+            columnDefs: [
+                { targets: -1, orderable: false, searchable: false },
+                { targets: SUB_COLUMN, visible: false }
+            ]
         };
 
         $('#tableActiveUsers').DataTable(tableConfig);
         $('#tablePendingUsers').DataTable(tableConfig);
 
-        $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
+        $('#userTabs button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
             $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+            updateModuleCounts();
         });
+
+        $('.mod-filter').on('click', function () {
+            $('.mod-filter').removeClass('active');
+            $(this).addClass('active');
+            moduleFilter = this.dataset.filter;
+            applyModuleFilter();
+        });
+        $('#modFilterAdmins').on('change', applyModuleFilter);
+        updateModuleCounts();
 
         function toggleRolePermissions(prefix, roleValue) {
             const isAdmin = roleValue === 'admin';
@@ -645,11 +821,123 @@
             resetSubEditor('edit');
             renderSubTable('edit');
 
+            editingUser = { id: user.id, button: this, data: user };
+            renderHrProfile(user.hr || {});
+
             toggleRolePermissions('edit', user.role);
             bootstrap.Tab.getOrCreateInstance(document.getElementById('edit-tab-main-btn')).show();
         });
 
         renderSubTable('add');
+
+        // ─── ข้อมูลบุคลากรจาก Backoffice ───
+        const PROFESSIONS = @json(collect(config('professions'))->map(fn ($p) => $p['label']));
+        const HR_HEADERS = { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json', 'Content-Type': 'application/json' };
+        let editingUser = null;
+        let hrChanged = false;
+
+        const esc = value => $('<div>').text(value ?? '').html();
+
+        function renderHrProfile(hr) {
+            document.getElementById('edit_hr_position').textContent = hr.position_name || '-';
+            document.getElementById('edit_hr_department').textContent = hr.department_name || '-';
+            document.getElementById('edit_hr_type').textContent = hr.person_type_name || '-';
+            document.getElementById('edit_hr_status').textContent = hr.hr_status_name || '-';
+            document.getElementById('edit_hr_synced').textContent = hr.hr_synced_at ? `ดึงล่าสุด ${sdDateThai(hr.hr_synced_at)}` : 'ยังไม่ได้ดึงข้อมูล';
+
+            const select = document.getElementById('edit_profession_code');
+            const auto = !hr.profession_is_manual && hr.profession_code ? ` (${PROFESSIONS[hr.profession_code] || '-'})` : '';
+            select.options[0].textContent = 'ตามตำแหน่ง' + auto;
+            select.value = hr.profession_is_manual ? (hr.profession_code || '') : '';
+        }
+
+        async function hrPost(url, body) {
+            const response = await fetch(url, { method: 'POST', headers: HR_HEADERS, body: JSON.stringify(body || {}) });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) throw new Error(data.message || 'ดึงข้อมูลไม่สำเร็จ');
+            return data;
+        }
+
+        $('#btnHrSyncOne').on('click', async function () {
+            const button = this;
+            button.disabled = true;
+            try {
+                const data = await hrPost("{{ route('admin.users.hr_sync', ':id') }}".replace(':id', editingUser.id));
+                editingUser.data.hr = data.profile;
+                editingUser.button.dataset.user = JSON.stringify(editingUser.data);
+                renderHrProfile(data.profile);
+                hrChanged = true;
+            } catch (e) {
+                Swal.fire({ icon: 'warning', title: e.message });
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        // ดึงรายคนจากเมนูในตาราง: อัปเดตเฉพาะแถวนั้น ไม่รีโหลด จะได้อยู่หน้าเดิมของตาราง
+        function hrCellHtml(hr) {
+            const status = hr.hr_status_name && hr.hr_status_name !== 'ทำงานปกติ'
+                ? `<span class="badge bg-warning-subtle text-warning-emphasis">${esc(hr.hr_status_name)}</span>` : '';
+            return `<div class="small fw-semibold text-dark">${esc(hr.position_name || '-')}</div>`
+                + `<div class="text-muted" style="font-size: 0.72rem;">${esc(hr.department_name || '-')}</div>${status}`;
+        }
+
+        $(document).on('click', '.btn-hr-sync-row', async function () {
+            const tr = $(this).closest('tr');
+            const editButton = tr.find('.edit-user')[0];
+            try {
+                Swal.fire({ title: 'กำลังดึงข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                const data = await hrPost("{{ route('admin.users.hr_sync', ':id') }}".replace(':id', this.dataset.userId));
+                const user = JSON.parse(editButton.dataset.user);
+                user.hr = data.profile;
+                editButton.dataset.user = JSON.stringify(user);
+                tr.find('.hr-cell').html(hrCellHtml(data.profile));
+                tr.closest('table').DataTable().row(tr).invalidate('dom');
+                Swal.fire({ icon: 'success', title: 'ดึงข้อมูลแล้ว', timer: 1400, showConfirmButton: false });
+            } catch (e) {
+                Swal.fire({ icon: 'warning', title: e.message });
+            }
+        });
+
+        // รีโหลดตารางเมื่อปิดหน้าต่างหลังดึงข้อมูลรายคน (ไม่รีโหลดระหว่างแก้ เพื่อไม่ให้สิทธิ์ที่ยังไม่บันทึกหาย)
+        $('#editUserModal').on('hidden.bs.modal', () => { if (hrChanged) location.reload(); });
+
+        function hrPreviewHtml(data) {
+            const rows = data.changes.map(c => `<tr><td class="text-start">${esc(c.name)}</td><td class="text-start">${
+                c.fields.map(f => `<div><span class="text-muted">${esc(f.label)}:</span> ${esc(f.old)} → <strong>${esc(f.new)}</strong></div>`).join('') || 'ปรับรหัสอ้างอิง'
+            }</td></tr>`).join('');
+            const unmatched = data.unmatched.length
+                ? `<div class="alert alert-warning small text-start mt-2 mb-0">จับคู่ไม่ได้ ${data.unmatched.length} คน (คงข้อมูลเดิม): ${data.unmatched.map(u => esc(u.name)).join(', ')}</div>`
+                : '';
+            return `<div class="small mb-2">จะเปลี่ยน <strong>${data.changes.length}</strong> คน · ไม่เปลี่ยน ${data.unchanged} คน · ไม่มีการแก้สิทธิ์</div>`
+                + (rows ? `<div style="max-height: 320px; overflow: auto;"><table class="table table-sm small mb-0"><thead><tr><th class="text-start">ชื่อ-นามสกุล</th><th class="text-start">รายการเปลี่ยนแปลง</th></tr></thead><tbody>${rows}</tbody></table></div>` : '')
+                + unmatched;
+        }
+
+        $('#btnHrSyncAll').on('click', async function () {
+            const url = "{{ route('admin.users.hr_sync_all') }}";
+            const loading = title => Swal.fire({ title, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                loading('กำลังตรวจสอบกับระบบบุคลากร...');
+                const preview = await hrPost(url, { preview: true });
+                const confirm = await Swal.fire({
+                    title: 'ดึงข้อมูลบุคลากรทุกคน',
+                    html: hrPreviewHtml(preview),
+                    width: 720,
+                    showCancelButton: true,
+                    confirmButtonText: 'ยืนยันบันทึก',
+                    cancelButtonText: 'ยกเลิก'
+                });
+                if (!confirm.isConfirmed) return;
+
+                loading('กำลังบันทึก...');
+                const done = await hrPost(url, {});
+                await Swal.fire({ icon: 'success', title: `บันทึกแล้ว (เปลี่ยน ${done.changes.length} คน)` });
+                location.reload();
+            } catch (e) {
+                Swal.fire({ icon: 'warning', title: e.message });
+            }
+        });
 
         // Reset Password Confirmation
         $(document).on('click', '.btn-reset-password', function(e) {

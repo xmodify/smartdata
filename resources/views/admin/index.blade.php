@@ -42,6 +42,7 @@
             </a>
         </div>
 
+        @if (auth()->user()->isSuperAdmin())
         <!-- 3. System Settings Card -->
         <div class="col-sm-6 col-md-4 col-lg-3">
             <a href="{{ route('admin.system.index') }}" class="text-decoration-none">
@@ -87,6 +88,8 @@
             </a>
         </div>
 
+        @endif
+
         <!-- 6. AI Knowledge Base Card -->
         <div class="col-sm-6 col-md-4 col-lg-3">
             <a href="{{ route('admin.ai.knowledge') }}" class="text-decoration-none">
@@ -102,7 +105,7 @@
             </a>
         </div>
 
-        @if (auth()->user()->username === '1341800003078')
+        @if (auth()->user()->isSuperAdmin())
         <!-- 7. License System Card -->
         <div class="col-sm-6 col-md-4 col-lg-3">
             <a href="{{ route('license.index') }}" class="text-decoration-none">

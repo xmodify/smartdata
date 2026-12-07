@@ -29,8 +29,8 @@
                         <div class="col-md-4">
                             <label class="form-label fw-bold small">ระดับผู้ใช้</label>
                             <select name="role" id="add_role" class="form-select">
-                                <option value="user">User (ผู้ใช้ทั่วไป)</option>
-                                <option value="admin">Admin (เข้าได้ทุกโมดูล)</option>
+                                <option value="user">ผู้ใช้งาน (User)</option>
+                                <option value="admin">ผู้ดูแลระบบ (Admin)</option>
                             </select>
                         </div>
                         <div class="col-md-12">
@@ -209,8 +209,8 @@
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">ระดับผู้ใช้</label>
                             <select name="role" id="edit_role" class="form-select">
-                                <option value="user">User (ผู้ใช้ทั่วไป)</option>
-                                <option value="admin">Admin (เข้าได้ทุกโมดูล)</option>
+                                <option value="user">ผู้ใช้งาน (User)</option>
+                                <option value="admin">ผู้ดูแลระบบ (Admin)</option>
                             </select>
                         </div>
 
@@ -219,6 +219,35 @@
                                 <input type="hidden" name="active" value="0">
                                 <input name="active" value="1" class="form-check-input" type="checkbox" role="switch" id="edit_active">
                                 <label class="form-check-label fw-bold small" for="edit_active">เปิดใช้งานบัญชี</label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="bg-light rounded-3 border p-3">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <div>
+                                        <span class="fw-bold small"><i class="fas fa-id-badge me-1 text-primary"></i>ข้อมูลบุคลากร (Backoffice)</span>
+                                        <span class="text-muted ms-2" style="font-size: 0.72rem;" id="edit_hr_synced"></span>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnHrSyncOne">
+                                        <i class="fas fa-rotate me-1"></i>ดึงข้อมูลใหม่
+                                    </button>
+                                </div>
+                                <div class="row g-2 small">
+                                    <div class="col-sm-6"><span class="text-muted">ตำแหน่ง:</span> <span class="fw-semibold" id="edit_hr_position"></span></div>
+                                    <div class="col-sm-6"><span class="text-muted">หน่วยงาน:</span> <span class="fw-semibold" id="edit_hr_department"></span></div>
+                                    <div class="col-sm-6"><span class="text-muted">ประเภท:</span> <span class="fw-semibold" id="edit_hr_type"></span></div>
+                                    <div class="col-sm-6"><span class="text-muted">สถานะ:</span> <span class="fw-semibold" id="edit_hr_status"></span></div>
+                                    <div class="col-sm-6">
+                                        <label class="text-muted mb-1" for="edit_profession_code">วิชาชีพ:</label>
+                                        <select name="profession_code" id="edit_profession_code" class="form-select form-select-sm">
+                                            <option value="">ตามตำแหน่ง</option>
+                                            @foreach(config('professions') as $code => $profession)
+                                                <option value="{{ $code }}">{{ $profession['label'] }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

@@ -147,7 +147,7 @@ class BmsSessionTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role' => 'user', 'username' => 'u1']))->get(route('admin.ai.bms_sessions'))->assertForbidden();
 
-        $this->actingAs(User::factory()->create(['role' => 'admin', 'username' => 'a1']))
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME]))
             ->get(route('admin.ai.bms_sessions'))
             ->assertOk()
             ->assertDontSee('SECRET-CODE')

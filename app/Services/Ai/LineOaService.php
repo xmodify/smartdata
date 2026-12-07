@@ -870,7 +870,7 @@ class LineOaService
         );
 
         $recentMessages = $session->messages()
-            ->orderBy('created_at', 'desc')
+            ->reorder('id', 'desc') // relation เรียง asc ไว้แล้ว ต้องล้างก่อน ไม่งั้นได้ข้อความแรกสุดของเซสชัน
             ->take(4)
             ->get()
             ->reverse()
@@ -1026,6 +1026,9 @@ class LineOaService
                 foreach (array_slice($row, 0, 5, true) as $k => $v) {
                     $cleanKey = str_replace('_', ' ', trim((string) $k));
                     $valStr = $v === null || $v === '' ? '-' : (string) $v;
+                    if (preg_match('/^\d{4}-\d{2}-\d{2}([ T][\d:.+Z-]+)?$/', $valStr)) {
+                        $valStr = DateThai($valStr);
+                    }
                     if ($this->isPatientNameColumn((string) $k)) {
                         $valStr = $this->maskPersonName($valStr);
                     }

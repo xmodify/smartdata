@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
+            'super_admin' => \App\Http\Middleware\EnsureUserIsSuperAdmin::class,
             'module.access' => CheckModuleAccess::class,
         ]);
         $middleware->trustProxies(at: '*');

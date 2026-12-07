@@ -285,17 +285,15 @@ class ModuleRegistrySeeder extends Seeder
                 'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำผู้ดูแลระบบ SmartData ช่วยวิเคราะห์สถานะระบบ การตั้งค่า AI/RAG โครงสร้างสิทธิ์ผู้ใช้ และการแก้ปัญหาเชิงเทคนิค',
                 'sort_order' => 90,
                 'sub_modules' => [
-                    ['code' => 'admin.users', 'group_label' => '', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 1],
+                    ['code' => 'admin.users', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 1],
+                    ['code' => 'admin.ai_knowledge', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 2],
 
-                    ['code' => 'admin.system', 'group_label' => 'โครงสร้างระบบ', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
-                    ['code' => 'admin.monitor', 'group_label' => 'โครงสร้างระบบ', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 11],
-
-                    ['code' => 'admin.ai_settings', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ตั้งค่า AI Engine (GB10 / Gemini)', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 21],
-                    ['code' => 'admin.ai_bms_sessions', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'BMS Session (HOSxP)', 'icon' => 'fas fa-shield-alt', 'route_name' => 'admin.ai.bms_sessions', 'active_pattern' => 'admin.ai.bms_sessions*', 'sort_order' => 22],
-                    ['code' => 'admin.ai_failures', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'คำถามที่ดองกี้ตอบพลาด', 'icon' => 'fas fa-bug', 'route_name' => 'admin.ai.failures', 'active_pattern' => 'admin.ai.failures*', 'sort_order' => 23],
-                    ['code' => 'admin.ai_knowledge', 'group_label' => 'ระบบ AI & ฐานความรู้ (RAG)', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 20],
-
-                    ['code' => 'admin.licenses', 'group_label' => 'ลิขสิทธิ์ระบบ', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 30],
+                    ['code' => 'admin.system', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
+                    ['code' => 'admin.monitor', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 11],
+                    ['code' => 'admin.ai_settings', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'ตั้งค่า AI Engine (GB10 / Gemini)', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 12],
+                    ['code' => 'admin.ai_bms_sessions', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'BMS Session (HOSxP)', 'icon' => 'fas fa-shield-alt', 'route_name' => 'admin.ai.bms_sessions', 'active_pattern' => 'admin.ai.bms_sessions*', 'sort_order' => 13],
+                    ['code' => 'admin.ai_failures', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'คำถามที่ดองกี้ตอบพลาด', 'icon' => 'fas fa-bug', 'route_name' => 'admin.ai.failures', 'active_pattern' => 'admin.ai.failures*', 'sort_order' => 14],
+                    ['code' => 'admin.licenses', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 15],
                 ],
             ],
         ];

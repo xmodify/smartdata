@@ -257,7 +257,8 @@ class ChatController extends Controller
             $mode,
             $docId,
             $predefinedSql,
-            $forceTier
+            $forceTier,
+            $warehouse
         ) {
             @set_time_limit(180);
             if (function_exists('apache_setenv')) {

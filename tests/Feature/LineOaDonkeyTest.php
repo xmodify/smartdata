@@ -177,7 +177,7 @@ class LineOaDonkeyTest extends TestCase
     public function test_admin_can_manage_line_groups_and_test_token(): void
     {
         $admin = User::factory()->create([
-            'username' => 'line_admin',
+            'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
             'allow_copilot' => 'Y',

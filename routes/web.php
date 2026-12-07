@@ -604,9 +604,16 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
 
     // ─── Module 9: ผู้ดูแลระบบ (System Admin) ─────────────────────────
     Route::middleware(['admin'])->group(function () {
-        Route::get('/admin', [App\Http\Controllers\Admin\MonitorController::class, 'index'])->name('admin.dashboard');
+        // ผู้ดูแลโปรแกรมเห็น System Monitor, ผู้ดูแลระบบไปหน้าจัดการผู้ใช้
+        Route::get('/admin', function () {
+            return auth()->user()->isSuperAdmin()
+                ? app()->call([app(App\Http\Controllers\Admin\MonitorController::class), 'index'])
+                : redirect()->route('admin.users.index');
+        })->name('admin.dashboard');
 
         // Users & Module Access
+        Route::post('/admin/users/hr-sync', [App\Http\Controllers\Admin\UserController::class, 'hrSyncAll'])->name('admin.users.hr_sync_all');
+        Route::post('/admin/users/{user}/hr-sync', [App\Http\Controllers\Admin\UserController::class, 'hrSync'])->name('admin.users.hr_sync');
         Route::put('/admin/users/{user}/reset-password', [App\Http\Controllers\Admin\UserController::class, 'resetPassword'])->name('admin.users.reset_password');
         Route::resource('/admin/users', App\Http\Controllers\Admin\UserController::class)->names([
             'index' => 'admin.users.index',
@@ -618,62 +625,66 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
             'destroy' => 'admin.users.destroy',
         ]);
 
-        // System Monitor & Operations
-        Route::get('/admin/monitor', [App\Http\Controllers\Admin\MonitorController::class, 'index'])->name('admin.monitor.index');
-        Route::post('/admin/monitor/run-task/{task}', [App\Http\Controllers\Admin\MonitorController::class, 'runTask'])->name('admin.monitor.run_task');
-        Route::post('/admin/monitor/backup/run', [App\Http\Controllers\Admin\MonitorController::class, 'backupRun'])->name('admin.monitor.backup.run');
-        Route::post('/admin/monitor/backup/restore/{filename}', [App\Http\Controllers\Admin\MonitorController::class, 'backupRestore'])->name('admin.monitor.backup.restore');
-        Route::get('/admin/monitor/backup/download/{filename}', [App\Http\Controllers\Admin\MonitorController::class, 'backupDownload'])->name('admin.monitor.backup.download');
-        Route::delete('/admin/monitor/backup/delete/{filename}', [App\Http\Controllers\Admin\MonitorController::class, 'backupDelete'])->name('admin.monitor.backup.delete');
-        Route::post('/admin/monitor/log/clear', [App\Http\Controllers\Admin\MonitorController::class, 'clearLog'])->name('admin.monitor.log.clear');
+        Route::middleware('super_admin')->group(function () {
+            // System Monitor & Operations
+            Route::get('/admin/monitor', [App\Http\Controllers\Admin\MonitorController::class, 'index'])->name('admin.monitor.index');
+            Route::post('/admin/monitor/run-task/{task}', [App\Http\Controllers\Admin\MonitorController::class, 'runTask'])->name('admin.monitor.run_task');
+            Route::post('/admin/monitor/backup/run', [App\Http\Controllers\Admin\MonitorController::class, 'backupRun'])->name('admin.monitor.backup.run');
+            Route::post('/admin/monitor/backup/restore/{filename}', [App\Http\Controllers\Admin\MonitorController::class, 'backupRestore'])->name('admin.monitor.backup.restore');
+            Route::get('/admin/monitor/backup/download/{filename}', [App\Http\Controllers\Admin\MonitorController::class, 'backupDownload'])->name('admin.monitor.backup.download');
+            Route::delete('/admin/monitor/backup/delete/{filename}', [App\Http\Controllers\Admin\MonitorController::class, 'backupDelete'])->name('admin.monitor.backup.delete');
+            Route::post('/admin/monitor/log/clear', [App\Http\Controllers\Admin\MonitorController::class, 'clearLog'])->name('admin.monitor.log.clear');
 
-        // System Structure & Integrations
-        Route::get('/admin/system', [App\Http\Controllers\Admin\StructureController::class, 'index'])->name('admin.system.index');
-        Route::post('/admin/git-pull', [App\Http\Controllers\Admin\StructureController::class, 'gitPull'])->name('admin.git_pull');
-        Route::post('/admin/upgrade-structure', [App\Http\Controllers\Admin\StructureController::class, 'upgrade'])->name('admin.upgrade_structure');
-        Route::get('/admin/version/check', [App\Http\Controllers\Admin\StructureController::class, 'checkVersionUpdate'])->name('admin.version.check');
+            // System Structure & Integrations
+            Route::get('/admin/system', [App\Http\Controllers\Admin\StructureController::class, 'index'])->name('admin.system.index');
+            Route::post('/admin/git-pull', [App\Http\Controllers\Admin\StructureController::class, 'gitPull'])->name('admin.git_pull');
+            Route::post('/admin/upgrade-structure', [App\Http\Controllers\Admin\StructureController::class, 'upgrade'])->name('admin.upgrade_structure');
+            Route::get('/admin/version/check', [App\Http\Controllers\Admin\StructureController::class, 'checkVersionUpdate'])->name('admin.version.check');
 
-        Route::post('/admin/moph-notify', [App\Http\Controllers\Admin\StructureController::class, 'store_moph_notify'])->name('admin.moph_notify.store');
-        Route::put('/admin/moph-notify/{mophNotify}', [App\Http\Controllers\Admin\StructureController::class, 'update_moph_notify'])->name('admin.moph_notify.update');
-        Route::delete('/admin/moph-notify/{mophNotify}', [App\Http\Controllers\Admin\StructureController::class, 'destroy_moph_notify'])->name('admin.moph_notify.destroy');
+            Route::post('/admin/moph-notify', [App\Http\Controllers\Admin\StructureController::class, 'store_moph_notify'])->name('admin.moph_notify.store');
+            Route::put('/admin/moph-notify/{mophNotify}', [App\Http\Controllers\Admin\StructureController::class, 'update_moph_notify'])->name('admin.moph_notify.update');
+            Route::delete('/admin/moph-notify/{mophNotify}', [App\Http\Controllers\Admin\StructureController::class, 'destroy_moph_notify'])->name('admin.moph_notify.destroy');
 
-        Route::post('/admin/moph-alert', [App\Http\Controllers\Admin\StructureController::class, 'store_moph_alert'])->name('admin.moph_alert.store');
-        Route::put('/admin/moph-alert/{mophAlert}', [App\Http\Controllers\Admin\StructureController::class, 'update_moph_alert'])->name('admin.moph_alert.update');
-        Route::delete('/admin/moph-alert/{mophAlert}', [App\Http\Controllers\Admin\StructureController::class, 'destroy_moph_alert'])->name('admin.moph_alert.destroy');
-        Route::post('/admin/moph-alert/test', [App\Http\Controllers\Admin\StructureController::class, 'test_moph_alert'])->name('admin.moph_alert.test');
+            Route::post('/admin/moph-alert', [App\Http\Controllers\Admin\StructureController::class, 'store_moph_alert'])->name('admin.moph_alert.store');
+            Route::put('/admin/moph-alert/{mophAlert}', [App\Http\Controllers\Admin\StructureController::class, 'update_moph_alert'])->name('admin.moph_alert.update');
+            Route::delete('/admin/moph-alert/{mophAlert}', [App\Http\Controllers\Admin\StructureController::class, 'destroy_moph_alert'])->name('admin.moph_alert.destroy');
+            Route::post('/admin/moph-alert/test', [App\Http\Controllers\Admin\StructureController::class, 'test_moph_alert'])->name('admin.moph_alert.test');
 
-        Route::post('/admin/telegram-notify', [App\Http\Controllers\Admin\StructureController::class, 'store_telegram_notify'])->name('admin.telegram_notify.store');
-        Route::put('/admin/telegram-notify/{telegramNotify}', [App\Http\Controllers\Admin\StructureController::class, 'update_telegram_notify'])->name('admin.telegram_notify.update');
-        Route::delete('/admin/telegram-notify/{telegramNotify}', [App\Http\Controllers\Admin\StructureController::class, 'destroy_telegram_notify'])->name('admin.telegram_notify.destroy');
+            Route::post('/admin/telegram-notify', [App\Http\Controllers\Admin\StructureController::class, 'store_telegram_notify'])->name('admin.telegram_notify.store');
+            Route::put('/admin/telegram-notify/{telegramNotify}', [App\Http\Controllers\Admin\StructureController::class, 'update_telegram_notify'])->name('admin.telegram_notify.update');
+            Route::delete('/admin/telegram-notify/{telegramNotify}', [App\Http\Controllers\Admin\StructureController::class, 'destroy_telegram_notify'])->name('admin.telegram_notify.destroy');
 
-        Route::put('/admin/provider-id/{providerId}', [App\Http\Controllers\Admin\StructureController::class, 'update_provider_id'])->name('admin.provider_id.update');
+            Route::put('/admin/provider-id/{providerId}', [App\Http\Controllers\Admin\StructureController::class, 'update_provider_id'])->name('admin.provider_id.update');
 
-        Route::post('/admin/aopod', [App\Http\Controllers\Admin\StructureController::class, 'update_aopod'])->name('admin.aopod.update');
-        Route::post('/admin/aopod/fetch', [App\Http\Controllers\Admin\StructureController::class, 'fetch_aopod'])->name('admin.aopod.fetch');
-        Route::post('/admin/aopod/test', [App\Http\Controllers\Admin\StructureController::class, 'test_aopod'])->name('admin.aopod.test');
+            Route::post('/admin/aopod', [App\Http\Controllers\Admin\StructureController::class, 'update_aopod'])->name('admin.aopod.update');
+            Route::post('/admin/aopod/fetch', [App\Http\Controllers\Admin\StructureController::class, 'fetch_aopod'])->name('admin.aopod.fetch');
+            Route::post('/admin/aopod/test', [App\Http\Controllers\Admin\StructureController::class, 'test_aopod'])->name('admin.aopod.test');
+        });
 
         // Admin AI Engine & RAG Knowledge Base
         Route::prefix('admin/ai')->group(function () {
-            Route::get('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'index'])->name('admin.ai.settings');
-            Route::get('/bms-sessions', [App\Http\Controllers\Admin\BmsSessionController::class, 'index'])->name('admin.ai.bms_sessions');
-            Route::post('/bms-sessions/sync', [App\Http\Controllers\Admin\BmsSessionController::class, 'sync'])->name('admin.ai.bms_sessions.sync');
-            Route::post('/bms-sessions/purge', [App\Http\Controllers\Admin\BmsSessionController::class, 'purge'])->name('admin.ai.bms_sessions.purge');
-            Route::delete('/bms-sessions/{id}', [App\Http\Controllers\Admin\BmsSessionController::class, 'destroy'])->name('admin.ai.bms_sessions.destroy');
-            Route::get('/failures', [App\Http\Controllers\Admin\AiFailureController::class, 'index'])->name('admin.ai.failures');
-            Route::put('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'update'])->name('admin.ai.failures.update');
-            Route::delete('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'destroy'])->name('admin.ai.failures.destroy');
-            Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
-            Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
-            Route::post('/settings/gemini-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGeminiModels'])->name('admin.ai.settings.gemini_models');
-            Route::post('/settings/gb10-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGb10Models'])->name('admin.ai.settings.gb10_models');
-            Route::get('/settings/go-status', [App\Http\Controllers\Admin\AiSettingController::class, 'goStatus'])->name('admin.ai.settings.go_status');
-            Route::post('/settings/go-manage', [App\Http\Controllers\Admin\AiSettingController::class, 'manageGoService'])->name('admin.ai.settings.go_manage');
-            Route::post('/line-groups/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testLineConnection'])->name('admin.ai.line_groups.test');
-            Route::post('/line-groups', [App\Http\Controllers\Admin\AiSettingController::class, 'storeLineGroup'])->name('admin.ai.line_groups.store');
-            Route::put('/line-groups/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'updateLineGroup'])->name('admin.ai.line_groups.update');
-            Route::delete('/line-groups/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'destroyLineGroup'])->name('admin.ai.line_groups.destroy');
-            Route::put('/line-users/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'toggleLineUser'])->name('admin.ai.line_users.toggle');
-            Route::delete('/line-users/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'destroyLineUser'])->name('admin.ai.line_users.destroy');
+            Route::middleware('super_admin')->group(function () {
+                Route::get('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'index'])->name('admin.ai.settings');
+                Route::get('/bms-sessions', [App\Http\Controllers\Admin\BmsSessionController::class, 'index'])->name('admin.ai.bms_sessions');
+                Route::post('/bms-sessions/sync', [App\Http\Controllers\Admin\BmsSessionController::class, 'sync'])->name('admin.ai.bms_sessions.sync');
+                Route::post('/bms-sessions/purge', [App\Http\Controllers\Admin\BmsSessionController::class, 'purge'])->name('admin.ai.bms_sessions.purge');
+                Route::delete('/bms-sessions/{id}', [App\Http\Controllers\Admin\BmsSessionController::class, 'destroy'])->name('admin.ai.bms_sessions.destroy');
+                Route::get('/failures', [App\Http\Controllers\Admin\AiFailureController::class, 'index'])->name('admin.ai.failures');
+                Route::put('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'update'])->name('admin.ai.failures.update');
+                Route::delete('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'destroy'])->name('admin.ai.failures.destroy');
+                Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
+                Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
+                Route::post('/settings/gemini-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGeminiModels'])->name('admin.ai.settings.gemini_models');
+                Route::post('/settings/gb10-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGb10Models'])->name('admin.ai.settings.gb10_models');
+                Route::get('/settings/go-status', [App\Http\Controllers\Admin\AiSettingController::class, 'goStatus'])->name('admin.ai.settings.go_status');
+                Route::post('/settings/go-manage', [App\Http\Controllers\Admin\AiSettingController::class, 'manageGoService'])->name('admin.ai.settings.go_manage');
+                Route::post('/line-groups/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testLineConnection'])->name('admin.ai.line_groups.test');
+                Route::post('/line-groups', [App\Http\Controllers\Admin\AiSettingController::class, 'storeLineGroup'])->name('admin.ai.line_groups.store');
+                Route::put('/line-groups/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'updateLineGroup'])->name('admin.ai.line_groups.update');
+                Route::delete('/line-groups/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'destroyLineGroup'])->name('admin.ai.line_groups.destroy');
+                Route::put('/line-users/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'toggleLineUser'])->name('admin.ai.line_users.toggle');
+                Route::delete('/line-users/{id}', [App\Http\Controllers\Admin\AiSettingController::class, 'destroyLineUser'])->name('admin.ai.line_users.destroy');
+            });
 
             Route::get('/knowledge', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'index'])->name('admin.ai.knowledge');
             Route::post('/knowledge/upload', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'upload'])->name('admin.ai.knowledge.upload');
@@ -686,38 +697,40 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
 
         });
 
-        // License System (Super Admin only - verified in Controller + PermissionService)
-        Route::prefix('admin/licenses')->group(function () {
-            Route::get('/', [App\Http\Controllers\Admin\LicenseController::class, 'index'])->name('license.index');
-            Route::post('/programs', [App\Http\Controllers\Admin\LicenseController::class, 'storeProgram'])->name('license.programs.store');
-            Route::put('/programs/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'updateProgram'])->name('license.programs.update');
-            Route::delete('/programs/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyProgram'])->name('license.programs.destroy');
-            Route::post('/programs/{program_id}/modules', [App\Http\Controllers\Admin\LicenseController::class, 'storeModule'])->name('license.programs.modules.store');
-            Route::delete('/modules/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyModule'])->name('license.modules.destroy');
-            Route::post('/', [App\Http\Controllers\Admin\LicenseController::class, 'storeLicense'])->name('license.store');
-            Route::put('/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'updateLicense'])->name('license.update');
-            Route::delete('/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyLicense'])->name('license.destroy');
-        });
+        Route::middleware('super_admin')->group(function () {
+            // License System (Super Admin only - verified in Controller + PermissionService)
+            Route::prefix('admin/licenses')->group(function () {
+                Route::get('/', [App\Http\Controllers\Admin\LicenseController::class, 'index'])->name('license.index');
+                Route::post('/programs', [App\Http\Controllers\Admin\LicenseController::class, 'storeProgram'])->name('license.programs.store');
+                Route::put('/programs/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'updateProgram'])->name('license.programs.update');
+                Route::delete('/programs/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyProgram'])->name('license.programs.destroy');
+                Route::post('/programs/{program_id}/modules', [App\Http\Controllers\Admin\LicenseController::class, 'storeModule'])->name('license.programs.modules.store');
+                Route::delete('/modules/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyModule'])->name('license.modules.destroy');
+                Route::post('/', [App\Http\Controllers\Admin\LicenseController::class, 'storeLicense'])->name('license.store');
+                Route::put('/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'updateLicense'])->name('license.update');
+                Route::delete('/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyLicense'])->name('license.destroy');
+            });
 
-        Route::get('/debug-log', function () {
-            $logPath = storage_path('logs/laravel.log');
-            if (!file_exists($logPath)) {
-                return 'No log file found.';
-            }
-            try {
-                $file = new SplFileObject($logPath, 'r');
-                $file->seek(PHP_INT_MAX);
-                $last_line = $file->key();
-                $start = max(0, $last_line - 150);
-                $content = '';
-                for ($i = $start; $i < $last_line; $i++) {
-                    $file->seek($i);
-                    $content .= $file->current();
+            Route::get('/debug-log', function () {
+                $logPath = storage_path('logs/laravel.log');
+                if (!file_exists($logPath)) {
+                    return 'No log file found.';
                 }
-                return response($content, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
-            } catch (\Exception $e) {
-                return 'Error reading log: ' . $e->getMessage();
-            }
+                try {
+                    $file = new SplFileObject($logPath, 'r');
+                    $file->seek(PHP_INT_MAX);
+                    $last_line = $file->key();
+                    $start = max(0, $last_line - 150);
+                    $content = '';
+                    for ($i = $start; $i < $last_line; $i++) {
+                        $file->seek($i);
+                        $content .= $file->current();
+                    }
+                    return response($content, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+                } catch (\Exception $e) {
+                    return 'Error reading log: ' . $e->getMessage();
+                }
+            });
         });
     });
 });

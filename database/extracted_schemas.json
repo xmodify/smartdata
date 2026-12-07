@@ -78,13 +78,6 @@
                 "default": "N",
                 "extra": ""
             },
-            "allow_warehouse": {
-                "type": "char",
-                "length": 1,
-                "nullable": false,
-                "default": "N",
-                "extra": ""
-            },
             "allow_personnel": {
                 "type": "char",
                 "length": 1,
@@ -113,6 +106,20 @@
                 "default": "N",
                 "extra": ""
             },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "allow_mra": {
                 "type": "char",
                 "length": 1,
@@ -134,15 +141,71 @@
                 "default": "N",
                 "extra": ""
             },
-            "created_at": {
-                "type": "timestamp",
-                "length": null,
+            "allow_warehouse": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "N",
+                "extra": ""
+            },
+            "hr_person_id": {
+                "type": "bigint",
+                "length": 20,
                 "nullable": true,
                 "default": null,
                 "extra": ""
             },
-            "updated_at": {
-                "type": "timestamp",
+            "position_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "department_id": {
+                "type": "int",
+                "length": 10,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "department_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "person_type_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "hr_status_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "profession_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "profession_is_manual": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "hr_synced_at": {
+                "type": "datetime",
                 "length": null,
                 "nullable": true,
                 "default": null,

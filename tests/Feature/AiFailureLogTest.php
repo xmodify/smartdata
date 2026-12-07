@@ -88,7 +88,7 @@ class AiFailureLogTest extends TestCase
 
     public function test_admin_page_lists_and_updates_expected_sql_admin_only(): void
     {
-        $admin = User::factory()->create(['role' => 'admin', 'username' => 'adm', 'active' => 'Y']);
+        $admin = User::factory()->create(['role' => 'admin', 'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME, 'active' => 'Y']);
         $user = User::factory()->create(['role' => 'user', 'username' => 'usr', 'active' => 'Y']);
         $log = AiFailureLog::create(['kind' => 'empty', 'question' => 'ทดสอบคำถามว่าง', 'module_code' => 'complain']);
 

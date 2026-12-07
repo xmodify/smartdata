@@ -6,6 +6,9 @@ use App\Services\Ai\Context\BackofficeContextService;
 
 class HrPayrollAgent extends AbstractModuleAgent
 {
+    /** เกณฑ์ของ รพ.: สแกนเข้าช้ากว่าเวลาเริ่มเวรเกินกี่นาที จึงนับว่ามาสาย (เวรเช้า 08:00 = สายเมื่อ 08:31 เป็นต้นไป) */
+    private const LATE_GRACE_MINUTES = 30;
+
     public function code(): string
     {
         return 'hr_payroll';
@@ -50,6 +53,7 @@ class HrPayrollAgent extends AbstractModuleAgent
             'hrd_tr_train_spacial',
             // ตารางเวร + การลงเวลา
             'shift_schedule', 'shift_schedule_summary', 'shift_schedule_exchange', 'shift_schedule_exchange_status',
+            'shift_schedule_allocate',
             'operate_job', 'checkin_shift_summary', 'checkin_device_time_attendance',
             // การลา
             'gleave_register', 'gleave_over', 'gleave_type', 'gleave_status',
@@ -181,6 +185,7 @@ class HrPayrollAgent extends AbstractModuleAgent
             'อบรม' => 3,
             'ไม่ได้สแกน' => 4,
             'ลืมสแกน' => 4,
+            'มาสาย' => 4,
             'ข้อมูลครบ' => 3,
             'operate_job' => 4,
             'shift_schedule' => 5,
@@ -193,6 +198,7 @@ class HrPayrollAgent extends AbstractModuleAgent
             'บุคลากร', 'เจ้าหน้าที่', 'พนักงาน', 'กลุ่มงาน', 'ตำแหน่ง', 'ประเภทบุคลากร',
             'เงินเดือน', 'ค่าตอบแทน', 'ลงเวลา', 'สแกนนิ้ว', 'วันลา', 'ลาป่วย', 'ลากิจ', 'ลาพักผ่อน', 'เกษียณ',
             'เวร', 'ตารางเวร', 'แลกเวร', 'อยู่เวร', 'สแกน', 'อบรม', 'ข้อมูลครบ',
+            'หน่วยงาน', 'แผนก', 'ใครลา', 'เข้างาน', 'มาสาย',
         ];
     }
 
@@ -209,12 +215,28 @@ class HrPayrollAgent extends AbstractModuleAgent
 
     public function schemaContext(string $question = ''): string
     {
-        return app(BackofficeContextService::class)->getSchemaForDomain('hr_payroll', $question);
+        return app(BackofficeContextService::class)->getSchemaForDomain('hr_payroll', $question)
+            . "\n\nเกณฑ์มาสายของโรงพยาบาล (ใช้เกณฑ์นี้เท่านั้น):\n"
+            . '- มาสาย = สแกนเข้าช้ากว่าเวลาเริ่มเวรเกิน ' . self::LATE_GRACE_MINUTES . " นาที: `" . self::lateCondition() . "`\n"
+            . "- ห้ามเทียบด้วย TIME(c.SCAN_START_DATETIME) เพราะเวรดึกสแกนเข้าก่อนเที่ยงคืนจะถูกนับผิด\n"
+            . "- นับได้เฉพาะแถวที่ผูกเวรแล้ว (SHIFT_ID ไม่ว่าง) และต้องใส่เกณฑ์ในชื่อคอลัมน์ผลลัพธ์ให้ผู้ใช้เห็น";
     }
 
     public function liveContext(string $question): ?array
     {
         return app(BackofficeContextService::class)->getContextForDomain('hr_payroll', $question);
+    }
+
+    /** เวรของวันนี้: ที่อนุมัติแล้ว (summary) + ที่อยู่ในตารางรออนุมัติ (allocate) */
+    private static function rosterCte(): string
+    {
+        return "WITH roster AS (SELECT s.person_id, s.shift_id, 'อนุมัติแล้ว' AS roster_status FROM shift_schedule_summary s WHERE s.shift_date = CURDATE() UNION SELECT a.person_id, a.shift_id, 'รออนุมัติ' FROM shift_schedule_allocate a INNER JOIN shift_schedule h ON h.id = a.schedule_id WHERE a.shift_date = CURDATE() AND h.status IN ('Pending', 'Verify', 'Approve', 'Inform') AND NOT EXISTS (SELECT 1 FROM shift_schedule_summary x WHERE x.person_id = a.person_id AND x.shift_date = a.shift_date AND x.shift_id = a.shift_id))";
+    }
+
+    /** เงื่อนไขมาสาย (c = checkin_shift_summary, j = operate_job) — เทียบวัน+เวลา จึงถูกต้องกับเวรดึก */
+    private static function lateCondition(): string
+    {
+        return 'c.SCAN_START_DATETIME >= TIMESTAMP(c.SHIFT_DATE, j.OPERATE_JOB_TIMEBIGEN) + INTERVAL ' . (self::LATE_GRACE_MINUTES + 1) . ' MINUTE';
     }
 
     public function sqlExamples(): array
@@ -238,14 +260,58 @@ class HrPayrollAgent extends AbstractModuleAgent
             [
                 'question' => 'วันนี้มีคนอยู่เวรกี่คน แยกตามชนิดเวร (เช้า/บ่าย/ดึก)',
                 'db' => 'backoffice',
-                'note' => 'ถ้าวันนี้ยังไม่มีข้อมูลเวร ให้บอกผู้ใช้ว่าตารางเวรวันนี้ยังไม่ถูกบันทึก ไม่ต้องเดา',
-                'sql' => "SELECT j.OPERATE_JOB_NAME AS 'เวร', TIME_FORMAT(j.OPERATE_JOB_TIMEBIGEN, '%H:%i') AS 'เวลาเริ่ม', COUNT(DISTINCT s.person_id) AS 'จำนวนคน' FROM shift_schedule_summary s INNER JOIN operate_job j ON j.OPERATE_JOB_ID = s.shift_id WHERE s.shift_date = CURDATE() GROUP BY j.OPERATE_JOB_NAME, j.OPERATE_JOB_TIMEBIGEN ORDER BY COUNT(DISTINCT s.person_id) DESC LIMIT 30",
+                'note' => 'นับทั้งเวรที่อนุมัติแล้วและที่รออนุมัติ โดยแยกคอลัมน์สถานะ',
+                'sql' => self::rosterCte() . " SELECT j.OPERATE_JOB_NAME AS 'เวร', TIME_FORMAT(j.OPERATE_JOB_TIMEBIGEN, '%H:%i') AS 'เวลาเริ่ม', r.roster_status AS 'สถานะตารางเวร', COUNT(DISTINCT r.person_id) AS 'จำนวนคน' FROM roster r INNER JOIN operate_job j ON j.OPERATE_JOB_ID = r.shift_id GROUP BY j.OPERATE_JOB_NAME, j.OPERATE_JOB_TIMEBIGEN, r.roster_status ORDER BY COUNT(DISTINCT r.person_id) DESC LIMIT 30",
+            ],
+            [
+                'question' => 'วันนี้ ICU ใครอยู่เวรบ้าง',
+                'db' => 'backoffice',
+                'note' => 'ใช้กับทุกหน่วยงาน: เปลี่ยนเงื่อนไขเป็น p.HR_DEPARTMENT_SUB_SUB_ID = ID จากผังหน่วยงาน (ตัวอย่างใช้ชื่อเต็มของ ICU)',
+                'sql' => self::rosterCte() . " SELECT d.HR_DEPARTMENT_SUB_SUB_NAME AS 'หน่วยงาน', CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', j.OPERATE_JOB_NAME AS 'เวร', TIME_FORMAT(j.OPERATE_JOB_TIMEBIGEN, '%H:%i') AS 'เวลาเริ่ม', TIME_FORMAT(j.OPERATE_JOB_TIMEEND, '%H:%i') AS 'เวลาสิ้นสุด', r.roster_status AS 'สถานะตารางเวร' FROM roster r INNER JOIN hrd_person p ON p.ID = r.person_id INNER JOIN operate_job j ON j.OPERATE_JOB_ID = r.shift_id INNER JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID WHERE d.HR_DEPARTMENT_SUB_SUB_NAME LIKE '%ผู้ป่วยหนัก%' ORDER BY j.OPERATE_JOB_TIMEBIGEN, p.HR_FNAME LIMIT 100",
             ],
             [
                 'question' => 'ใครอยู่เวรดึกวันนี้ แยกตามหน่วยงาน (แสดงชื่อได้ ห้ามแสดงข้อมูลส่วนบุคคลอื่น)',
                 'db' => 'backoffice',
                 'note' => 'เวรดึก = OPERATE_JOB_NAME มีตัว \'ด\' (เริ่ม 00:00) — ถ้าผู้ใช้ระบุชนิดเวรอื่น ให้เปลี่ยนเงื่อนไขชื่อเวรให้ตรง',
-                'sql' => "SELECT COALESCE(d.HR_DEPARTMENT_SUB_SUB_NAME, 'ไม่ระบุหน่วยงาน') AS 'หน่วยงาน', CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', j.OPERATE_JOB_NAME AS 'เวร' FROM shift_schedule_summary s INNER JOIN hrd_person p ON p.ID = s.person_id INNER JOIN operate_job j ON j.OPERATE_JOB_ID = s.shift_id LEFT JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID WHERE s.shift_date = CURDATE() AND j.OPERATE_JOB_NAME LIKE '%ด%' ORDER BY d.HR_DEPARTMENT_SUB_SUB_NAME, p.HR_FNAME LIMIT 100",
+                'sql' => self::rosterCte() . " SELECT COALESCE(d.HR_DEPARTMENT_SUB_SUB_NAME, 'ไม่ระบุหน่วยงาน') AS 'หน่วยงาน', CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', j.OPERATE_JOB_NAME AS 'เวร', r.roster_status AS 'สถานะตารางเวร' FROM roster r INNER JOIN hrd_person p ON p.ID = r.person_id INNER JOIN operate_job j ON j.OPERATE_JOB_ID = r.shift_id LEFT JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID WHERE j.OPERATE_JOB_NAME LIKE '%ด%' ORDER BY d.HR_DEPARTMENT_SUB_SUB_NAME, p.HR_FNAME LIMIT 100",
+            ],
+            [
+                'question' => 'หน่วยงาน ICU มีบุคลากรใครบ้าง ตำแหน่งอะไร',
+                'db' => 'backoffice',
+                'sql' => "SELECT CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', COALESCE(pos.HR_POSITION_NAME, 'ไม่ระบุตำแหน่ง') AS 'ตำแหน่ง', t.HR_PERSON_TYPE_NAME AS 'ประเภทบุคลากร' FROM hrd_person p INNER JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID LEFT JOIN hrd_position pos ON pos.HR_POSITION_ID = p.HR_POSITION_ID LEFT JOIN hrd_person_type t ON t.HR_PERSON_TYPE_ID = p.HR_PERSON_TYPE_ID WHERE p.HR_STATUS_ID = 1 AND d.HR_DEPARTMENT_SUB_SUB_NAME LIKE '%ผู้ป่วยหนัก%' ORDER BY pos.HR_POSITION_NAME, p.HR_FNAME LIMIT 100",
+            ],
+            [
+                'question' => 'วันนี้ ER เข้างานกี่โมง (เวลาสแกนเข้า-ออกรายคน)',
+                'db' => 'backoffice',
+                'note' => 'ย้อนวันอื่นให้เปลี่ยน c.SHIFT_DATE · สแกนออกเป็น NULL = ยังไม่ออกเวรหรือไม่ได้สแกน · ถามเรื่องมาสายให้ใช้เกณฑ์มาสายของโรงพยาบาล',
+                'sql' => "SELECT CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', COALESCE(j.OPERATE_JOB_NAME, 'ยังไม่ผูกเวร') AS 'เวร', TIME_FORMAT(c.SCAN_START_DATETIME, '%H:%i') AS 'สแกนเข้า', TIME_FORMAT(c.SCAN_END_DATETIME, '%H:%i') AS 'สแกนออก' FROM checkin_shift_summary c INNER JOIN hrd_person p ON p.ID = c.USER_ID INNER JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID LEFT JOIN operate_job j ON j.OPERATE_JOB_ID = c.SHIFT_ID WHERE c.SHIFT_DATE = CURDATE() AND d.HR_DEPARTMENT_SUB_SUB_NAME LIKE '%อุบัติเหตุ%' ORDER BY c.SCAN_START_DATETIME LIMIT 100",
+            ],
+            [
+                'question' => 'เดือนที่แล้วมีคนมาสายกี่คน แยกตามหน่วยงาน',
+                'db' => 'backoffice',
+                'sql' => "SELECT COALESCE(d.HR_DEPARTMENT_SUB_SUB_NAME, 'ไม่ระบุหน่วยงาน') AS 'หน่วยงาน', COUNT(DISTINCT c.USER_ID) AS 'จำนวนคนมาสาย (เกิน " . self::LATE_GRACE_MINUTES . " นาที)', COUNT(*) AS 'จำนวนครั้ง' FROM checkin_shift_summary c INNER JOIN operate_job j ON j.OPERATE_JOB_ID = c.SHIFT_ID INNER JOIN hrd_person p ON p.ID = c.USER_ID LEFT JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID WHERE c.SHIFT_DATE BETWEEN DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 1 MONTH) AND LAST_DAY(DATE_SUB(CURDATE(), INTERVAL 1 MONTH)) AND " . self::lateCondition() . " GROUP BY d.HR_DEPARTMENT_SUB_SUB_ID, d.HR_DEPARTMENT_SUB_SUB_NAME ORDER BY COUNT(DISTINCT c.USER_ID) DESC LIMIT 60",
+            ],
+            [
+                'question' => 'เดือนนี้ ER ใครมาสายบ้าง กี่ครั้ง',
+                'db' => 'backoffice',
+                'note' => 'เปลี่ยนหน่วยงานด้วย p.HR_DEPARTMENT_SUB_SUB_ID = ID จากผังหน่วยงาน',
+                'sql' => "SELECT CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', COUNT(*) AS 'จำนวนครั้งที่สาย (เกิน " . self::LATE_GRACE_MINUTES . " นาที)', ROUND(AVG(TIMESTAMPDIFF(MINUTE, TIMESTAMP(c.SHIFT_DATE, j.OPERATE_JOB_TIMEBIGEN), c.SCAN_START_DATETIME))) AS 'ช้าเฉลี่ย (นาที)' FROM checkin_shift_summary c INNER JOIN operate_job j ON j.OPERATE_JOB_ID = c.SHIFT_ID INNER JOIN hrd_person p ON p.ID = c.USER_ID INNER JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID WHERE c.SHIFT_DATE BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND CURDATE() AND d.HR_DEPARTMENT_SUB_SUB_NAME LIKE '%อุบัติเหตุ%' AND " . self::lateCondition() . " GROUP BY p.ID, p.HR_FNAME, p.HR_LNAME ORDER BY COUNT(*) DESC LIMIT 100",
+            ],
+            [
+                'question' => 'วันนี้ใครลาบ้าง แยกตามหน่วยงาน',
+                'db' => 'backoffice',
+                'note' => 'ถามเฉพาะหน่วยงานให้เพิ่ม p.HR_DEPARTMENT_SUB_SUB_ID = ID จากผังหน่วยงาน · ไม่แสดงเหตุผลการลา',
+                'sql' => "SELECT COALESCE(d.HR_DEPARTMENT_SUB_SUB_NAME, 'ไม่ระบุหน่วยงาน') AS 'หน่วยงาน', CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', lt.LEAVE_TYPE_NAME AS 'ประเภทการลา', DATE_FORMAT(r.LEAVE_DATE_BEGIN, '%Y-%m-%d') AS 'ลาตั้งแต่', DATE_FORMAT(r.LEAVE_DATE_END, '%Y-%m-%d') AS 'ถึงวันที่', COALESCE(st.STATUS_NAME, r.LEAVE_STATUS_CODE) AS 'สถานะใบลา' FROM gleave_register r INNER JOIN hrd_person p ON p.ID = r.LEAVE_PERSON_ID LEFT JOIN hrd_department_sub_sub d ON d.HR_DEPARTMENT_SUB_SUB_ID = p.HR_DEPARTMENT_SUB_SUB_ID LEFT JOIN gleave_type lt ON lt.LEAVE_TYPE_ID = CAST(r.LEAVE_TYPE_CODE AS UNSIGNED) LEFT JOIN gleave_status st ON st.STATUS_CODE = r.LEAVE_STATUS_CODE WHERE r.LEAVE_DATE_BEGIN <= CURDATE() AND r.LEAVE_DATE_END >= CURDATE() AND r.LEAVE_STATUS_CODE IN ('Allow', 'Approve', 'ApproveGroup', 'Verify', 'Pending') ORDER BY d.HR_DEPARTMENT_SUB_SUB_NAME, p.HR_FNAME LIMIT 100",
+            ],
+            [
+                'question' => 'ประวัติการลาปีงบนี้ของเจ้าหน้าที่ชื่อ สมใจ',
+                'db' => 'backoffice',
+                'sql' => "SELECT CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', lt.LEAVE_TYPE_NAME AS 'ประเภทการลา', COUNT(*) AS 'จำนวนครั้ง', ROUND(SUM(r.LEAVE_DATE_SUM), 1) AS 'รวมวันลา' FROM gleave_register r INNER JOIN hrd_person p ON p.ID = r.LEAVE_PERSON_ID LEFT JOIN gleave_type lt ON lt.LEAVE_TYPE_ID = CAST(r.LEAVE_TYPE_CODE AS UNSIGNED) WHERE p.HR_FNAME LIKE '%สมใจ%' AND r.LEAVE_STATUS_CODE = 'Allow' AND r.LEAVE_DATE_BEGIN BETWEEN CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-09-30') GROUP BY p.ID, p.HR_FNAME, p.HR_LNAME, lt.LEAVE_TYPE_NAME ORDER BY p.HR_FNAME LIMIT 100",
+            ],
+            [
+                'question' => 'เดือนนี้เจ้าหน้าที่ชื่อ สมใจ อยู่เวรวันไหน และเข้า-ออกงานกี่โมง',
+                'db' => 'backoffice',
+                'sql' => "SELECT CONCAT(p.HR_FNAME, ' ', p.HR_LNAME) AS 'ชื่อ-สกุล', DATE_FORMAT(c.SHIFT_DATE, '%Y-%m-%d') AS 'วันที่', COALESCE(j.OPERATE_JOB_NAME, 'ยังไม่ผูกเวร') AS 'เวร', TIME_FORMAT(c.SCAN_START_DATETIME, '%H:%i') AS 'สแกนเข้า', TIME_FORMAT(c.SCAN_END_DATETIME, '%H:%i') AS 'สแกนออก' FROM checkin_shift_summary c INNER JOIN hrd_person p ON p.ID = c.USER_ID LEFT JOIN operate_job j ON j.OPERATE_JOB_ID = c.SHIFT_ID WHERE p.HR_FNAME LIKE '%สมใจ%' AND c.SHIFT_DATE BETWEEN DATE_FORMAT(CURDATE(), '%Y-%m-01') AND CURDATE() ORDER BY p.HR_FNAME, c.SHIFT_DATE LIMIT 100",
             ],
             [
                 'question' => 'สถิติคำขอแลกเวรเดือนนี้ แยกตามสถานะ',

@@ -7,6 +7,8 @@ use App\Models\SysModule;
 use App\Models\SysSubModule;
 use App\Models\User;
 use App\Services\PermissionService;
+use App\Services\StaffProfileSyncService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -68,9 +70,25 @@ class UserController extends Controller
     /**
      * Store a newly created user and sync sys_user_modules + sys_user_sub_modules (with CRUD flags).
      */
+    /** บัญชีผู้ดูแลโปรแกรม แก้ไข/ลบ/รีเซ็ตรหัสได้เฉพาะเจ้าของบัญชี */
+    private function ensureCanManage(User $user): void
+    {
+        abort_if($user->isSuperAdmin() && !auth()->user()->isSuperAdmin(), 403, 'บัญชีผู้ดูแลโปรแกรมแก้ไขได้เฉพาะเจ้าของบัญชี');
+    }
+
+    private function ensureSuperAdminUsernameNotTaken(Request $request): void
+    {
+        abort_if(
+            $request->input('username') === PermissionService::SUPER_ADMIN_USERNAME && !auth()->user()->isSuperAdmin(),
+            403,
+            'ใช้ชื่อผู้ใช้นี้ไม่ได้'
+        );
+    }
+
     public function store(Request $request)
     {
         $this->ensureAdmin();
+        $this->ensureSuperAdminUsernameNotTaken($request);
         $request->validate([
             'name'                    => 'required|string|max:255',
             'username'                => 'required|string|max:255|unique:users',
@@ -122,6 +140,13 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $this->ensureAdmin();
+        $this->ensureCanManage($user);
+        if ($user->isSuperAdmin()) {
+            // บัญชีผู้ดูแลโปรแกรมต้องคงชื่อผู้ใช้ ระดับ และสถานะไว้ ไม่งั้นจะไม่มีใครเข้าหน้าอัปเกรดได้
+            $request->merge(['username' => $user->username, 'role' => 'admin', 'active' => '1']);
+        } else {
+            $this->ensureSuperAdminUsernameNotTaken($request);
+        }
         $request->validate([
             'name'                    => 'required|string|max:255',
             'email'                   => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
@@ -136,6 +161,7 @@ class UserController extends Controller
             'sub_perms'               => 'nullable|array',
             'sub_perms.*.sub_module_id' => 'required|integer|exists:sys_sub_modules,id',
             'allow_copilot'           => 'nullable|string|in:Y,N',
+            'profession_code'         => ['nullable', 'string', Rule::in(array_keys(config('professions')))],
         ]);
 
         [$selectedIds, $subPivotData] = $this->resolveModuleAndSubSync(
@@ -158,6 +184,15 @@ class UserController extends Controller
             $updateData['password'] = Hash::make($request->password);
         }
 
+        // เลือกวิชาชีพเอง = ล็อกไว้ · เลือก "ตามตำแหน่ง" (ค่าว่าง) = กลับไปคำนวณอัตโนมัติ
+        if ($request->has('profession_code')) {
+            $manual = $request->filled('profession_code');
+            $updateData['profession_is_manual'] = $manual;
+            $updateData['profession_code'] = $manual
+                ? $request->input('profession_code')
+                : StaffProfileSyncService::professionFromPosition($user->position_name);
+        }
+
         $updateData = $this->filterExistingUserColumns($updateData);
 
         $user->update($updateData);
@@ -173,6 +208,7 @@ class UserController extends Controller
     public function destroy(User $user)
     {
         $this->ensureAdmin();
+        $this->ensureCanManage($user);
         if ($user->id === auth()->id()) {
             return back()->with('error', 'ไม่สามารถลบบัญชีของตัวเองได้');
         }
@@ -190,11 +226,74 @@ class UserController extends Controller
     public function resetPassword(User $user)
     {
         $this->ensureAdmin();
+        $this->ensureCanManage($user);
         $user->update([
             'password' => Hash::make('12345678'),
         ]);
 
         return redirect()->route('admin.users.index')->with('success', 'เปลี่ยนรหัสผ่านผู้ใช้เรียบร้อยแล้ว (รหัสผ่านใหม่คือ 12345678)');
+    }
+
+    /**
+     * ดึงตำแหน่ง/หน่วยงานจาก Backoffice รายคน (ไม่แตะสิทธิ์)
+     */
+    public function hrSync(User $user, StaffProfileSyncService $service)
+    {
+        $this->ensureAdmin();
+
+        try {
+            $result = $service->sync(collect([$user]));
+        } catch (\Throwable $e) {
+            return $this->hrSyncFailed($e);
+        }
+
+        if (!empty($result['unmatched'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่พบบุคลากรที่ตรงกับ Username นี้ในระบบ Backoffice (ข้อมูลเดิมไม่ถูกแก้)',
+            ], 422);
+        }
+
+        return response()->json(['success' => true, 'profile' => $this->hrProfile($user)]);
+    }
+
+    /**
+     * ดึงข้อมูลทุกคน — preview=1 แสดงรายการที่จะเปลี่ยนโดยยังไม่บันทึก
+     */
+    public function hrSyncAll(Request $request, StaffProfileSyncService $service)
+    {
+        $this->ensureAdmin();
+
+        try {
+            $result = $service->sync(User::orderBy('name')->get(), !$request->boolean('preview'));
+        } catch (\Throwable $e) {
+            return $this->hrSyncFailed($e);
+        }
+
+        return response()->json(['success' => true] + $result);
+    }
+
+    private function hrProfile(User $user): array
+    {
+        return [
+            'position_name' => $user->position_name,
+            'department_name' => $user->department_name,
+            'person_type_name' => $user->person_type_name,
+            'hr_status_name' => $user->hr_status_name,
+            'profession_code' => $user->profession_code,
+            'profession_is_manual' => (bool) $user->profession_is_manual,
+            'hr_synced_at' => $user->hr_synced_at?->format('Y-m-d H:i'),
+        ];
+    }
+
+    private function hrSyncFailed(\Throwable $e)
+    {
+        Log::warning('HR profile sync failed: ' . $e->getMessage());
+
+        return response()->json([
+            'success' => false,
+            'message' => 'ติดต่อฐานข้อมูล Backoffice ไม่ได้ ข้อมูลเดิมไม่ถูกแก้',
+        ], 503);
     }
 
     /**

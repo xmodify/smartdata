@@ -1121,6 +1121,7 @@ function formatColumnHeader(col) {
 
 function formatCellValue(val, col) {
     if (val === null || val === undefined || val === '') return '-';
+    if (/^\d{4}-\d{2}-\d{2}([ T][\d:.+Z-]+)?$/.test(String(val))) return sdDateThai(val);
     const colLower = String(col || '').toLowerCase();
     if (colLower.includes('year') || colLower.includes('code') || colLower.includes('cid') || colLower === 'id' || colLower.includes('no') || colLower.includes('phone') || colLower.includes('hn') || colLower.includes('an') || colLower.includes('vn')) {
         return escapeHtml(val);

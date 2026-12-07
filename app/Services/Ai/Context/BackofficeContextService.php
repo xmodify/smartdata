@@ -130,24 +130,71 @@ class BackofficeContextService
             return null;
         }
 
+        return $this->getOrgContext();
+    }
+
+    /** ชื่อที่ผู้ใช้เรียกจริง → จับคู่กับชื่อหน่วยงานในฐาน (regex บนชื่อ จึงไม่ผูกกับรหัสของ รพ. ใด) */
+    private const UNIT_ALIASES = [
+        '/ผู้ป่วยหนัก/u' => 'ICU, ไอซียู',
+        '/อุบัติเหตุ|ฉุกเฉิน/u' => 'ER, อีอาร์, ห้องฉุกเฉิน',
+        '/^งานผู้ป่วยนอก/u' => 'OPD',
+        '/^งานผู้ป่วยใน.*สามัญ/u' => 'IPD, วอร์ดสามัญ, ตึกผู้ป่วยใน',
+        '/^งานผู้ป่วยใน.*VIP/iu' => 'IPD, วอร์ดพิเศษ, ตึกพิเศษ',
+        '/ผ่าตัด/u' => 'OR, วิสัญญี',
+        '/คลอด/u' => 'LR',
+        '/จ่ายกลาง/u' => 'CSSD, ซักฟอก',
+        '/ดิจิทัล|สารสนเทศ/u' => 'IT, ไอที, คอมพิวเตอร์',
+        '/เทคนิคการแพทย์/u' => 'LAB, แล็บ, ชันสูตร',
+        '/รังสี/u' => 'X-ray, เอกซเรย์',
+        '/^ห้องยา/u' => 'เภสัชกรรม',
+        '/ไตเรื้อรัง/u' => 'ไตเทียม, ฟอกไต, HD',
+        '/กายภาพ/u' => 'PT',
+        '/ยานพาหนะ/u' => 'คนขับรถ',
+        '/ศูนย์เปล/u' => 'เวรเปล',
+    ];
+
+    /**
+     * ผังหน่วยงานจริงทั้งหมด (กลุ่มงาน + หน่วยงานย่อย + จำนวนคน) — ไม่มีข้อมูลรายบุคคล
+     */
+    protected function getOrgContext(): ?array
+    {
         try {
-            $deps = DB::connection('backoffice')->table('hrd_department')
+            $departments = DB::connection('backoffice')->table('hrd_department')
                 ->select(['HR_DEPARTMENT_ID', 'HR_DEPARTMENT_NAME'])
-                ->limit(10)
+                ->orderBy('HR_DEPARTMENT_ID')
                 ->get();
 
-            if ($deps->isEmpty()) {
+            $units = DB::connection('backoffice')->select(
+                'SELECT u.HR_DEPARTMENT_SUB_SUB_ID AS id, u.HR_DEPARTMENT_SUB_SUB_NAME AS name, u.ACTIVE AS active, COUNT(p.ID) AS staff
+                 FROM hrd_department_sub_sub u
+                 LEFT JOIN hrd_person p ON p.HR_DEPARTMENT_SUB_SUB_ID = u.HR_DEPARTMENT_SUB_SUB_ID AND p.HR_STATUS_ID = 1
+                 GROUP BY u.HR_DEPARTMENT_SUB_SUB_ID, u.HR_DEPARTMENT_SUB_SUB_NAME, u.ACTIVE
+                 ORDER BY u.HR_DEPARTMENT_SUB_SUB_ID'
+            );
+
+            if (empty($units)) {
                 return null;
             }
 
-            $lines = ["-- รายชื่อกลุ่มงาน/ฝ่ายหลัก (hrd_department ใน Backoffice):"];
-            foreach ($deps as $d) {
-                $lines[] = "  * ID `{$d->HR_DEPARTMENT_ID}`: {$d->HR_DEPARTMENT_NAME}";
+            $lines = [
+                '-- ผังหน่วยงานจริงของ รพ. — เมื่อผู้ใช้เอ่ยชื่อหน่วยงานหรือชื่อย่อ ให้หาแถวที่ตรงแล้วกรองด้วย ID นั้น ห้ามใช้ LIKE กับชื่อย่อ (เช่น ICU ไม่มีในชื่อหน่วยงาน)',
+                'กลุ่มงาน (hrd_person.HR_DEPARTMENT_ID): '
+                    . $departments->map(fn ($d) => "{$d->HR_DEPARTMENT_ID}={$d->HR_DEPARTMENT_NAME}")->implode('; '),
+                'หน่วยงานย่อย (hrd_person.HR_DEPARTMENT_SUB_SUB_ID = ชื่อ [จำนวนคนปัจจุบัน] | คำที่ใช้เรียก):',
+            ];
+            foreach ($units as $unit) {
+                $aliases = [];
+                foreach (self::UNIT_ALIASES as $pattern => $alias) {
+                    if (preg_match($pattern, (string) $unit->name)) {
+                        $aliases[] = $alias;
+                    }
+                }
+                $lines[] = "  {$unit->id}={$unit->name} [{$unit->staff}]" . ($unit->active === 'False' ? ' (ปิดใช้งาน)' : '') . ($aliases ? ' | ' . implode(', ', $aliases) : '');
             }
 
             return [
                 'text' => implode("\n", $lines),
-                'source' => 'ตาราง hrd_department (Backoffice)'
+                'source' => 'ตาราง hrd_department / hrd_department_sub_sub (Backoffice)'
             ];
         } catch (\Throwable $e) {
             return null;
@@ -235,7 +282,7 @@ class BackofficeContextService
 
             $data = match ($domain) {
                 'incident' => $this->getRiskContext($query),
-                'hr_payroll' => $this->getDepartmentContext($query),
+                'hr_payroll' => $this->getOrgContext(),
                 'asset' => $this->getAssetContext($query),
                 'warehouse' => $this->getSuppliesContext($query),
                 default => null,
@@ -269,11 +316,13 @@ class BackofficeContextService
   * ห้าม SELECT เลขบัตรประชาชน เบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร ลายนิ้วมือ รหัสผ่าน/โทเคน และเงินเดือนรายบุคคล (PDPA) — ระบบจะบล็อกให้ แม้ผู้ใช้ขอ
 - hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME: 1=ข้าราชการ, 2=ลูกจ้างประจำ, 3=พนักงานราชการ, 4=พนักงานกระทรวงสาธารณสุข, 5=ลูกจ้างรายเดือน, 6=ลูกจ้างรายวัน, 7=ผู้พิเศษ)
 - hrd_position: ตำแหน่งสายงาน (HR_POSITION_ID, HR_POSITION_NAME)
-- hrd_department: กลุ่มงาน (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME) · hrd_department_sub: งาน (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID) · hrd_department_sub_sub: หน่วยงานย่อย (HR_DEPARTMENT_SUB_SUB_ID, HR_DEPARTMENT_SUB_SUB_NAME, HR_DEPARTMENT_SUB_ID)
+- hrd_department: กลุ่มงาน (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME) · hrd_department_sub: งาน (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID) · hrd_department_sub_sub: หน่วยงานย่อย (HR_DEPARTMENT_SUB_SUB_ID, HR_DEPARTMENT_SUB_SUB_NAME, HR_DEPARTMENT_SUB_ID, ACTIVE ['True'=เปิดใช้งาน, 'False'=ปิดใช้งาน])
 - hrd_status: สถานะ (HR_STATUS_ID, HR_STATUS_NAME) · hrd_prefix: คำนำหน้า (HR_PREFIX_ID)
 - hrd_tr_train_spacial: ประวัติอบรมพิเศษ (PERSON_ID [varchar, เชื่อม hrd_person.ID ด้วย CAST(PERSON_ID AS UNSIGNED)], DATE_BEGIN, DATE_END, TRAIN_NAME, SCHOOL_NAME)
 
-2. ตารางเวร (ใช้ shift_schedule_summary เป็นเวรที่มีผลจริง รวมการแลกเวรแล้ว):
+2. ตารางเวร (shift_schedule_summary = เวรที่อนุมัติแล้ว รวมการแลกเวร · ตารางที่ยังรออนุมัติยังไม่เข้า summary ต้องอ่านจาก shift_schedule_allocate):
+- shift_schedule_allocate: เวรตามแผนของทุกตาราง (schedule_id [เชื่อม shift_schedule.id], person_id [เชื่อม hrd_person.ID], shift_id, shift_date)
+  * ถามว่าใครอยู่เวร ให้รวม summary กับ allocate ที่ shift_schedule.status IN ('Pending','Verify','Approve','Inform') และแสดงคอลัมน์สถานะตารางเวรเสมอ (ดูตัวอย่าง)
 - shift_schedule_summary: เวรรายวันของแต่ละคน (person_id [เชื่อม hrd_person.ID], shift_date, shift_id [เชื่อม operate_job.OPERATE_JOB_ID], type ['Original'=ตามตารางเดิม, 'Transfer'=ได้มาจากการแลกเวร], exchanging)
 - operate_job: ชนิดเวร (OPERATE_JOB_ID, OPERATE_JOB_NAME [ช=เช้า, บ=บ่าย, ด=ดึก ฯลฯ ชื่อซ้ำได้หลายรหัส ให้จัดกลุ่มด้วยชื่อ+เวลา], OPERATE_JOB_TIMEBIGEN, OPERATE_JOB_TIMEEND, OPERATE_JOB_TYPE_ID, is_active)
 - shift_schedule: ตารางเวรรายเดือนของหน่วยงาน (id, schedule_year [ค.ศ.], schedule_month, name, group_name, section_id, status ['Draft'=ร่าง, 'Pending'=รอตรวจ, 'Verify'=ตรวจแล้ว, 'Allow'=อนุมัติ, 'Disallow'/'Disverify'=ไม่อนุมัติ/ไม่ผ่านตรวจ, 'Cancel'=ยกเลิก])
@@ -466,11 +515,13 @@ class BackofficeContextService
   * ห้าม SELECT เลขบัตรประชาชน เบอร์โทร ที่อยู่ อีเมล บัญชีธนาคาร ลายนิ้วมือ รหัสผ่าน/โทเคน และเงินเดือนรายบุคคล (PDPA) — ระบบจะบล็อกให้ แม้ผู้ใช้ขอ
 - hrd_person_type: ประเภทบุคลากร (HR_PERSON_TYPE_ID, HR_PERSON_TYPE_NAME: 1=ข้าราชการ, 2=ลูกจ้างประจำ, 3=พนักงานราชการ, 4=พนักงานกระทรวงสาธารณสุข, 5=ลูกจ้างรายเดือน, 6=ลูกจ้างรายวัน, 7=ผู้พิเศษ)
 - hrd_position: ตำแหน่งสายงาน (HR_POSITION_ID, HR_POSITION_NAME)
-- hrd_department: กลุ่มงาน (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME) · hrd_department_sub: งาน (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID) · hrd_department_sub_sub: หน่วยงานย่อย (HR_DEPARTMENT_SUB_SUB_ID, HR_DEPARTMENT_SUB_SUB_NAME, HR_DEPARTMENT_SUB_ID)
+- hrd_department: กลุ่มงาน (HR_DEPARTMENT_ID, HR_DEPARTMENT_NAME) · hrd_department_sub: งาน (HR_DEPARTMENT_SUB_ID, HR_DEPARTMENT_SUB_NAME, HR_DEPARTMENT_ID) · hrd_department_sub_sub: หน่วยงานย่อย (HR_DEPARTMENT_SUB_SUB_ID, HR_DEPARTMENT_SUB_SUB_NAME, HR_DEPARTMENT_SUB_ID, ACTIVE ['True'=เปิดใช้งาน, 'False'=ปิดใช้งาน])
 - hrd_status: สถานะ (HR_STATUS_ID, HR_STATUS_NAME) · hrd_prefix: คำนำหน้า (HR_PREFIX_ID)
 - hrd_tr_train_spacial: ประวัติอบรมพิเศษ (PERSON_ID [varchar, เชื่อม hrd_person.ID ด้วย CAST(PERSON_ID AS UNSIGNED)], DATE_BEGIN, DATE_END, TRAIN_NAME, SCHOOL_NAME)
 
-2. ตารางเวร (ใช้ shift_schedule_summary เป็นเวรที่มีผลจริง รวมการแลกเวรแล้ว):
+2. ตารางเวร (shift_schedule_summary = เวรที่อนุมัติแล้ว รวมการแลกเวร · ตารางที่ยังรออนุมัติยังไม่เข้า summary ต้องอ่านจาก shift_schedule_allocate):
+- shift_schedule_allocate: เวรตามแผนของทุกตาราง (schedule_id [เชื่อม shift_schedule.id], person_id [เชื่อม hrd_person.ID], shift_id, shift_date)
+  * ถามว่าใครอยู่เวร ให้รวม summary กับ allocate ที่ shift_schedule.status IN ('Pending','Verify','Approve','Inform') และแสดงคอลัมน์สถานะตารางเวรเสมอ (ดูตัวอย่าง)
 - shift_schedule_summary: เวรรายวันของแต่ละคน (person_id [เชื่อม hrd_person.ID], shift_date, shift_id [เชื่อม operate_job.OPERATE_JOB_ID], type ['Original'=ตามตารางเดิม, 'Transfer'=ได้มาจากการแลกเวร], exchanging)
 - operate_job: ชนิดเวร (OPERATE_JOB_ID, OPERATE_JOB_NAME [ช=เช้า, บ=บ่าย, ด=ดึก ฯลฯ ชื่อซ้ำได้หลายรหัส ให้จัดกลุ่มด้วยชื่อ+เวลา], OPERATE_JOB_TIMEBIGEN, OPERATE_JOB_TIMEEND, OPERATE_JOB_TYPE_ID, is_active)
 - shift_schedule: ตารางเวรรายเดือนของหน่วยงาน (id, schedule_year [ค.ศ.], schedule_month, name, group_name, section_id, status ['Draft'=ร่าง, 'Pending'=รอตรวจ, 'Verify'=ตรวจแล้ว, 'Allow'=อนุมัติ, 'Disallow'/'Disverify'=ไม่อนุมัติ/ไม่ผ่านตรวจ, 'Cancel'=ยกเลิก])
