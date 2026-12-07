@@ -1,5 +1,12 @@
 @extends('layouts.module')
 
+@php
+    // ดูได้ทุกคนที่มีโมดูล Audit ส่วนปุ่มทำรายการตามสิทธิ์ของ mra.opd
+    $canCreate = auth()->user()->canModule('mra.opd', 'create');
+    $canEdit = auth()->user()->canModule('mra.opd', 'edit');
+    $canDelete = auth()->user()->canModule('mra.opd', 'delete');
+@endphp
+
 @section('title', 'SmartData | Audit เวชระเบียนผู้ป่วยนอก (OPD/ER)')
 
 @push('styles')
@@ -210,12 +217,12 @@
                             <td class="small">{{ $a->auditor_name }}</td>
                             <td class="text-nowrap">
                                 @if ($a->audit_stage === 'pre' && $a->correction_status === 'returned')
-                                    <a href="{{ route('mra.opd.post_form', $a) }}" class="btn btn-sm btn-primary btn-open-audit" title="ตรวจซ้ำ (Post-Audit)"><i class="fa-solid fa-arrows-rotate"></i></a>
+                                    <a @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="{{ route('mra.opd.post_form', $a) }}" class="btn btn-sm btn-primary {{ $canCreate ? '' : 'opacity-50' }} btn-open-audit" title="ตรวจซ้ำ (Post-Audit)"><i class="fa-solid fa-arrows-rotate"></i></a>
                                 @endif
-                                <a href="{{ route('mra.opd.form', [$a->vn, 'audit_id' => $a->id]) }}" class="btn btn-sm btn-outline-primary btn-open-audit" title="แก้ไขใบตรวจนี้"><i class="fa-solid fa-pen"></i></a>
+                                <a href="{{ route('mra.opd.form', [$a->vn, 'audit_id' => $a->id]) }}" class="btn btn-sm btn-outline-primary btn-open-audit" title="{{ $canEdit ? 'แก้ไขใบตรวจนี้' : 'ดูผลตรวจ' }}"><i class="fa-solid {{ $canEdit ? 'fa-pen' : 'fa-eye' }}"></i></a>
                                 <form method="POST" action="{{ route('mra.opd.destroy', $a) }}" class="d-inline form-delete">
                                     @csrf @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                                    <button @unless($canDelete) data-mra-deny="ลบผลประเมิน" @endunless class="btn btn-sm btn-outline-danger {{ $canDelete ? '' : 'opacity-50' }}"><i class="fa-solid fa-trash"></i></button>
                                 </form>
                             </td>
                         </tr>
@@ -271,7 +278,7 @@
                 </div>
                 <div class="col-auto d-flex align-items-end gap-1">
                     <input type="number" name="n" value="10" min="1" max="200" class="form-control form-control-sm" style="width:80px">
-                    <button type="button" id="btnRandom" class="btn btn-sm btn-warning text-nowrap"><i class="fa-solid fa-shuffle me-1"></i>สุ่มเคส (ยังไม่ตรวจ)</button>
+                    <button type="button" id="btnRandom" @unless($canCreate) data-mra-deny="สุ่มเคสเพื่อประเมิน" @endunless class="btn btn-sm btn-warning text-nowrap {{ $canCreate ? '' : 'opacity-50' }}"><i class="fa-solid fa-shuffle me-1"></i>สุ่มเคส (ยังไม่ตรวจ)</button>
                 </div>
             </form>
             <div class="table-responsive">
@@ -313,14 +320,14 @@
                             <td class="text-center">{{ $r->percent_score }}</td>
                             <td>@include('smartdata.mra.partials._hosxp_status_cell', ['audit' => $r])</td>
                             <td class="text-nowrap">
-                                <a href="{{ route('mra.opd.post_form', $r) }}" class="btn btn-sm btn-primary btn-open-audit text-nowrap" title="ตรวจซ้ำ Post-Audit (ดึงผล Pre มาแก้ต่อ)"><i class="fa-solid fa-arrows-rotate me-1"></i>ตรวจซ้ำ (Post)</a>
+                                <a @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="{{ route('mra.opd.post_form', $r) }}" class="btn btn-sm btn-primary {{ $canCreate ? '' : 'opacity-50' }} btn-open-audit text-nowrap" title="ตรวจซ้ำ Post-Audit (ดึงผล Pre มาแก้ต่อ)"><i class="fa-solid fa-arrows-rotate me-1"></i>ตรวจซ้ำ (Post)</a>
                                 <button type="button" class="btn btn-sm btn-outline-secondary btn-copy"
                                     data-text="แจ้งแก้ไขเวชระเบียน OPD VN {{ $r->vn }} (HN {{ $r->hn }}) {{ $r->ward_name }}&#10;ถึง: {{ $r->returned_to }}&#10;{{ $r->returned_note }}"
                                     title="คัดลอกข้อความแจ้งแก้ไข"><i class="fa-regular fa-copy"></i></button>
-                                <a href="{{ route('mra.opd.form', [$r->vn, 'audit_id' => $r->id]) }}" class="btn btn-sm btn-outline-primary btn-open-audit" title="แก้ไขใบ Pre-Audit"><i class="fa-solid fa-pen"></i></a>
+                                <a href="{{ route('mra.opd.form', [$r->vn, 'audit_id' => $r->id]) }}" class="btn btn-sm btn-outline-primary btn-open-audit" title="{{ $canEdit ? 'แก้ไขใบ Pre-Audit' : 'ดูผลตรวจ' }}"><i class="fa-solid {{ $canEdit ? 'fa-pen' : 'fa-eye' }}"></i></a>
                                 <form method="POST" action="{{ route('mra.opd.corrected', $r) }}" class="d-inline">
                                     @csrf @method('PUT')
-                                    <button class="btn btn-sm btn-outline-success text-nowrap" title="ปิดสถานะรอแก้ไขโดยไม่ทำ Post-Audit"><i class="fa-solid fa-check me-1"></i>แก้ไขแล้ว</button>
+                                    <button @unless($canEdit) data-mra-deny="แก้ไขผลประเมิน" @endunless class="btn btn-sm btn-outline-success text-nowrap {{ $canEdit ? '' : 'opacity-50' }}" title="ปิดสถานะรอแก้ไขโดยไม่ทำ Post-Audit"><i class="fa-solid fa-check me-1"></i>แก้ไขแล้ว</button>
                                 </form>
                             </td>
                         </tr>
@@ -344,6 +351,7 @@
 @include('layouts.partials._staff_search')
 @include('smartdata.mra.partials._form_js')
 @include('smartdata.mra.partials._form_modal')
+@include('smartdata.mra.partials._no_permission', ['label' => 'ผู้ป่วยนอก (OPD)'])
 <script>
 // ── ปฏิทิน พ.ศ. ตามมาตรฐาน docs/standards/date_picker_standard.md ──
 $(document).ready(function () {
@@ -438,7 +446,7 @@ $(function () {
                   const url = formUrl.replace(':vn', encodeURIComponent(r.vn));
                   return r.audit_id
                       ? `<a class="btn btn-sm btn-outline-success btn-open-audit" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`
-                      : `<a class="btn btn-sm btn-primary btn-open-audit" href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
+                      : `<a class="btn btn-sm btn-primary btn-open-audit @unless($canCreate) opacity-50 @endunless" @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
               } },
         ],
     });

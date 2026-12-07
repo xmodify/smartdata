@@ -219,6 +219,9 @@ class MraIpdController extends Controller
             $audit = MraAudit::ipd()->where('an', $an)->with(['details', 'sections', 'codes', 'parent'])->latest('id')->first();
         }
 
+        // เคสที่ยังไม่ตรวจไม่มีผลให้ดู เปิดได้เฉพาะผู้มีสิทธิ์ประเมิน
+        abort_if(!$audit && !$request->user()->canModule('mra.ipd', 'create'), 403, 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยใน (IPD) กรุณาติดต่อผู้ดูแลระบบ');
+
         return $this->renderFormResponse($request, $data, $audit, null);
     }
 
@@ -372,6 +375,8 @@ class MraIpdController extends Controller
 
     public function aiAssist(Request $request, string $an)
     {
+        abort_unless($request->user()->canModule('mra.ipd', 'manage'), 403, 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยใน (IPD)');
+
         $section = (string) $request->input('section', 'all');
 
         try {

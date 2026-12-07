@@ -98,7 +98,7 @@
                                                     <select class="form-select form-select-sm sub-main-select" id="add_sub_main_select" data-prefix="add">
                                                         <option value="">-- เลือกโมดูลหลัก --</option>
                                                         @foreach($assignableModules as $mod)
-                                                            <option value="{{ $mod->id }}">{{ $mod->short_name ?: $mod->name }} ({{ $mod->activeSubModules->reject(fn($s) => $s->code === 'welfare.my_claims')->count() }})</option>
+                                                            <option value="{{ $mod->id }}">{{ $mod->short_name ?: $mod->name }} ({{ $mod->activeSubModules->filter(fn($s) => \App\Services\PermissionService::isAssignableSubModule($s))->count() }})</option>
                                                         @endforeach
                                                     </select>
                                                 </div>
@@ -307,7 +307,7 @@
                                                     <select class="form-select form-select-sm sub-main-select" id="edit_sub_main_select" data-prefix="edit">
                                                         <option value="">-- เลือกโมดูลหลัก --</option>
                                                         @foreach($assignableModules as $mod)
-                                                            <option value="{{ $mod->id }}">{{ $mod->short_name ?: $mod->name }} ({{ $mod->activeSubModules->reject(fn($s) => $s->code === 'welfare.my_claims')->count() }})</option>
+                                                            <option value="{{ $mod->id }}">{{ $mod->short_name ?: $mod->name }} ({{ $mod->activeSubModules->filter(fn($s) => \App\Services\PermissionService::isAssignableSubModule($s))->count() }})</option>
                                                         @endforeach
                                                     </select>
                                                 </div>

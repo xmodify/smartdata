@@ -91,10 +91,12 @@ Migration: `database/migrations/2026_12_05_000001_create_mra_tables.php`
 ---
 
 ## 5. Routes / ไฟล์ (OPD & IPD)
+**สิทธิ์:** มีโมดูล Audit = ดูได้ทุกเมนู (OPD, IPD, คู่มือ) · สิทธิ์ เพิ่ม/แก้ไข/ลบ ให้แยก OPD กับ IPD ผ่านโมดูลย่อย ซึ่งไม่ซ่อนเมนูอื่น (`PermissionService::VIEW_ALL_MODULES`) · ไม่มีสิทธิ์: ปุ่มยังแสดง (จาง) กดแล้วแจ้งว่าไม่ได้รับสิทธิ์ (`partials/_no_permission`) · เคสที่ยังไม่ตรวจเปิดแบบประเมิน/สุ่มได้เฉพาะสิทธิ์ create · ผลที่ตรวจแล้วเปิดดูได้แบบอ่านอย่างเดียว · AI ช่วยประเมินต้องมีสิทธิ์เขียน
+
 | Route | Method | หน้าที่ | สิทธิ์ |
 |---|---|---|---|
 | `mra.opd` / `mra.ipd` | GET `/mra/opd`, `/mra/ipd` | หน้ารายการ: การ์ดสรุป, Top 5 เรื่องที่ตกบ่อย, แท็บ ตรวจแล้ว / สุ่ม-ค้นหา / รอแก้ไข | `mra.opd,view` / `mra.ipd,view` |
-| `mra.*.search` / `mra.*.random` | GET (AJAX) | ค้นหา/สุ่มเคสจาก HOSxP (สุ่มเฉพาะเคสที่ยังไม่ตรวจ) | view |
+| `mra.*.search` / `mra.*.random` | GET (AJAX) | ค้นหา/สุ่มเคสจาก HOSxP (สุ่มเฉพาะเคสที่ยังไม่ตรวจ) | view / create |
 | `mra.opd.form` / `mra.ipd.form` | GET `/mra/opd/form/{vn}`, `/mra/ipd/form/{an}` | แบบประเมิน Pre-Audit / แก้ไขใบตรวจ (`?audit_id=`, รองรับหน้าเต็มและ `?modal=1`) | view |
 | `mra.opd.post_form` / `mra.ipd.post_form` | GET `/mra/opd/post-form/{audit}`, `/mra/ipd/post-form/{audit}` | แบบประเมิน Post-Audit (ดึงคำตอบจาก Pre-Audit มาแก้ต่อ + ไฮไลต์ข้อที่เคยตก) | create |
 | `mra.opd.post_store` / `mra.ipd.post_store` | POST `/mra/opd/{audit}/post`, `/mra/ipd/{audit}/post` | บันทึก Post-Audit แยกแถวผูก `parent_audit_id` + ปิดสถานะรอแก้ไขของ Pre อัตโนมัติ | create |

@@ -311,6 +311,39 @@ class MraIpdTest extends TestCase
         ])->assertOk()->assertJson(['ok' => true, 'key' => '690000001']);
     }
 
+    public function test_view_only_user_reads_audited_case_but_not_new_one(): void
+    {
+        $viewer = User::create([
+            'name' => 'MRA viewer', 'username' => 'mra_viewer', 'email' => 'mra_viewer@example.com',
+            'password' => Hash::make('password123'), 'role' => 'user', 'active' => 'Y',
+        ]);
+        \Illuminate\Support\Facades\DB::table('sys_user_modules')->insert([
+            'user_id' => $viewer->id, 'module_id' => \App\Models\SysModule::where('code', 'mra')->value('id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        PermissionService::clearAllCaches();
+
+        // ยังไม่ตรวจ: เปิดแบบประเมินไม่ได้
+        $this->actingAs($viewer)->getJson('/mra/ipd/form/690000001?modal=1')->assertStatus(403)
+            ->assertJsonPath('message', 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยใน (IPD) กรุณาติดต่อผู้ดูแลระบบ');
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson('/mra/ipd', [
+            'an' => '690000001', 'results' => $this->results(), 'sections' => $this->sectionInputs(),
+            'overall_finding' => 'no_issue',
+        ])->assertOk();
+        $html = $this->actingAs($admin)->getJson('/mra/ipd/form/690000001?modal=1')->assertOk()->json('html');
+        $this->assertStringNotContainsString('data-readonly', $html);
+        $this->assertStringContainsString('บันทึกผล Audit', $html);
+
+        // ตรวจแล้ว: ดูได้แบบอ่านอย่างเดียว
+        $html = $this->actingAs($viewer)->getJson('/mra/ipd/form/690000001?modal=1')->assertOk()->json('html');
+        $this->assertStringContainsString('data-readonly="1"', $html);
+        $this->assertStringContainsString('ดูได้อย่างเดียว', $html);
+        $this->assertStringNotContainsString('บันทึกผล Audit', $html);
+        $this->actingAs($viewer)->get('/mra/ipd')->assertOk()->assertSee('data-mra-deny="ลบผลประเมิน"', false)->assertSee('ดูผลตรวจ');
+    }
+
     public function test_ai_assist_blocks_cloud_provider_for_ipd(): void
     {
         $admin = $this->admin();

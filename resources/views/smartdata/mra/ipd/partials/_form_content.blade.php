@@ -8,7 +8,9 @@
 </div>
 
 <form method="POST" action="{{ $formAction ?? ($audit ? route('mra.ipd.update', $audit) : route('mra.ipd.store')) }}" id="auditForm"
-      data-ai-url="{{ $aiAssistUrl ?? '' }}">
+      data-ai-url="{{ $aiAssistUrl ?? '' }}"
+      @php $canSave = auth()->user()->canModule('mra.ipd', (!empty($isPostCreate) || !$audit) ? 'create' : 'edit'); @endphp
+      @unless($canSave) data-readonly="1" @endunless>
     @csrf
     @if (($formMethod ?? ($audit ? 'PUT' : 'POST')) === 'PUT') @method('PUT') @endif
     <input type="hidden" name="an" value="{{ $case->an }}">
@@ -229,6 +231,7 @@
                 <div class="big-score text-info"><span id="liveCodePct">-</span>%</div>
                 <div class="small text-muted mb-3"><span id="liveCodeOk">0</span> / <span id="liveCodeTotal">0</span> รหัส</div>
                 <div class="small text-danger mb-2" id="liveMissing"></div>
+                @if ($canSave)
                 <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-floppy-disk me-1"></i>{{ !empty($isPostCreate) ? 'บันทึกผล Post-Audit' : 'บันทึกผล Audit' }}</button>
                 <hr class="my-3">
                 @if (!empty($aiAvail['available']))
@@ -243,6 +246,11 @@
                         <i class="fa-solid fa-shield-halved me-1"></i>AI ช่วยประเมิน (ปิดตาม PDPA)
                     </button>
                     <div class="text-muted mt-1" style="font-size:.73rem">{{ $aiAvail['reason'] ?? 'ใช้ได้เฉพาะ On-Premise AI (GB10)' }}</div>
+                @endif
+                @else
+                    <div class="alert alert-secondary small mb-0">
+                        <i class="fa-solid fa-eye me-1"></i><strong>ดูได้อย่างเดียว</strong><br>คุณไม่ได้รับสิทธิ์แก้ไขผลประเมินผู้ป่วยใน (IPD)
+                    </div>
                 @endif
             </div>
         </div>

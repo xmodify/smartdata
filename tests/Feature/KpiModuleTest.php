@@ -221,6 +221,45 @@ class KpiModuleTest extends TestCase
         $this->assertTrue($item->fresh()->show_org);
     }
 
+    public function test_every_active_user_sees_kpi_but_settings_needs_write_permission(): void
+    {
+        $make = fn (string $name) => User::create([
+            'name' => 'KPI ' . $name, 'username' => $name, 'email' => $name . '@example.com',
+            'password' => Hash::make('password123'), 'role' => 'user', 'active' => 'Y',
+        ]);
+        $grantSettings = fn (User $u, bool $write) => DB::table('sys_user_sub_modules')->insert([
+            'user_id' => $u->id, 'sub_module_id' => DB::table('sys_sub_modules')->where('code', 'kpi.settings')->value('id'),
+            'can_create' => false, 'can_edit' => $write, 'can_delete' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $plain = $make('kpi_nogrant');
+        $viewOnly = $make('kpi_viewsetting');
+        $manager = $make('kpi_manager');
+        $grantSettings($viewOnly, false);
+        $grantSettings($manager, true);
+        PermissionService::clearAllCaches();
+
+        foreach ([$plain, $viewOnly, $manager] as $user) {
+            foreach (['/kpi', '/kpi/org', '/kpi/teams', '/kpi/units'] as $url) {
+                $this->actingAs($user)->get($url)->assertOk();
+            }
+        }
+        $this->actingAs($plain)->get('/kpi')->assertDontSee('href="' . route('kpi.settings') . '"', false);
+        $this->actingAs($plain)->get('/kpi/settings')->assertStatus(403);
+        $this->actingAs($viewOnly)->get('/kpi/settings')->assertStatus(403);
+        $this->actingAs($manager)->get('/kpi')->assertSee('href="' . route('kpi.settings') . '"', false);
+        $this->actingAs($manager)->get('/kpi/settings')->assertOk();
+
+        // หน้ากำหนดสิทธิ์เหลือให้เลือกเฉพาะตั้งค่า
+        $admin = $this->makeUser('1341800003078', 'admin');
+        $this->actingAs($admin)->get('/admin/users')->assertOk()
+            ->assertSee('Smart KPI (1)')->assertDontSee('kpi.mine')->assertSee('kpi.settings');
+
+        $plain->forceFill(['active' => 'N'])->save();
+        PermissionService::clearAllCaches();
+        $this->assertFalse($plain->fresh()->canModule('kpi.mine'));
+    }
+
     public function test_tracking_pages_have_row_actions(): void
     {
         $admin = $this->makeUser('1341800003078', 'admin');

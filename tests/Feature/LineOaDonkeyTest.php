@@ -309,8 +309,8 @@ class LineOaDonkeyTest extends TestCase
         $this->assertCount(2, $replies[0]);
         $this->assertSame('flex', $replies[0][1]['type']);
         $qrItems = $replies[0][1]['quickReply']['items'];
-        // hospital_info + lend + welfare (auto-accessible to all staff) + complain = 4
-        $this->assertCount(4, $qrItems);
+        // hospital_info + lend + welfare, kpi (both auto-accessible to all staff) + complain = 5
+        $this->assertCount(5, $qrItems);
         $this->assertSame('🏥 ข้อมูล รพ.', $qrItems[0]['action']['label']);
         $this->assertSame('/use hospital_info', $qrItems[0]['action']['text']);
 

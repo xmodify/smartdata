@@ -80,7 +80,7 @@
             'icon' => $m->icon,
             'color' => $m->color,
             'subs' => $m->activeSubModules
-                ->reject(fn ($s) => $s->code === 'welfare.my_claims')
+                ->filter(fn ($s) => \App\Services\PermissionService::isAssignableSubModule($s))
                 ->map(function ($s) {
                 return [
                     'id' => $s->id,
@@ -668,8 +668,11 @@
                     const actions = [p.can_create && 'เพิ่ม', p.can_edit && 'แก้ไข', p.can_delete && 'ลบ'].filter(Boolean);
                     return `• ${sub.name}: ดู${actions.length ? ' / ' + actions.join(' / ') : ''}`;
                 });
-            if (lines.length) return lines;
+            if (lines.length) {
+                return MODULE_BY_ID[moduleId].code === 'mra' ? [...lines, '• เมนูอื่น: ดู'] : lines;
+            }
             if (MODULE_BY_ID[moduleId].code === 'welfare') return ['เฉพาะขอเบิกสวัสดิการของตนเอง'];
+            if (MODULE_BY_ID[moduleId].code === 'kpi') return ['ทุกเมนูยกเว้นตั้งค่า (ดูอย่างเดียว)'];
             const hasCrud = MODULE_BY_ID[moduleId].subs.some(s => s.has_crud);
             return [hasCrud ? 'ทุกเมนู (ดูอย่างเดียว)' : 'ทุกเมนูของโมดูล'];
         }
@@ -698,8 +701,12 @@
             const selected = MODULE_BY_ID[moduleFilter];
             const note = document.getElementById('modFilterNote');
             document.getElementById('modFilterOptions').classList.toggle('d-none', !moduleFilter);
-            note.classList.toggle('d-none', selected?.code !== 'welfare');
-            note.textContent = 'พนักงานที่เปิดใช้งานทุกคนขอเบิกสวัสดิการของตนเองได้อยู่แล้ว รายการนี้แสดงเฉพาะผู้ที่ถูกกำหนดสิทธิ์';
+            const everyone = {
+                welfare: 'พนักงานที่เปิดใช้งานทุกคนขอเบิกสวัสดิการของตนเองได้อยู่แล้ว',
+                kpi: 'พนักงานที่เปิดใช้งานทุกคนดู Smart KPI ได้อยู่แล้ว (ยกเว้นเมนูตั้งค่า)',
+            }[selected?.code];
+            note.classList.toggle('d-none', !everyone);
+            note.textContent = `${everyone} รายการนี้แสดงเฉพาะผู้ที่ถูกกำหนดสิทธิ์`;
             const tables = $('#tableActiveUsers, #tablePendingUsers').DataTable();
             tables.columns(SUB_COLUMN).visible(!!selected, false);
             if (selected) {

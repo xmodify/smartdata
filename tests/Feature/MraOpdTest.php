@@ -122,6 +122,55 @@ class MraOpdTest extends TestCase
         return MraCriteria::type('opd')->where('section_code', $section)->where('item_no', $itemNo)->value('id');
     }
 
+    public function test_module_access_shows_every_menu_and_sub_rows_only_add_write_rights(): void
+    {
+        $user = User::create([
+            'name' => 'MRA auditor', 'username' => 'mra_auditor', 'email' => 'mra_auditor@example.com',
+            'password' => bcrypt('password123'), 'role' => 'user', 'active' => 'Y',
+        ]);
+        \Illuminate\Support\Facades\DB::table('sys_user_sub_modules')->insert([
+            'user_id' => $user->id,
+            'sub_module_id' => \Illuminate\Support\Facades\DB::table('sys_sub_modules')->where('code', 'mra.opd')->value('id'),
+            'can_create' => true, 'can_edit' => true, 'can_delete' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        \App\Services\PermissionService::clearAllCaches();
+
+        foreach (['mra.opd', 'mra.ipd', 'mra.manual'] as $code) {
+            $this->assertTrue($user->canModule($code, 'view'), $code);
+        }
+        $this->assertTrue($user->canModule('mra.opd', 'create'));
+        $this->assertFalse($user->canModule('mra.ipd', 'create'));
+        $this->assertFalse($user->canModule('mra.opd', 'delete'));
+        $this->assertSame(
+            ['mra.opd', 'mra.ipd'],
+            \App\Models\SysModule::where('code', 'mra')->first()->activeSubModules
+                ->filter(fn ($s) => \App\Services\PermissionService::isAssignableSubModule($s))->pluck('code')->values()->all()
+        );
+    }
+
+    public function test_view_only_user_sees_lists_but_cannot_audit(): void
+    {
+        $user = User::create([
+            'name' => 'MRA viewer', 'username' => 'mra_viewer', 'email' => 'mra_viewer@example.com',
+            'password' => bcrypt('password123'), 'role' => 'user', 'active' => 'Y',
+        ]);
+        \Illuminate\Support\Facades\DB::table('sys_user_modules')->insert([
+            'user_id' => $user->id,
+            'module_id' => \App\Models\SysModule::where('code', 'mra')->value('id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        \App\Services\PermissionService::clearAllCaches();
+
+        foreach (['opd' => 'ผู้ป่วยนอก (OPD)', 'ipd' => 'ผู้ป่วยใน (IPD)'] as $type => $label) {
+            $this->actingAs($user)->get("/mra/{$type}")->assertOk()
+                ->assertSee('data-mra-deny="สุ่มเคสเพื่อประเมิน"', false)
+                ->assertSee($label . ' กรุณาติดต่อผู้ดูแลระบบ', false);
+            $this->actingAs($user)->getJson("/mra/{$type}/random")->assertStatus(403);
+            $this->actingAs($user)->postJson("/mra/{$type}/ai-assist/1")->assertStatus(403);
+        }
+    }
+
     public function test_seeder_matches_nhso_2563_opd_structure(): void
     {
         $this->assertSame(9, MraSection::type('opd')->count());

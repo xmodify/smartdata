@@ -210,6 +210,9 @@ class MraOpdController extends Controller
             $audit = MraAudit::opd()->where('vn', $vn)->with(['details', 'sections', 'codes', 'parent'])->latest('id')->first();
         }
 
+        // เคสที่ยังไม่ตรวจไม่มีผลให้ดู เปิดได้เฉพาะผู้มีสิทธิ์ประเมิน
+        abort_if(!$audit && !$request->user()->canModule('mra.opd', 'create'), 403, 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยนอก (OPD) กรุณาติดต่อผู้ดูแลระบบ');
+
         return $this->renderFormResponse($request, $data, $audit, null);
     }
 
@@ -361,6 +364,8 @@ class MraOpdController extends Controller
 
     public function aiAssist(Request $request, string $vn)
     {
+        abort_unless($request->user()->canModule('mra.opd', 'manage'), 403, 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยนอก (OPD)');
+
         $section = (string) $request->input('section', 'all');
 
         try {

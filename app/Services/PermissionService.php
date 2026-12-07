@@ -22,6 +22,12 @@ class PermissionService
         'admin.ai_bms_sessions', 'admin.ai_failures', 'admin.licenses',
     ];
 
+    /** เมนูที่เจ้าหน้าที่ที่เปิดใช้งานทุกคนได้อัตโนมัติ — ไม่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ */
+    public const AUTO_SUB_MODULES = ['welfare.my_claims', 'kpi.mine', 'kpi.org', 'kpi.team', 'kpi.unit'];
+
+    /** โมดูลที่มีสิทธิ์โมดูลหลัก = ดูได้ทุกเมนูเสมอ แถวโมดูลย่อยใช้ให้สิทธิ์ เพิ่ม/แก้ไข/ลบ เท่านั้น */
+    public const VIEW_ALL_MODULES = ['mra'];
+
     private static ?bool $tablesReady = null;
     private static ?bool $subTableReady = null;
     private static array $requestUserProfileCache = [];
@@ -87,6 +93,16 @@ class PermissionService
         } catch (\Throwable $e) {
             // ignore
         }
+    }
+
+    /** เมนูย่อยที่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ (ซ่อนเมนูที่เพิ่มให้ไปก็ไม่มีผล) */
+    public static function isAssignableSubModule(SysSubModule $sub): bool
+    {
+        if (in_array($sub->code, self::AUTO_SUB_MODULES, true)) {
+            return false;
+        }
+
+        return $sub->has_crud || !in_array(strstr($sub->code, '.', true), self::VIEW_ALL_MODULES, true);
     }
 
     /**
@@ -210,6 +226,18 @@ class PermissionService
                     $subRestrictions['welfare'][] = 'welfare.my_claims';
                 }
             }
+
+            // Smart KPI: every active staff user gets the 4 view menus (result entry is checked per KPI);
+            // `kpi.settings` shows only to users granted create/edit/delete on it.
+            if (($user->active ?? 'Y') === 'Y' && self::resolveMainModuleCode('kpi.mine') === 'kpi') {
+                $moduleCodes[] = 'kpi';
+                $subRestrictions['kpi'] = array_values(preg_grep('/^kpi\./', self::AUTO_SUB_MODULES));
+                if (array_filter($subActions['kpi.settings'] ?? [])) {
+                    $subRestrictions['kpi'][] = 'kpi.settings';
+                }
+            }
+
+            $subRestrictions = array_diff_key($subRestrictions, array_flip(self::VIEW_ALL_MODULES));
 
             return [
                 'is_admin' => false,

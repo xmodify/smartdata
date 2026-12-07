@@ -472,5 +472,12 @@ window.initMraAuditForm = function (root, opts = {}) {
     });
 
     recalc();
+
+    // ไม่มีสิทธิ์บันทึก: ปิดช่องกรอกและปุ่มแก้ข้อมูลทั้งหมด (หัวข้อยังกดเปิดดูได้)
+    if (form.dataset.readonly) {
+        form.addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+        qa('#auditForm input:not([type=hidden]), #auditForm select, #auditForm textarea, .btn-section-pass, #btnAddCode, #btnCodingAllCorrect, .btn-del-code, #btnAutoNote, .btn-ai-assist')
+            .forEach(el => el.disabled = true);
+    }
 };
 </script>
