@@ -37,7 +37,6 @@ var (
 // Build returns the deterministic summary.
 func Build(in Input) Output {
 	count := len(in.Rows)
-	dbName := in.DBName
 	scope := DetectDateRange(in.SQL, in.Question, in.Now)
 	scopePrefix := ""
 	if scope != "" {
@@ -46,10 +45,10 @@ func Build(in Input) Output {
 
 	if count == 0 {
 		hint := ""
-		if strings.Contains(in.Question, "วันนี้") || strings.Contains(in.SQL, "CURDATE()") {
+		if strings.Contains(in.Question, "วันนี้") || (strings.Contains(in.SQL, "CURDATE()") && !strings.Contains(strings.ToUpper(in.SQL), "INTERVAL 3 MONTH")) {
 			hint = "\n\n💡 *คำแนะนำ: เนื่องจากเงื่อนไขสืบค้นระบุเป็น 'วันนี้' หากอยู่นอกเวลาทำการหรือยังไม่มีการบันทึกข้อมูล สามารถลองสอบถามโดยระบุเป็น 'เดือนนี้' หรือ 'ย้อนหลัง 30 วัน' ได้ครับ*"
 		}
-		return Output{Text: fmt.Sprintf("ขออภัยครับ จากการสืบค้นฐานข้อมูล %s%s ในระบบ ไม่พบข้อมูลตามเงื่อนไขหรือช่วงเวลาที่ระบุครับ 🙏%s", dbName, scopePrefix, hint)}
+		return Output{Text: fmt.Sprintf("ขออภัยครับ ไม่พบข้อมูล%s ตามเงื่อนไขหรือช่วงเวลาที่ระบุครับ 🙏%s", scopePrefix, hint)}
 	}
 
 	keys := in.Rows[0].Keys
@@ -76,7 +75,7 @@ func Build(in Input) Output {
 				parts = append(parts, fmt.Sprintf("%s: **%s**", label, str(v)))
 			}
 		}
-		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s: %s%s", dbName, scopePrefix, strings.Join(parts, " | "), chart), AppendHints: true}
+		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล%s: %s%s", scopePrefix, strings.Join(parts, " | "), chart), AppendHints: true}
 	}
 
 	// total across the measure column
@@ -105,7 +104,7 @@ func Build(in Input) Output {
 		for _, r := range in.Rows {
 			lines = append(lines, fmt.Sprintf("- %s: **%s**", str(r.Vals[0]), measureCell(r, secondCol)))
 		}
-		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s (พบ **%d** รายการ):%s\n%s%s", dbName, scopePrefix, count, totalLine, strings.Join(lines, "\n"), chart), AppendHints: true}
+		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล%s (พบ **%d** รายการ):%s\n%s%s", scopePrefix, count, totalLine, strings.Join(lines, "\n"), chart), AppendHints: true}
 	}
 
 	if count > 10 && secondIsMeasure {
@@ -114,10 +113,10 @@ func Build(in Input) Output {
 			lines = append(lines, fmt.Sprintf("- %s: **%s**", str(r.Vals[0]), measureCell(r, secondCol)))
 		}
 		sample := fmt.Sprintf(":%s\n%s\n- *(และรายการอื่น ๆ รวมทั้งหมด %d รายการ ดังตารางด้านล่าง)*", totalLine, strings.Join(lines, "\n"), count)
-		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s พบทั้งหมด **%d** รายการ%s%s", dbName, scopePrefix, count, sample, chart), AppendHints: true}
+		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล%s พบทั้งหมด **%d** รายการ%s%s", scopePrefix, count, sample, chart), AppendHints: true}
 	}
 
-	return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล %s%s (พบทั้งหมด **%d** รายการ) ดังแสดงในตารางด้านล่าง%s", dbName, scopePrefix, count, chart), AppendHints: true}
+	return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล%s (พบทั้งหมด **%d** รายการ) ดังแสดงในตารางด้านล่าง%s", scopePrefix, count, chart), AppendHints: true}
 }
 
 func measureCell(r api.Row, secondCol string) string {
@@ -195,9 +194,17 @@ var (
 	betweenRe  = regexp.MustCompile(`(?i)BETWEEN\s+'(\d{4}-\d{2}-\d{2})'\s+AND\s+'(\d{4}-\d{2}-\d{2})'`)
 	geLeRe     = regexp.MustCompile(`(?i)>=\s*'(\d{4}-\d{2}-\d{2})'\s+AND\s+(?:[\w\.]+\s*)?<=\s*'(\d{4}-\d{2}-\d{2})'`)
 	geLtRe     = regexp.MustCompile(`(?i)>=\s*'(\d{4}-\d{2}-\d{2})'\s+AND\s+(?:[\w\.]+\s*)?<\s*'(\d{4}-\d{2}-\d{2})'`)
-	eqDateRe   = regexp.MustCompile(`(?i)=\s*'(\d{4}-\d{2}-\d{2})'`)
-	fiscalYear = regexp.MustCompile(`(256\d)`)
+	eqDateRe        = regexp.MustCompile(`(?i)=\s*'(\d{4}-\d{2}-\d{2})'`)
+	budgetYearSqlRe = regexp.MustCompile(`(?i)budget_year\s*=\s*(\d{4})`)
+	fiscalYear      = regexp.MustCompile(`(25[6-9]\d)`)
 )
+
+func thaiFiscalYear(t time.Time) int {
+	if t.Month() >= time.October {
+		return t.Year() + 544
+	}
+	return t.Year() + 543
+}
 
 func thaiDate(s string) string {
 	m := ymd.FindStringSubmatch(s)
@@ -241,6 +248,12 @@ func DetectDateRange(sql, question string, now time.Time) string {
 	}
 	if m := eqDateRe.FindStringSubmatch(sql); m != nil {
 		return "ประจำวันที่ " + thaiDate(m[1])
+	}
+	if m := budgetYearSqlRe.FindStringSubmatch(sql); m != nil {
+		return "ประจำปีงบประมาณ " + m[1]
+	}
+	if strings.Contains(upper, "INTERVAL 3 MONTH") {
+		return "ประจำปีงบประมาณ " + strconv.Itoa(thaiFiscalYear(now))
 	}
 	if strings.Contains(question, "วันนี้") || strings.Contains(upper, "CURDATE()") || strings.Contains(upper, "CURRENT_DATE") {
 		return "ประจำวันที่ " + thaiDate(isoDate(now)) + " (วันนี้)"

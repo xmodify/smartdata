@@ -34,6 +34,11 @@ func TestSingleRowMeasureFormatting(t *testing.T) {
 	if !o.AppendHints || !strings.Contains(o.Text, "จำนวนผู้ป่วย: **12,345**") || !strings.Contains(o.Text, "hn: **000123**") {
 		t.Fatalf("text: %s", o.Text)
 	}
+	for _, tech := range []string{"HOSXP", "MYSQL", "BACKOFFICE"} {
+		if strings.Contains(o.Text, tech) {
+			t.Fatalf("must not leak DB name %s in user summary: %s", tech, o.Text)
+		}
+	}
 }
 
 func TestBreakdownWithTotalAndChartNotice(t *testing.T) {
@@ -89,6 +94,9 @@ func TestDetectDateRange(t *testing.T) {
 		{"", "เดือนนี้", "ช่วงวันที่ 1 ธ.ค. 2569 ถึง 5 ธ.ค. 2569 (เดือนนี้)"},
 		{"", "เมื่อวาน", "ประจำวันที่ 4 ธ.ค. 2569 (เมื่อวานนี้)"},
 		{"WHERE d = '2026-03-09'", "", "ประจำวันที่ 9 มี.ค. 2569"},
+		{"WHERE budget_year = YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) + 543", "KPI องค์กรมีกี่ตัว", "ประจำปีงบประมาณ 2570"},
+		{"WHERE budget_year = 2571", "", "ประจำปีงบประมาณ 2571"},
+		{"", "ปีงบ 2570", "ประจำปีงบประมาณ 2570"},
 		{"", "ปีงบ 2568", "ประจำปีงบประมาณ 2568"},
 		{"SELECT 1", "ทั้งหมด", ""},
 	}

@@ -230,24 +230,26 @@ class SmartdataContextService
 ",
             'kpi' => "
 -- ฐานข้อมูล SmartData [Connection: mysql] (ขอบเขตเฉพาะโมดูลระบบตัวชี้วัด Smart KPI และแผนยุทธศาสตร์ รพ.)
+⚠ กฎสำคัญที่สุดของ Smart KPI (อ่านก่อนเขียน SQL ทุกครั้ง):
+1. **ตัวชี้วัดองค์กร / KPI องค์กร** = `i.show_org = 1` (รวมทั้งที่เจ้าของเป็นองค์กร `owner_type='org'` และตัวของทีม/หน่วยงานที่ติ๊กขึ้นหน้า KPI องค์กร) — **ห้ามใช้ `owner_type = 'org'` อย่างเดียวเมื่อถามจำนวน KPI องค์กร!**
+2. **PCT, IC, RM, ENV คือ 'ทีมนำ' (`kpi_teams`) ไม่ใช่หมวด (`kpi_categories`)!**
+   - เมื่อถามถึงทีมนำ เช่น 'PCT ล่ะ', 'KPI ทีม PCT มีกี่ตัว', 'IC มีกี่ตัว' → กรอง `i.owner_type = 'team' AND i.owner_code = 'PCT'` (หรือ JOIN `kpi_teams tm ON tm.code = i.owner_code`)
+   - เมื่อผู้ใช้ถามสั้นๆ ต่อจากคำถาม KPI องค์กร เช่น 'PCT ล่ะ', 'IC ล่ะ', 'S1 ล่ะ' ให้เปลี่ยนไปนับตัวชี้วัดทั้งหมดของทีม/ยุทธศาสตร์นั้น (ไม่ต้องติดเงื่อนไข `show_org = 1` หรือ `owner_type = 'org'` จากคำถามเดิม เว้นแต่ผู้ใช้ระบุชัดว่า 'ของ PCT ที่ขึ้นหน้า KPI องค์กร')
+3. **ปีงบประมาณปัจจุบัน** = `YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) + 543` (1 ต.ค.–30 ก.ย. เช่น ต.ค.–ธ.ค. 2569 คือปีงบ 2570) · **ห้ามกรอง `created_at` หรือ `CURDATE()`** เมื่อนับตัวชี้วัด
+4. นับตัวชี้วัดเฉพาะ `i.deleted_at IS NULL AND i.active = 'Y'`
+5. ผลสะสมของอัตราคิดจาก `SUM(a_value)/SUM(b_value)*multiplier` ห้ามใช้ `AVG(value)`; ดัชนี/ระดับ (`aggregation='latest'` หรือ `multiplier=1`) ใช้ค่าล่าสุดตาม `period` · ไม่มีแถวใน `kpi_results` = ยังไม่ส่งผล ห้ามตอบว่าผลเป็น 0
+
 - kpi_templates: นิยามตัวชี้วัด (code, name, definition, numerator, denominator, multiplier [0=นับจำนวน, 1=ค่าตัวเลข/ดัชนี/ระดับ, 100=ร้อยละ, 1000=ต่อพัน, 100000=ต่อแสน], unit_label, aggregation ['auto'/'sum'/'latest'/'avg'], allow_negative [1=ติดลบได้], scale_labels [JSON ป้ายระดับ/เกรด], frequency [รอบการส่งเป็นเดือน 1/3/6/12], source_name, note, deleted_at)
-- kpi_items: ตัวชี้วัดประจำปีงบ (id, budget_year [พ.ศ.], template_code [FK kpi_templates.code], owner_type ['org'=องค์กรโดยตรง/'team'=ทีมนำ/'unit'=หน่วยงาน], owner_code [ORG / kpi_teams.code / kpi_units.code], owner_name [ชื่อเจ้าของ/หน่วยงาน], category_code [FK kpi_categories.code], target_op ['>=','>','<=','<','=' หรือ NULL=ไม่กำหนดเป้า], target_value, baseline_year, baseline_value, baseline_note, show_org [1=อยู่ในหน้า KPI องค์กร รวมทั้ง owner_type='org' และตัวที่ยกจากทีม/หน่วยงาน], active ['Y'/'N'], deleted_at)
+- kpi_items: ตัวชี้วัดประจำปีงบ (id, budget_year [พ.ศ.], template_code [FK kpi_templates.code], owner_type ['org'=องค์กรโดยตรง/'team'=ทีมนำ/'unit'=หน่วยงาน], owner_code [ORG / kpi_teams.code เช่น PCT,IC,RM,ENV / kpi_units.code], owner_name [ชื่อเจ้าของ/หน่วยงาน], category_code [FK kpi_categories.code], target_op ['>=','>','<=','<','=' หรือ NULL=ไม่กำหนดเป้า], target_value, baseline_year, baseline_value, baseline_note, show_org [1=แสดงในหน้า KPI องค์กร], active ['Y'/'N'], deleted_at)
 - kpi_results: ผลที่ยืนยันแล้ว 1 แถว = 1 ตัวชี้วัด 1 รอบ (item_id [FK kpi_items.id], period [วันแรกของรอบ], a_value, b_value, value, no_case [1=ไม่มีเคส], target_op, target_value, analysis [สาเหตุและแนวทางพัฒนา], source_note, data_as_of, confirmed_at)
-- kpi_teams: ทีมนำ (code, name, full_name, deleted_at)
+- kpi_teams: ทีมนำ (code [เช่น PCT, IC, RM, ENV], name, full_name, deleted_at)
 - kpi_units: หน่วยงาน (code, name, deleted_at)
-- kpi_categories: หมวดตัวชี้วัด (code, name, deleted_at)
+- kpi_categories: หมวดตัวชี้วัด (code, name, deleted_at — เป็นหมวดโรค/ด้านคุณภาพ ไม่ใช่ชื่อทีมนำ)
 - kpi_strategic_plans: แผนยุทธศาสตร์ 5 ปี (id, code, name, start_year, end_year, vision, long_focus, motto, sp_code [เช่น SP0.0.01], target_score [เช่น 80.00], scoring_mode ['pass_fail'/'proportional'], active ['Y'/'N'], deleted_at)
 - kpi_strategic_plan_years: Roadmap รายปีของแผน (plan_id, budget_year, roadmap_title, roadmap_detail, target_score)
 - kpi_strategic_nodes: โครงสร้างแผน 4 ชั้นในตารางเดียว (id, plan_id, parent_id, node_type ['mission'/'strategy'/'goal'/'tactic'], code [M1/S1/G1/1.1], tag [ST/WO1/WT/SO/PCT], name, description, weight [น้ำหนัก % สำหรับ strategy], color, sort_order, deleted_at)
 - kpi_annual_focuses: เข็มมุ่งประจำปีงบ (id, plan_id, budget_year, title, description, sort_order, deleted_at)
 - kpi_strategy_links: ผูก KPI ประจำปีเข้ากลยุทธ์และเข็มมุ่ง (id, tactic_id [FK kpi_strategic_nodes.id], item_id [FK kpi_items.id], annual_focus_id [FK kpi_annual_focuses.id หรือ NULL], sp_code [เช่น SP1.2.01], source_tag, weight, is_primary [1=KPI หลักคิดคะแนนยุทธศาสตร์], sort_order)
-**กฎสำคัญ:**
-- ปีงบประมาณไทย = 1 ต.ค.–30 ก.ย. · ปีงบปัจจุบันใน SQL คือ `YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) + 543` (เช่น ต.ค.–ธ.ค. 2569 = ปีงบ 2570)
-- **ห้ามกรอง `created_at` หรือ `CURDATE()`** เมื่อนับหรือแสดงทะเบียนตัวชี้วัด เพราะตัวชี้วัดเป็นทะเบียนประจำปีงบ (`budget_year`) ไม่ใช่รายการรายวัน
-- **ตัวชี้วัดองค์กร (KPI องค์กร)** = `kpi_items.show_org = 1` (รวมทั้ง `owner_type = 'org'` และตัวของทีม/หน่วยงานที่ยกขึ้นหน้า KPI องค์กร) — ห้ามกรองแค่ `owner_type = 'org'` เว้นแต่ผู้ใช้ระบุว่า 'ขององค์กรโดยตรง'
-- นับตัวชี้วัดเฉพาะ `kpi_items.deleted_at IS NULL AND kpi_items.active = 'Y'`
-- ผลสะสมของอัตราคิดจาก SUM(a_value)/SUM(b_value)*multiplier ห้ามใช้ AVG(value); ดัชนี/ระดับ (`aggregation='latest'` หรือ `multiplier=1`) ใช้ค่าล่าสุดตาม `period`
-- ไม่มีแถวใน kpi_results = ยังไม่ส่งผล ห้ามตอบว่าเป็น 0
 ",
             'complain' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบรับเรื่องร้องเรียน/ความคิดเห็น)

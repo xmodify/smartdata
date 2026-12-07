@@ -32,9 +32,9 @@
             $focusCount = $items->where('kpi_is_focus', true)->count();
             $groupBy = ($strategicCount > 0 && request('group') === 'strategy') ? 'strategy' : 'category';
         @endphp
-        @if($strategicCount > 0)
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if($strategicCount > 0)
                     <button type="button" class="btn btn-sm rounded-pill px-3 kpi-pill-active" data-kpi-scope="all">ทั้งหมด ({{ $items->count() }})</button>
                     <button type="button" class="btn btn-sm rounded-pill px-3 btn-outline-secondary bg-white text-dark" data-kpi-scope="strategic">
                         <i class="fas fa-compass me-1 text-primary"></i>เชื่อมยุทธศาสตร์ ({{ $strategicCount }})
@@ -44,17 +44,26 @@
                             ★ เข็มมุ่ง ({{ $focusCount }})
                         </button>
                     @endif
-                </div>
-                <div class="btn-group btn-group-sm" role="group" aria-label="จัดกลุ่มตัวชี้วัด">
-                    <a href="{{ request()->fullUrlWithQuery(['group' => null]) }}" class="btn {{ $groupBy === 'category' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
-                        <i class="fas fa-tags me-1"></i>ตามหมวด
-                    </a>
-                    <a href="{{ request()->fullUrlWithQuery(['group' => 'strategy']) }}" class="btn {{ $groupBy === 'strategy' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
-                        <i class="fas fa-compass me-1"></i>ตามยุทธศาสตร์
-                    </a>
-                </div>
+                @endif
             </div>
-        @endif
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="input-group input-group-sm" style="width: 260px; max-width: 100%;">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                    <input type="search" class="form-control border-start-0 ps-0" id="kpiQuickSearch" placeholder="ค้นหาชื่อตัวชี้วัด / รหัส SP..." aria-label="ค้นหาตัวชี้วัด">
+                </div>
+                @if($strategicCount > 0)
+                    <div class="btn-group btn-group-sm" role="group" aria-label="จัดกลุ่มตัวชี้วัด">
+                        <a href="{{ request()->fullUrlWithQuery(['group' => null]) }}" class="btn {{ $groupBy === 'category' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
+                            <i class="fas fa-tags me-1"></i>ตามหมวด
+                        </a>
+                        <a href="{{ request()->fullUrlWithQuery(['group' => 'strategy']) }}" class="btn {{ $groupBy === 'strategy' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
+                            <i class="fas fa-compass me-1"></i>ตามยุทธศาสตร์
+                        </a>
+                    </div>
+                @endif
+            </div>
+        </div>
+        <div class="kpi-card text-center text-muted small d-none" id="kpiSearchEmpty">ไม่พบตัวชี้วัดที่ตรงกับคำค้นหาหรือเงื่อนไขที่เลือก</div>
 
         @php
             if ($groupBy === 'strategy') {
@@ -108,9 +117,8 @@
 <script>
     (() => {
         const scopeBtns = [...document.querySelectorAll('[data-kpi-scope]')];
-        if (!scopeBtns.length) return;
         scopeBtns.forEach(btn => btn.addEventListener('click', () => {
-            const scope = btn.dataset.kpiScope;
+            window.kpiFilterState.scope = btn.dataset.kpiScope;
             scopeBtns.forEach(b => {
                 const on = b === btn;
                 b.classList.toggle('kpi-pill-active', on);
@@ -118,18 +126,14 @@
                 b.classList.toggle('bg-white', !on);
                 b.classList.toggle('text-dark', !on);
             });
-            document.querySelectorAll('.kpi-row[data-status]').forEach(row => {
-                const match = scope === 'all'
-                    || (scope === 'strategic' && row.dataset.strategic === '1')
-                    || (scope === 'focus' && row.dataset.focus === '1');
-                row.classList.toggle('d-none', !match);
-            });
-            document.querySelectorAll('.kpi-group').forEach(grp => {
-                const visible = grp.querySelectorAll('.kpi-row[data-status]:not(.d-none):not(.hidden)').length;
-                grp.classList.toggle('d-none', visible === 0);
-                if (scope !== 'all' && visible > 0) grp.open = true;
-            });
+            window.kpiApplyFilters?.();
         }));
+
+        const searchEl = document.getElementById('kpiQuickSearch');
+        searchEl?.addEventListener('input', () => {
+            window.kpiFilterState.q = searchEl.value;
+            window.kpiApplyFilters?.();
+        });
     })();
 </script>
 @endpush

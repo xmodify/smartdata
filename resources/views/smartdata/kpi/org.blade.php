@@ -111,7 +111,8 @@
             <div class="kpi-card">
                 <div class="fw-bold text-dark mb-2"><i class="fas fa-list-ol me-1 text-primary"></i>เปรียบเทียบผลรายตัวชี้วัดข้ามปีงบ</div>
                 <div class="table-responsive">
-                    <table class="table table-hover table-bordered table-sm align-middle mb-0">
+                    <table class="table table-hover table-bordered table-sm align-middle mb-0 kpi-trend-datatable" style="width: 100%"
+                           data-export-title="เปรียบเทียบ KPI ยุทธศาสตร์ {{ $strategyDash['plan']->start_year }}-{{ $strategyDash['plan']->end_year }}">
                         <thead class="table-light">
                             <tr>
                                 <th style="width:95px;">รหัส</th>
@@ -123,7 +124,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($multiYearTrend['kpi_matrix'] as $row)
+                            @foreach($multiYearTrend['kpi_matrix'] as $row)
                                 <tr>
                                     <td class="text-nowrap">
                                         @if($row['sp_code'])<span class="kpi-sp-chip" style="background:{{ $row['strategy_color'] }}">{{ $row['sp_code'] }}</span>@endif
@@ -148,13 +149,49 @@
                                         </td>
                                     @endforeach
                                 </tr>
-                            @empty
-                                <tr><td colspan="{{ 3 + count($tYears) }}" class="text-center text-muted py-3">ยังไม่มีตัวชี้วัดในแผนยุทธศาสตร์นี้</td></tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
             </div>
+
+            @push('styles')
+                <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
+                <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
+            @endpush
+            @push('scripts')
+                <script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
+                <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+                <script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
+                <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
+                <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
+                <script>
+                    $(document).ready(function () {
+                        const t = $('.kpi-trend-datatable');
+                        t.DataTable({
+                            dom: '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-3"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>',
+                            buttons: [{
+                                extend: 'excelHtml5',
+                                text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
+                                className: 'btn btn-success',
+                                title: t.data('export-title'),
+                            }],
+                            language: {
+                                search: "ค้นหา:",
+                                lengthMenu: "แสดง _MENU_ รายการ",
+                                info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
+                                infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
+                                zeroRecords: "ไม่พบข้อมูลที่ตรงกับการค้นหา",
+                                emptyTable: "ไม่มีข้อมูล",
+                                paginate: { previous: "ก่อนหน้า", next: "ถัดไป" }
+                            },
+                            order: [],
+                            pageLength: 25,
+                            lengthMenu: [10, 25, 50, 100]
+                        });
+                    });
+                </script>
+            @endpush
         @elseif($hasPlan)
             {{-- มุมมองหลักผู้บริหาร: ภาพรวมยุทธศาสตร์ --}}
             @php
@@ -292,10 +329,17 @@
             {{-- 5. รายละเอียดตามยุทธศาสตร์ → เป้าประสงค์ → กลยุทธ์ → KPI (Drill-down) --}}
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <b class="text-dark"><i class="fas fa-sitemap me-1 text-primary"></i>รายละเอียดตัวชี้วัดแยกตามยุทธศาสตร์</b>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 bg-white d-none" id="kpiClearStratFilter">
-                    <i class="fas fa-times me-1"></i>แสดงครบทั้ง {{ count($strategyDash['strategies']) }} ยุทธศาสตร์
-                </button>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="input-group input-group-sm" style="width: 260px; max-width: 100%;">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                        <input type="search" class="form-control border-start-0 ps-0" id="kpiOrgSearch" placeholder="ค้นหาชื่อตัวชี้วัด / รหัส SP..." aria-label="ค้นหาตัวชี้วัดองค์กร">
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 bg-white d-none" id="kpiClearStratFilter">
+                        <i class="fas fa-times me-1"></i>แสดงครบทั้ง {{ count($strategyDash['strategies']) }} ยุทธศาสตร์
+                    </button>
+                </div>
             </div>
+            <div class="kpi-card text-center text-muted small d-none" id="kpiOrgSearchEmpty">ไม่พบตัวชี้วัดที่ตรงกับคำค้นหา</div>
 
             @foreach($strategyDash['strategies'] as $st)
                 <details class="kpi-card kpi-strat-panel p-0 overflow-hidden mb-3" data-strat-panel="{{ $st['code'] }}" @if($loop->first) open @endif>
@@ -315,7 +359,7 @@
                         @foreach($st['goals'] as $g)
                             <div class="small text-muted mb-2"><b class="text-dark">เป้าประสงค์:</b> {{ $g['node']->name }}</div>
                             @foreach($g['tactics'] as $tc)
-                                <div class="border rounded-3 p-2 px-3 mb-2">
+                                <div class="border rounded-3 p-2 px-3 mb-2 kpi-tactic-box">
                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
                                         <div class="small fw-bold text-dark">
                                             @if($tc['node']->tag)<span class="badge me-1" style="background:{{ $st['color'] }}20; color:{{ $st['color'] }};">{{ $tc['node']->tag }}</span>@endif
@@ -374,26 +418,65 @@
     (() => {
         const cards = [...document.querySelectorAll('[data-strat-filter]')];
         const panels = [...document.querySelectorAll('[data-strat-panel]')];
+        const otherGroup = document.querySelector('details.kpi-group');
         const clearBtn = document.getElementById('kpiClearStratFilter');
-        if (!cards.length || !panels.length) return;
+        const searchEl = document.getElementById('kpiOrgSearch');
+        const emptyBox = document.getElementById('kpiOrgSearchEmpty');
 
         let active = '';
-        function applyFilter(code) {
-            active = active === code ? '' : code;
-            cards.forEach(c => c.classList.toggle('active', c.dataset.stratFilter === active));
+        function applyAll() {
+            const q = (searchEl?.value || '').trim().toLowerCase();
+            let visibleRows = 0;
+
             panels.forEach(p => {
-                const show = !active || p.dataset.stratPanel === active;
-                p.style.display = show ? '' : 'none';
-                if (active && show) p.open = true;
+                const matchCard = !active || p.dataset.stratPanel === active;
+                if (!matchCard) {
+                    p.style.display = 'none';
+                    return;
+                }
+                let panelMatches = 0;
+                p.querySelectorAll('.kpi-tactic-box').forEach(box => {
+                    let boxMatches = 0;
+                    box.querySelectorAll('.kpi-row[data-status]').forEach(row => {
+                        const show = !q || row.textContent.toLowerCase().includes(q);
+                        row.classList.toggle('hidden', !show);
+                        if (show) { boxMatches++; panelMatches++; visibleRows++; }
+                    });
+                    box.style.display = (q && boxMatches === 0) ? 'none' : '';
+                });
+                p.style.display = (q && panelMatches === 0) ? 'none' : '';
+                if ((active || q) && panelMatches > 0) p.open = true;
             });
-            clearBtn?.classList.toggle('d-none', !active);
-            if (active) {
-                const target = panels.find(p => p.dataset.stratPanel === active);
-                target?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            if (otherGroup) {
+                let otherMatches = 0;
+                otherGroup.querySelectorAll('.kpi-row[data-status]').forEach(row => {
+                    const show = !q || row.textContent.toLowerCase().includes(q);
+                    row.classList.toggle('hidden', !show);
+                    if (show) { otherMatches++; visibleRows++; }
+                });
+                otherGroup.style.display = (active || (q && otherMatches === 0)) ? 'none' : '';
+                if (q && otherMatches > 0) otherGroup.open = true;
             }
+
+            clearBtn?.classList.toggle('d-none', !active);
+            emptyBox?.classList.toggle('d-none', !q || visibleRows > 0);
         }
-        cards.forEach(c => c.addEventListener('click', () => applyFilter(c.dataset.stratFilter)));
-        clearBtn?.addEventListener('click', () => applyFilter(active));
+
+        cards.forEach(c => c.addEventListener('click', () => {
+            active = active === c.dataset.stratFilter ? '' : c.dataset.stratFilter;
+            cards.forEach(x => x.classList.toggle('active', x.dataset.stratFilter === active));
+            applyAll();
+            if (active) {
+                panels.find(p => p.dataset.stratPanel === active)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }));
+        clearBtn?.addEventListener('click', () => {
+            active = '';
+            cards.forEach(x => x.classList.remove('active'));
+            applyAll();
+        });
+        searchEl?.addEventListener('input', applyAll);
     })();
 </script>
 @endpush

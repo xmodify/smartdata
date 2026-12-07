@@ -27,7 +27,7 @@ import (
 )
 
 // Version is stamped at build time via -ldflags "-X main.Version=...".
-var Version = "1.1.1"
+var Version = "1.1.2"
 
 func main() {
 	showVersion := flag.Bool("version", false, "Print version and exit")
