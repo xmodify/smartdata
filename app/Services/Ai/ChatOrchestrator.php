@@ -354,10 +354,10 @@ class ChatOrchestrator
             'history' => $history,
             'doc_id' => $docId,
             'llm' => $this->goClient->buildLlmConfig(['_rotate' => true]),
-            'rag' => [
+            'rag' => array_merge([
                 'top_k' => (int) AiSetting::get('rag_top_k', 4),
                 'min_score' => (float) AiSetting::get('rag_min_score', 0.55),
-            ],
+            ], $agent->ragOptions()),
             'sensitive_pattern' => $this->goSensitivePattern(),
             'sql_denied' => $this->sqlDeniedMessage($user, $effectiveRequestedDb),
             'predefined_sql' => $predefinedSql ?: '',

@@ -71,6 +71,11 @@ abstract class AbstractModuleAgent implements ModuleAgentInterface
         return [$db => $tables];
     }
 
+    public function ragOptions(): array
+    {
+        return [];
+    }
+
     public function sqlExamples(): array
     {
         return [];

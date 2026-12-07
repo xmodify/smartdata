@@ -354,6 +354,11 @@ class DonkeyModuleAgentTest extends TestCase
         $json = json_encode($prep['payload']);
         $this->assertStringContainsString('"allowed_tables_by_db":{}', $json);
         $this->assertStringContainsString('"domain_keywords":{}', $json);
+        $this->assertSame(['top_k' => 60, 'min_score' => 0.01, 'advisory' => true], $prep['payload']['rag']);
+
+        // ดองกี้โมดูลอื่นยังใช้ค่ากลาง
+        $other = $prepare->invoke(app(\App\Services\Ai\ChatOrchestrator::class), $user, 'kb-other', 'ระเบียบ', 'hr_payroll', 'smart', null, null, null, false);
+        $this->assertArrayNotHasKey('advisory', $other['payload']['rag']);
     }
 
     public function test_chat_stream_endpoint_runs_without_server_error(): void

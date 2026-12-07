@@ -48,6 +48,11 @@ var ragKeywords = []string{
 	"วัฒนธรรมองค์กร", "โครงสร้างองค์กร", "ประวัติโรงพยาบาล", "ประวัติ รพ", "vision", "mission",
 }
 
+// planKeywords mark questions about the hospital's own documents, asked to the knowledge-only Donkey.
+var planKeywords = []string{
+	"เข็มมุ่ง", "สมรรถนะหลัก", "ตัวชี้วัด", "kpi", "แผน", "ทิศทาง", "กลยุทธ์", "roadmap", "องค์กร",
+}
+
 var analyticalKeywords = []string{
 	"กราฟ", "chart", "แผนภูมิ", "พล็อต", "plot", "สัดส่วน", "เปรียบเทียบ", "แนวโน้ม",
 	"กี่", "จำนวน", "สถิติ", "ยอด", "เท่าไหร่", "เท่าใด", "เท่าไร", "มีเท่า", "มีกี่",
@@ -142,6 +147,11 @@ func Route(text string, agent api.AgentInfo, dir []api.DirectoryEntry, history [
 
 	if isMetaOrGreeting(q) {
 		return Decision{Intent: IntentGeneral, SkipRAG: true}
+	}
+
+	// a knowledge-only agent has no keywords of its own: plan questions mentioning finance or staff must not be redirected
+	if !agent.SQLCapable && (containsAny(q, ragKeywords) || containsAny(q, planKeywords)) && !containsAny(q, draftPatterns) {
+		return Decision{Intent: IntentRAG}
 	}
 
 	followUp := isSQLFollowUp(q, history)

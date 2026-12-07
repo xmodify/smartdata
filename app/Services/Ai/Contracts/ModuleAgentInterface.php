@@ -69,6 +69,9 @@ interface ModuleAgentInterface
      */
     public function allowedTablesByDb(): array;
 
+    /** ค่าค้นคลังความรู้เฉพาะดองกี้ตัวนี้ ทับค่ากลาง (top_k, min_score, advisory) */
+    public function ragOptions(): array;
+
     /**
      * Verified few-shot "question -> SQL" examples for this module.
      *

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -782,6 +783,22 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 		}
 	}
 
+	// advisory: the model reads many chunks, so keep the document order and cite each document once
+	systemPrompt, maxTokens := ragSystemPrompt, 1500
+	cited := map[int64]bool{}
+	var best []rag.Match
+	if req.RAG.Advisory {
+		systemPrompt, maxTokens = ragAdvisorySystemPrompt, 8000
+		best = append(best, matches...) // still ordered by score
+		sort.SliceStable(matches, func(i, j int) bool {
+			a, b := matches[i].Chunk, matches[j].Chunk
+			if a.DocID != b.DocID {
+				return a.DocID < b.DocID
+			}
+			return a.Index < b.Index
+		})
+	}
+
 	var ctxBuf strings.Builder
 	sources := make([]api.Source, 0, len(matches))
 	for i, m := range matches {
@@ -790,6 +807,18 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 			title = "เอกสารทั่วไป"
 		}
 		fmt.Fprintf(&ctxBuf, "\n--- [แหล่งอ้างอิงที่ %d: %s (ชิ้นส่วน #%d)] ---\n%s\n", i+1, title, m.Chunk.Index, m.Chunk.Text)
+		if req.RAG.Advisory {
+			if cited[m.Chunk.DocID] {
+				continue
+			}
+			cited[m.Chunk.DocID] = true
+			for _, b := range best {
+				if b.Chunk.DocID == m.Chunk.DocID {
+					m = b // show the most relevant chunk of this document
+					break
+				}
+			}
+		}
 		sources = append(sources, api.Source{
 			DocID:      m.Chunk.DocID,
 			Title:      title,
@@ -801,7 +830,7 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 	}
 
 	msgs := []llm.Message{
-		{Role: "system", Content: ragSystemPrompt},
+		{Role: "system", Content: systemPrompt},
 		{Role: "user", Content: fmt.Sprintf("บริบทเอกสารอ้างอิงจากคลังความรู้:\n%s\n\nคำถาม: %s", ctxBuf.String(), req.Question)},
 	}
 
@@ -820,11 +849,11 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 	tGen := time.Now()
 	var answer string
 	if req.Stream {
-		answer, err = p.LLM.Stream(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: 1500}, func(tok string) {
+		answer, err = p.LLM.Stream(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: maxTokens}, func(tok string) {
 			notify(api.Event{Type: "token", Text: tok})
 		})
 	} else {
-		answer, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: 1500})
+		answer, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: maxTokens})
 	}
 	timings["analysis"] = time.Since(tGen).Milliseconds()
 	if err != nil {

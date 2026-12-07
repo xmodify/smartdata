@@ -290,12 +290,30 @@ class LineOaService
      */
     public function replyText(string $replyToken, string $text, array $quickReplies = []): bool
     {
-        // LINE single text message limit is 5,000 characters
-        $safeText = mb_strlen($text) > 4800
-            ? mb_substr($text, 0, 4780) . "\n...(ข้อความยาวเกินขีดจำกัด LINE)"
+        $messages = array_map(fn (string $part) => ['type' => 'text', 'text' => $part], $this->splitLineText($text));
+
+        return $this->replyMessages($replyToken, $messages, $quickReplies);
+    }
+
+    /**
+     * LINE รับข้อความละไม่เกิน 5,000 ตัวอักษร และตอบได้ครั้งละ 5 ข้อความ — แบ่งที่ท้ายบรรทัด
+     *
+     * @return array<int, string>
+     */
+    protected function splitLineText(string $text, int $limit = 4800, int $max = 5): array
+    {
+        $parts = [];
+        while (mb_strlen($text) > $limit && count($parts) < $max - 1) {
+            $cut = mb_strrpos(mb_substr($text, 0, $limit), "\n");
+            $cut = $cut === false || $cut < $limit / 2 ? $limit : $cut;
+            $parts[] = rtrim(mb_substr($text, 0, $cut));
+            $text = ltrim(mb_substr($text, $cut), "\n");
+        }
+        $parts[] = mb_strlen($text) > $limit
+            ? mb_substr($text, 0, $limit - 20) . "\n...(ข้อความยาวเกินขีดจำกัด LINE)"
             : $text;
 
-        return $this->replyMessages($replyToken, [['type' => 'text', 'text' => $safeText]], $quickReplies);
+        return $parts;
     }
 
     public function moduleEmoji(string $code): string
@@ -929,10 +947,10 @@ class LineOaService
             'history' => $history,
             'doc_id' => null,
             'llm' => $this->goClient->buildLlmConfig(['_rotate' => true]),
-            'rag' => [
+            'rag' => array_merge([
                 'top_k' => (int) AiSetting::get('rag_top_k', 4),
                 'min_score' => (float) AiSetting::get('rag_min_score', 0.55),
-            ],
+            ], $agent->ragOptions()),
             'sensitive_pattern' => $this->goSensitivePattern(),
             'sql_denied' => '',
             'enable_analysis' => AiSetting::get('go_ai_enable_analysis', 'N') === 'Y',

@@ -56,6 +56,19 @@ func TestRouteCrossModuleAndInScope(t *testing.T) {
 	}
 }
 
+func TestKnowledgeOnlyAgentKeepsPlanQuestions(t *testing.T) {
+	info := api.AgentInfo{Code: "hospital_info"}
+	dir := []api.DirectoryEntry{{Code: "hr_payroll", DomainKeywords: map[string]int{"บุคลากร": 5, "การเงิน": 5}}}
+	for _, q := range []string{"ตัวชี้วัดด้านบุคลากรมีอะไรบ้าง", "วิเคราะห์ทิศทางการเงินขององค์กร", "เข็มมุ่งปีนี้คืออะไร"} {
+		if d := Route(q, info, dir, nil, "smart"); d.Intent != IntentRAG {
+			t.Fatalf("%s: expected rag, got %+v", q, d)
+		}
+	}
+	if d := Route("บุคลากรมีกี่คน", info, dir, nil, "smart"); d.Intent != IntentOutOfScope {
+		t.Fatalf("data question should still redirect, got %+v", d)
+	}
+}
+
 func TestRouteSQLFollowUp(t *testing.T) {
 	moph, _, dir := sampleAgents()
 	hist := []api.HistoryMsg{

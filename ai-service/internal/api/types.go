@@ -54,6 +54,8 @@ type HistoryMsg struct {
 type RAGOptions struct {
 	TopK     int     `json:"top_k"`
 	MinScore float64 `json:"min_score"`
+	// Advisory reads the documents broadly and lets Donkey add its own, clearly labelled, observations.
+	Advisory bool `json:"advisory,omitempty"`
 }
 
 // ChatRequest is what Laravel posts to /v1/chat.

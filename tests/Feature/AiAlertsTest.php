@@ -177,6 +177,20 @@ class AiAlertsTest extends TestCase
         $this->assertStringContainsString('ได้ BMS Session ใหม่แล้ว', $this->sentText());
     }
 
+    public function test_long_line_reply_is_split_instead_of_cut(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        $text = implode("\n", array_map(fn ($i) => "ตัวชี้วัดที่ {$i} " . str_repeat('ก', 200), range(1, 46)));
+
+        app(\App\Services\Ai\LineOaService::class)->replyText('reply-token', $text, [['label' => 'หน้าหลัก', 'text' => '/home']]);
+
+        $messages = collect(Http::recorded())->last()[0]['messages'];
+        $this->assertGreaterThan(1, count($messages));
+        $this->assertSame($text, implode("\n", array_column($messages, 'text')));
+        $this->assertArrayHasKey('quickReply', end($messages));
+    }
+
     public function test_gemini_quota_80_percent_alert(): void
     {
         Http::fake(['api.line.me/*' => Http::response([], 200)]);

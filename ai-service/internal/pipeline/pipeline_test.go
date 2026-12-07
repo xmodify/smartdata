@@ -257,6 +257,37 @@ func TestRAGScopedAnswer(t *testing.T) {
 	}
 }
 
+func TestRAGAdvisoryReadsWholePlanInOrder(t *testing.T) {
+	var system, user string
+	var maxTokens int
+	fl := &fakeLLM{
+		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+			system, user, maxTokens = msgs[0].Content, msgs[1].Content, opt.MaxTokens
+			return "ok", nil
+		},
+	}
+	store := &fakeRAG{chunks: []rag.Chunk{
+		{ID: 2, DocID: 10, Index: 2, Title: "แผน", Text: "ท่อนสอง", Vec: []float32{1, 0, 0}},
+		{ID: 1, DocID: 10, Index: 1, Title: "แผน", Text: "ท่อนแรก", Vec: []float32{0.2, 1, 0}},
+	}}
+	p := New(fl, &fakeDB{}, store, nil, fakeCtx{}, Config{})
+	req := baseReq("hospital_info")
+	req.Agent.SQLCapable = false
+	req.Question = "วิเคราะห์ทิศทางองค์กร"
+	req.RAG = api.RAGOptions{TopK: 60, MinScore: 0.01, Advisory: true}
+
+	res := p.Handle(context.Background(), req, nil)
+	if !res.Success || len(res.Sources) != 1 || res.Sources[0].ChunkIndex != 2 {
+		t.Fatalf("expected one citation per document, got %+v", res)
+	}
+	if system != ragAdvisorySystemPrompt || maxTokens != 8000 {
+		t.Fatalf("expected advisory prompt, got max=%d", maxTokens)
+	}
+	if strings.Index(user, "ท่อนแรก") > strings.Index(user, "ท่อนสอง") {
+		t.Fatal("chunks must be in document order")
+	}
+}
+
 func TestCloudGeminiBlocksIndividualPatientRecordsPDPA(t *testing.T) {
 	db := &fakeDB{}
 	p := New(&fakeLLM{}, db, nil, nil, fakeCtx{}, Config{})

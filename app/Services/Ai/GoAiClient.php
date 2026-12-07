@@ -44,7 +44,7 @@ class GoAiClient
 
     public function expectedVersion(): string
     {
-        return trim((string) config('ai.go_version', '1.0.0'));
+        return trim((string) config('ai.go_version'));
     }
 
     public function isWindows(): bool
