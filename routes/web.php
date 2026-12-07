@@ -103,6 +103,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/service', [App\Http\Controllers\Hosxp\OpdController::class, 'index'])->name('hosxp.opd.service');
         Route::get('/wait-time', [App\Http\Controllers\Hosxp\OpdController::class, 'waitTime'])->name('hosxp.opd.wait_time');
         Route::get('/telehealth', [App\Http\Controllers\Hosxp\OpdController::class, 'telehealth'])->name('hosxp.opd.telehealth');
+        Route::get('/kpi/wait-120', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'opdWait120'])->name('hosxp.opd.kpi_wait_120');
     });
 
     Route::prefix('hosxp/lab')->middleware('module.access:hosxp.lab,view')->group(function () {
@@ -118,6 +119,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/service', [App\Http\Controllers\Hosxp\IpdController::class, 'index'])->name('hosxp.ipd.service');
         Route::get('/severity', [App\Http\Controllers\Hosxp\IpdController::class, 'severity'])->name('hosxp.ipd.severity');
         Route::get('/readmit', [App\Http\Controllers\Hosxp\IpdController::class, 'readmit'])->name('hosxp.ipd.readmit');
+        Route::get('/kpi/cmi', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ipdCmi'])->name('hosxp.ipd.kpi_cmi');
+        Route::get('/kpi/acsc', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ipdAcsc'])->name('hosxp.ipd.kpi_acsc');
+        Route::get('/kpi/sepsis', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ipdSepsis'])->name('hosxp.ipd.kpi_sepsis');
     });
 
     Route::prefix('hosxp/icu')->middleware('module.access:hosxp.icu,view')->group(function () {
@@ -173,6 +177,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/night-shift', [App\Http\Controllers\Hosxp\PharController::class, 'nightShift'])->name('hosxp.phar.night_shift');
         Route::get('/custom-drug', [App\Http\Controllers\Hosxp\PharController::class, 'customDrug'])->name('hosxp.phar.custom_drug');
         Route::get('/custom-drug/export', [App\Http\Controllers\Hosxp\PharController::class, 'customDrugExport'])->name('hosxp.phar.custom_drug_export');
+        Route::get('/kpi/med-error', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'pharMedError'])->name('hosxp.phar.kpi_med_error');
     });
 
     Route::prefix('hosxp/ncd')->middleware('module.access:hosxp.ncd,view')->group(function () {
@@ -181,6 +186,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/hd-private-report', [App\Http\Controllers\Hosxp\NcdController::class, 'hd_private_report'])->name('hosxp.ncd.hd_private_report');
         Route::get('/register/{clinic_code}', [App\Http\Controllers\Hosxp\NcdController::class, 'clinic_register'])->name('hosxp.ncd.clinic_register');
         Route::get('/report/{clinic_code}', [App\Http\Controllers\Hosxp\NcdController::class, 'clinic_report'])->name('hosxp.ncd.clinic_report');
+        Route::get('/kpi/dm-hba1c', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ncdDmHba1c'])->name('hosxp.ncd.kpi_dm_hba1c');
+        Route::get('/kpi/ht-bp', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ncdHtBp'])->name('hosxp.ncd.kpi_ht_bp');
+        Route::get('/kpi/ckd-egfr', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ncdCkdEgfr'])->name('hosxp.ncd.kpi_ckd_egfr');
+        Route::get('/kpi/predm', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'ncdPredm'])->name('hosxp.ncd.kpi_predm');
     });
 
     Route::prefix('hosxp/pcu')->middleware('module.access:hosxp.pcu,view')->group(function () {
@@ -203,6 +212,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/revisit-48h', [App\Http\Controllers\Hosxp\ErController::class, 'revisit_48h'])->name('hosxp.er.revisit_48h');
         Route::get('/top20', [App\Http\Controllers\Hosxp\ErController::class, 'top20'])->name('hosxp.er.top20');
         Route::get('/non-doctor', [App\Http\Controllers\Hosxp\ErController::class, 'non_doctor'])->name('hosxp.er.non_doctor');
+        Route::get('/kpi/ems-critical', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'erEmsCritical'])->name('hosxp.er.kpi_ems_critical');
+        Route::get('/kpi/stroke', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'erStroke'])->name('hosxp.er.kpi_stroke');
+        Route::get('/kpi/stemi', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'erStemi'])->name('hosxp.er.kpi_stemi');
+        Route::get('/accident-19', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'erAccident19'])->name('hosxp.er.accident_19');
+        Route::get('/kpi/head-injury', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'erHeadInjury'])->name('hosxp.er.kpi_head_injury');
+        Route::get('/kpi/er-death', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'erDeath'])->name('hosxp.er.kpi_er_death');
     });
 
     Route::prefix('hosxp/refer')->middleware('module.access:hosxp.refer,view')->group(function () {
@@ -212,6 +227,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/refer-out-4h', [App\Http\Controllers\Hosxp\ReferController::class, 'refer_out_4h'])->name('hosxp.refer.refer_out_4h');
         Route::get('/refer-out-24h', [App\Http\Controllers\Hosxp\ReferController::class, 'refer_out_24h'])->name('hosxp.refer.refer_out_24h');
         Route::get('/refer-out-top20', [App\Http\Controllers\Hosxp\ReferController::class, 'refer_out_top20'])->name('hosxp.refer.refer_out_top20');
+        Route::get('/kpi/refer-back', [App\Http\Controllers\Hosxp\StrategicKpiReportController::class, 'referBack'])->name('hosxp.refer.kpi_refer_back');
     });
 
     Route::prefix('hosxp/death')->middleware('module.access:hosxp.death,view')->group(function () {

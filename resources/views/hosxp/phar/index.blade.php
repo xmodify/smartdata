@@ -169,7 +169,16 @@
                                     <span class="small text-dark fw-bold">ข้อมูลการใช้ยา OPOH</span>
                                     <i class="fas fa-chevron-right text-muted" style="font-size: 0.7rem;"></i>
                                 </div>
-                            </a>                        
+                            </a>
+                            <a href="{{ route('hosxp.phar.kpi_med_error') }}" class="list-group-item list-group-item-action py-2 px-4 border-top" style="background-color:#faf5ff;">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small text-dark fw-bold d-flex flex-wrap align-items-center gap-1">
+                                        <span>ความคลาดเคลื่อนทางยาระดับ E ขึ้นไป (Med Error)</span>
+                                        <span class="badge rounded-pill text-white" style="font-size:.68rem;background:#23845e;">SP1.3.02</span>
+                                    </span>
+                                    <i class="fas fa-chevron-right text-muted" style="font-size: 0.7rem;"></i>
+                                </div>
+                            </a>
                         </div>
                     </div>
                 </div>

@@ -69,7 +69,12 @@
                                             </span>
                                         @endif
                                         <div>
-                                            <div class="small text-dark fw-bold">{{ $item['label'] }}</div>
+                                            <div class="small text-dark fw-bold d-flex flex-wrap align-items-center gap-1">
+                                                <span>{{ $item['label'] }}</span>
+                                                @if(!empty($item['badge']))
+                                                    <span class="badge rounded-pill" style="font-size:0.68rem; background:{{ $item['badge_color'] ?? ($item['color'] ?? $accent) }}; color:#fff;">{{ $item['badge'] }}</span>
+                                                @endif
+                                            </div>
                                             @if(!empty($item['desc']))
                                                 <div class="text-muted" style="font-size: 0.72rem;">{{ $item['desc'] }}</div>
                                             @endif

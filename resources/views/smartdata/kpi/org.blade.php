@@ -111,7 +111,7 @@
             <div class="kpi-card">
                 <div class="fw-bold text-dark mb-2"><i class="fas fa-list-ol me-1 text-primary"></i>เปรียบเทียบผลรายตัวชี้วัดข้ามปีงบ</div>
                 <div class="table-responsive">
-                    <table class="table table-hover table-bordered table-sm align-middle mb-0 kpi-trend-datatable" style="width: 100%"
+                    <table class="table table-hover align-middle mb-0 kpi-trend-datatable" style="width: 100%"
                            data-export-title="เปรียบเทียบ KPI ยุทธศาสตร์ {{ $strategyDash['plan']->start_year }}-{{ $strategyDash['plan']->end_year }}">
                         <thead class="table-light">
                             <tr>
