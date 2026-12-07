@@ -1,5 +1,8 @@
 # SmartData Workspace Rules
 
+## 0. Keep the rules up to date (Mandatory)
+When a change adds or alters a rule, standard, workflow, permission, storage location or deploy step that a future task must follow, **update the matching document in the same task, without being asked**: this file (short rule), `docs/standards/*` (detail), or the module's design doc. Remove statements that the change made wrong. Ordinary bug fixes and one-off features need no doc change. State in the final report which documents were updated.
+
 ## 1. Database Schema & Upgrade Workflow (Mandatory)
 
 SmartData uses **1 migration file per main module** (for fresh installs & tests) paired with **`database/extracted_schemas.json`** (for all ongoing updates on existing servers).
@@ -8,7 +11,12 @@ Production upgrade button (`POST /admin/upgrade-structure` in `app/Http/Controll
 1. `php artisan migrate --force` (only runs brand-new migration files not yet executed)
 2. Syncs every table listed in `database/extracted_schemas.json` (`syncTableSchema()`): creates missing tables, adds/alters columns & indexes, and **DROPS any column not present in `extracted_schemas.json`**.
 3. Runs `DatabaseSeeder::syncJsonSeeds()` (imports `*_seeds.json` + runs `ModuleRegistrySeeder`).
-4. Runs `php artisan optimize:clear`.
+4. Moves knowledge files still in public storage to private storage (`AiKnowledgeDoc::moveFilesToPrivate()`).
+5. Checks / restarts the Go AI service (restarts when its version differs from `config('ai.go_version')`).
+6. Updates each module's Donkey schema vectors (only changed sections; failures such as a full quota do not stop the upgrade).
+7. Runs `php artisan optimize:clear`.
+
+The UI button "Update Version" runs `git reset --hard` + `git pull` and then these steps — anything production needs must be committed (including `bin/`) or handled by one of these steps.
 
 **Whenever you ADD, MODIFY, or DELETE any database table, column, or index, you MUST ALWAYS follow these rules automatically without waiting for the user to remind you:**
 
@@ -43,6 +51,9 @@ Production upgrade button (`POST /admin/upgrade-structure` in `app/Http/Controll
   - Module color themes may override only the properties that differ, inside the page's `@push('styles')`.
   - Excel button: `className: 'btn btn-success'` only (no `btn-sm`); use the standard `dom` / `language` config verbatim.
 - After route, view, config, or module changes, run `php artisan optimize:clear` and verify with `php artisan test tests/Feature/ModulePermissionTest.php`.
+
+- **Uploaded internal files** are stored on the private disk (`Storage::disk('local')` → `storage/app/private`) and served only through a route that checks permission — never on the `public` disk (it is reachable by URL without login). Database backups do not include these files.
+- **Two admin levels:** ผู้ดูแลโปรแกรม (the single super-admin account) and ผู้ดูแลระบบ (`role = admin`: จัดการผู้ใช้งานและสิทธิ์, ฐานความรู้ AI, and every work module). Any new system-level page (system settings, monitor, AI engine, licenses, upgrade, debug) must be inside the `super_admin` middleware group, listed in `PermissionService::SUPER_ADMIN_SUB_MODULES`, and placed in the ผู้ดูแลโปรแกรม menu group in `ModuleRegistrySeeder`.
 
 ## 3. Mobile / Tablet / iPad App-Like UI Standard
 - **Use shared app layouts:** Always extend `layouts.module` (or `layouts.app`) so pages inherit PWA manifest (`public/manifest.webmanifest`), `viewport-fit=cover` safe-area support, mobile Bottom Navigation Bar (`< 992px`), iPad Floating Dock (`768px–991.98px`), and App Switcher / Account Bottom Sheets (`layouts/partials/_mobile_bottom_nav.blade.php`).
@@ -84,4 +95,6 @@ Whenever you change anything under `app/Services/Ai/` (agents, context services,
 - **PDPA is enforced in code, not only in prompts:** never list 🔒 columns in schema context, never write prompt rules like "unless the user asks directly", and keep the `validateSqlSafety()` block + result masking for `sensitive_columns`.
 - **Prefer tested examples:** add verified "question → SQL" examples (run against a real DB) instead of adding more tables.
 - **New agent:** class in `app/Services/Ai/Modules/` → register in `ModuleAgentRegistry::$agentClasses` → set `ai_system_prompt` / `ai_target_db` via `ModuleRegistrySeeder`.
+- **"ข้อมูล รพ." (`hospital_info`) is the only knowledge-only Donkey:** it reads shared documents broadly and may give clearly labelled observations (`ragOptions()`); facts and numbers must still come from the documents, and it never states actual KPI performance.
+- **Changing anything in `ai-service/` (Go):** bump the version in `config/ai.php` (`go_version`), `ai-service/build.ps1` and `cmd/ai-service/main.go`, run `ai-service\build.ps1`, and commit `bin/` — otherwise production keeps running the old binary.
 - **Before finishing:** try every quick prompt of the module, a request for a national ID/phone number (must be refused), and an out-of-module question (must redirect); then run `ModulePermissionTest`.

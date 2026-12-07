@@ -30,7 +30,7 @@
 | โมดูล | Agent | ฐาน | หมายเหตุ |
 |---|---|---|---|
 | **ทุก 13 โมดูลหลักใน `sys_modules`** | **✓ ครบ 100%** | hosxp / backoffice / mysql | รวม `WelfareAgent` แล้ว · `php artisan schema:docs` ไม่มีชื่อตารางที่ไม่มีในฐาน |
-| `hospital_info` (**ข้อมูล รพ.**) | ✓ | ไม่มี SQL (RAG ล้วน) | อ่านเอกสารกลาง (`global`) เท่านั้น ใช้ได้ทุก จนท. ที่เปิด `allow_copilot` (Hub / Web / LINE) |
+| `hospital_info` (**ข้อมูล รพ.**) | ✓ | ไม่มี SQL (RAG ล้วน) | อ่านเอกสารกลาง (`global`) เท่านั้น ใช้ได้ทุก จนท. ที่เปิด `allow_copilot` (Hub / Web / LINE) · อ่านกว้างและวิเคราะห์ได้ (ข้อ 7) |
 | `mra` | ✓ | `mysql` + `hosxp` | รองรับ 2 ฐานแล้ว: อ่านผลตรวจ `mra_*` ใน SmartData และคิวชาร์ตรอสรุปใน HOSxP |
 | คลังความรู้ (RAG) | — | mysql | รออัปโหลดเอกสารคู่มือ/นโยบาย รพ. เข้าแต่ละโมดูล + `ข้อมูล รพ.` |
 
@@ -58,6 +58,7 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 - **3 โมเดลมาตรฐาน (Alias ใน LiteLLM — เปลี่ยนรุ่นจริงทีหลังโดยไม่แก้โค้ด):** `hospital-embed` (`AI_MODEL_EMBED`), `hospital-fast` (`AI_MODEL_FAST`), `hospital-deep` (`AI_MODEL_DEEP`)
 - **Build & Deploy (Windows Dev → AlmaLinux Production):**
   - บน Windows รัน `powershell -ExecutionPolicy Bypass -File ai-service\build.ps1` เพื่อคอมไพล์ `bin/smartdata-ai-linux-amd64` (ไม่ต้องลง Go บนเครื่อง Production)
+  - **ทุกครั้งที่แก้ Go ต้องเลื่อนเลขเวอร์ชัน** 3 ที่ให้ตรงกัน: `config/ai.php` (`go_version`), `ai-service/build.ps1`, `cmd/ai-service/main.go` แล้ว commit `bin/` — production รีสตาร์ตเฉพาะเมื่อเวอร์ชันต่างจากที่รันอยู่ (ไม่อ่านจาก `.env`)
   - บน AlmaLinux ระบบจะ **เปิด/รีสตาร์ต `bin/smartdata-ai-linux-amd64` ตรงจากโฟลเดอร์ smartdata อัตโนมัติ** หลัง `git pull`, ในปุ่มอัปเกรดโครงสร้าง (`StructureController::upgrade`), กดปุ่มในหน้าตั้งค่า AI, และมี Watchdog `php artisan ai:ensure-running` ใน `routes/console.php` ทุก 1 นาที (หากติด SELinux ให้รัน `sudo bash deploy/install-ai-service.sh` ครั้งเดียว)
 - **สร้าง Schema Vectors (เมื่อเชื่อมต่อ GX10 แล้ว):** รัน `php artisan ai:index-schemas`
 
@@ -68,6 +69,7 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 | 0 | เปิดจากโมดูลไหน · ผู้ใช้มีสิทธิ์โมดูลนั้นไหม · โมดูลมีดองกี้ไหม | ไม่ผ่าน → ปฏิเสธ | `ChatOrchestrator::resolveAgentForUser()` |
 | 0.5 | ขอข้อมูลส่วนบุคคล (`cid`/เบอร์/ที่อยู่/อีเมล) หรือ **ขอข้อมูลผู้ป่วยรายบุคคลบน Gemini (Cloud)** | ปฏิเสธทันที (PDPA) | `pipeline.IsDirectPIIRequest()` / `IsCloudProvider()` |
 | 1 | ทักทาย / ถามว่าดองกี้ทำอะไรได้บ้าง | ตอบทั่วไป (ไม่ค้นคลัง) | `router.isMetaOrGreeting()` |
+| 1.5 | ดองกี้ไม่มี SQL (ข้อมูล รพ.) และถามเรื่องเอกสาร/แผน (เข็มมุ่ง, ตัวชี้วัด, ทิศทาง …) | **ค้นคลัง** ไม่ redirect แม้มีคำของโมดูลอื่น | `router.planKeywords` |
 | 2 | คำถามเป็นเรื่องของโมดูลอื่นชัดเจน | แนะนำให้ไปดองกี้โมดูลนั้น | `router.DetectCrossModule()` |
 | 3 | ผู้ใช้เลือกโหมดเองในหน้าแชท (SQL / เอกสาร / คุยทั่วไป) | ทำตามโหมด (คุยทั่วไป = ไม่ค้นคลัง) | `req.Mode` |
 | 4 | ขอร่างข้อความ / ถามเชิงแนวคิด | ตอบทั่วไป (ไม่ค้นคลัง) | `router.draftPatterns` |
@@ -134,7 +136,7 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 7. **ความรู้:** อัปโหลดคู่มือ/ระเบียบของโมดูลในคลังความรู้ โดยเลือก "ใช้กับดองกี้โมดูล" = โมดูลใหม่
 8. **ทดสอบ:** เพิ่ม code ใน `$expectedCodes` ของ `DonkeyModuleAgentTest` → รัน `DonkeyModuleAgentTest` + `DonkeyKnowledgeTest` + `ModulePermissionTest` → ลองถามจริงตามข้อ 8 (quick prompts, ขอเลขบัตร = ต้องปฏิเสธ, คำถามนอกโมดูล = ต้อง redirect)
 
-ถ้ายังทำดองกี้ไม่ทัน ให้ใส่ code ใน `$modulesWithoutDonkeyYet` ของ test นั้นชั่วคราว (ตอนนี้: `welfare`) และเพิ่มในแผนข้อ 9
+ถ้ายังทำดองกี้ไม่ทัน ให้ใส่ code ใน `$modulesWithoutDonkeyYet` ของ test นั้นชั่วคราว และเพิ่มในแผนข้อ 9
 - โมดูลที่มีตารางผลงานใน smartdata (เช่น MRA → `mra_audits`, `mra_audit_sections`) ควรให้ Agent ตอบจากตารางเหล่านั้นได้ด้วย ไม่ใช่แค่ HOSxP
 
 ## 5. SQL ที่ดองกี้สร้าง
@@ -158,6 +160,10 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 - **ดองกี้ใช้คลังเมื่อใด:** (1) คำถามมีคำแนว คู่มือ/ระเบียบ/แนวทาง/ขั้นตอน/CPG → ค้นคลังเสมอ (2) คำถามทั่วไปอื่น ๆ → ค้นคลังของโมดูลก่อน ถ้าเจอท่อนที่คะแนน ≥ `rag_min_score` ตอบจากเอกสารพร้อมแหล่งอ้างอิง ไม่เจอค่อยตอบทั่วไป (3) ทักทาย / ขอร่างข้อความ / ผู้ใช้เลือกโหมดคุยทั่วไป → ไม่ค้น · ถ้าโมดูลไม่มีท่อนที่แปลง Vector เลย จะไม่เรียก embed (`hasSearchableChunks()`)
 - ขอบเขตโมดูลบังคับใน `VectorRagService::applyModuleScope()` ทุกเส้นทาง รวมถึงการระบุ `doc_id`
 - เปลี่ยนโมเดล Embedding แล้วต้องกด "Re-Embed ทั้งหมด" (Vector ต่างขนาดจะถูกข้าม)
+- ค้นด้วย Vector เท่านั้น: เอกสารที่ยังไม่แปลง หรือผู้ให้บริการไม่มี Embedding (BMS) / โควตาเต็ม จะตอบจากเอกสารไม่ได้
+- ค่าค้นกลาง `rag_top_k` 4 ท่อน · ดองกี้ข้อมูล รพ. ทับด้วย `ragOptions()` = สูงสุด 60 ท่อน + `advisory` (แยก "จากเอกสาร" กับ "ข้อสังเกตของดองกี้") — ถ้าเอกสารกลางโตจนเกิน 60 ท่อนมาก ต้องทบทวนค่านี้
+- การแปลง Vector ทำทีละช่วงพร้อมแถบ %: ชนโควตาต่อนาทีจะรอแล้วทำต่อ, ค้างแล้วกดใหม่ทำต่อจากเดิม, แปลงไม่สำเร็จ Vector เดิมยังอยู่
+- ไฟล์ต้นฉบับเก็บที่ `storage/app/private/knowledge` (เปิดผ่านปุ่มที่ตรวจสิทธิ์เท่านั้น)
 - หน้าคลังความรู้แสดง "ความรู้ของดองกี้แต่ละโมดูล" (แปลง Vector แล้ว/ทั้งหมด) — โมดูลที่เป็น 0 คือดองกี้ที่ยังไม่มีความรู้
 - ตัวอย่าง: คู่มือ MRA สปสช. 2563 + `docs/mra/design.md` → ขอบเขต `mra`, หมวด "เกณฑ์ / ตัวชี้วัด" / "คู่มือการใช้งานระบบ"
 - PDF ที่ดึงข้อความไทยไม่ได้ (ฟอนต์ฝัง) ต้องแปลงเป็นข้อความก่อน มิฉะนั้น chunk จะว่าง
