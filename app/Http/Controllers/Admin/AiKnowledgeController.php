@@ -65,7 +65,14 @@ class AiKnowledgeController extends Controller
 
         $schemaVectors = $this->schemaVectorStats();
 
-        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule', 'schemaVectors'));
+        // เปลี่ยนโมเดล embedding → ของเดิมค้นไม่เจอ ต้องเตือนให้สร้างใหม่
+        $modelChange = [
+            'modules' => collect($schemaVectors['rows'])->where('other', '>', 0)->count(),
+            'docs' => $schemaVectors['embed_model'] === '' ? 0 : $allDocs->where('status', 'indexed')
+                ->filter(fn ($d) => $d->embedded_model && $d->embedded_model !== $schemaVectors['embed_model'])->count(),
+        ];
+
+        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule', 'schemaVectors', 'modelChange'));
     }
 
     /**
@@ -102,13 +109,18 @@ class AiKnowledgeController extends Controller
                 300,
                 fn () => app(\App\Services\Ai\SchemaCatalogService::class)->driftReport($agent)
             );
-            $expected = count(app(\App\Services\Ai\SchemaCatalogService::class)->buildVectorSections($agent));
-            $lastTs = !empty($current->last_at) ? \Carbon\Carbon::parse($current->last_at)->timestamp : 0;
+            // เทียบจากเนื้อหาจริง ไม่ใช่เวลาแก้ไฟล์ (git pull เปลี่ยนเวลาไฟล์แม้เนื้อหาเดิม)
+            $sections = app(\App\Services\Ai\SchemaCatalogService::class)->buildVectorSections($agent);
+            $stored = $hasTable
+                ? \App\Models\AiKnowledgeVector::where('module_code', $code)->where('embed_model', $embedModel)
+                    ->where('embedding_dim', '>', 0)->whereNotNull('content_hash')->pluck('content_hash')->flip()
+                : collect();
+            $ready = count(array_filter($sections, fn ($s) => $stored->has(\App\Services\Ai\SchemaCatalogService::sectionHash($s))));
 
             $rows[] = [
-                'expected' => $expected,
+                'expected' => count($sections),
+                'ready' => $ready,
                 'drift' => $drift,
-                'doc_newer' => $drift && $lastTs > 0 && $drift['doc_mtime'] > $lastTs,
                 'code' => $code,
                 'name' => $agent->shortName(),
                 'current' => (int) ($current->cnt ?? 0),
@@ -141,7 +153,7 @@ class AiKnowledgeController extends Controller
 
             return response()->json([
                 'success' => $exit === 0,
-                'message' => $exit === 0 ? 'อัปเดตเอกสารโครงสร้างจากฐานข้อมูลจริงแล้ว — กด "สร้างใหม่ทั้งหมด" เพื่ออัปเดตความรู้ดองกี้' : 'อัปเดตเอกสารไม่สำเร็จ',
+                'message' => $exit === 0 ? 'อัปเดตเอกสารโครงสร้างจากฐานข้อมูลจริงแล้ว — กด "อัปเดตทั้งหมด" เพื่ออัปเดตความรู้ดองกี้' : 'อัปเดตเอกสารไม่สำเร็จ',
                 'output' => trim($output->fetch()),
             ]);
         } catch (\Throwable $e) {
@@ -164,28 +176,20 @@ class AiKnowledgeController extends Controller
         @set_time_limit(300);
         try {
             $output = new \Symfony\Component\Console\Output\BufferedOutput();
-            $exit = \Illuminate\Support\Facades\Artisan::call('ai:index-schemas', ['--module' => $module, '--force' => true], $output);
+            $exit = \Illuminate\Support\Facades\Artisan::call('ai:index-schemas', ['--module' => $module], $output);
             $text = trim($output->fetch());
-
-            // สร้างใหม่สำเร็จแล้ว → ลบ vector ของโมเดลเก่าที่ค้างอยู่ของโมดูลนี้ (ค้นไม่ได้อยู่แล้ว)
-            if ($exit === 0) {
-                $embedModel = (string) (app(GoAiClient::class)->buildLlmConfig()['embed_model'] ?? '');
-                \App\Models\AiKnowledgeVector::where('module_code', $module)
-                    ->where('embed_model', '!=', $embedModel)
-                    ->delete();
-            }
 
             // สาเหตุจริงอยู่ในบรรทัดที่ขึ้นต้นด้วย ✗ / error ของคำสั่ง — ส่งกลับให้หน้าเว็บแสดงใต้แถว
             $reason = '';
             if ($exit !== 0) {
                 $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text) ?: [])));
-                $errs = array_values(array_filter($lines, fn ($l) => str_contains($l, '✗') || stripos($l, 'error') !== false || stripos($l, 'ไม่พบ') !== false || stripos($l, 'ยังไม่มี') !== false));
+                $errs = array_values(array_filter($lines, fn ($l) => str_contains($l, '✗') || stripos($l, 'error') !== false || stripos($l, 'ไม่พบ') !== false || stripos($l, 'ยังไม่มี') !== false || str_contains($l, 'บันทึกไว้แล้ว')));
                 $reason = trim(ltrim(implode(' | ', $errs ?: array_slice($lines, -2)), '✗ '));
             }
 
             return response()->json([
                 'success' => $exit === 0,
-                'message' => $exit === 0 ? 'สร้าง Vector ของโมดูลนี้ใหม่เรียบร้อย' : 'สร้างไม่สำเร็จ' . ($reason !== '' ? ' — ' . $reason : ' — ตรวจว่า Go AI Service เปิดอยู่'),
+                'message' => $exit === 0 ? 'อัปเดตความรู้ของโมดูลนี้เรียบร้อย' : 'สร้างไม่สำเร็จ' . ($reason !== '' ? ' — ' . $reason : ' — ตรวจว่า Go AI Service เปิดอยู่'),
                 'reason' => $reason,
                 'output' => $text,
             ]);

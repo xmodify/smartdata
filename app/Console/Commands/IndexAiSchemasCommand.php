@@ -58,64 +58,62 @@ class IndexAiSchemasCommand extends Command
             $domainsLabel = implode('+', array_keys($agent->allowedTablesByDb()) ?: [$agent->targetDb() ?: 'mysql']);
             $this->line("• [{$code}] ({$domainsLabel}) — " . count($sections) . ' sections');
 
-            // หัวข้อเดิมใน DB (โมเดล embed เดียวกัน) — ใช้เทียบ hash เพื่อข้ามหัวข้อที่ไม่เปลี่ยน (ประหยัดเวลา/โควตา)
-            $existing = $force ? collect() : AiKnowledgeVector::where('module_code', $code)
-                ->where('embed_model', $embedModel)
-                ->get(['source_key', 'content_hash', 'embedding_dim'])
-                ->keyBy('source_key');
+            $scope = fn () => AiKnowledgeVector::where('module_code', $code)->where('embed_model', $embedModel);
 
-            // 1) embed หัวข้อที่เปลี่ยนไว้ในหน่วยความจำก่อน — ถ้าล้มกลางทาง (เช่น โควตา) ชุดเดิมใน DB ยังอยู่ครบ ไม่แตะต้อง
-            $prepared = [];
-            $skipped = 0;
+            // หัวข้อเดิมใน DB (โมเดล embed เดียวกัน) — จับคู่ด้วยเนื้อหา ไม่ใช่ลำดับ (ประหยัดโควตา)
+            $existing = $force ? collect() : $scope()
+                ->whereNotNull('content_hash')
+                ->where('embedding_dim', '>', 0)
+                ->get(['id', 'source_key', 'content_hash'])
+                ->keyBy('content_hash');
+
+            $pending = [];
             foreach ($sections as $sec) {
-                $hash = hash('sha256', $sec['domain'] . "\n" . $sec['title'] . "\n" . $sec['content']);
-                $old = $existing->get($sec['key']);
-                if ($old && $old->content_hash === $hash && (int) $old->embedding_dim > 0) {
-                    $prepared[] = [$sec, null, $hash]; // ไม่เปลี่ยน — คง vector เดิม
-                    $skipped++;
-                    continue;
+                $hash = SchemaCatalogService::sectionHash($sec);
+                $old = $existing->get($hash);
+                if (!$old) {
+                    $pending[] = [$sec, $hash];
+                } elseif ($old->source_key !== $sec['key']) {
+                    // เนื้อหาเดิมแต่ย้ายตำแหน่ง — เปลี่ยนคีย์ ใช้ vector เดิม
+                    $scope()->where('source_key', $sec['key'])->where('id', '!=', $old->id)->delete();
+                    AiKnowledgeVector::whereKey($old->id)->update(['source_key' => $sec['key']]);
                 }
+            }
+            $skipped = count($sections) - count($pending);
+
+            // บันทึกทีละหัวข้อทันที — ถ้าล้มกลางทาง (เช่น โควตา) รอบถัดไปทำต่อจากเดิม ชุดเก่ายังไม่ถูกลบ
+            foreach ($pending as $done => [$sec, $hash]) {
                 try {
                     $vec = $go->embed($sec['title'] . "\n" . $sec['content']);
                 } catch (\Throwable $e) {
                     $this->error("  ✗ {$sec['key']}: {$e->getMessage()}");
-                    $this->warn("  ไม่ได้แก้ไขข้อมูลเดิมของโมดูล {$code} (ชุดเดิมยังใช้งานได้)");
+                    $this->warn('  บันทึกไว้แล้ว ' . ($skipped + $done) . '/' . count($sections) . ' หัวข้อ — สั่งอีกครั้งจะทำต่อเฉพาะที่เหลือ');
 
                     return self::FAILURE;
                 }
-                $prepared[] = [$sec, $vec, $hash];
+                AiKnowledgeVector::updateOrCreate(
+                    [
+                        'module_code' => $code,
+                        'source_key' => $sec['key'],
+                        'embed_model' => $embedModel,
+                    ],
+                    [
+                        'domain' => $sec['domain'],
+                        'title' => mb_substr($sec['title'], 0, 250),
+                        'content' => $sec['content'],
+                        'embedding' => $vec,
+                        'embedding_dim' => count($vec),
+                        'content_hash' => $hash,
+                    ]
+                )->touch();
             }
-            $this->line('  embed ใหม่ ' . (count($prepared) - $skipped) . " · ข้าม (ไม่เปลี่ยน) {$skipped}");
+            $this->line('  embed ใหม่ ' . count($pending) . " · ข้าม (ไม่เปลี่ยน) {$skipped}");
 
-            // 2) สลับชุดใหม่แทนชุดเดิมในครั้งเดียว (transaction) — ดองกี้ไม่เคยเห็นชุดที่ขาดครึ่งเดียว
-            DB::transaction(function () use ($prepared, $code, $embedModel) {
-                foreach ($prepared as [$sec, $vec, $hash]) {
-                    if ($vec === null) {
-                        continue;
-                    }
-                    AiKnowledgeVector::updateOrCreate(
-                        [
-                            'module_code' => $code,
-                            'source_key' => $sec['key'],
-                            'embed_model' => $embedModel,
-                        ],
-                        [
-                            'domain' => $sec['domain'],
-                            'title' => mb_substr($sec['title'], 0, 250),
-                            'content' => $sec['content'],
-                            'embedding' => $vec,
-                            'embedding_dim' => count($vec),
-                            'content_hash' => $hash,
-                        ]
-                    );
-                }
-                // หัวข้อที่ไม่มีในชุดใหม่แล้ว (เช่น ตารางที่เอาออกจาก whitelist) ลบทิ้ง
-                AiKnowledgeVector::where('module_code', $code)
-                    ->where('embed_model', $embedModel)
-                    ->whereNotIn('source_key', array_map(fn ($p) => $p[0]['key'], $prepared))
-                    ->delete();
-            });
-            $totalSaved += count($prepared);
+            // ครบแล้วจึงลบหัวข้อที่ไม่มีในชุดใหม่ (เช่น ตารางที่เอาออกจาก whitelist)
+            $scope()->whereNotIn('source_key', array_column($sections, 'key'))->delete();
+            // ของโมเดลเก่าค้นไม่ได้แล้ว ลบเมื่อชุดใหม่ครบ
+            AiKnowledgeVector::where('module_code', $code)->where('embed_model', '!=', $embedModel)->delete();
+            $totalSaved += count($sections);
         }
 
         $this->info("เสร็จสิ้น! บันทึก Schema Vectors ทั้งหมด {$totalSaved} รายการ ({$embedModel})");

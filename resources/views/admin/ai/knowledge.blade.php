@@ -92,6 +92,20 @@
     </div>
     @endif
 
+    @if($modelChange['modules'] || $modelChange['docs'])
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4" role="alert">
+        <div class="fw-bold"><i class="fas fa-triangle-exclamation me-2"></i>โมเดล Embedding เปลี่ยนเป็น <code>{{ $schemaVectors['embed_model'] }}</code> — ดองกี้ค้นความรู้ที่สร้างด้วยโมเดลเดิมไม่เจอ</div>
+        <ul class="small mb-0 mt-1">
+            @if($modelChange['modules'])
+                <li>ความรู้ด้านข้อมูล {{ $modelChange['modules'] }} โมดูล: กด <strong>อัปเดตทั้งหมด</strong> ในแท็บ "ความรู้ด้านข้อมูล" (สร้างใหม่ทุกหัวข้อ ใช้โควตามาก — Update Version จะไม่ทำให้เอง)</li>
+            @endif
+            @if($modelChange['docs'])
+                <li>เอกสารความรู้ {{ $modelChange['docs'] }} เล่ม: กด <strong>Re-Embed ทั้งหมด</strong></li>
+            @endif
+        </ul>
+    </div>
+    @endif
+
     <!-- Stats Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-3">
@@ -284,7 +298,7 @@
                             <td class="small text-muted text-truncate" style="max-width: 140px;" title="{{ $doc->embedded_model }}">
                                 {{ $doc->embedded_model ?: '-' }}
                             </td>
-                            <td class="small text-muted">{{ $doc->created_at ? $doc->created_at->format('d/m/Y H:i') : '-' }}</td>
+                            <td class="small text-muted">{{ DateThai($doc->created_at) }}</td>
                             <td class="text-end pe-4">
                                 <div class="btn-group btn-group-sm">
                                     <!-- View/Preview -->
@@ -338,29 +352,29 @@
                     <i class="fas fa-file-circle-check me-1"></i>อัปเดตเอกสารโครงสร้างจากฐานจริง
                 </button>
                 <button type="button" class="btn btn-success rounded-pill px-3" id="schema-reindex-all" @if(empty($schemaVectors['has_table'])) disabled @endif>
-                    <i class="fas fa-rotate me-1"></i>สร้างใหม่ทั้งหมด
+                    <i class="fas fa-rotate me-1"></i>อัปเดตทั้งหมด
                 </button>
                 </div>
             </div>
             <p class="small text-muted mb-3">
                 สร้างโดยผู้ดูแลระบบจากโค้ดของแต่ละโมดูล ไม่ใช่เอกสารที่อัปโหลด · โมเดล Embedding ปัจจุบัน:
                 <code>{{ $schemaVectors['embed_model'] ?: '-' }}</code>
-                · ถ้าเปลี่ยนโมเดล ต้องสร้างใหม่ มิฉะนั้นดองกี้จะหาโครงสร้างตารางไม่เจอ
+                · ปุ่มอัปเดตส่งไปสร้างเฉพาะหัวข้อที่เปลี่ยนหรือยังไม่ครบ (ถ้าเปลี่ยนโมเดลจะสร้างใหม่ทุกหัวข้อ)
             </p>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light">
-                        <tr><th>โมดูล</th><th class="text-center">หัวข้อที่ใช้งานได้</th><th>สร้างล่าสุด</th><th>สถานะ</th><th>ความสดใหม่ของโครงสร้าง</th><th class="text-end">จัดการ</th></tr>
+                        <tr><th>โมดูล</th><th class="text-center">หัวข้อที่เป็นปัจจุบัน</th><th>สร้างล่าสุด</th><th>สถานะ</th><th>ความสดใหม่ของโครงสร้าง</th><th class="text-end">จัดการ</th></tr>
                     </thead>
                     <tbody>
                         @foreach($schemaVectors['rows'] as $sv)
                             <tr data-module="{{ $sv['code'] }}">
                                 <td class="fw-semibold">{{ $sv['name'] }}</td>
-                                <td class="text-center">{{ $sv['current'] }}</td>
-                                <td class="small text-muted">{{ $sv['last_at'] ? \Carbon\Carbon::parse($sv['last_at'])->format('d/m/Y H:i') : '-' }}</td>
+                                <td class="text-center">{{ $sv['ready'] }}</td>
+                                <td class="small text-muted">{{ DateThai($sv['last_at']) }}</td>
                                 <td class="small sv-status">
-                                    @if($sv['current'] > 0 && $sv['current'] < $sv['expected'])
-                                        <span class="badge bg-danger-subtle text-danger" title="ดองกี้เห็น schema ไม่ครบ — กดสร้างใหม่">สร้างไม่ครบ ({{ $sv['current'] }}/{{ $sv['expected'] }})</span>
+                                    @if($sv['current'] > 0 && $sv['ready'] < $sv['expected'])
+                                        <span class="badge bg-danger-subtle text-danger" title="กดอัปเดต จะทำเฉพาะหัวข้อที่เหลือ">สร้างไม่ครบ ({{ $sv['ready'] }}/{{ $sv['expected'] }})</span>
                                     @elseif($sv['current'] === 0)
                                         <span class="badge bg-danger-subtle text-danger">ยังไม่ได้สร้าง{{ $sv['other'] > 0 ? ' (มีแต่ของโมเดลเก่า ' . $sv['other'] . ')' : '' }}</span>
                                     @elseif($sv['other'] > 0)
@@ -382,15 +396,13 @@
                                     @if($dr === null)
                                         <span class="text-muted">ตรวจไม่ได้</span>
                                     @elseif($nNew + $nGone > 0)
-                                        <span class="badge bg-warning-subtle text-warning-emphasis" title="{{ $tip }}">ฐานข้อมูลเปลี่ยน — ควรรัน schema:docs/extract แล้วสร้างใหม่</span>
-                                    @elseif($sv['doc_newer'])
-                                        <span class="badge bg-warning-subtle text-warning-emphasis">เอกสาร schema ใหม่กว่า vector — ควรสร้างใหม่</span>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis" title="{{ $tip }}">ฐานข้อมูลเปลี่ยน — ควรอัปเดตเอกสารโครงสร้างก่อน</span>
                                     @else
                                         <span class="badge bg-success-subtle text-success">ตรงกับฐานข้อมูล</span>
                                     @endif
                                 </td>
                                 <td class="text-end">
-                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill sv-reindex" data-module="{{ $sv['code'] }}" @if(empty($schemaVectors['has_table'])) disabled @endif>สร้างใหม่</button>
+                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill sv-reindex" data-module="{{ $sv['code'] }}" @if(empty($schemaVectors['has_table'])) disabled @endif>อัปเดต</button>
                                 </td>
                             </tr>
                         @endforeach

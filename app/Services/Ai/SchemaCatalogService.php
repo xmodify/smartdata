@@ -97,7 +97,7 @@ class SchemaCatalogService
                 }
                 $firstLine = trim(ltrim((string) strtok($chunk, "\n"), "#=- \t"));
                 $sections[] = [
-                    'key' => 'rules_' . ($i + 1),
+                    'key' => 'rules_' . substr(sha1($firstLine), 0, 16),
                     'domain' => $agent->targetDb() ?: 'mysql',
                     'title' => mb_substr($firstLine ?: ($agent->shortName() . ' rules #' . ($i + 1)), 0, 200),
                     'content' => mb_substr($chunk, 0, 2000),
@@ -115,14 +115,34 @@ class SchemaCatalogService
             $note = trim((string) ($ex['note'] ?? ''));
             $content = "คำถามตัวอย่าง: {$q}\nฐานข้อมูล: {$db}\n" . ($note !== '' ? "หมายเหตุ: {$note}\n" : '') . "```sql\n{$sql}\n```";
             $sections[] = [
-                'key' => 'example_' . ($i + 1),
+                'key' => 'example_' . substr(sha1($q), 0, 16),
                 'domain' => $db,
                 'title' => "ตัวอย่าง SQL: {$q}",
                 'content' => $content,
             ];
         }
 
+        // หัวข้อชื่อซ้ำ (บรรทัดแรก/คำถามเดียวกัน) ต้องได้คีย์ไม่ชนกัน
+        $seen = [];
+        foreach ($sections as &$section) {
+            $n = $seen[$section['key']] = ($seen[$section['key']] ?? 0) + 1;
+            if ($n > 1) {
+                $section['key'] .= '_' . $n;
+            }
+        }
+        unset($section);
+
         return $sections;
+    }
+
+    /**
+     * ลายนิ้วมือของหัวข้อ — เนื้อหาเดิม = ไม่ต้องเรียก embed ใหม่ (ใช้ทั้งตอนสร้างและตอนแสดงสถานะ)
+     *
+     * @param array{domain: string, title: string, content: string} $section
+     */
+    public static function sectionHash(array $section): string
+    {
+        return hash('sha256', $section['domain'] . "\n" . $section['title'] . "\n" . $section['content']);
     }
 
     /**

@@ -143,6 +143,8 @@ class AiSettingController extends Controller
             'sql_default_db',
         ];
 
+        $embedModelBefore = $this->currentEmbedModel();
+
         AiSetting::set('copilot_enabled', $request->has('copilot_enabled') ? 'Y' : 'N', 'เปิด/ปิดการใช้งาน SmartData Copilot ทั่วทั้งระบบ');
         AiSetting::set('ai_fallback_bms', $request->has('ai_fallback_bms') ? 'Y' : 'N', 'Gemini โควตาเต็ม → สลับไปตอบผ่าน BMS Session อัตโนมัติ (ไม่ค้นฐานความรู้)');
         AiSetting::set('go_ai_deep_fallback', $request->has('go_ai_deep_fallback') ? 'Y' : 'N', 'สลับไปใช้ hospital-fast อัตโนมัติเมื่อ hospital-deep คิวเต็มหรือไม่พร้อม');
@@ -162,8 +164,29 @@ class AiSettingController extends Controller
             AiSetting::set('gb10_model', $request->input('gb10_model_fast'));
         }
 
-        return redirect()->route('admin.ai.settings')
+        $redirect = redirect()->route('admin.ai.settings')
             ->with('success', 'บันทึกการตั้งค่า SmartData Copilot (3 โมเดล + Go AI Engine) สำเร็จเรียบร้อยแล้ว');
+
+        $embedModel = $this->currentEmbedModel();
+        if ($embedModel !== '' && $embedModel !== $embedModelBefore && $this->hasKnowledgeFromOtherModel($embedModel)) {
+            $redirect->with('warning', "โมเดล Embedding เปลี่ยนเป็น {$embedModel} — ความรู้ที่สร้างไว้ด้วยโมเดลเดิมจะค้นไม่เจอ กรุณาไปที่หน้าฐานความรู้ AI แล้วกด \"อัปเดตทั้งหมด\" และ \"Re-Embed ทั้งหมด\"");
+        }
+
+        return $redirect;
+    }
+
+    private function currentEmbedModel(): string
+    {
+        return (string) (app(\App\Services\Ai\GoAiClient::class)->buildLlmConfig()['embed_model'] ?? '');
+    }
+
+    private function hasKnowledgeFromOtherModel(string $embedModel): bool
+    {
+        $schema = \Illuminate\Support\Facades\Schema::class;
+
+        return ($schema::hasTable('ai_knowledge_vectors') && \App\Models\AiKnowledgeVector::where('embed_model', '!=', $embedModel)->exists())
+            || ($schema::hasTable('ai_knowledge_docs') && \App\Models\AiKnowledgeDoc::where('status', 'indexed')
+                ->whereNotNull('embedded_model')->where('embedded_model', '!=', $embedModel)->exists());
     }
 
     public function testConnection(Request $request)

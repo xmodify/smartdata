@@ -381,6 +381,15 @@ class StructureController extends Controller
         @set_time_limit(300);
 
         try {
+            $embedModel = (string) (app(\App\Services\Ai\GoAiClient::class)->buildLlmConfig()['embed_model'] ?? '');
+            if ($embedModel !== '' && \Illuminate\Support\Facades\Schema::hasTable('ai_knowledge_vectors')
+                && \App\Models\AiKnowledgeVector::awaitingNewModel($moduleCode, $embedModel)) {
+                return response()->json([
+                    'success' => true,
+                    'message' => "[แจ้งเตือน] โมเดล Embedding เปลี่ยน — ข้ามความรู้ดองกี้ ({$moduleCode}) กรุณาอัปเดตเองที่หน้าฐานความรู้ AI",
+                ]);
+            }
+
             $output = new BufferedOutput();
             $exit = Artisan::call('ai:index-schemas', ['--module' => $moduleCode], $output);
             $text = trim($output->fetch());

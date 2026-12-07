@@ -180,6 +180,13 @@
         <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
     @endif
+    @if(session('warning'))
+    <div class="alert alert-warning alert-dismissible fade show shadow-sm border-0 rounded-3 mb-3 py-2 px-3 small" role="alert">
+        <i class="fas fa-triangle-exclamation me-2"></i>{{ session('warning') }}
+        <a href="{{ route('admin.ai.knowledge', ['tab' => 'schema']) }}" class="alert-link ms-1">เปิดหน้าฐานความรู้ AI</a>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    @endif
     @if(session('error'))
     <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 rounded-3 mb-3 py-2 px-3 small" role="alert">
         <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
