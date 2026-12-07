@@ -5,6 +5,8 @@ namespace App\Services\Ai;
 use App\Models\AiSetting;
 use App\Models\AiKnowledgeDoc;
 use App\Models\AiKnowledgeChunk;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Exception;
 use ZipArchive;
@@ -28,10 +30,19 @@ class VectorRagService
 
     /**
      * Process an uploaded document: extract text, chunk, and embed.
+     * แปลงให้ครบก่อนจึงแทนที่ของเดิม — ล้มกลางคัน (เช่น โควตาเต็ม) เอกสารยังค้นด้วยของเดิมได้
+     *
+     * ท่อนที่แปลงแล้วถูกพักไว้ เรียกซ้ำจะทำต่อจากเดิม — ผลลัพธ์ partial=true คือยังไม่ครบ
+     * (หมดเวลาของรอบ หรือชนโควตาต่อนาที โดย wait = จำนวนวินาทีที่ควรรอก่อนเรียกต่อ)
+     *
+     * @param  int|null  $budgetSeconds  เวลาแปลงสูงสุดต่อ 1 รอบ (null = ทำจนจบ)
      */
-    public function indexDocument(AiKnowledgeDoc $doc): array
+    public function indexDocument(AiKnowledgeDoc $doc, ?int $budgetSeconds = null): array
     {
+        $hadChunks = AiKnowledgeChunk::where('doc_id', $doc->id)->exists();
         $doc->update(['status' => 'indexing', 'error_message' => null]);
+        $done = 0;
+        $total = 0;
 
         try {
             $filePath = $doc->storage_path;
@@ -51,34 +62,60 @@ class VectorRagService
                 throw new Exception("ไม่สามารถแบ่งส่วนข้อความ (Chunking) ได้");
             }
 
-            // 3. Clear old chunks if re-indexing
-            AiKnowledgeChunk::where('doc_id', $doc->id)->delete();
-
-            // 4. Generate embeddings and save chunks
-            $savedCount = 0;
-            $sampleDim = null;
-
-            foreach ($chunks as $idx => $chunkContent) {
-                // Call embedding API (Go ai-service -> hospital-embed by default)
-                $vector = $this->embedText($chunkContent);
-                $dim = count($vector);
-                if ($sampleDim === null) {
-                    $sampleDim = $dim;
+            // 3. Generate all embeddings first (Go ai-service -> hospital-embed by default)
+            $total = count($chunks);
+            $embeddedModel = $this->goClient->buildLlmConfig()['embed_model'] ?? 'hospital-embed';
+            // ที่พักของท่อนที่แปลงแล้ว: ที่เก็บแบบไฟล์ ไม่หายตอน optimize:clear — เนื้อหาหรือโมเดลเปลี่ยนจะได้ key ใหม่
+            $staged = Cache::store('quota');
+            $prefix = "ai_doc_vec_{$doc->id}_" . md5($embeddedModel . "\0" . implode("\0", $chunks)) . '_';
+            $vectors = [];
+            foreach (array_keys($chunks) as $idx) {
+                if ($vector = $staged->get($prefix . $idx)) {
+                    $vectors[$idx] = $vector;
                 }
-
-                AiKnowledgeChunk::create([
-                    'doc_id' => $doc->id,
-                    'chunk_index' => $idx + 1,
-                    'content' => $chunkContent,
-                    'embedding' => $vector,
-                    'embedding_dim' => $dim,
-                    'page_number' => null,
-                ]);
-
-                $savedCount++;
             }
 
-            $embeddedModel = $this->goClient->buildLlmConfig()['embed_model'] ?? 'hospital-embed';
+            $startedAt = microtime(true);
+            foreach ($chunks as $idx => $chunkContent) {
+                if (isset($vectors[$idx])) {
+                    continue;
+                }
+                $done = count($vectors);
+                if ($budgetSeconds !== null && microtime(true) - $startedAt >= $budgetSeconds) {
+                    return $this->pausedResult($doc, $hadChunks, $done, $total, 0);
+                }
+                try {
+                    $vectors[$idx] = $this->embedText($chunkContent);
+                } catch (Exception $e) {
+                    $wait = $this->shortRateLimitWait($e->getMessage());
+                    if ($wait === null) {
+                        throw $e;
+                    }
+
+                    return $this->pausedResult($doc, $hadChunks, $done, $total, $wait);
+                }
+                $staged->put($prefix . $idx, $vectors[$idx], now()->addDays(2));
+            }
+
+            // 4. Replace old chunks
+            DB::transaction(function () use ($doc, $chunks, $vectors) {
+                AiKnowledgeChunk::where('doc_id', $doc->id)->delete();
+                foreach ($chunks as $idx => $chunkContent) {
+                    AiKnowledgeChunk::create([
+                        'doc_id' => $doc->id,
+                        'chunk_index' => $idx + 1,
+                        'content' => $chunkContent,
+                        'embedding' => $vectors[$idx],
+                        'embedding_dim' => count($vectors[$idx]),
+                        'page_number' => null,
+                    ]);
+                }
+            });
+            foreach (array_keys($chunks) as $idx) {
+                $staged->forget($prefix . $idx);
+            }
+            $savedCount = $total;
+            $sampleDim = count($vectors[0]);
 
             $doc->update([
                 'status' => 'indexed',
@@ -95,15 +132,49 @@ class VectorRagService
             ];
         } catch (Exception $e) {
             $doc->update([
-                'status' => 'failed',
+                'status' => $hadChunks ? 'indexed' : 'failed',
                 'error_message' => $e->getMessage()
             ]);
 
             return [
                 'success' => false,
-                'message' => "การแปลง Vector ล้มเหลว: " . $e->getMessage()
+                'message' => "การแปลง Vector ล้มเหลว: " . $e->getMessage(),
+                'kept_old' => $hadChunks,
+                'done' => $done,
+                'total' => $total,
             ];
         }
+    }
+
+    /** ยังแปลงไม่ครบ: บันทึกว่าค้างที่ไหน (ปิดหน้าไปแล้วกดแปลงใหม่จะทำต่อ) */
+    protected function pausedResult(AiKnowledgeDoc $doc, bool $hadChunks, int $done, int $total, int $wait): array
+    {
+        $message = "แปลงค้างไว้ที่ {$done}/{$total} ท่อน กดแปลงอีกครั้งเพื่อทำต่อ";
+        $doc->update(['status' => $hadChunks ? 'indexed' : 'unindexed', 'error_message' => $message]);
+
+        return [
+            'success' => false,
+            'partial' => true,
+            'done' => $done,
+            'total' => $total,
+            'wait' => $wait,
+            'kept_old' => $hadChunks,
+            'message' => $message,
+        ];
+    }
+
+    /** วินาทีที่ต้องรอเมื่อชนโควตาระยะสั้น (ต่อนาที) — null = ไม่ใช่ หรือเป็นโควตารายวัน */
+    protected function shortRateLimitWait(string $error): ?int
+    {
+        if (!preg_match('/429|quota|rate.?limit/i', $error) || preg_match('/per ?day/i', $error)) {
+            return null;
+        }
+        $seconds = 60.0;
+        if (preg_match('/retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i', $error, $m) && count($m) > 1) {
+            $seconds = (int) $m[1] * 3600 + (int) ($m[2] ?? 0) * 60 + (float) ($m[3] ?? 0);
+        }
+
+        return $seconds <= 120 ? (int) ceil($seconds) + 1 : null;
     }
 
     /**
@@ -266,35 +337,6 @@ class VectorRagService
                 'sources' => $sources
             ];
         }
-    }
-
-    /**
-     * Re-embed all indexed documents using current active provider.
-     */
-    public function reEmbedAll(): array
-    {
-        $docs = AiKnowledgeDoc::all();
-        $success = 0;
-        $failed = 0;
-        $logs = [];
-
-        foreach ($docs as $doc) {
-            $res = $this->indexDocument($doc);
-            if ($res['success']) {
-                $success++;
-                $logs[] = "{$doc->title}: สำเร็จ ({$res['chunks_count']} Chunks)";
-            } else {
-                $failed++;
-                $logs[] = "{$doc->title}: ล้มเหลว ({$res['message']})";
-            }
-        }
-
-        return [
-            'total' => count($docs),
-            'success_count' => $success,
-            'failed_count' => $failed,
-            'logs' => $logs
-        ];
     }
 
     /**

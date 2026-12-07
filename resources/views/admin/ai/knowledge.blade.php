@@ -310,7 +310,8 @@
                                         <i class="fas fa-download text-muted"></i>
                                     </a>
                                     <!-- Re-Embed Single -->
-                                    <form action="{{ route('admin.ai.knowledge.embed', $doc->id) }}" method="POST" class="d-inline">
+                                    <form action="{{ route('admin.ai.knowledge.embed', $doc->id) }}" method="POST" class="d-inline embed-doc-form"
+                                          data-title="{{ $doc->title }}">
                                         @csrf
                                         <button type="submit" class="btn btn-light" title="Re-Embed เอกสารนี้ใหม่">
                                             <i class="fas fa-sync-alt text-warning"></i>
@@ -657,38 +658,123 @@ function confirmReEmbedAll() {
         cancelButtonText: 'ยกเลิก'
     }).then((result) => {
         if (result.isConfirmed) {
-            Swal.fire({
-                title: 'กำลัง Re-Embed เอกสาร...',
-                text: 'กรุณารอสักครู่ ระบบกำลังประมวลผล Chunks และเรียก Embedding API',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-
-            fetch('{{ route('admin.ai.knowledge.reembed_all') }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                }
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    Swal.fire('สำเร็จ!', data.message, 'success').then(() => {
-                        window.location.reload();
-                    });
-                } else {
-                    Swal.fire('เกิดข้อผิดพลาด', data.message || 'ไม่สามารถ Re-Embed ได้', 'error');
-                }
-            })
-            .catch(err => {
-                Swal.fire('ผิดพลาด', err.message, 'error');
-            });
+            kbEmbedDocs(@json($embedList));
         }
     });
+}
+
+document.querySelectorAll('.embed-doc-form').forEach(form => form.addEventListener('submit', e => {
+    e.preventDefault();
+    kbEmbedDocs([{ title: form.dataset.title, url: form.action }]);
+}));
+
+@if(session('embed_doc'))
+// เพิ่งอัปโหลดและเลือก "แปลงทันที"
+window.addEventListener('load', () => kbEmbedDocs([@json(session('embed_doc'))]));
+@endif
+
+// แปลง Vector ทีละเล่ม พร้อมแถบ % (เซิร์ฟเวอร์ทำรอบละไม่กี่วินาทีแล้วรายงานว่าเสร็จกี่ท่อน)
+async function kbEmbedDocs(docs) {
+    if (!docs.length) {
+        Swal.fire('ไม่มีเอกสาร', 'ยังไม่มีเอกสารในคลังความรู้', 'info');
+        return;
+    }
+
+    Swal.fire({
+        title: 'กำลังแปลง Vector',
+        html: `<div id="kbp-title" class="fw-bold mb-2 text-break"></div>
+               <div class="progress" style="height: 22px;">
+                   <div id="kbp-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width: 0%">0%</div>
+               </div>
+               <div id="kbp-note" class="small text-muted mt-2">กำลังอ่านเอกสาร...</div>
+               <div class="small text-danger mt-1">ห้ามปิดหน้านี้จนกว่าจะเสร็จ</div>`,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false
+    });
+    const el = id => document.getElementById(id);
+    const draw = (index, done, total) => {
+        const percent = Math.floor((index + (total ? done / total : 0)) / docs.length * 100);
+        el('kbp-bar').style.width = percent + '%';
+        el('kbp-bar').textContent = percent + '%';
+        const book = docs.length > 1 ? `เล่มที่ ${index + 1} / ${docs.length} · ` : '';
+        el('kbp-note').textContent = book + (total ? `ท่อนที่ ${done} / ${total}` : 'กำลังอ่านเอกสาร...');
+    };
+
+    let success = 0;
+    let failure = null;
+    for (let i = 0; i < docs.length; i++) {
+        el('kbp-title').textContent = docs[i].title;
+        draw(i, 0, 0);
+
+        let data;
+        let lastDone = -1;
+        let stalled = 0;
+        while (true) {
+            data = await kbEmbedStep(docs[i].url);
+            if (!data.partial) break;
+
+            draw(i, data.done, data.total);
+            stalled = data.done > lastDone ? 0 : stalled + 1;
+            lastDone = data.done;
+            if (stalled >= 5) {
+                data = { success: false, kept_old: data.kept_old, message: data.message };
+                break;
+            }
+            // ชนโควตาต่อนาที: รอแล้วทำต่อเอง
+            for (let left = data.wait; left > 0; left--) {
+                el('kbp-note').textContent = `ชนโควตาต่อนาที รออีก ${left} วินาทีแล้วทำต่อ · ท่อนที่ ${data.done} / ${data.total}`;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+        }
+
+        if (data.success) {
+            success++;
+            draw(i, 1, 1);
+            continue;
+        }
+        failure = { title: docs[i].title, message: data.message || 'ไม่ทราบสาเหตุ', keptOld: data.kept_old };
+        const resume = data.done > 0 ? ` ทำไว้แล้ว ${data.done} / ${data.total} ท่อน กดแปลงอีกครั้งจะทำต่อ` : '';
+        // โควตาเต็ม เล่มที่เหลือก็ไม่ผ่าน จึงหยุดไว้ก่อน
+        if (/429|quota/i.test(failure.message)) {
+            failure.message = 'โควตา Embedding ของ Gemini เต็ม' + kbRetryText(failure.message) + resume;
+            break;
+        }
+    }
+
+    const summary = docs.length > 1 ? `สำเร็จ ${success} จาก ${docs.length} เล่ม` : (success ? 'แปลง Vector สำเร็จ' : 'แปลง Vector ไม่สำเร็จ');
+    await Swal.fire({
+        icon: failure ? 'warning' : 'success',
+        title: summary,
+        text: failure ? `${failure.title}: ${failure.message}${failure.keptOld ? ' (เอกสารยังค้นด้วย Vector เดิมได้)' : ''}` : '',
+        confirmButtonText: 'ตกลง'
+    });
+    window.location.reload();
+}
+
+async function kbEmbedStep(url) {
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        });
+        return await res.json().catch(() => ({
+            success: false,
+            message: `เซิร์ฟเวอร์ตอบไม่ปกติ (HTTP ${res.status}) กดแปลงอีกครั้งจะทำต่อจากที่ค้าง`
+        }));
+    } catch (e) {
+        return { success: false, message: e.message };
+    }
+}
+
+// "Please retry in 4h25m52s" → เวลาที่ลองใหม่ได้
+function kbRetryText(message) {
+    const m = message.match(/retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i);
+    if (!m || !(m[1] || m[2] || m[3])) return '';
+    const seconds = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+    if (seconds < 120) return ' ลองใหม่ได้ในอีกประมาณ 1-2 นาที';
+    const at = new Date(Date.now() + seconds * 1000);
+    return ' ลองใหม่ได้ประมาณ ' + at.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
 }
 
 function runSemanticSearch() {

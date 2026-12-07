@@ -343,7 +343,8 @@ class ChatOrchestrator
                 'target_db' => $agent->targetDb() ?: '',
                 'sql_capable' => (bool) ($agent->capabilities()['sql'] ?? false),
                 'allowed_tables' => array_values($agent->allowedTables()),
-                'allowed_tables_by_db' => $agent->allowedTablesByDb(),
+                // Go รอรับ object — array ว่างของ PHP จะกลายเป็น [] แล้วคำขอถูกปฏิเสธ (ดองกี้ที่ไม่มีตาราง เช่น ข้อมูล รพ.)
+                'allowed_tables_by_db' => $agent->allowedTablesByDb() ?: new \stdClass(),
                 'sql_keywords' => array_values($agent->sqlKeywords()),
                 'domain_keywords' => $this->normalizeKeywordWeights($agent->domainKeywords()),
                 'system_prompt' => $agent->systemPrompt(),
@@ -559,6 +560,9 @@ class ChatOrchestrator
 
     protected function saveGoUnavailableError(AiChatSession $session, ModuleAgentInterface $agent, string $rawErr): array
     {
+        // ข้อความถึงผู้ใช้เป็นแบบกลาง ๆ — สาเหตุจริง (บริการปิด / คำขอถูกปฏิเสธ / หมดเวลา) ต้องดูจาก log
+        \Illuminate\Support\Facades\Log::warning("Donkey Go AI failed [{$agent->code()}]: {$rawErr}");
+
         $msg = "ขออภัยครับ ขณะนี้ไม่สามารถเชื่อมต่อบริการ Go AI Engine (`smartdata-ai`) ได้ครับ 🙏\n\n"
             . "💡 *สำหรับผู้ดูแลระบบ: กรุณาตรวจสอบสถานะบริการ `smartdata-ai` ที่หน้า ตั้งค่า AI Engine หรือหน้า อัปเกรดโครงสร้างระบบ*";
 

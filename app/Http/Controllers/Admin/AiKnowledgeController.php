@@ -72,7 +72,19 @@ class AiKnowledgeController extends Controller
                 ->filter(fn ($d) => $d->embedded_model && $d->embedded_model !== $schemaVectors['embed_model'])->count(),
         ];
 
-        return view('admin.ai.knowledge', compact('docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule', 'schemaVectors', 'modelChange'));
+        // รายการสำหรับปุ่ม Re-Embed ทั้งหมด (ไม่ขึ้นกับตัวกรองโมดูล)
+        $embedList = $allDocs->map(fn ($d) => $this->embedTarget($d))->values();
+
+        return view('admin.ai.knowledge', compact('embedList', 'docs', 'stats', 'categories', 'modules', 'moduleMap', 'moduleStats', 'filterModule', 'schemaVectors', 'modelChange'));
+    }
+
+    /** ข้อมูลที่หน้าเว็บใช้สั่งแปลง Vector 1 เล่ม */
+    protected function embedTarget(AiKnowledgeDoc $doc): array
+    {
+        return [
+            'title' => $doc->title,
+            'url' => route('admin.ai.knowledge.embed', $doc->id),
+        ];
     }
 
     /**
@@ -263,15 +275,9 @@ class AiKnowledgeController extends Controller
 
             $doc = AiKnowledgeDoc::create($docData);
 
-            // If user checked "Embed Immediately"
+            // แปลงทันที = ให้หน้าเว็บแปลงต่อพร้อมแถบ % (ไม่ตั้ง success เพราะจะมี popup ซ้อนกัน)
             if ($request->boolean('embed_immediately')) {
-                $res = $this->ragService->indexDocument($doc);
-                if (!$res['success']) {
-                    return redirect()->route('admin.ai.knowledge')
-                        ->with('warning', 'อัปโหลดเอกสารสำเร็จ แต่การแปลง Vector ล้มเหลว: ' . $res['message']);
-                }
-                return redirect()->route('admin.ai.knowledge')
-                    ->with('success', "อัปโหลดและแปลง Vector เอกสาร \"{$doc->title}\" สำเร็จเรียบร้อย ({$res['chunks_count']} Chunks)");
+                return redirect()->route('admin.ai.knowledge')->with('embed_doc', $this->embedTarget($doc));
             }
 
             return redirect()->route('admin.ai.knowledge')
@@ -289,7 +295,10 @@ class AiKnowledgeController extends Controller
         }
 
         $doc = AiKnowledgeDoc::findOrFail($id);
-        $res = $this->ragService->indexDocument($doc);
+
+        // หน้าเว็บเรียกซ้ำจนครบ (รอบละไม่กี่วินาที) เพื่อแสดง % และไม่ให้เว็บเซิร์ฟเวอร์ตัดคำขอ
+        @set_time_limit(0);
+        $res = $this->ragService->indexDocument($doc, request()->wantsJson() ? 5 : null);
 
         if (request()->wantsJson()) {
             return response()->json($res);
@@ -301,27 +310,7 @@ class AiKnowledgeController extends Controller
         }
 
         return redirect()->route('admin.ai.knowledge')
-            ->with('error', "แปลง Vector ล้มเหลว: " . $res['message']);
-    }
-
-    public function reEmbedAll()
-    {
-        if (auth()->user()->role !== 'admin') {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
-
-        $result = $this->ragService->reEmbedAll();
-
-        if (request()->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => "Re-Embed เอกสารทั้งหมดเรียบร้อย (สำเร็จ {$result['success_count']} / {$result['total']} เล่ม)",
-                'details' => $result
-            ]);
-        }
-
-        return redirect()->route('admin.ai.knowledge')
-            ->with('success', "Re-Embed สำเร็จ {$result['success_count']} จากทั้งหมด {$result['total']} เอกสาร");
+            ->with(empty($res['partial']) ? 'error' : 'warning', $res['message']);
     }
 
     public function destroy(int $id)

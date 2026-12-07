@@ -689,7 +689,6 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
             Route::get('/knowledge', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'index'])->name('admin.ai.knowledge');
             Route::post('/knowledge/upload', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'upload'])->name('admin.ai.knowledge.upload');
             Route::post('/knowledge/{id}/embed', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'embed'])->name('admin.ai.knowledge.embed');
-            Route::post('/knowledge/re-embed-all', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'reEmbedAll'])->name('admin.ai.knowledge.reembed_all');
             Route::delete('/knowledge/{id}', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'destroy'])->name('admin.ai.knowledge.destroy');
             Route::post('/knowledge/schema-docs-refresh', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'refreshSchemaDocs'])->name('admin.ai.knowledge.schema_docs_refresh');
             Route::post('/knowledge/schema-reindex/{module}', [App\Http\Controllers\Admin\AiKnowledgeController::class, 'reindexSchema'])->name('admin.ai.knowledge.schema_reindex');

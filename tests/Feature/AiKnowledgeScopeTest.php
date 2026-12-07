@@ -117,6 +117,67 @@ class AiKnowledgeScopeTest extends TestCase
         Storage::disk(AiKnowledgeDoc::DISK)->assertMissing('knowledge/old.md');
     }
 
+    public function test_embedding_resumes_after_rate_limit_and_keeps_old_vectors(): void
+    {
+        Storage::fake(AiKnowledgeDoc::DISK);
+        Storage::fake('public');
+        $admin = $this->admin();
+        Storage::disk(AiKnowledgeDoc::DISK)->put('knowledge/long.txt', str_repeat('แผนยุทธศาสตร์ของโรงพยาบาล ', 80));
+        $doc = AiKnowledgeDoc::create([
+            'title' => 'แผน', 'category' => 'คู่มือการใช้งานระบบ', 'filename' => 'long.txt',
+            'file_path' => 'knowledge/long.txt', 'file_size' => 10, 'file_type' => 'txt',
+            'status' => 'unindexed', 'uploaded_by' => $admin->id, 'module_code' => 'global',
+        ]);
+        \App\Models\AiSetting::set('active_provider', 'gemini');
+
+        $calls = 0;
+        $failFrom = 3;
+        $error = 'Quota exceeded: Embed content requests per minute. Please retry in 30.5s.';
+        \Illuminate\Support\Facades\Http::fake(function () use (&$calls, &$failFrom, &$error) {
+            return ++$calls >= $failFrom
+                ? \Illuminate\Support\Facades\Http::response(['success' => false, 'message' => $error], 429)
+                : \Illuminate\Support\Facades\Http::response(['success' => true, 'embedding' => [0.1, 0.2]]);
+        });
+        $embed = fn () => $this->actingAs($admin)->postJson(route('admin.ai.knowledge.embed', $doc->id))->assertOk();
+
+        // ชนโควตาต่อนาทีที่ท่อนที่ 3 → พักไว้ บอกให้รอ
+        $first = $embed()->assertJson(['success' => false, 'partial' => true, 'done' => 2, 'wait' => 32, 'kept_old' => false]);
+        $total = $first->json('total');
+        $this->assertGreaterThan(2, $total);
+        $this->assertSame('unindexed', $doc->fresh()->status);
+
+        // เรียกต่อ → แปลงเฉพาะท่อนที่เหลือ
+        $failFrom = PHP_INT_MAX;
+        $calls = 0;
+        $embed()->assertJson(['success' => true, 'chunks_count' => $total]);
+        $this->assertSame($total - 2, $calls);
+        $this->assertSame($total, $doc->chunks()->count());
+
+        // แปลงใหม่แล้วโควตารายวันเต็ม → ไม่รอ และของเดิมยังอยู่
+        $calls = 0;
+        $failFrom = 1;
+        $error = 'Embed content requests per day limit exceeded. Please retry in 4h25m52s.';
+        $embed()->assertJson(['success' => false, 'kept_old' => true])->assertJsonMissingPath('partial');
+        $this->assertSame($total, $doc->chunks()->count());
+        $this->assertSame('indexed', $doc->fresh()->status);
+    }
+
+    public function test_upload_with_immediate_embed_hands_over_to_progress_popup(): void
+    {
+        Storage::fake(AiKnowledgeDoc::DISK);
+        \Illuminate\Support\Facades\Http::fake();
+        (new DatabaseSeeder())->syncJsonSeeds();
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('admin.ai.knowledge.upload'), [
+            'title' => 'เล่มหนา', 'category' => 'SOP / WI', 'module_code' => 'global', 'embed_immediately' => '1',
+            'document' => UploadedFile::fake()->create('big.txt', 1, 'text/plain'),
+        ])->assertSessionHas('embed_doc')->assertSessionMissing('success');
+
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->actingAs($admin)->get(route('admin.ai.knowledge'))->assertOk()->assertSee('เพิ่งอัปโหลดและเลือก', false);
+    }
+
     public function test_index_shows_per_module_stats_and_filters(): void
     {
         $admin = $this->admin();

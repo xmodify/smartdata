@@ -918,7 +918,8 @@ class LineOaService
                 'target_db' => $agent->targetDb() ?: '',
                 'sql_capable' => (bool) ($agent->capabilities()['sql'] ?? false),
                 'allowed_tables' => array_values($agent->allowedTables()),
-                'allowed_tables_by_db' => $agent->allowedTablesByDb(),
+                // Go รอรับ object — array ว่างของ PHP จะกลายเป็น [] แล้วคำขอถูกปฏิเสธ (ดองกี้ที่ไม่มีตาราง เช่น ข้อมูล รพ.)
+                'allowed_tables_by_db' => $agent->allowedTablesByDb() ?: new \stdClass(),
                 'sql_keywords' => array_values($agent->sqlKeywords()),
                 'domain_keywords' => $this->normalizeKeywordWeights($agent->domainKeywords()),
                 'system_prompt' => $agent->systemPrompt(),

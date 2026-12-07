@@ -345,6 +345,17 @@ class DonkeyModuleAgentTest extends TestCase
         $this->assertSame(array_map(fn ($i) => "ข้อความ {$i}", range(5, 10)), $history);
     }
 
+    public function test_agent_without_tables_sends_json_objects_the_go_service_accepts(): void
+    {
+        $user = User::factory()->create(['username' => 'kb_only', 'role' => 'admin']);
+        $prepare = new \ReflectionMethod(\App\Services\Ai\ChatOrchestrator::class, 'prepareSessionAndPayload');
+        $prep = $prepare->invoke(app(\App\Services\Ai\ChatOrchestrator::class), $user, 'kb-only', 'วิสัยทัศน์', 'hospital_info', 'smart', null, null, null, false);
+
+        $json = json_encode($prep['payload']);
+        $this->assertStringContainsString('"allowed_tables_by_db":{}', $json);
+        $this->assertStringContainsString('"domain_keywords":{}', $json);
+    }
+
     public function test_chat_stream_endpoint_runs_without_server_error(): void
     {
         AiSetting::set('copilot_enabled', 'Y');
