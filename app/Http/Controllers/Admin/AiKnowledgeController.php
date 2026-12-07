@@ -113,7 +113,8 @@ class AiKnowledgeController extends Controller
             $sections = app(\App\Services\Ai\SchemaCatalogService::class)->buildVectorSections($agent);
             $stored = $hasTable
                 ? \App\Models\AiKnowledgeVector::where('module_code', $code)->where('embed_model', $embedModel)
-                    ->where('embedding_dim', '>', 0)->whereNotNull('content_hash')->pluck('content_hash')->flip()
+                    ->where('embedding_dim', '>', 0)->get(['content_hash', 'domain', 'title', 'content'])
+                    ->keyBy(fn (\App\Models\AiKnowledgeVector $v) => $v->fingerprint())
                 : collect();
             $ready = count(array_filter($sections, fn ($s) => $stored->has(\App\Services\Ai\SchemaCatalogService::sectionHash($s))));
 

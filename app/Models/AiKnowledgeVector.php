@@ -7,6 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 class AiKnowledgeVector extends Model
 {
     /**
+     * ลายนิ้วมือของ vector ที่เก็บไว้ — แถวที่สร้างก่อนมีคอลัมน์ content_hash คำนวณจากเนื้อหาที่เก็บ จะได้ไม่ต้อง embed ซ้ำ
+     */
+    public function fingerprint(): string
+    {
+        return $this->content_hash ?: \App\Services\Ai\SchemaCatalogService::sectionHash([
+            'domain' => (string) $this->domain,
+            'title' => (string) $this->title,
+            'content' => (string) $this->content,
+        ]);
+    }
+
+    /**
      * เปลี่ยนโมเดล embedding แล้วโมดูลนี้ยังไม่ได้สร้างใหม่หรือไม่ — สร้างใหม่ทั้งชุดใช้โควตามาก จึงต้องให้ผู้ดูแลกดเอง
      */
     public static function awaitingNewModel(string $moduleCode, string $embedModel): bool

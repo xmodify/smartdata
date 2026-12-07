@@ -62,10 +62,9 @@ class IndexAiSchemasCommand extends Command
 
             // หัวข้อเดิมใน DB (โมเดล embed เดียวกัน) — จับคู่ด้วยเนื้อหา ไม่ใช่ลำดับ (ประหยัดโควตา)
             $existing = $force ? collect() : $scope()
-                ->whereNotNull('content_hash')
                 ->where('embedding_dim', '>', 0)
-                ->get(['id', 'source_key', 'content_hash'])
-                ->keyBy('content_hash');
+                ->get(['id', 'source_key', 'content_hash', 'domain', 'title', 'content'])
+                ->keyBy(fn (AiKnowledgeVector $v) => $v->fingerprint());
 
             $pending = [];
             foreach ($sections as $sec) {
@@ -73,10 +72,10 @@ class IndexAiSchemasCommand extends Command
                 $old = $existing->get($hash);
                 if (!$old) {
                     $pending[] = [$sec, $hash];
-                } elseif ($old->source_key !== $sec['key']) {
-                    // เนื้อหาเดิมแต่ย้ายตำแหน่ง — เปลี่ยนคีย์ ใช้ vector เดิม
+                } elseif ($old->source_key !== $sec['key'] || $old->content_hash !== $hash) {
+                    // เนื้อหาเดิมแต่ย้ายตำแหน่ง หรือยังไม่มี hash — ปรับแถวเดิม ใช้ vector เดิม
                     $scope()->where('source_key', $sec['key'])->where('id', '!=', $old->id)->delete();
-                    AiKnowledgeVector::whereKey($old->id)->update(['source_key' => $sec['key']]);
+                    AiKnowledgeVector::whereKey($old->id)->update(['source_key' => $sec['key'], 'content_hash' => $hash]);
                 }
             }
             $skipped = count($sections) - count($pending);

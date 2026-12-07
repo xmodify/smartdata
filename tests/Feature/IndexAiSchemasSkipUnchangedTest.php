@@ -81,6 +81,23 @@ class IndexAiSchemasSkipUnchangedTest extends TestCase
             ->assertSee(DateThai(now()->toDateString()));
     }
 
+    public function test_vectors_built_before_content_hash_existed_are_not_embedded_again(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true, 'embedding' => [0.1, 0.2, 0.3]], 200)]);
+        $this->artisan('ai:index-schemas', ['--module' => 'complain'])->assertExitCode(0);
+        $total = AiKnowledgeVector::where('module_code', 'complain')->count();
+        AiKnowledgeVector::where('module_code', 'complain')->update(['content_hash' => null]);
+        $before = $this->embedCalls();
+        $admin = \App\Models\User::factory()->create(['username' => 'old_admin', 'role' => 'admin', 'active' => 'Y']);
+
+        // หน้าเว็บต้องนับเป็นปัจจุบันได้เลย ยังไม่ต้องกดอะไร
+        $this->actingAs($admin)->get(route('admin.ai.knowledge'))->assertOk()->assertDontSee('สร้างไม่ครบ');
+
+        $this->artisan('ai:index-schemas', ['--module' => 'complain'])->assertExitCode(0);
+        $this->assertSame($before, $this->embedCalls());
+        $this->assertSame($total, AiKnowledgeVector::where('module_code', 'complain')->whereNotNull('content_hash')->count());
+    }
+
     public function test_changing_embed_model_warns_and_upgrade_waits_for_the_admin(): void
     {
         Http::fake(['*' => Http::response(['success' => true, 'embedding' => [0.1, 0.2, 0.3]], 200)]);
