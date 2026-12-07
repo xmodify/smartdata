@@ -590,8 +590,11 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('kpi')->group(function () {
         $c = App\Http\Controllers\Kpi\KpiController::class;
         $s = App\Http\Controllers\Kpi\KpiSettingController::class;
+        $st = App\Http\Controllers\Kpi\KpiStrategyController::class;
 
         Route::get('/', [$c, 'mine'])->middleware('module.access:kpi.mine,view')->name('kpi.mine');
+        Route::get('/strategy', [$st, 'index'])->middleware('module.access:kpi.strategy,view')->name('kpi.strategy');
+        Route::view('/manual', 'smartdata.kpi.manual')->middleware('module.access:kpi.manual,view')->name('kpi.manual');
         Route::get('/org', [$c, 'org'])->middleware('module.access:kpi.org,view')->name('kpi.org');
         Route::get('/teams', [$c, 'teams'])->middleware('module.access:kpi.team,view')->name('kpi.teams');
         Route::get('/teams/{code}', [$c, 'team'])->middleware('module.access:kpi.team,view')->name('kpi.team');
@@ -602,7 +605,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/items/{item}/results', [$c, 'storeResult'])->middleware('module.access:kpi,view')->name('kpi.results.store');
         Route::delete('/items/{item}/results/{result}', [$c, 'destroyResult'])->middleware('module.access:kpi,view')->name('kpi.results.destroy');
 
-        Route::prefix('settings')->group(function () use ($s) {
+        Route::prefix('settings')->group(function () use ($s, $st) {
             Route::get('/', [$s, 'index'])->middleware('module.access:kpi.settings,view')->name('kpi.settings');
             Route::get('/items/create', [$s, 'createItem'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.items.create');
             Route::post('/items', [$s, 'storeItem'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.items.store');
@@ -624,6 +627,20 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/categories', [$s, 'saveCategory'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.categories.store');
             Route::put('/categories/{category}', [$s, 'saveCategory'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.categories.update');
             Route::delete('/categories/{category}', [$s, 'destroyCategory'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.categories.destroy');
+
+            // แผนยุทธศาสตร์ รพ. (5 ปี + โหนด 4 ชั้น + เข็มมุ่งรายปี + ผูก KPI)
+            Route::post('/strategy/import-huataphan', [$st, 'importHuataphan'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.strategy.import');
+            Route::post('/strategy/plans', [$st, 'savePlan'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.strategy.plans.store');
+            Route::put('/strategy/plans/{plan}', [$st, 'savePlan'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.strategy.plans.update');
+            Route::post('/strategy/nodes', [$st, 'saveNode'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.strategy.nodes.store');
+            Route::put('/strategy/nodes/{node}', [$st, 'saveNode'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.strategy.nodes.update');
+            Route::delete('/strategy/nodes/{node}', [$st, 'destroyNode'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.strategy.nodes.destroy');
+            Route::post('/strategy/focuses', [$st, 'saveFocus'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.strategy.focuses.store');
+            Route::put('/strategy/focuses/{focus}', [$st, 'saveFocus'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.strategy.focuses.update');
+            Route::delete('/strategy/focuses/{focus}', [$st, 'destroyFocus'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.strategy.focuses.destroy');
+            Route::post('/strategy/links', [$st, 'saveLink'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.strategy.links.store');
+            Route::put('/strategy/links/{link}', [$st, 'saveLink'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.strategy.links.update');
+            Route::delete('/strategy/links/{link}', [$st, 'destroyLink'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.strategy.links.destroy');
         });
     });
 

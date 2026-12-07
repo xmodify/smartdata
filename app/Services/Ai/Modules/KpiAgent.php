@@ -46,33 +46,46 @@ class KpiAgent extends AbstractModuleAgent
 
     public function allowedTables(): array
     {
-        return ['kpi_items', 'kpi_templates', 'kpi_results', 'kpi_teams', 'kpi_units', 'kpi_categories'];
+        return [
+            'kpi_items',
+            'kpi_templates',
+            'kpi_results',
+            'kpi_teams',
+            'kpi_units',
+            'kpi_categories',
+            'kpi_strategic_plans',
+            'kpi_strategic_plan_years',
+            'kpi_strategic_nodes',
+            'kpi_annual_focuses',
+            'kpi_strategy_links',
+        ];
     }
 
     protected function defaultPersona(): string
     {
-        return 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบตัวชี้วัด Smart KPI ของโรงพยาบาล ช่วยสรุปผลตัวชี้วัด ตัวที่ไม่ผ่านเกณฑ์ ตัวที่ค้างส่ง และอธิบายนิยามตัวชี้วัด';
+        return 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบตัวชี้วัด Smart KPI และแผนยุทธศาสตร์โรงพยาบาล ช่วยสรุปผลตัวชี้วัดยุทธศาสตร์ S1–S4 ตัวชี้วัดเข็มมุ่งประจำปี ตัวที่ไม่ผ่านเกณฑ์ ตัวที่ค้างส่ง และอธิบายนิยามตัวชี้วัด';
     }
 
     protected function uiSubtitle(): string
     {
-        return 'ตัวชี้วัดองค์กร • ทีมนำ • หน่วยงาน';
+        return 'แผนยุทธศาสตร์ • KPI องค์กร • ทีมนำ • หน่วยงาน';
     }
 
     protected function uiWelcomeDesc(): string
     {
-        return 'ผู้ช่วย AI ประจำระบบตัวชี้วัด ช่วยค้นผล KPI ที่บันทึกแล้ว ตัวที่ไม่ผ่านเกณฑ์ และอธิบายนิยามตัวชี้วัดครับ';
+        return 'ผู้ช่วย AI ประจำระบบ Smart KPI ช่วยสรุปผลตัวชี้วัดยุทธศาสตร์ (S1–S4) เข็มมุ่งประจำปี ตัวที่ไม่ผ่านเกณฑ์ และอธิบายนิยามตัวชี้วัดครับ';
     }
 
     protected function uiPlaceholder(): string
     {
-        return 'ถามผลตัวชี้วัด นิยาม หรือตัวที่ไม่ผ่านเกณฑ์...';
+        return 'ถามผลตัวชี้วัดยุทธศาสตร์ เข็มมุ่ง นิยาม หรือตัวที่ไม่ผ่านเกณฑ์...';
     }
 
     protected function uiQuickPrompts(): array
     {
         return [
-            ['icon' => '📋', 'label' => 'ตัวชี้วัดปีงบนี้ของแต่ละทีมมีกี่ตัว', 'prompt' => 'สรุปจำนวนตัวชี้วัดปีงบประมาณนี้ แยกตามทีมนำ', 'mode' => 'smart'],
+            ['icon' => '🎯', 'label' => 'สรุปตัวชี้วัดยุทธศาสตร์แยกตาม S1–S4', 'prompt' => 'สรุปจำนวนตัวชี้วัดยุทธศาสตร์แยกตามยุทธศาสตร์ S1–S4 และน้ำหนัก', 'mode' => 'smart'],
+            ['icon' => '⭐', 'label' => 'ตัวชี้วัดเข็มมุ่งประจำปีและผลล่าสุด', 'prompt' => 'แสดงรายการตัวชี้วัดเข็มมุ่งและผลล่าสุดที่บันทึกแล้ว', 'mode' => 'smart'],
             ['icon' => '📊', 'label' => 'ผลตัวชี้วัดที่บันทึกล่าสุด', 'prompt' => 'แสดงผลตัวชี้วัดที่ยืนยันล่าสุด 20 รายการ', 'mode' => 'smart'],
             ['icon' => '📖', 'label' => 'นิยามตัวชี้วัดการเกิดแผลกดทับ', 'prompt' => 'นิยาม ตัวตั้ง ตัวหาร และแหล่งข้อมูลของตัวชี้วัดแผลกดทับ', 'mode' => 'smart'],
         ];
@@ -84,6 +97,8 @@ class KpiAgent extends AbstractModuleAgent
             'smart kpi' => 5,
             'ผลตัวชี้วัด' => 5,
             'นิยามตัวชี้วัด' => 5,
+            'ตัวชี้วัดยุทธศาสตร์' => 5,
+            'เข็มมุ่ง' => 4,
             'kpi ทีม' => 5,
             'kpi หน่วยงาน' => 5,
             'ตัวชี้วัดไม่ผ่าน' => 5,
@@ -93,12 +108,13 @@ class KpiAgent extends AbstractModuleAgent
 
     public function sqlKeywords(): array
     {
-        return ['ตัวชี้วัด', 'kpi', 'ผ่านเกณฑ์', 'เป้าหมาย', 'ค้างส่ง', 'นิยาม', 'จำนวน', 'แยกตาม', 'ล่าสุด'];
+        return ['ตัวชี้วัด', 'kpi', 'ยุทธศาสตร์', 'กลยุทธ์', 'เข็มมุ่ง', 'ผ่านเกณฑ์', 'เป้าหมาย', 'ค้างส่ง', 'นิยาม', 'จำนวน', 'แยกตาม', 'ล่าสุด'];
     }
 
     protected function capabilitiesSummary(): string
     {
-        return "- สรุปผลตัวชี้วัดที่ยืนยันแล้ว (องค์กร ทีมนำ หน่วยงาน) และตัวที่ไม่ผ่านเกณฑ์\n"
+        return "- สรุปผลตัวชี้วัดยุทธศาสตร์ (S1–S4) เข็มมุ่งประจำปี และตัวชี้วัดองค์กร ทีมนำ หน่วยงาน\n"
+            . "- ค้นหาตัวชี้วัดที่ไม่ผ่านเกณฑ์ ตัวที่ค้างส่ง พร้อมสาเหตุและแนวทางแก้ไข\n"
             . "- อธิบายนิยาม ตัวตั้ง ตัวหาร สูตร รอบการส่ง และแหล่งข้อมูลของตัวชี้วัด";
     }
 
@@ -115,6 +131,16 @@ class KpiAgent extends AbstractModuleAgent
         $fail = "((r.target_op = '>=' AND r.value < r.target_value) OR (r.target_op = '>' AND r.value <= r.target_value) OR (r.target_op = '<=' AND r.value > r.target_value) OR (r.target_op = '<' AND r.value >= r.target_value) OR (r.target_op = '=' AND r.value <> r.target_value))";
 
         return [
+            [
+                'question' => 'สรุปจำนวนตัวชี้วัดยุทธศาสตร์แยกตามยุทธศาสตร์ S1–S4 และน้ำหนัก',
+                'db' => 'mysql',
+                'sql' => "SELECT s.code AS 'รหัสยุทธศาสตร์', s.name AS 'ยุทธศาสตร์', s.weight AS 'น้ำหนัก (%)', COUNT(DISTINCT l.item_id) AS 'จำนวน KPI' FROM kpi_strategic_nodes s JOIN kpi_strategic_nodes g ON g.parent_id = s.id AND g.deleted_at IS NULL JOIN kpi_strategic_nodes tc ON tc.parent_id = g.id AND tc.deleted_at IS NULL LEFT JOIN kpi_strategy_links l ON l.tactic_id = tc.id AND l.is_primary = 1 LEFT JOIN kpi_items i ON i.id = l.item_id AND {$live} WHERE s.node_type = 'strategy' AND s.deleted_at IS NULL GROUP BY s.id, s.code, s.name, s.weight ORDER BY s.sort_order, s.id LIMIT 20",
+            ],
+            [
+                'question' => 'แสดงรายการตัวชี้วัดเข็มมุ่งและผลล่าสุดที่บันทึกแล้ว',
+                'db' => 'mysql',
+                'sql' => "SELECT af.budget_year AS 'ปีงบ', af.title AS 'เข็มมุ่ง', l.sp_code AS 'รหัส SP', t.name AS 'ตัวชี้วัด', i.target_op AS 'เกณฑ์', i.target_value AS 'เป้า', (SELECT r.value FROM kpi_results r WHERE r.item_id = i.id ORDER BY r.period DESC LIMIT 1) AS 'ผลล่าสุด' FROM kpi_strategy_links l JOIN kpi_annual_focuses af ON af.id = l.annual_focus_id AND af.deleted_at IS NULL JOIN kpi_items i ON i.id = l.item_id AND {$live} JOIN kpi_templates t ON t.code = i.template_code ORDER BY af.budget_year DESC, af.sort_order, l.sp_code LIMIT 30",
+            ],
             [
                 'question' => 'สรุปจำนวนตัวชี้วัดปีงบประมาณนี้ แยกตามทีมนำ',
                 'db' => 'mysql',

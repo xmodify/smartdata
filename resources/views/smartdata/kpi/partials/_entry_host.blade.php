@@ -13,6 +13,9 @@
             // คำนวณให้ดูทันที ค่าจริงคำนวณซ้ำฝั่ง server
             function refreshRow(form, row) {
                 const mult = Number(form.dataset.mult);
+                const isRatio = mult >= 100;
+                const unit = form.dataset.unit || '';
+                const scales = JSON.parse(form.dataset.scales || '{}');
                 const a = row.querySelector('.kpi-grid-a');
                 const b = row.querySelector('.kpi-grid-b');
                 const noCase = row.querySelector('.kpi-grid-nocase')?.checked;
@@ -21,13 +24,14 @@
                     if (noCase) a.value = b.value = '';
                 }
                 let value = null;
-                if (!noCase && a.value !== '') value = mult === 0 ? Number(a.value) : (Number(b.value) > 0 ? Math.round(a.value / b.value * mult * 100) / 100 : null);
+                if (!noCase && a.value !== '') value = !isRatio ? Number(a.value) : (Number(b.value) > 0 ? Math.round(a.value / b.value * mult * 100) / 100 : null);
 
                 const op = row.dataset.op, target = Number(row.dataset.target);
                 let pass = null;
                 if (value !== null && op) pass = { '>=': value >= target, '>': value > target, '<=': value <= target, '<': value < target, '=': Math.abs(value - target) < 0.001 }[op];
 
-                row.querySelector('.kpi-grid-value').textContent = value === null ? '-' : value.toLocaleString() + (mult === 100 ? '%' : '');
+                const scaleText = value !== null ? (scales[String(value)] ?? scales[String(Math.round(value))] ?? null) : null;
+                row.querySelector('.kpi-grid-value').textContent = value === null ? '-' : (scaleText || (value.toLocaleString() + (mult === 100 ? '%' : (unit ? ' ' + unit : ''))));
                 row.querySelector('.kpi-grid-status').innerHTML = noCase ? '<span class="kpi-badge kpi-na">ไม่มีเคส</span>'
                     : pass === null ? '' : '<span class="kpi-badge kpi-' + (pass ? 'ok">✓ ผ่าน' : 'no">✕ ไม่ผ่าน') + '</span>';
                 row.querySelector('.kpi-grid-analysis').placeholder = pass === false ? 'ไม่ผ่านเกณฑ์ ระบุสาเหตุและแนวทาง' : '';
@@ -38,12 +42,14 @@
                 rows.forEach(row => refreshRow(form, row));
                 window.kpiDatePickers?.(form);
 
-                form.addEventListener('input', e => {
+                const onEdit = e => {
                     const row = e.target.closest('.kpi-grid-table tr');
                     if (!row) return;
                     refreshRow(form, row);
                     if (row.dataset.confirmed === '1') form.querySelector('.kpi-grid-reason').classList.remove('d-none');
-                });
+                };
+                form.addEventListener('input', onEdit);
+                form.addEventListener('change', onEdit);
 
                 // Enter = ลงช่องเดียวกันของรอบถัดไป (ไม่ส่งฟอร์ม)
                 form.addEventListener('keydown', e => {

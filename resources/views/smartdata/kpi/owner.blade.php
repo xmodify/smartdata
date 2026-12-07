@@ -28,15 +28,69 @@
         @include('smartdata.kpi.partials._summary')
 
         @php
-            $known = $categories->pluck('code');
-            $groups = $categories->map(fn ($c) => ['name' => $c->name, 'list' => $items->where('category_code', $c->code)])
-                ->push(['name' => 'ไม่จัดหมวด', 'list' => $items->whereNotIn('category_code', $known)])
-                ->filter(fn ($g) => $g['list']->isNotEmpty())
-                ->values();
+            $strategicCount = $items->where('kpi_is_strategic', true)->count();
+            $focusCount = $items->where('kpi_is_focus', true)->count();
+            $groupBy = ($strategicCount > 0 && request('group') === 'strategy') ? 'strategy' : 'category';
+        @endphp
+        @if($strategicCount > 0)
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm rounded-pill px-3 kpi-pill-active" data-kpi-scope="all">ทั้งหมด ({{ $items->count() }})</button>
+                    <button type="button" class="btn btn-sm rounded-pill px-3 btn-outline-secondary bg-white text-dark" data-kpi-scope="strategic">
+                        <i class="fas fa-compass me-1 text-primary"></i>เชื่อมยุทธศาสตร์ ({{ $strategicCount }})
+                    </button>
+                    @if($focusCount > 0)
+                        <button type="button" class="btn btn-sm rounded-pill px-3 btn-outline-secondary bg-white text-dark" data-kpi-scope="focus">
+                            ★ เข็มมุ่ง ({{ $focusCount }})
+                        </button>
+                    @endif
+                </div>
+                <div class="btn-group btn-group-sm" role="group" aria-label="จัดกลุ่มตัวชี้วัด">
+                    <a href="{{ request()->fullUrlWithQuery(['group' => null]) }}" class="btn {{ $groupBy === 'category' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
+                        <i class="fas fa-tags me-1"></i>ตามหมวด
+                    </a>
+                    <a href="{{ request()->fullUrlWithQuery(['group' => 'strategy']) }}" class="btn {{ $groupBy === 'strategy' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
+                        <i class="fas fa-compass me-1"></i>ตามยุทธศาสตร์
+                    </a>
+                </div>
+            </div>
+        @endif
+
+        @php
+            if ($groupBy === 'strategy') {
+                $stratMap = [];
+                $regular = collect();
+                foreach ($items as $it) {
+                    $badges = $it->kpi_strategy_badges ?? [];
+                    if (empty($badges)) {
+                        $regular->push($it);
+                        continue;
+                    }
+                    $sb = $badges[0];
+                    $key = $sb['strategy_code'] ?: 'OTHER';
+                    $stratMap[$key] ??= [
+                        'name' => $sb['strategy_code'] . ' ' . $sb['strategy_name'],
+                        'color' => $sb['strategy_color'],
+                        'list' => collect(),
+                    ];
+                    $stratMap[$key]['list']->push($it);
+                }
+                ksort($stratMap);
+                $groups = collect(array_values($stratMap));
+                if ($regular->isNotEmpty()) {
+                    $groups->push(['name' => 'ตัวชี้วัดงานประจำทั่วไป (ไม่ได้ผูกแผนยุทธศาสตร์)', 'color' => null, 'list' => $regular]);
+                }
+            } else {
+                $known = $categories->pluck('code');
+                $groups = $categories->map(fn ($c) => ['name' => $c->name, 'color' => null, 'list' => $items->where('category_code', $c->code)])
+                    ->push(['name' => 'ไม่จัดหมวด', 'color' => null, 'list' => $items->whereNotIn('category_code', $known)])
+                    ->filter(fn ($g) => $g['list']->isNotEmpty())
+                    ->values();
+            }
         @endphp
         @foreach($groups as $group)
             @php $bad = $group['list']->where('kpi_status', 'no')->count(); @endphp
-            <details class="kpi-card kpi-group" @if($bad || $groups->count() === 1) open @endif>
+            <details class="kpi-card kpi-group" @if(!empty($group['color'])) style="border-left: 4px solid {{ $group['color'] }};" @endif @if($bad || $groups->count() === 1 || $groupBy === 'strategy') open @endif>
                 <summary>
                     {{ $group['name'] }} <span class="text-muted fw-normal">{{ $group['list']->count() }} ตัว</span>
                     @if($bad)<span class="kpi-badge kpi-no">ไม่ผ่าน {{ $bad }}</span>@endif
@@ -49,3 +103,33 @@
     @include('smartdata.kpi.partials._modal_host')
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (() => {
+        const scopeBtns = [...document.querySelectorAll('[data-kpi-scope]')];
+        if (!scopeBtns.length) return;
+        scopeBtns.forEach(btn => btn.addEventListener('click', () => {
+            const scope = btn.dataset.kpiScope;
+            scopeBtns.forEach(b => {
+                const on = b === btn;
+                b.classList.toggle('kpi-pill-active', on);
+                b.classList.toggle('btn-outline-secondary', !on);
+                b.classList.toggle('bg-white', !on);
+                b.classList.toggle('text-dark', !on);
+            });
+            document.querySelectorAll('.kpi-row[data-status]').forEach(row => {
+                const match = scope === 'all'
+                    || (scope === 'strategic' && row.dataset.strategic === '1')
+                    || (scope === 'focus' && row.dataset.focus === '1');
+                row.classList.toggle('d-none', !match);
+            });
+            document.querySelectorAll('.kpi-group').forEach(grp => {
+                const visible = grp.querySelectorAll('.kpi-row[data-status]:not(.d-none):not(.hidden)').length;
+                grp.classList.toggle('d-none', visible === 0);
+                if (scope !== 'all' && visible > 0) grp.open = true;
+            });
+        }));
+    })();
+</script>
+@endpush

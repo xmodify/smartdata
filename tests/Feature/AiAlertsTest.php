@@ -252,4 +252,71 @@ class AiAlertsTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(fn ($r) => $r['chat_id'] === '-100999');
     }
+
+    public function test_gemini_with_bms_fallback_alerts_when_backup_session_near_expiry(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('ai_fallback_bms', 'Y');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'user_name' => 'ศิริฤกษ์ คณาดี', 'expires_at' => now()->addHours(9), 'is_active' => 'Y']);
+        BmsSession::create(['session_id' => 'BBBBBBBB-2', 'user_name' => 'ศิริฤกษ์ คณาดี', 'expires_at' => now()->addMinutes(30), 'is_active' => 'Y']);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->artisan('ai:check-alerts')->assertSuccessful(); // ไม่แจ้งซ้ำ
+
+        Http::assertSentCount(1);
+        $text = $this->sentText();
+        $this->assertStringContainsString('BMS Session สำรอง', $text);
+        $this->assertStringContainsString('จะหมดอายุ', $text);
+        $this->assertStringContainsString('ยังมี Session สำรองอื่นพร้อมใช้อีก 1 ตัว', $text);
+        $this->assertStringNotContainsString('ศิริฤกษ์', $text); // PDPA mask ชื่อบน LINE
+        $this->assertStringNotContainsString('BBBBBBBB-2', $text);
+    }
+
+    public function test_gemini_with_bms_fallback_alerts_when_all_backup_sessions_expired_and_on_recovery(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('ai_fallback_bms', 'Y');
+        BmsSession::create(['session_id' => 'EXPIRED-1', 'user_name' => 'ทดสอบ', 'expires_at' => now()->subMinutes(10), 'is_active' => 'Y']);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->assertStringContainsString('BMS Session สำรองหมดอายุทั้งหมดแล้ว', $this->sentText());
+
+        BmsSession::create(['session_id' => 'NEW-ACTIVE-1', 'user_name' => 'ทดสอบ', 'expires_at' => now()->addHours(8), 'is_active' => 'Y']);
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertSentCount(2);
+        $this->assertStringContainsString('ระบบสำรอง BMS พร้อมใช้แล้ว', $this->sentText());
+    }
+
+    public function test_gemini_with_bms_fallback_disabled_does_not_alert_bms_expiry(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('ai_fallback_bms', 'N');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'user_name' => 'ทดสอบ', 'expires_at' => now()->addMinutes(20), 'is_active' => 'Y']);
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_dry_run_does_not_consume_alert_dedup_cache(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'bms');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'user_name' => 'ทดสอบ', 'expires_at' => now()->addMinutes(25), 'is_active' => 'Y']);
+
+        $this->artisan('ai:check-alerts', ['--dry' => true])->assertSuccessful();
+        Http::assertNothingSent();
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        Http::assertSentCount(1);
+    }
 }

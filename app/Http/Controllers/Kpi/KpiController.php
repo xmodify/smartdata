@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\KpiCategory;
 use App\Models\KpiItem;
 use App\Models\KpiResult;
+use App\Models\KpiStrategicPlan;
 use App\Models\KpiTeam;
 use App\Services\Kpi\KpiService;
+use App\Services\Kpi\KpiStrategyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,7 @@ class KpiController extends Controller
             ->whereHas('users', fn ($q) => $q->whereKey($request->user()->id))
             ->get();
         KpiService::decorate($items);
+        KpiStrategyService::attachStrategyMeta($items);
 
         $pending = collect();
         foreach ($items as $item) {
@@ -45,9 +48,21 @@ class KpiController extends Controller
     {
         $year = $this->year($request);
         $items = KpiService::decorate($this->items()->where('budget_year', $year)->where('show_org', true)->get());
+        KpiStrategyService::attachStrategyMeta($items);
+        $strategyDash = KpiStrategyService::buildDashboard($year);
+        $linkedIds = $strategyDash['linked_item_ids'] ?? [];
+        $otherOrgItems = $strategyDash
+            ? $items->reject(fn ($i) => in_array($i->id, $linkedIds, true))->values()
+            : $items;
+        $multiYearTrend = ($request->query('view') === 'trend' && $strategyDash)
+            ? KpiStrategyService::buildMultiYearTrend($strategyDash['plan'])
+            : null;
 
         return view('smartdata.kpi.org', [
             'items' => $items,
+            'otherOrgItems' => $otherOrgItems,
+            'strategyDash' => $strategyDash,
+            'multiYearTrend' => $multiYearTrend,
             'categories' => KpiCategory::orderBy('sort_order')->orderBy('id')->get(),
             'year' => $year,
             'years' => $this->years(),
@@ -58,6 +73,7 @@ class KpiController extends Controller
     {
         $year = $this->year($request);
         $items = KpiService::decorate($this->items()->where('budget_year', $year)->where('owner_type', 'team')->get());
+        KpiStrategyService::attachStrategyMeta($items);
 
         return view('smartdata.kpi.teams', [
             'teams' => KpiTeam::orderBy('sort_order')->orderBy('name')->get(),
@@ -93,6 +109,7 @@ class KpiController extends Controller
     {
         $item->load(['template', 'users', 'results.confirmer']);
         KpiService::decorate(collect([$item]));
+        KpiStrategyService::attachStrategyMeta(collect([$item]));
         $freq = $item->template->frequency;
 
         $results = $item->results->keyBy(fn ($r) => $r->period->format('Y-m-d'));
@@ -120,7 +137,8 @@ class KpiController extends Controller
             'periods' => array_filter(KpiService::periods($item->budget_year, $freq), fn (Carbon $p) => in_array($p->format('Y-m-d'), $this->closedPeriods($item), true) || $results->has($p->format('Y-m-d'))),
             'results' => $results,
             'logs' => $logs,
-            'cumulative' => KpiService::cumulative($item->results, $item->template->multiplier),
+            'cumulative' => KpiService::cumulative($item->results, $item->template->multiplier, $item->template->aggregation ?? 'auto'),
+            'multiYearHistory' => KpiStrategyService::multiYearItemHistory($item),
             'canEntry' => $this->canEntry($request, $item),
             'canManage' => $this->canManage($request),
             'category' => KpiCategory::where('code', $item->category_code)->value('name'),
@@ -135,9 +153,12 @@ class KpiController extends Controller
         abort_unless($this->canEntry($request, $item), 403, 'คุณไม่ใช่ผู้รับผิดชอบตัวชี้วัดนี้');
         $template = $item->template;
 
+        $aRule = $template->allow_negative ? 'nullable|numeric' : 'nullable|numeric|min:0';
+        $isRatio = KpiService::isRatio($template->multiplier);
+
         $data = $request->validate([
             'period' => 'required|date_format:Y-m-d',
-            'a_value' => 'nullable|numeric|min:0',
+            'a_value' => $aRule,
             'b_value' => 'nullable|numeric|min:0',
             'no_case' => 'nullable|boolean',
             'analysis' => 'nullable|string|max:5000',
@@ -151,12 +172,12 @@ class KpiController extends Controller
             throw ValidationException::withMessages(['period' => 'รอบที่เลือกไม่ถูกต้องหรือยังไม่จบรอบ']);
         }
 
-        $noCase = $request->boolean('no_case') && $template->multiplier > 0;
+        $noCase = $request->boolean('no_case') && $isRatio;
         $a = $noCase ? null : (isset($data['a_value']) ? (float) $data['a_value'] : null);
-        $b = $noCase || $template->multiplier === 0 ? null : (isset($data['b_value']) ? (float) $data['b_value'] : null);
+        $b = $noCase || !$isRatio ? null : (isset($data['b_value']) ? (float) $data['b_value'] : null);
         $value = $noCase ? null : KpiService::compute($a, $b, $template->multiplier);
         if (!$noCase && $value === null) {
-            throw ValidationException::withMessages(['a_value' => $template->multiplier ? 'กรอกตัวตั้งและตัวหาร (ตัวหารต้องมากกว่า 0) หรือเลือก "ไม่มีเคส"' : 'กรุณากรอกจำนวน']);
+            throw ValidationException::withMessages(['a_value' => $isRatio ? 'กรอกตัวตั้งและตัวหาร (ตัวหารต้องมากกว่า 0) หรือเลือก "ไม่มีเคส"' : 'กรุณากรอกค่าผลลัพธ์']);
         }
 
         $existing = KpiResult::where('item_id', $item->id)->whereDate('period', $data['period'])->first();
@@ -191,9 +212,12 @@ class KpiController extends Controller
         abort_unless($this->canEntry($request, $item), 403, 'คุณไม่ใช่ผู้รับผิดชอบตัวชี้วัดนี้');
         $template = $item->template;
 
+        $aRule = $template->allow_negative ? 'nullable|numeric' : 'nullable|numeric|min:0';
+        $isRatio = KpiService::isRatio($template->multiplier);
+
         $data = $request->validate([
             'rows' => 'required|array',
-            'rows.*.a_value' => 'nullable|numeric|min:0',
+            'rows.*.a_value' => $aRule,
             'rows.*.b_value' => 'nullable|numeric|min:0',
             'rows.*.no_case' => 'nullable|boolean',
             'rows.*.analysis' => 'nullable|string|max:5000',
@@ -213,9 +237,9 @@ class KpiController extends Controller
             }
             $label = KpiService::periodLabel(Carbon::parse($period), $template->frequency);
             $old = $existing->get($period);
-            $noCase = !empty($row['no_case']) && $template->multiplier > 0;
+            $noCase = !empty($row['no_case']) && $isRatio;
             $a = $noCase || !isset($row['a_value']) ? null : (float) $row['a_value'];
-            $b = $noCase || $template->multiplier === 0 || !isset($row['b_value']) ? null : (float) $row['b_value'];
+            $b = $noCase || !$isRatio || !isset($row['b_value']) ? null : (float) $row['b_value'];
             $analysis = $row['analysis'] ?? null;
 
             if (!$noCase && $a === null && $b === null && !$old && blank($analysis)) {
@@ -223,7 +247,7 @@ class KpiController extends Controller
             }
             $value = $noCase ? null : KpiService::compute($a, $b, $template->multiplier);
             if (!$noCase && $value === null) {
-                throw ValidationException::withMessages(['rows' => $label . ': ' . ($template->multiplier ? 'กรอกตัวตั้งและตัวหาร (ตัวหารต้องมากกว่า 0) หรือเลือก "ไม่มีเคส"' : 'กรุณากรอกจำนวน')]);
+                throw ValidationException::withMessages(['rows' => $label . ': ' . ($isRatio ? 'กรอกตัวตั้งและตัวหาร (ตัวหารต้องมากกว่า 0) หรือเลือก "ไม่มีเคส"' : 'กรุณากรอกค่าผลลัพธ์')]);
             }
             if ($old) {
                 if ((bool) $old->no_case === $noCase && $same($old->a_value, $a) && $same($old->b_value, $b) && (string) $old->analysis === (string) $analysis) {
@@ -339,6 +363,7 @@ class KpiController extends Controller
             ->where('owner_type', $type)
             ->where('owner_code', $code)
             ->get());
+        KpiStrategyService::attachStrategyMeta($items);
 
         return view('smartdata.kpi.owner', [
             'type' => $type,
@@ -368,9 +393,15 @@ class KpiController extends Controller
 
     private function years(): array
     {
-        return KpiItem::distinct()->pluck('budget_year')
-            ->push(KpiService::currentYear())
-            ->map(fn ($y) => (int) $y)
+        $years = KpiItem::distinct()->pluck('budget_year')
+            ->push(KpiService::currentYear());
+        foreach (KpiStrategicPlan::where('active', 'Y')->get(['start_year', 'end_year']) as $plan) {
+            for ($y = $plan->start_year; $y <= $plan->end_year; $y++) {
+                $years->push($y);
+            }
+        }
+
+        return $years->map(fn ($y) => (int) $y)
             ->unique()->sortDesc()->values()->all();
     }
 

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind Map แผนยุทธศาสตร์ รพ.หัวตะพาน 2570–2574</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f6f4; --ink:#1d2b26; --muted:#5d6b66; --line:#c9d3cf; --card:#fff;
+    --dark:#174a3c; --accent:#e8892b;
+    --s1:#23845e; --s1l:#e3f2ea;
+    --s2:#d9801f; --s2l:#fdf0e1;
+    --s3:#3478b5; --s3l:#e4eff9;
+    --s4:#7559a8; --s4l:#efe9f7;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
+  body{display:flex;flex-direction:column}
+  header{padding:14px 20px 10px;border-top:6px solid var(--accent);background:#fff;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:19px;font-weight:700;color:var(--dark)}
+  header p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+  .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .tools button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 11px;border-radius:8px;cursor:pointer}
+  .tools button:hover{border-color:var(--dark)}
+  .tools button.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);align-items:center;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  #viewport{flex:1;position:relative;overflow:hidden;cursor:grab;touch-action:none;min-height:420px}
+  #viewport.drag{cursor:grabbing}
+  #world{position:absolute;left:0;top:0;transform-origin:0 0}
+  #links{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+  .node{position:absolute;border-radius:10px;padding:7px 11px;font-size:13px;line-height:1.45;background:var(--card);border:1.5px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04);user-select:none}
+  .node.has-kids{cursor:pointer}
+  .node.has-kids:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .node .tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.02em;padding:0 6px;border-radius:5px;margin-right:5px;vertical-align:1px}
+  .node .sub{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .node .cnt{position:absolute;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;color:#fff}
+  .side-r .cnt{right:-11px} .side-l .cnt{left:-11px}
+  .lv0{background:var(--dark);color:#fff;border:none;text-align:center;padding:14px 16px;font-size:15px;font-weight:600}
+  .lv0 .sub{color:#cfe3da;font-weight:400}
+  .lv1{font-size:12.5px;border-width:2px;font-weight:600}
+  .lv1 .sub{font-weight:400}
+  .lv1 .mtag{display:inline-block;color:#fff;border-radius:6px;font-size:11px;padding:0 6px;margin-right:5px}
+  .lv2{color:#fff;border:none;font-weight:600;font-size:14px;padding:10px 13px}
+  .lv2 .sub{color:rgba(255,255,255,.88);font-weight:400}
+  .lv2 .w{float:right;background:#fff;border-radius:6px;font-size:12px;padding:0 7px;margin-left:8px}
+  .lv3{font-size:12.5px}
+  .lv3 b{font-weight:600}
+  .lv4{font-weight:600}
+  .lv4 .sub{font-weight:400}
+  .lv5{font-size:12.5px;border-width:1px;border-style:dashed}
+  .lv5.doc{border-style:solid}
+  .lv5 .src{font-size:10.5px;font-weight:600;border-radius:5px;padding:0 5px;margin-left:4px;white-space:nowrap}
+  .focus{background:#fff6ea;border:1.5px solid var(--accent);font-size:12.5px}
+  .lv5 .src.fx{background:#e8892b;color:#1d2b26}
+  .lv5.fxn{box-shadow:0 0 0 3px #f6c48f}
+  .focus .f70{display:block;margin-top:8px;padding-top:7px;border-top:1px dashed #e8892b}
+  .focus ol{margin:2px 0 0;padding-left:20px}
+  .core{background:#e6f4f1;border:1.5px solid #0f766e;font-size:12px;padding:9px 11px}
+  .core .hd{display:block;font-weight:700;color:#0b5f58;font-size:13px;margin-bottom:5px}
+  .core .hd em{font-style:normal;font-weight:600;color:#0f766e;font-size:11.5px}
+  .core .cslogan{display:block;background:#0f766e;color:#fff;border-radius:7px;padding:5px 8px;font-size:12.5px;font-weight:600;text-align:center;margin-bottom:4px}
+  .cc{display:flex;gap:8px;align-items:flex-start;margin-top:6px}
+  .cc i{flex:none;width:22px;height:22px;border-radius:50%;background:#0f766e;color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12px}
+  .cc b{display:block;font-weight:600;font-size:12.5px;color:#0b5f58;line-height:1.35}
+  .cc span{color:#5d6b66;font-size:11.5px}
+  .focus .hd{display:block;font-weight:700;color:#b5651a;font-size:13px;margin-bottom:2px}
+  .values{font-size:12px;padding:9px 11px}
+  .values .hd{display:block;font-weight:700;color:var(--dark);font-size:13px;margin-bottom:5px}
+  .values .hd em{font-style:normal;color:var(--accent);margin-left:4px}
+  .values .motto{display:block;background:var(--dark);color:#fff;border-radius:7px;padding:5px 8px;font-size:12.5px;font-weight:600;text-align:center;margin-bottom:4px}
+  .val{display:flex;gap:8px;align-items:flex-start;margin-top:5px}
+  .val i{flex:none;width:22px;height:22px;border-radius:50%;color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12px}
+  .val b{display:block;font-weight:600;font-size:12.5px}
+  .val span{color:var(--muted);font-size:11.5px;line-height:1.35;display:block}
+  footer{background:#fff;border-top:1px solid var(--line);padding:10px 20px 14px;font-size:12.5px}
+  .road{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:6px}
+  .yr{border-radius:8px;padding:6px 9px;background:var(--bg);border-left:4px solid var(--accent)}
+  .yr b{display:block;color:var(--dark);font-size:13px}
+  .yr span{color:var(--muted);font-size:11.5px}
+  .gate{margin-top:8px;color:var(--muted)}
+  .gate b{color:var(--ink)}
+  .ft-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+  .ft-row h3{margin:0;font-size:13.5px;color:var(--dark)}
+  .note{color:var(--muted);font-size:11.5px}
+  @media (max-width:760px){.road{grid-template-columns:repeat(2,1fr)} header h1{font-size:16px}}
+.okr{display:block;margin-top:6px;padding:4px 8px;border-radius:6px;background:#fff3e0;color:#9a4a00;font-weight:600;font-size:11px;line-height:1.4}
+.spc{color:#1f4e79;font-weight:700;margin-right:2px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Mind Map แผนยุทธศาสตร์ โรงพยาบาลหัวตะพาน พ.ศ. 2570–2574</h1>
+    <p>วิสัยทัศน์ • เข็มมุ่ง • ค่านิยม • Core Competency → พันธกิจ (M1–M4) → ยุทธศาสตร์ (S1–S4) → เป้าประสงค์ → กลยุทธ์ → ตัวชี้วัด (KPI) · คลิกที่กล่องเพื่อย่อ/ขยาย · ลากเพื่อเลื่อน · scroll เพื่อซูม</p>
+  </div>
+  <div class="tools">
+    <button data-depth="2">พันธกิจ–ยุทธศาสตร์</button>
+    <button data-depth="4">ถึงกลยุทธ์</button>
+    <button data-depth="5" class="on">ถึง KPI</button>
+    <button id="fit">พอดีจอ</button>
+    <button id="zin">＋</button><button id="zout">－</button>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:#e8892b"></i>★ = KPI เข็มมุ่ง 2570</span>
+    <span><i class="dot" style="background:var(--s1)"></i>S1 บริการ 25%</span>
+    <span><i class="dot" style="background:var(--s2)"></i>S2 การเงิน 25%</span>
+    <span><i class="dot" style="background:var(--s3)"></i>S3 เครือข่าย 20%</span>
+    <span><i class="dot" style="background:var(--s4)"></i>S4 คน/ข้อมูล 30%</span>
+    <span>KPI กรอบทึบ = มาจากแผน/KPI PCT (S1 = 14 ตัวที่เลือกแล้ว) · กรอบประ = ร่างเสนอเพิ่ม</span>
+  </div>
+</header>
+
+<div id="viewport"><div id="world"><svg id="links"></svg></div></div>
+
+<footer>
+  <div class="ft-row">
+    <h3>Roadmap 2570–2574 · Sequencing Strategy “สร้างฐานรากให้มั่นคง ก่อนขยายศักยภาพ”</h3>
+    <span class="note">ตำแหน่งยุทธศาสตร์: WO นำ · ST ใช้ควบคู่ · SO แบบมีเงื่อนไข · WT ป้องกันฐานองค์กร</span>
+  </div>
+  <div class="road">
+    <div class="yr" style="background:#fff3e3"><b>2570 สร้างฐานราก <span style="color:#b5651a">★ เข็มมุ่ง</span></b><span>ข้อมูลตรง หยุดรายได้รั่ว · บุคลากรมีสมรรถนะตาม JD · เบาหวานคุม HbA1c &lt; 7% ได้มากกว่า 45%</span></div>
+    <div class="yr"><b>2571 สร้างเสถียรภาพ</b><span>การเงินดีขึ้น · คนสมดุล · Pathway ทำงาน</span></div>
+    <div class="yr"><b>2572 มาตรฐานคุณภาพ</b><span>Outcome ดีขึ้น · พร้อมรับรอง · คุณภาพเป็นงานประจำ</span></div>
+    <div class="yr"><b>2573 เครือข่ายเข้มแข็ง</b><span>Care Plan ร่วม · Refer ไร้รอยต่อ · ชุมชนเชิงรุก</span></div>
+    <div class="yr"><b>2574 มั่นคงและเติบโต</b><span>ลงทุนที่คุ้มค่า · พึ่งพาตนเอง · เติบโตยั่งยืน</span></div>
+  </div>
+  <div class="gate"><b>เกณฑ์ผ่านประตูลงทุน:</b> คนพร้อม • คุณภาพผ่าน • ความต้องการชัด • รายได้/ต้นทุนคุ้ม • มีระบบติดตามผล &nbsp;|&nbsp; <b>หมายเหตุ:</b> เอกสารต้นฉบับยังไม่กำหนด KPI รายตัว (มติข้อ 5 มอบเจ้าภาพจัดทำ KPI ค่าเป้าหมาย และ RACI) — KPI ในแผนผังนี้เป็นร่างตั้งต้นเพื่อใช้ใน Workshop ค่าเป้าหมายต้องกำหนดจาก Baseline ปี 2568–2569</div>
+</footer>
+
+<script>
+// ---------- DATA ----------
+// doc:true = ระบุ/สื่อไว้ในเอกสารแผน ; อื่น ๆ = ร่าง KPI เสนอเพิ่ม
+const K = (t, doc, fx) => ({ t, kpi: true, doc: !!doc, fx: !!fx });
+const P = (code, t, fx) => ({ t, code, kpi: true, doc: true, fx: !!fx });
+const DATA = {
+  t: "โรงพยาบาลชุมชนที่บริการคุณค่าสูง<br>เครือข่ายเข้มแข็ง องค์กรมั่นคง",
+  sub: "วิสัยทัศน์ พ.ศ. 2570–2574<span class=\"okr\">🎯 ตัวชี้วัดความสำเร็จของแผน (SP0.0.01)<br>คะแนนถ่วงน้ำหนัก S1–S4 ≥ 80%</span>",
+  kids: [
+    { s:1, side:"r", t:"S1 การพัฒนาระบบบริการสุขภาพให้มีคุณภาพ ปลอดภัย และมุ่งผลลัพธ์", w:"25%", sub:"ยุทธศาสตร์ที่ 1",
+      kids:[{ goal:true, t:"<b>เป้าประสงค์:</b> ยกระดับ Clinical Governance และผลลัพธ์โรคสำคัญ", sub:"ผลลัพธ์ที่คาดหวัง: ลดความเสี่ยงรุนแรง ลดภาวะแทรกซ้อน คงมาตรฐาน HA",
+        kids:[
+          { tag:"ST", t:"1.1 พัฒนาระบบดูแลโรคเฉียบพลันสำคัญ (Clinical Programs)", sub:"Sepsis • Stroke • STEMI ตาม Clinical Pathway",
+            kids:[P("KPI13","<b class=\"spc\">SP1.1.01</b> ผู้ป่วย Sepsis เกิด Septic shock ขณะ Admit < 2%"), P("KPI22","<b class=\"spc\">SP1.1.02</b> ผู้ป่วย Stroke เฉียบพลันเข้าระบบ Fast track ≥ 80%"), P("KPI45","<b class=\"spc\">SP1.1.03</b> ผู้ป่วย STEMI ได้ SK ภายใน 30 นาที ≥ 80%")]},
+          { tag:"ST3", t:"1.2 โรคเรื้อรังและผู้สูงอายุ", sub:"DM–HT–CKD • Aging & Palliative",
+            kids:[P("KPI51","<b class=\"spc\">SP1.2.01</b> ผู้ป่วยเบาหวาน HbA1c ≤ 7 ≥ 40% (เข็มมุ่ง: HbA1c &lt; 7% มากกว่า 45%)", true), P("KPI52","<b class=\"spc\">SP1.2.02</b> ผู้ป่วยความดันคุม BP &lt; 140/90 ≥ 60%"), P("KPI53","<b class=\"spc\">SP1.2.03</b> ผู้ป่วย CKD ที่ eGFR ลดลง &lt; 5/ปี ≥ 66%"), P("KPI63","<b class=\"spc\">SP1.2.04</b> ผู้ป่วย Palliative ได้ทำ Family meeting และ ACP ≥ 50%")]},
+          { tag:"PCT", t:"1.3 ระบบความปลอดภัยผู้ป่วย", sub:"Triage • Reassessment • CPG สม่ำเสมอทุกเวร • RCA",
+            kids:[P("KPI06","<b class=\"spc\">SP1.3.01</b> ผู้ป่วยเสียชีวิตเฉียบพลันในโรงพยาบาล = 0"), P("KPI39","<b class=\"spc\">SP1.3.02</b> ความคลาดเคลื่อนทางยาระดับ E ขึ้นไป = 0"), P("KPI41","<b class=\"spc\">SP1.3.03</b> การวินิจฉัยผิดพลาดระดับ E ขึ้นไป = 0"), P("ใหม่","<b class=\"spc\">SP1.3.04</b> อัตราการติดเชื้อในโรงพยาบาล (HAI) ต่อ 1,000 วันนอน · เป้าโดยคณะกรรมการ IC"), P("เสนอ","<b class=\"spc\">SP1.3.05</b> ร้อยละผู้รับบริการที่มีประสบการณ์ที่ดี (Patient Experience) OPD/IPD ≥ 85% · รายไตรมาส"), P("นโยบาย กสธ. 2570","<b class=\"spc\">SP1.3.06</b> ร้อยละผู้ป่วยนอกมีนัด ใช้เวลารับบริการ OPD (เปิดสิทธิถึงรับยากลับบ้าน) ไม่เกิน 120 นาที ≥ 80% · รายไตรมาส")]},
+          { tag:"ST1", t:"1.4 Safe Service Expansion", sub:"ขยายบริการเมื่อผ่านเกณฑ์คน คุณภาพ ความต้องการ ความคุ้มค่า",
+            kids:[K("<b class=\"spc\">SP1.4.01</b> การส่งต่อที่ป้องกันได้ลดลง", true)]}
+        ]}]},
+    { s:2, side:"r", t:"S2 การบริหารการเงินการคลังและทรัพยากรอย่างมีประสิทธิภาพ", w:"25%", sub:"ยุทธศาสตร์ที่ 2",
+      kids:[{ goal:true, t:"<b>เป้าประสงค์:</b> เพิ่มรายได้ที่พึงได้รับ ควบคุมต้นทุน และฟื้นเสถียรภาพ", sub:"ผลลัพธ์ที่คาดหวัง: ผลดำเนินงานดีขึ้น EBITDA เป็นบวก เจ้าหนี้อยู่ในระดับควบคุมได้",
+        kids:[
+          { tag:"WO3", t:"2.1 Smart Revenue–Clinical Data", sub:"RiMS + Smart Data ปิดรอยรั่วรายได้ เชื่อมเวชระเบียน–Coding–Claim",
+            kids:[P("เสนอ","<b class=\"spc\">SP2.1.01</b> ร้อยละความถูกต้องของการให้รหัสโรค (Coding audit) ≥ 90% · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP2.1.02</b> ค่า CMI ผู้ป่วยใน เพิ่มขึ้นจาก Baseline ปี 2569 · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP2.1.03</b> อัตราการถูกปฏิเสธการจ่ายชดเชย (Claim Deny) ลดลงจาก Baseline ปี 2569 · รายไตรมาส")]},
+          { tag:"WT", t:"2.2 ควบคุมต้นทุนและวินัยการเงิน", sub:"คุม Planfin–ต้นทุนคงที่ • จัด Tier เจ้าหนี้",
+            kids:[P("จากแผน","<b class=\"spc\">SP2.2.01</b> EBITDA เป็นบวก (> 0 บาท) ทุกไตรมาส"), P("จากแผน","<b class=\"spc\">SP2.2.02</b> ระดับวิกฤตทางการเงิน (Risk Score) ลดจากระดับ 7 เหลือไม่เกินระดับ 4 ในปี 2570 · รายไตรมาส"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP2.2.03</b> ระยะเวลาทุนหมุนเวียนหมด (NWC/ANI) ≥ 6 เดือน · รายไตรมาส"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP2.2.04</b> ผ่านเกณฑ์การประเมินประสิทธิภาพ TPS (เกรดเป้าหมาย ไม่ต่ำกว่า B) · รายไตรมาส")]},
+          { tag:"SO", t:"2.3 ลงทุนแบบเลือกสรร", sub:"ขยายเฉพาะบริการที่จำเป็น มีทีมรองรับ และคุ้มค่า",
+            kids:[P("จากแผน","<b class=\"spc\">SP2.3.01</b> ร้อยละโครงการลงทุนผ่านเกณฑ์ประตูลงทุน 5 ข้อก่อนอนุมัติ = 100%"), P("เสนอ","<b class=\"spc\">SP2.3.02</b> จำนวนการส่งต่อออก (Refer out) ในกลุ่มบริการที่ลงทุน ลดลงจาก Baseline ก่อนลงทุน · รายไตรมาส")]},
+        ]}]},
+    { s:3, side:"l", t:"S3 การพัฒนาเครือข่ายบริการสุขภาพแบบไร้รอยต่อ", w:"20%", sub:"ยุทธศาสตร์ที่ 3",
+      kids:[{ goal:true, t:"<b>เป้าประสงค์:</b> เพิ่มศักยภาพ รพ.สต. และเชื่อมการดูแลต่อเนื่อง", sub:"ผลลัพธ์ที่คาดหวัง: ลดความแออัด ลดการส่งต่อที่ป้องกันได้ เพิ่มการติดตามหลังจำหน่าย",
+        kids:[
+          { tag:"WO2", t:"3.1 One Patient One Care Plan", sub:"เชื่อม รพ.–รพ.สต.–แม่ข่าย–บ้าน",
+            kids:[P("เสนอ","<b class=\"spc\">SP3.1.01</b> ร้อยละผู้ป่วยเบาหวานที่ HbA1c ≥ 7% มี Care Plan ร่วมกับเครือข่าย (รพ.–รพ.สต.–อสม.) ครบองค์ประกอบ ≥ 80% · รายไตรมาส", true), P("จากแผน","<b class=\"spc\">SP3.1.02</b> ร้อยละผู้ป่วยที่ส่งต่อดูแลต่อเนื่อง (COC) ได้รับการติดตามหลังจำหน่ายภายใน 7 วัน ≥ 80% · รายไตรมาส"), P("KPI24","<b class=\"spc\">SP3.1.03</b> อัตรา Re-admission รวมใน 28 วัน &lt; 2% · รายไตรมาส"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP3.1.04</b> อัตราผู้ป่วยเบาหวานรายใหม่จากกลุ่มเสี่ยงเบาหวาน (Pre-DM) ≤ 2.40% · รายปี"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP3.1.05</b> อัตราการฆ่าตัวตายสำเร็จ ≤ 7.8 ต่อประชากรแสนคน · รายไตรมาส"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP3.1.06</b> ร้อยละผู้ป่วยยาเสพติดหยุดเสพต่อเนื่อง 1 ปี (1 Year Remission Rate) · เป้าตาม สสจ. · รายปี")]},
+          { tag:"ST", t:"3.2 ระบบส่งต่อไร้รอยต่อ", sub:"EMS • Fast Track • Refer • Refer Back",
+            kids:[P("เสนอ","<b class=\"spc\">SP3.2.01</b> ร้อยละการรับ Refer กลับมานอนรักษาต่อ ในกลุ่มโรคที่โรงพยาบาลสามารถดูแลได้ ≥ 50% · รายไตรมาส"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP3.2.02</b> ร้อยละของผู้ป่วยวิกฤตเข้าถึงบริการการแพทย์ฉุกเฉิน (มา ER โดย EMS) ≥ 36% · รายไตรมาส")]},
+          { tag:"ST3·SO", t:"3.3 Aging & Chronic Care ในชุมชน", sub:"รพ.สต. 11 แห่ง • อสม. • พชอ. • Telemedicine/Shared Care",
+            kids:[P("เกณฑ์ กสธ.","<b class=\"spc\">SP3.3.01</b> ผู้สูงอายุได้รับการคัดกรองสุขภาพ 9 ด้าน ≥ 80% และกลุ่มเสี่ยงได้รับการดูแล ≥ 70% · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP3.3.02</b> ผู้ป่วย DM/HT ที่ควบคุมได้ รับยาและติดตามต่อเนื่องที่ รพ.สต. (Shared Care/Telemedicine) ≥ 50% · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP3.3.03</b> อัตราการนอน รพ. ด้วยภาวะที่ป้องกันได้ (ACSC: DM, HT, COPD, Asthma, Epilepsy) ลดลง ≥ 5% จากปี 2569 · รายไตรมาส"), P("เกณฑ์ กสธ.","<b class=\"spc\">SP3.3.04</b> ร้อยละของเด็กอายุ 0–5 ปี มีพัฒนาการสมวัย ≥ 86% · รายไตรมาส")]}
+        ]}]},
+    { s:4, side:"l", t:"S4 การพัฒนาทรัพยากรบุคคลและการบริหารด้วยข้อมูล สู่องค์กรสมรรถนะสูง", w:"30%", sub:"ยุทธศาสตร์ที่ 4 · ฐานสนับสนุน S1–S3",
+      kids:[{ goal:true, t:"<b>เป้าประสงค์:</b> พัฒนาคน ข้อมูล เทคโนโลยี และกระบวนการทำงาน", sub:"ผลลัพธ์ที่คาดหวัง: ข้อมูลเชื่อถือได้ บุคลากรมีสมรรถนะ มีความสุข ใช้ Dashboard ตัดสินใจ",
+        kids:[
+          { tag:"WO1", t:"4.1 One Hospital One Data", sub:"คน งาน เงิน คุณภาพ ใช้ข้อมูลฐานเดียวกัน",
+            kids:[P("จากแผน","<b class=\"spc\">SP4.1.01</b> ตัวชี้วัดสำคัญของ รพ. (ยุทธศาสตร์ • PCT • การเงิน • บุคลากร) ดึงจากฐานข้อมูลกลางชุดเดียว (Single Source) ≥ 90% · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP4.1.02</b> ข้อมูล 43 แฟ้มส่ง HDC ครบถ้วน ทันเวลา และผ่านตรวจสอบคุณภาพ ≥ 95% · รายเดือน")]},
+          { tag:"ST2", t:"4.2 Early Warning Dashboard", sub:"เฝ้าระวังผลลัพธ์คลินิกและการเงินรายเดือน",
+            kids:[K("<b class=\"spc\">SP4.2.01</b> ใช้ Dashboard รายเดือนในที่ประชุมบริหาร 12 ครั้ง/ปี", true), K("<b class=\"spc\">SP4.2.02</b> ทบทวนยุทธศาสตร์รายไตรมาส 4 ครั้ง/ปี", true)]},
+          { tag:"WT", t:"4.3 กำลังคนและสมรรถนะ", sub:"แผนอัตรากำลังตำแหน่งวิกฤต • พัฒนาคนควบคู่ระบบ",
+            kids:[P("เสนอ","<b class=\"spc\">SP4.3.01</b> ตำแหน่งวิกฤตตามแผนอัตรากำลังได้รับการบรรจุ/ทดแทน ≥ 90% · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP4.3.02</b> บุคลากรผ่านการประเมินสมรรถนะตาม JD ≥ 80% · รายปี (ประเมิน 2 รอบ)", true), P("เสนอ","<b class=\"spc\">SP4.3.03</b> ร้อยละของบุคลากรที่มีความผูกพันต่อองค์กร (Engagement) ระดับมากขึ้นไป ≥ 80% · รายปี"), P("เสนอ","<b class=\"spc\">SP4.3.04</b> อัตราคงอยู่ของบุคลากร ≥ 95% (ลาออก/โอนย้าย ≤ 5%) · รายปี")]},
+          { tag:"WO", t:"4.4 Digital Hospital & ความปลอดภัยข้อมูล", sub:"AI • Paperless • Telemedicine • Cybersecurity • PDPA",
+            kids:[P("เกณฑ์ กสธ.","<b class=\"spc\">SP4.4.01</b> ผ่านเกณฑ์โรงพยาบาลอัจฉริยะ (Smart Hospital) ระดับเพชร · ประเมินรายปี"), P("เสนอ","<b class=\"spc\">SP4.4.02</b> อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์ = 0 และผ่านตรวจประเมิน PDPA ภายใน 100% · รายไตรมาส"), P("เสนอ","<b class=\"spc\">SP4.4.03</b> นวัตกรรม/R2R ที่นำไปใช้จริงและมีผลลัพธ์วัดได้ ≥ 4 เรื่อง/ปี (อย่างน้อย 1 เรื่องต่อยุทธศาสตร์)")]}
+        ]}]}
+  ]
+};
+
+const MIS = [
+  { m:"M1", t:"บริการคุณค่าสูง", sub:"ให้บริการสุขภาพแบบองค์รวม ครอบคลุมการส่งเสริมสุขภาพ การป้องกันโรค และการรักษาพยาบาล อย่างปลอดภัย มีคุณค่า และสอดคล้องกับศักยภาพ F1" },
+  { m:"M2", t:"บริหารอย่างมั่นคง", sub:"บริหารการเงิน คน พัสดุ เทคโนโลยี และข้อมูลตามหลักธรรมาภิบาล" },
+  { m:"M3", t:"เครือข่ายไร้รอยต่อ", sub:"เชื่อมโยงโรงพยาบาล รพ.สต. รพ.แม่ข่าย อปท. และชุมชนให้เกิดระบบบริการไร้รอยต่อ" },
+  { m:"M4", t:"คนเก่ง องค์กรเรียนรู้", sub:"พัฒนาสมรรถนะบุคลากร นวัตกรรม และวัฒนธรรมการเรียนรู้" }
+];
+DATA.kids = DATA.kids.map((st, i) => ({ ...MIS[i], s: st.s, side: st.side, kids: [st] }));
+const FOCUS = { t:"พ้นภาวะวิกฤต สู่โรงพยาบาลชุมชนที่มั่นคง ให้บริการปลอดภัยและมีคุณค่า เชื่อมโยงเครือข่ายดูแลประชาชนอย่างต่อเนื่อง" };
+const VALUES = [
+  ["V","Value Care","ผลลัพธ์ • ความปลอดภัย • ประสบการณ์ผู้ป่วย • ความคุ้มค่า","#23845e"],
+  ["A","Accountability","รับผิดชอบผลงานและข้อมูล ครบ • ถูกต้อง • ทันเวลา • ตรวจสอบได้","#3478b5"],
+  ["L","Lean & Learning","ลดความสูญเปล่า • เรียนรู้ความเสี่ยง • ปรับปรุงต่อเนื่อง","#e8892b"],
+  ["U","Unity","ข้ามวิชาชีพ • ข้ามหน่วยงาน • ร่วมพลังกับเครือข่าย","#7559a8"],
+  ["E","Ethics","โปร่งใส • เป็นธรรม • เคารพสิทธิ • รักษามาตรฐานวิชาชีพ","#c94a4a"]
+];
+
+// ---------- BUILD ----------
+const world = document.getElementById('world');
+const svg = document.getElementById('links');
+const COLW = [280, 200, 215, 225, 230, 255];
+const HGAP = 44;
+let id = 0;
+function prep(n, depth, s, side, parent){
+  n.id = id++; n.depth = depth; n.parent = parent;
+  if (depth === 1){ s = n.s; side = n.side; }
+  n.sv = s; n.side = side; n.open = true;
+  (n.kids||[]).forEach(k => prep(k, depth+1, s, side, n));
+}
+prep(DATA, 0, 0, "r", null);
+
+function countKpi(n){ return n.kpi ? 1 : (n.kids||[]).reduce((a,k)=>a+countKpi(k),0); }
+
+function makeEl(n){
+  const el = document.createElement('div');
+  el.className = 'node lv' + n.depth + (n.kpi && n.doc ? ' doc' : '') + (n.fx ? ' fxn' : '') + ' side-' + (n.side||'r');
+  el.style.width = COLW[n.depth] + 'px';
+  const c = n.sv ? `var(--s${n.sv})` : 'var(--dark)';
+  const cl = n.sv ? `var(--s${n.sv}l)` : '#eee';
+  let h = '';
+  if (n.depth === 1){
+    el.style.borderColor = c; el.style.background = cl;
+    h = `<span class="mtag" style="background:${c}">${n.m}</span>${n.t}<span class="sub">${n.sub}</span>`;
+  } else if (n.depth === 2){
+    el.style.background = c;
+    h = `<span class="w" style="color:${c}">${n.w}</span>${n.t}<span class="sub">${n.sub}</span>`;
+  } else if (n.depth === 3){
+    el.style.background = cl; el.style.borderColor = c;
+    h = `${n.t}<span class="sub">${n.sub}</span>`;
+  } else if (n.depth === 4){
+    el.style.borderColor = c;
+    h = `<span class="tag" style="background:${cl};color:${c}">${n.tag}</span>${n.t}<span class="sub">${n.sub}</span>`;
+  } else if (n.depth === 5){
+    el.style.borderColor = c;
+    h = `<span class="tag" style="background:${c};color:#fff">KPI</span>${n.t}` + (n.code ? `<span class="src" style="background:${cl};color:${c}">${n.code === 'ใหม่' ? 'ใหม่ (IC)' : n.code.startsWith('KPI') ? n.code + ' · PCT' : n.code}</span>` : n.doc ? `<span class="src" style="background:${cl};color:${c}">จากแผน</span>` : '') + (n.fx ? `<span class="src fx">★ เข็มมุ่ง 2570</span>` : '');
+  } else {
+    h = `${n.t}<span class="sub">${n.sub}</span>`;
+  }
+  if (n.kids && n.depth > 0){
+    h += `<span class="cnt" style="background:${c};display:none"></span>`;
+  }
+  el.innerHTML = h;
+  if (n.kids && n.depth > 0){
+    el.classList.add('has-kids');
+    el.addEventListener('click', e => { if (moved) return; n.open = !n.open; render(); });
+  }
+  world.appendChild(el);
+  n.el = el;
+  (n.kids||[]).forEach(makeEl);
+}
+makeEl(DATA);
+
+// center column: เข็มมุ่ง (above) และ ค่านิยม (below)
+const CW = 300;
+const focusEl = document.createElement('div');
+focusEl.className = 'node focus'; focusEl.style.width = CW+'px';
+focusEl.innerHTML = `<span class="hd">◆ เข็มมุ่ง 2574</span>${FOCUS.t}<span class="f70"><span class="hd">◆ เข็มมุ่ง ปี 2570</span><ol><li>ผู้ป่วยเบาหวานควบคุมระดับน้ำตาลได้ดี (HbA1c &lt; 7%) มากกว่า 45%</li><li>เพิ่มสมรรถนะบุคลากรตาม JD</li></ol></span>`;
+world.appendChild(focusEl);
+const valEl = document.createElement('div');
+valEl.className = 'node values'; valEl.style.width = CW+'px';
+valEl.innerHTML = `<span class="hd">ค่านิยมองค์กร<em>VALUE</em></span><span class="motto">“บริหารโปร่งใส ร่วมใจพัฒนา เพิ่มคุณค่าบริการ”</span>` + VALUES.map(v =>
+  `<div class="val"><i style="background:${v[3]}">${v[0]}</i><div><b style="color:${v[3]}">${v[1]}</b><span>${v[2]}</span></div></div>`).join('');
+world.appendChild(valEl);
+const coreEl = document.createElement('div');
+coreEl.className = 'node core'; coreEl.style.width = CW+'px';
+coreEl.innerHTML = `<span class="hd">◆ สมรรถนะหลักองค์กร <em>Core Competency</em></span><span class="cslogan">“ดูแลไร้รอยต่อร่วมกับเครือข่าย<br>ขับเคลื่อนด้วยข้อมูล”</span>`
+  + `<div class="cc"><i>1</i><div><b>การควบคุมเบาหวานอย่างไร้รอยต่อร่วมกับเครือข่าย</b><span>Seamless Diabetes Care · เป้า HbA1c &lt; 7% มากกว่า 45% · หนุน S1 + S3</span></div></div>`
+  + `<div class="cc"><i>2</i><div><b>การบริหารด้วยข้อมูล</b><span>Data–Driven Management · หนุน S2 + S4</span></div></div>`;
+world.appendChild(coreEl);
+const CENTER = [focusEl, valEl, coreEl];
+
+function visible(n){ let p = n.parent; while (p){ if (!p.open) return false; p = p.parent; } return true; }
+function all(n, f){ f(n); (n.kids||[]).forEach(k => all(k, f)); }
+
+function colX(depth, side){
+  if (depth === 0) return -COLW[0]/2;
+  let x = COLW[0]/2 + HGAP;
+  for (let d = 1; d < depth; d++) x += COLW[d] + HGAP;
+  return side === 'r' ? x : -x - COLW[depth];
+}
+
+function gapFor(depth){ return depth === 1 ? 30 : depth === 2 ? 20 : depth === 3 ? 18 : 9; }
+
+function measure(n){
+  n.h = n.el.offsetHeight;
+  const ks = (n.open && n.kids) ? n.kids : [];
+  if (!ks.length){ n.sub = n.h; return n.sub; }
+  let s = 0; ks.forEach((k,i) => { s += measure(k) + (i ? gapFor(k.depth) : 0); });
+  n.kidsH = s; n.sub = Math.max(n.h, s); return n.sub;
+}
+function place(n, top){
+  n.y = top + n.sub/2 - n.h/2;
+  n.x = colX(n.depth, n.side);
+  const ks = (n.open && n.kids) ? n.kids : [];
+  let t = top + (n.sub - (n.kidsH||0))/2;
+  ks.forEach(k => { place(k, t); t += k.sub + gapFor(k.depth); });
+}
+
+function render(){
+  all(DATA, n => {
+    const v = visible(n);
+    n.el.style.display = v ? '' : 'none';
+    const cnt = n.el.querySelector('.cnt');
+    if (cnt){ if (!n.open){ cnt.style.display='flex'; cnt.textContent = n.depth >= 4 ? n.kids.length : countKpi(n); } else cnt.style.display='none'; }
+  });
+  DATA.h = DATA.el.offsetHeight;
+  const sides = { r: DATA.kids.filter(k=>k.side==='r'), l: DATA.kids.filter(k=>k.side==='l') };
+  const shown = DATA.open;
+  for (const sd of ['r','l']){
+    const ks = shown ? sides[sd] : [];
+    let total = 0; ks.forEach((k,i) => total += measure(k) + (i ? gapFor(1) : 0));
+    let t = -total/2; ks.forEach(k => { place(k, t); t += k.sub + gapFor(1); });
+  }
+  DATA.x = -COLW[0]/2; DATA.y = -DATA.h/2;
+  const CG = 34;
+  const fH = focusEl.offsetHeight, vH = valEl.offsetHeight, cH = coreEl.offsetHeight;
+  const vY = DATA.y + DATA.h + CG;
+  const cpos = [{el:focusEl, x:-CW/2, y:DATA.y - CG - fH, h:fH}, {el:valEl, x:-CW/2, y:vY, h:vH}, {el:coreEl, x:-CW/2, y:vY + vH + CG, h:cH}];
+  // bounds
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  cpos.forEach(c => { minX=Math.min(minX,c.x); maxX=Math.max(maxX,c.x+CW); minY=Math.min(minY,c.y); maxY=Math.max(maxY,c.y+c.h); });
+  all(DATA, n => { if (!visible(n)) return; minX=Math.min(minX,n.x); minY=Math.min(minY,n.y); maxX=Math.max(maxX,n.x+COLW[n.depth]); maxY=Math.max(maxY,n.y+n.h); });
+  const pad = 40; const ox = -minX + pad, oy = -minY + pad;
+  bounds = { w: maxX-minX+pad*2, h: maxY-minY+pad*2 };
+  world.style.width = bounds.w+'px'; world.style.height = bounds.h+'px';
+  svg.setAttribute('width', bounds.w); svg.setAttribute('height', bounds.h);
+  let paths = '';
+  cpos.forEach((c,i) => {
+    c.el.style.left = (c.x+ox)+'px'; c.el.style.top = (c.y+oy)+'px';
+    const y1 = i === 0 ? c.y + c.h : i === 1 ? DATA.y + DATA.h : cpos[1].y + cpos[1].h, y2 = i === 0 ? DATA.y : c.y;
+    const col = ['#e8892b','#174a3c','#0f766e'][i];
+    paths += `<path d="M${ox},${y1+oy} L${ox},${y2+oy}" stroke="${col}" stroke-width="3" stroke-dasharray="${i===0?'0':'5 4'}"/>`;
+  });
+  all(DATA, n => {
+    if (!visible(n)) return;
+    n.el.style.left = (n.x+ox)+'px'; n.el.style.top = (n.y+oy)+'px';
+    if (n.parent){
+      const p = n.parent, r = n.side === 'r';
+      const x1 = (r ? p.x + COLW[p.depth] : p.x) + ox, y1 = p.y + p.h/2 + oy;
+      const x2 = (r ? n.x : n.x + COLW[n.depth]) + ox, y2 = n.y + n.h/2 + oy;
+      const mx = (x1+x2)/2;
+      const col = n.sv ? getComputedStyle(document.documentElement).getPropertyValue('--s'+n.sv) : '#999';
+      const sw = [0,4,3.2,2.5,1.8,1.2][n.depth];
+      paths += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-opacity="${n.depth===5?.55:.85}" stroke-width="${sw}"/>`;
+    }
+  });
+  svg.innerHTML = paths;
+}
+
+// ---------- PAN / ZOOM ----------
+const vp = document.getElementById('viewport');
+let bounds = {w:1,h:1}, S = 1, TX = 0, TY = 0, moved = false;
+function apply(){ world.style.transform = `translate(${TX}px,${TY}px) scale(${S})`; }
+function fit(){
+  const r = vp.getBoundingClientRect();
+  S = Math.min(r.width/bounds.w, r.height/bounds.h, 1.2);
+  TX = (r.width - bounds.w*S)/2; TY = (r.height - bounds.h*S)/2; apply();
+}
+function zoomAt(f, cx, cy){
+  const ns = Math.min(3, Math.max(0.15, S*f));
+  TX = cx - (cx-TX)*(ns/S); TY = cy - (cy-TY)*(ns/S); S = ns; apply();
+}
+vp.addEventListener('wheel', e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.12 : 1/1.12, e.clientX-r.left, e.clientY-r.top); }, {passive:false});
+let drag = null;
+const pts = new Map();
+vp.addEventListener('pointerdown', e => { pts.set(e.pointerId, {x:e.clientX,y:e.clientY}); drag = {x:e.clientX, y:e.clientY, tx:TX, ty:TY}; moved = false; });
+window.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId); pts.set(e.pointerId, {x:e.clientX,y:e.clientY});
+  if (pts.size === 2){
+    const [a,b] = [...pts.values()];
+    const others = [...pts.entries()].find(([k])=>k!==e.pointerId)[1];
+    const d1 = Math.hypot(prev.x-others.x, prev.y-others.y), d2 = Math.hypot(a.x-b.x, a.y-b.y);
+    const r = vp.getBoundingClientRect();
+    if (d1 > 0) zoomAt(d2/d1, (a.x+b.x)/2 - r.left, (a.y+b.y)/2 - r.top);
+    moved = true; return;
+  }
+  if (!drag) return;
+  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+  if (Math.abs(dx)+Math.abs(dy) > 4){ moved = true; vp.classList.add('drag'); }
+  if (moved){ TX = drag.tx+dx; TY = drag.ty+dy; apply(); }
+});
+window.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (!pts.size){ drag = null; vp.classList.remove('drag'); setTimeout(()=>moved=false, 0); } });
+
+// ---------- TOOLBAR ----------
+document.querySelectorAll('[data-depth]').forEach(b => b.addEventListener('click', () => {
+  const d = +b.dataset.depth;
+  all(DATA, n => { if (n.kids) n.open = n.depth < d; });
+  DATA.open = true;
+  document.querySelectorAll('[data-depth]').forEach(x => x.classList.toggle('on', x === b));
+  render(); fit();
+}));
+document.getElementById('fit').onclick = fit;
+document.getElementById('zin').onclick = () => { const r = vp.getBoundingClientRect(); zoomAt(1.2, r.width/2, r.height/2); };
+document.getElementById('zout').onclick = () => { const r = vp.getBoundingClientRect(); zoomAt(1/1.2, r.width/2, r.height/2); };
+
+function init(){ render(); fit(); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(init);
+window.addEventListener('resize', fit);
+</script>
+</body>
+</html>

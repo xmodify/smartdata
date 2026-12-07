@@ -7429,6 +7429,34 @@
                 "default": "100",
                 "extra": ""
             },
+            "unit_label": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "aggregation": {
+                "type": "varchar",
+                "length": 12,
+                "nullable": false,
+                "default": "auto",
+                "extra": ""
+            },
+            "allow_negative": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "scale_labels": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "frequency": {
                 "type": "tinyint",
                 "length": 3,
@@ -7550,6 +7578,27 @@
             "target_value": {
                 "type": "decimal",
                 "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "baseline_year": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "baseline_value": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "baseline_note": {
+                "type": "varchar",
+                "length": 255,
                 "nullable": true,
                 "default": null,
                 "extra": ""
@@ -7977,6 +8026,566 @@
                     "code"
                 ],
                 "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "kpi_strategic_plans": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "start_year": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "end_year": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "vision": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "long_focus": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "motto": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "values_json": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "core_competencies_json": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "investment_gates_json": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sp_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": "SP0.0.01",
+                "extra": ""
+            },
+            "target_score": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "80.00",
+                "extra": ""
+            },
+            "scoring_mode": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "pass_fail",
+                "extra": ""
+            },
+            "active": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "Y",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_strategic_plans_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "kpi_strategic_plans_years_idx": {
+                "columns": [
+                    "start_year",
+                    "end_year"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_strategic_plan_years": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "plan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "budget_year": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "roadmap_title": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "roadmap_detail": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "target_score": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "strategy_weights_json": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_plan_years_uniq": {
+                "columns": [
+                    "plan_id",
+                    "budget_year"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "kpi_strategic_nodes": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "plan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "parent_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "node_type": {
+                "type": "varchar",
+                "length": 16,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "tag": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "description": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "weight": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "color": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_strategic_nodes_plan_type_idx": {
+                "columns": [
+                    "plan_id",
+                    "node_type"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "kpi_strategic_nodes_parent_idx": {
+                "columns": [
+                    "parent_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_annual_focuses": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "plan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "budget_year": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "title": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "description": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_annual_focuses_plan_year_idx": {
+                "columns": [
+                    "plan_id",
+                    "budget_year"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_strategy_links": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "tactic_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "item_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "annual_focus_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sp_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "source_tag": {
+                "type": "varchar",
+                "length": 60,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "weight": {
+                "type": "decimal",
+                "length": "6,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_primary": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_strategy_links_uniq": {
+                "columns": [
+                    "tactic_id",
+                    "item_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "kpi_strategy_links_item_idx": {
+                "columns": [
+                    "item_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "kpi_strategy_links_focus_idx": {
+                "columns": [
+                    "annual_focus_id"
+                ],
+                "unique": false,
                 "primary": false
             }
         }

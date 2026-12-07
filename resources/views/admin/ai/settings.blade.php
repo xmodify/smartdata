@@ -626,7 +626,21 @@
                         <div class="mt-3">
                             <label class="form-label fw-bold small text-muted mb-1"><i class="fab fa-line text-success me-1"></i> ผู้รับแจ้งเตือนทาง LINE (username ของแอดมิน คั่นด้วยจุลภาค)</label>
                             <input type="text" name="ai_alert_usernames" value="{{ $settings['ai_alert_usernames'] ?? '' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="เช่น 1341800003078">
-                            <div class="small text-muted mt-1">แจ้งเมื่อ BMS Session ใกล้หมดอายุ/ไม่เหลือ หรือโควตา Gemini ใช้ถึง 80%/เต็ม (ตรวจทุก 15 นาที) — ผู้รับต้องผูกบัญชี LINE กับ SmartData ไว้แล้ว</div>
+                            <div class="small text-muted mt-1">แจ้งเมื่อ BMS Session (หลักหรือสำรองของ Gemini) ใกล้หมดอายุ (&lt; 1 ชม.)/หมดอายุทั้งหมด หรือโควตา Gemini ใช้ถึง 80%/เต็ม (ตรวจทุก 15 นาที) — ผู้รับต้องผูกบัญชี LINE กับ SmartData ไว้แล้ว</div>
+                            @if(!empty($alertStatus))
+                                <div class="small mt-1 d-flex flex-wrap gap-2">
+                                    @if($alertStatus['line_matched'] > 0)
+                                        <span class="text-success"><i class="fas fa-check-circle me-1"></i>LINE พร้อมส่ง {{ $alertStatus['line_matched'] }} คน</span>
+                                    @elseif($alertStatus['line_configured'] > 0)
+                                        <span class="text-danger"><i class="fas fa-exclamation-triangle me-1"></i>ไม่พบบัญชีที่ผูก LINE ตรงกับ username ที่ระบุ</span>
+                                    @else
+                                        <span class="text-muted"><i class="fas fa-info-circle me-1"></i>ยังไม่ระบุผู้รับ LINE</span>
+                                    @endif
+                                    @if($alertStatus['telegram_ready'])
+                                        <span class="text-success"><i class="fab fa-telegram me-1"></i>Telegram พร้อมส่ง</span>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Test Result Inline Alert Box -->

@@ -23,7 +23,7 @@ class PermissionService
     ];
 
     /** เมนูที่เจ้าหน้าที่ที่เปิดใช้งานทุกคนได้อัตโนมัติ — ไม่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ */
-    public const AUTO_SUB_MODULES = ['welfare.my_claims', 'kpi.mine', 'kpi.org', 'kpi.team', 'kpi.unit'];
+    public const AUTO_SUB_MODULES = ['welfare.my_claims', 'kpi.mine', 'kpi.strategy', 'kpi.org', 'kpi.team', 'kpi.unit', 'kpi.manual'];
 
     /** โมดูลที่มีสิทธิ์โมดูลหลัก = ดูได้ทุกเมนูเสมอ แถวโมดูลย่อยใช้ให้สิทธิ์ เพิ่ม/แก้ไข/ลบ เท่านั้น */
     public const VIEW_ALL_MODULES = ['mra'];

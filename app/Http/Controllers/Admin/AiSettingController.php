@@ -46,7 +46,29 @@ class AiSettingController extends Controller
         $gcfg = $this->goClient->buildLlmConfig(['provider' => 'gemini']);
         $geminiQuota = app(\App\Services\Ai\GeminiQuota::class)->status([$gcfg['fast_model'], $gcfg['deep_model'], $gcfg['embed_model']]);
 
-        return view('admin.ai.settings', compact('settings', 'goStatus', 'lineGroups', 'lineUsers', 'donkeyModules', 'geminiQuota'));
+        $alertNames = array_values(array_filter(array_map('trim', explode(',', (string) ($settings['ai_alert_usernames'] ?? '')))));
+        $lineMatched = 0;
+        if ($alertNames && Schema::hasTable('ai_line_users')) {
+            $uIds = \App\Models\User::whereIn('username', $alertNames)->where('active', 'Y')->pluck('id');
+            $lineMatched = AiLineUser::whereIn('user_id', $uIds)->where('is_active', 1)->whereNotNull('line_user_id')->distinct('line_user_id')->count('line_user_id');
+        }
+        $telegramReady = false;
+        if (Schema::hasTable('telegram_notify')) {
+            $validTg = fn ($v) => is_string($v) && trim($v) !== '' && !preg_match('/^x+$/i', trim($v));
+            $tgTok = \App\Models\TelegramNotify::where('name', 'telegram_bot_token')->value('value');
+            $tgIds = \App\Models\TelegramNotify::where('name', 'telegram_chat_id_ai_alert')->value('value');
+            if (!$validTg($tgIds)) {
+                $tgIds = \App\Models\TelegramNotify::where('name', 'telegram_chat_id_register')->value('value');
+            }
+            $telegramReady = $validTg($tgTok) && $validTg($tgIds);
+        }
+        $alertStatus = [
+            'line_configured' => count($alertNames),
+            'line_matched' => $lineMatched,
+            'telegram_ready' => $telegramReady,
+        ];
+
+        return view('admin.ai.settings', compact('settings', 'goStatus', 'lineGroups', 'lineUsers', 'donkeyModules', 'geminiQuota', 'alertStatus'));
     }
 
     public function goStatus()

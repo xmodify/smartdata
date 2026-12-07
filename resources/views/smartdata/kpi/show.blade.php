@@ -16,13 +16,33 @@
 @php
     use App\Services\Kpi\KpiService as K;
     $t = $item->template;
+    $isRatio = K::isRatio($t->multiplier);
     $target = $item->target_op ? (float) $item->target_value : null;
-    $max = max((float) $item->kpi_history->max('value'), (float) $target) * 1.2 ?: 1;
+    $vals = $item->kpi_history->pluck('value')->filter(fn ($v) => $v !== null);
+    if ($target !== null) $vals = $vals->push($target);
+    $minVal = $vals->isNotEmpty() ? min(0.0, (float) $vals->min()) : 0.0;
+    $maxVal = $vals->isNotEmpty() ? max(0.0, (float) $vals->max()) * 1.15 : 1.0;
+    if ($minVal < 0) $minVal *= 1.15;
+    $span = max(0.0001, $maxVal - $minVal);
+    $toPct = fn ($v) => max(0, min(100, ($v - $minVal) / $span * 100));
     $marks = ['ok' => ['✓', 'ผ่าน'], 'no' => ['✕', 'ไม่ผ่าน'], 'na' => ['', 'ไม่ประเมิน']];
+    $badges = $item->kpi_strategy_badges ?? [];
 @endphp
 <div class="container-fluid py-3">
     @include('smartdata.kpi.partials._header', ['title' => $t->name, 'icon' => 'fa-chart-column', 'years' => null,
-        'subtitle' => $ownerName . ' · ปีงบ ' . $item->budget_year . ' · เป้า ' . K::targetText($item->target_op, $item->target_value, $t->multiplier) . ' · ' . (K::FREQUENCIES[$t->frequency] ?? '') . ' · สถานะ: ' . K::statusLabel($item->kpi_status, (bool) $item->kpi_no_case)])
+        'subtitle' => $ownerName . ' · ปีงบ ' . $item->budget_year . ' · เป้า ' . K::targetText($item->target_op, $item->target_value, $t->multiplier, $t->unit_label, $t->scale_labels) . ' · ' . (K::FREQUENCIES[$t->frequency] ?? '') . ' · สถานะ: ' . K::statusLabel($item->kpi_status, (bool) $item->kpi_no_case)])
+
+    @if(!empty($badges))
+        <div class="kpi-card py-2 px-3 small" style="background:#f0fdfa; border:1px solid #99f6e4;">
+            @foreach($badges as $sb)
+                <div class="d-flex flex-wrap align-items-center gap-1 {{ !$loop->first ? 'mt-1 pt-1 border-top' : '' }}">
+                    <span class="kpi-sp-chip" style="background:{{ $sb['strategy_color'] }}">{{ $sb['sp_code'] ?: $sb['strategy_code'] }}</span>
+                    @if($sb['is_focus'])<span class="kpi-focus-chip">★ เข็มมุ่ง {{ $item->budget_year }}</span>@endif
+                    <span class="text-muted">{{ $sb['mission_code'] }} › {{ $sb['strategy_code'] }} {{ $sb['strategy_name'] }} › <b>{{ $sb['tactic_code'] }} {{ $sb['tactic_name'] }}</b></span>
+                </div>
+            @endforeach
+        </div>
+    @endif
 
     @if($errors->any())
         <div class="alert alert-danger">{{ $errors->first() }}</div>
@@ -37,7 +57,7 @@
                     <i class="kpi-key ms-2" style="background:#dc2626"></i>✕ ไม่ผ่าน
                     @if($target !== null)<span class="kpi-key-line ms-2"></span>เป้า @endif
                 </span>
-                <span>สะสมปีงบ <b class="fs-6">{{ K::formatValue($cumulative, $t->multiplier) }}</b></span>
+                <span>{{ K::cumulativeLabel($t->multiplier, $t->aggregation ?? 'auto') }} <b class="fs-6">{{ K::formatValue($cumulative, $t->multiplier, false, $t->unit_label, $t->scale_labels) }}</b></span>
             </div>
         </div>
         @if($item->kpi_history->isEmpty())
@@ -46,15 +66,15 @@
             <div class="kpi-chart-scroll">
                 <div class="kpi-chart">
                     @if($target !== null)
-                        <div class="kpi-target" style="bottom: {{ max(0, min(100, $target / $max * 100)) }}%"></div>
+                        <div class="kpi-target" style="bottom: {{ $toPct($target) }}%"></div>
                     @endif
                     @foreach($item->kpi_history as $r)
                         @php
                             $s = K::judge($r->target_op, $r->target_value, $r->value);
-                            $height = $r->value !== null ? max(0, min(100, $r->value / $max * 100)) : 0;
+                            $height = $r->value !== null ? $toPct($r->value) : 0;
                         @endphp
-                        <div class="kpi-col" tabindex="0" data-tip="{{ K::periodLabel($r->period, $t->frequency) }}: {{ K::formatValue($r->value, $t->multiplier, $r->no_case) }} {{ $r->no_case ? '' : ($marks[$s][1] ?? '') }}">
-                            <span class="kpi-mark" style="bottom: {{ $height }}%">{{ $r->value === null ? 'ไม่มีเคส' : K::formatValue($r->value, $t->multiplier) }}</span>
+                        <div class="kpi-col" tabindex="0" data-tip="{{ K::periodLabel($r->period, $t->frequency) }}: {{ K::formatValue($r->value, $t->multiplier, $r->no_case, $t->unit_label, $t->scale_labels) }} {{ $r->no_case ? '' : ($marks[$s][1] ?? '') }}">
+                            <span class="kpi-mark" style="bottom: {{ $height }}%">{{ $r->value === null ? 'ไม่มีเคส' : K::formatValue($r->value, $t->multiplier, false, $t->unit_label, $t->scale_labels) }}</span>
                             @if($r->value !== null)<i class="kpi-bar kpi-bar-{{ $s }}" style="height: {{ $height }}%"></i>@endif
                         </div>
                     @endforeach
@@ -88,8 +108,8 @@
                     <span>
                         <b>{{ K::periodLabel($period, $t->frequency) }}</b>
                         @if($r)
-                            · {{ K::formatValue($r->value, $t->multiplier, $r->no_case) }}
-                            @if(!$r->no_case && $t->multiplier)<span class="text-muted">({{ K::number($r->a_value) }}/{{ K::number($r->b_value) }})</span>@endif
+                            · {{ K::formatValue($r->value, $t->multiplier, $r->no_case, $t->unit_label, $t->scale_labels) }}
+                            @if(!$r->no_case && $isRatio)<span class="text-muted">({{ K::number($r->a_value) }}/{{ K::number($r->b_value) }})</span>@endif
                             @php $s = K::judge($r->target_op, $r->target_value, $r->value); @endphp
                             <span class="kpi-badge kpi-{{ $s }}">{{ K::statusLabel($s, (bool) $r->no_case) }}</span>
                         @else
@@ -140,8 +160,9 @@
             @foreach([
                 'ความหมาย' => $t->definition,
                 'ตัวตั้ง (A)' => $t->numerator,
-                'ตัวหาร (B)' => $t->multiplier ? $t->denominator : null,
-                'สูตร' => $t->multiplier ? '(A / B) × ' . number_format($t->multiplier) : 'นับจำนวน',
+                'ตัวหาร (B)' => $isRatio ? $t->denominator : null,
+                'วิธีคิด' => (K::MULTIPLIERS[$t->multiplier] ?? '') . ($t->unit_label ? ' (' . $t->unit_label . ')' : ''),
+                'การสรุปสะสม' => K::AGGREGATIONS[$t->aggregation ?: 'auto'] ?? null,
                 'แหล่งข้อมูล' => $t->source_name,
                 'หมายเหตุ' => $t->note,
                 'หมวด' => $category,

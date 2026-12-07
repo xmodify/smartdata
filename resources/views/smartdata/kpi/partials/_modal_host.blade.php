@@ -123,19 +123,22 @@
 
         // ผลการดำเนินงานเปิดเป็น modal (กด Ctrl/ปุ่มกลางยังเปิดหน้าเต็มในแท็บใหม่ได้)
         const resultModalEl = document.getElementById('kpiResultModal');
-        document.addEventListener('click', async e => {
-            const link = e.target.closest('.kpi-open-result');
-            if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
-            e.preventDefault();
-            const url = new URL(link.href);
+        window.kpiOpenResultModal = async function (href) {
+            const url = new URL(href, window.location.origin);
             url.searchParams.set('modal', '1');
             const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!response.ok) {
-                window.location.assign(link.href);
+                window.location.assign(href);
                 return;
             }
             resultModalEl.querySelector('.modal-dialog').innerHTML = await response.text();
             bootstrap.Modal.getOrCreateInstance(resultModalEl).show();
+        };
+        document.addEventListener('click', e => {
+            const link = e.target.closest('.kpi-open-result');
+            if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            window.kpiOpenResultModal(link.href);
         });
 
         // modal ดึงหน่วยงาน: ค้นหาและเลือกทั้งหมดเฉพาะที่แสดง

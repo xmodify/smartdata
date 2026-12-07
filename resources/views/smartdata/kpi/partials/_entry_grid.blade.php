@@ -2,17 +2,19 @@
 @php
     use App\Services\Kpi\KpiService as K;
     $t = $item->template;
+    $isRatio = K::isRatio($t->multiplier);
+    $scaleLabels = is_array($t->scale_labels) && count($t->scale_labels) ? $t->scale_labels : null;
     $due = array_map(fn ($p) => $p->format('Y-m-d'), K::duePeriods($item->budget_year, $t->frequency));
     $plain = fn ($n) => $n === null ? '' : (float) $n;
 @endphp
 <form class="modal-content border-0 shadow-lg rounded-4 overflow-hidden kpi-grid" method="POST" novalidate
-      action="{{ route('kpi.results.batch', $item) }}" data-mult="{{ $t->multiplier }}">
+      action="{{ route('kpi.results.batch', $item) }}" data-mult="{{ $t->multiplier }}" data-unit="{{ $t->unit_label ?? '' }}" data-scales='@json($scaleLabels ?? (object)[])'>
     @csrf
     <div class="modal-header kpi-modal-header border-0 align-items-start">
         <div style="min-width: 0;">
             <h5 class="modal-title fw-bold"><i class="fas fa-pen-to-square me-2"></i>{{ $t->name }}</h5>
             <div class="small opacity-75">
-                ปีงบ {{ $item->budget_year }} · {{ K::FREQUENCIES[$t->frequency] ?? '' }} · เป้า {{ K::targetText($item->target_op, $item->target_value, $t->multiplier) }}
+                ปีงบ {{ $item->budget_year }} · {{ K::FREQUENCIES[$t->frequency] ?? '' }} · เป้า {{ K::targetText($item->target_op, $item->target_value, $t->multiplier, $t->unit_label, $t->scale_labels) }}
             </div>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="ปิด"></button>
@@ -21,7 +23,7 @@
     <div class="modal-body p-3 p-md-4">
         <div class="alert alert-danger py-2 d-none kpi-modal-error"></div>
 
-        @if($t->multiplier)
+        @if($isRatio)
             <div class="small text-muted mb-2">
                 <b>ตัวตั้ง (A):</b> {{ $t->numerator ?: '-' }}<br>
                 <b>ตัวหาร (B):</b> {{ $t->denominator ?: '-' }}
@@ -33,8 +35,8 @@
                 <thead>
                     <tr>
                         <th>รอบ</th>
-                        <th>{{ $t->multiplier ? 'ตัวตั้ง (A)' : 'จำนวน' }}</th>
-                        @if($t->multiplier)<th>ตัวหาร (B)</th><th class="text-center">ไม่มีเคส</th>@endif
+                        <th>{{ $isRatio ? 'ตัวตั้ง (A)' : ($scaleLabels ? 'ระดับ/เกรด' : ($t->unit_label ? 'ค่า (' . $t->unit_label . ')' : 'จำนวน/ค่า')) }}</th>
+                        @if($isRatio)<th>ตัวหาร (B)</th><th class="text-center">ไม่มีเคส</th>@endif
                         <th class="text-end">ผล</th>
                         <th>สถานะ</th>
                         <th>สาเหตุ / แนวทางพัฒนา</th>
@@ -60,8 +62,19 @@
                                     <span class="badge text-bg-warning fw-normal ms-1">ค้างส่ง</span>
                                 @endif
                             </td>
-                            <td><input type="number" step="any" min="0" inputmode="decimal" name="rows[{{ $key }}][a_value]" class="form-control kpi-grid-a" value="{{ $plain($r?->a_value) }}" @disabled($locked) aria-label="ตัวตั้ง {{ K::periodLabel($period, $t->frequency) }}"></td>
-                            @if($t->multiplier)
+                            <td>
+                                @if($scaleLabels && !$isRatio)
+                                    <select name="rows[{{ $key }}][a_value]" class="form-select form-select-sm kpi-grid-a" @disabled($locked) aria-label="ระดับ {{ K::periodLabel($period, $t->frequency) }}">
+                                        <option value="">— เลือก —</option>
+                                        @foreach($scaleLabels as $sVal => $sLabel)
+                                            <option value="{{ $sVal }}" @selected($r && $r->a_value !== null && abs((float)$r->a_value - (float)$sVal) < 0.001)>{{ $sLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <input type="number" step="any" @unless($t->allow_negative) min="0" @endunless inputmode="decimal" name="rows[{{ $key }}][a_value]" class="form-control kpi-grid-a" value="{{ $plain($r?->a_value) }}" @disabled($locked) aria-label="ตัวตั้ง {{ K::periodLabel($period, $t->frequency) }}">
+                                @endif
+                            </td>
+                            @if($isRatio)
                                 <td><input type="number" step="any" min="0" inputmode="decimal" name="rows[{{ $key }}][b_value]" class="form-control kpi-grid-b" value="{{ $plain($r?->b_value) }}" @disabled($locked) aria-label="ตัวหาร {{ K::periodLabel($period, $t->frequency) }}"></td>
                                 <td class="text-center"><input type="checkbox" class="form-check-input kpi-grid-nocase" name="rows[{{ $key }}][no_case]" value="1" @checked($r?->no_case) @disabled($locked) aria-label="ไม่มีเคส"></td>
                             @endif

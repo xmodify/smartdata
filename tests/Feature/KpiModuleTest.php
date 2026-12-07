@@ -524,4 +524,113 @@ class KpiModuleTest extends TestCase
         $this->artisan('kpi:send-reminders')->assertSuccessful();
         \Illuminate\Support\Facades\Http::assertSentCount(3);
     }
+
+    public function test_strategic_plan_import_views_scoring_and_multi_year_rollover(): void
+    {
+        Carbon::setTestNow('2027-04-15'); // ปีงบ 2570 จบ Q1–Q2 แล้ว
+        $admin = $this->makeUser('1341800003078', 'admin');
+        $staff = $this->makeUser('staff_strategy_reader');
+
+        // 1. นำเข้าโครงแผน รพ.หัวตะพาน 2570–2574 (Idempotent)
+        $this->actingAs($admin)->post('/kpi/settings/strategy/import-huataphan', ['budget_year' => 2570])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $plan = \App\Models\KpiStrategicPlan::where('code', 'PLAN2570')->firstOrFail();
+        $firstLinks = \App\Models\KpiStrategyLink::count();
+        $this->assertGreaterThanOrEqual(40, $firstLinks);
+        // ตรวจว่าจับคู่กับ KPI เดิมของ PCT (PCT-KPI13, PCT-KPI51) ไม่สร้างซ้ำ
+        $pct51 = KpiItem::where('budget_year', 2570)->where('template_code', 'PCT-KPI51')->firstOrFail();
+        $this->assertTrue(\App\Models\KpiStrategyLink::where('item_id', $pct51->id)->where('sp_code', 'SP1.2.01')->exists());
+        $this->assertDatabaseMissing('kpi_items', ['budget_year' => 2570, 'template_code' => 'SP1_2_01']);
+
+        // หน้าทีมนำ + จัดกลุ่มตามยุทธศาสตร์ + คู่มือการใช้งาน เปิดได้ปกติ
+        $this->actingAs($staff)->get('/kpi/teams?year=2570')->assertOk()->assertSee('เชื่อมยุทธศาสตร์');
+        $this->actingAs($staff)->get('/kpi/teams/PCT?year=2570&group=strategy')->assertOk()->assertSee('SP1.2.01');
+        $this->actingAs($staff)->get('/kpi/manual')->assertOk()->assertSee('คู่มือการใช้งานระบบ Smart KPI');
+
+        // นำเข้าซ้ำต้องไม่สร้างซ้ำ
+        $this->actingAs($admin)->post('/kpi/settings/strategy/import-huataphan', ['budget_year' => 2570])
+            ->assertRedirect();
+        $this->assertSame($firstLinks, \App\Models\KpiStrategyLink::count());
+
+        // 2. เจ้าหน้าที่ทุกคนเข้าศึกษาหน้าแผนยุทธศาสตร์ รพ. + Mind Map + KPI องค์กร (ภาพรวม/ตาราง/เทียบหลายปี) ได้อัตโนมัติ
+        $this->actingAs($staff)->get('/kpi/strategy?year=2570')->assertOk()
+            ->assertSee($plan->vision)
+            ->assertSee('VALUE')
+            ->assertSee('Core Competency');
+        $this->actingAs($staff)->get('/kpi/strategy?year=2570&tab=mindmap&mode=live')->assertOk()
+            ->assertSee('kpiMindmapShell');
+        $this->actingAs($staff)->get('/kpi/org?year=2570')->assertOk()
+            ->assertSee('SP0.0.01')
+            ->assertSee('S1');
+        $this->actingAs($staff)->get('/kpi/org?year=2570&view=trend')->assertOk()
+            ->assertSee('2570')
+            ->assertSee('2574');
+        $this->actingAs($admin)->get('/kpi/settings?tab=strategy&year=2570')->assertOk()
+            ->assertSee('แผนยุทธศาสตร์');
+
+        // 3. ทดสอบชนิดค่าใหม่: ค่าติดลบ (EBITDA), ค่าสะสมล่าสุด (Risk Score), และเกรด/ระดับ (TPS)
+        $ebitdaItem = KpiItem::where('budget_year', 2570)->where('template_code', 'SP2_2_01')->firstOrFail();
+        $riskItem = KpiItem::where('budget_year', 2570)->where('template_code', 'SP2_2_02')->firstOrFail();
+        $tpsItem = KpiItem::where('budget_year', 2570)->where('template_code', 'SP2_2_04')->firstOrFail();
+
+        // กรอก EBITDA ติดลบใน Q1 และบวกใน Q2 (aggregation=latest -> ใช้ค่าล่าสุด +500000 = ผ่าน)
+        $this->actingAs($admin)->post("/kpi/items/{$ebitdaItem->id}/results", [
+            'period' => '2026-10-01',
+            'a_value' => -250000,
+            'analysis' => 'ต้นทุนยาสูงใน Q1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->post("/kpi/items/{$ebitdaItem->id}/results", [
+            'period' => '2027-01-01',
+            'a_value' => 500000,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(500000.0, KpiService::cumulative($ebitdaItem->results()->get(), $ebitdaItem->template->multiplier, $ebitdaItem->template->aggregation));
+
+        // Risk Score: Q1 = 6, Q2 = 4 (aggregation=latest -> 4 <= 4 ผ่าน)
+        $this->actingAs($admin)->post("/kpi/items/{$riskItem->id}/results", ['period' => '2026-10-01', 'a_value' => 6])->assertRedirect();
+        $this->actingAs($admin)->post("/kpi/items/{$riskItem->id}/results", ['period' => '2027-01-01', 'a_value' => 4])->assertRedirect();
+        $this->assertSame(4.0, KpiService::cumulative($riskItem->results()->get(), $riskItem->template->multiplier, $riskItem->template->aggregation));
+
+        // TPS เกรด: เลือกค่า 2 (เกรด C < 3 = ไม่ผ่าน)
+        $this->actingAs($admin)->post("/kpi/items/{$tpsItem->id}/results", ['period' => '2026-10-01', 'a_value' => 2, 'analysis' => 'รอปิดงบ'])->assertRedirect();
+        $this->assertSame('C', KpiService::formatValue(2.0, 1, false, null, $tpsItem->template->scale_labels));
+
+        // 4. ตรวจสูตรคะแนนยุทธศาสตร์ S2 (EBITDA ผ่าน, Risk ผ่าน, TPS ไม่ผ่าน -> 2/3 = 66.7%)
+        $dash2570 = \App\Services\Kpi\KpiStrategyService::buildDashboard(2570, $plan);
+        $s2 = collect($dash2570['strategies'])->firstWhere('code', 'S2');
+        $this->assertSame(66.7, $s2['score']);
+        $this->assertSame(66.7, $dash2570['overall']['score']); // มีเฉพาะ S2 ที่ประเมินแล้ว
+
+        // โหมด proportional: TPS 2/3 = 66.67% -> เฉลี่ย (100 + 100 + 66.67) / 3 = 88.9%
+        $plan->update(['scoring_mode' => 'proportional']);
+        $dashProp = \App\Services\Kpi\KpiStrategyService::buildDashboard(2570, $plan->fresh());
+        $s2Prop = collect($dashProp['strategies'])->firstWhere('code', 'S2');
+        $this->assertSame(88.9, $s2Prop['score']);
+        $plan->update(['scoring_mode' => 'pass_fail']);
+
+        // 5. คัดลอกขึ้นปีงบถัดไป 2571: สายเชื่อมกลยุทธ์และรหัส SP ตามไปด้วย + ประวัติ 2570 ไม่เปลี่ยน
+        $this->actingAs($admin)->post('/kpi/settings/copy-year', [
+            'budget_year' => 2571,
+            'use_prev_as_baseline' => 1,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $ebitda2571 = KpiItem::where('budget_year', 2571)->where('template_code', 'SP2_2_01')->firstOrFail();
+        $this->assertSame(2570, $ebitda2571->baseline_year);
+        $this->assertSame(500000.0, $ebitda2571->baseline_value);
+        $this->assertSame('SP2.2.01', $ebitda2571->strategyLinks()->value('sp_code'));
+
+        // แก้เป้าของปี 2571 แล้วตรวจว่าย้อนดูปี 2570 คะแนนและเป้าไม่เปลี่ยน
+        $ebitda2571->update(['target_value' => 1000000]);
+        $dash2570After = \App\Services\Kpi\KpiStrategyService::buildDashboard(2570, $plan);
+        $this->assertSame(66.7, $dash2570After['overall']['score']);
+        $this->assertSame(0.0, $ebitdaItem->fresh()->target_value);
+
+        // 6. ทดสอบรันรหัส SP อัตโนมัติเมื่อผูก KPI ใหม่เข้ากลยุทธ์
+        $tactic = \App\Models\KpiStrategicNode::where('plan_id', $plan->id)->where('node_type', 'tactic')->where('code', '1.4')->firstOrFail();
+        $nextSp = \App\Services\Kpi\KpiStrategyService::nextSpCode($tactic, 2570);
+        $this->assertSame('SP1.4.02', $nextSp);
+    }
 }

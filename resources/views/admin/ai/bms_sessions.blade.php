@@ -9,7 +9,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
             <h4 class="fw-bold mb-1"><i class="fas fa-shield-alt text-primary me-2"></i>BMS Session Pool (HOSxP)</h4>
-            <div class="text-muted small">Session ที่ได้จากการเปิด SmartData ผ่านโปรแกรม HOSxP — ใช้เรียก BMS Cloud AI เมื่อเลือก Provider "BMS Session"</div>
+            <div class="text-muted small">Session ที่ได้จากการเปิด SmartData ผ่านโปรแกรม HOSxP — ใช้เรียก BMS Cloud AI เมื่อเลือก Provider "BMS Session" หรือใช้เป็นระบบสำรองเมื่อโควตา Gemini เต็ม</div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <form method="POST" action="{{ route('admin.ai.bms_sessions.sync') }}">@csrf
@@ -24,6 +24,9 @@
     <div class="alert alert-info border-0 small">
         <i class="fas fa-microchip me-1"></i> ตัวให้บริการ AI ตอนนี้: <strong>{{ strtoupper($current["provider"]) }}</strong>
         — Fast: <code>{{ $current["fast"] }}</code> • Deep: <code>{{ $current["deep"] }}</code>
+        @if($current["provider"] === 'gemini' && !empty($current["fallback"]))
+            • <span class="badge bg-success">สำรองอัตโนมัติ BMS เปิดอยู่</span>
+        @endif
         <span class="text-muted">(แอดมินเห็นชื่อโมเดลที่ตอบใต้คำตอบดองกี้ทุกข้อ)</span>
     </div>
 

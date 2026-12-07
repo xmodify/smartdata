@@ -109,7 +109,12 @@ class BmsSessionController extends Controller
             $usage[$s->id] = $this->bms->usage($s->session_id);
         }
         $ai = app(\App\Services\Ai\GoAiClient::class)->buildLlmConfig();
-        $current = ['provider' => $ai['provider'], 'fast' => $ai['fast_model'], 'deep' => $ai['deep_model']];
+        $current = [
+            'provider' => $ai['provider'],
+            'fast' => $ai['fast_model'],
+            'deep' => $ai['deep_model'],
+            'fallback' => \App\Models\AiSetting::get('ai_fallback_bms', 'Y') !== 'N',
+        ];
         $launchUrl = url('/bms/launch');
 
         return view('admin.ai.bms_sessions', compact('sessions', 'stats', 'launchUrl', 'usage', 'current'));

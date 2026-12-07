@@ -14,6 +14,8 @@ class KpiItem extends Model
     protected $casts = [
         'budget_year' => 'integer',
         'target_value' => 'float',
+        'baseline_year' => 'integer',
+        'baseline_value' => 'float',
         'show_org' => 'boolean',
     ];
 
@@ -30,5 +32,10 @@ class KpiItem extends Model
     public function users()
     {
         return $this->belongsToMany(User::class, 'kpi_item_users', 'item_id', 'user_id')->withTimestamps();
+    }
+
+    public function strategyLinks()
+    {
+        return $this->hasMany(KpiStrategyLink::class, 'item_id');
     }
 }

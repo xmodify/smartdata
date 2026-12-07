@@ -11,7 +11,12 @@ class KpiTemplate extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['multiplier' => 'integer', 'frequency' => 'integer'];
+    protected $casts = [
+        'multiplier' => 'integer',
+        'frequency' => 'integer',
+        'allow_negative' => 'boolean',
+        'scale_labels' => 'array',
+    ];
 
     public function items()
     {

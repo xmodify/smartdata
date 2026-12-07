@@ -42,10 +42,15 @@
                         $due = array_map(fn ($p) => $p->format('Y-m-d'), K::duePeriods($year, $t->frequency));
                     @endphp
                     <tr>
-                        <td class="kpi-matrix-name"><a href="{{ route('kpi.show', $item) }}" class="text-decoration-none text-dark kpi-open-result">{{ $t->name }}</a></td>
+                        <td class="kpi-matrix-name">
+                            @foreach($item->kpi_strategy_badges ?? [] as $sb)
+                                <span class="kpi-sp-chip me-1" style="background:{{ $sb['strategy_color'] }}">{{ $sb['sp_code'] ?: $sb['strategy_code'] }}</span>
+                            @endforeach
+                            <a href="{{ route('kpi.show', $item) }}" class="text-decoration-none text-dark kpi-open-result">{{ $t->name }}</a>
+                        </td>
                         <td>{{ $categoryNames[$item->category_code] ?? '-' }}</td>
                         @if($showOwner ?? false)<td class="text-nowrap">{{ $item->owner_type === 'team' ? ($teamNames[$item->owner_code] ?? $item->owner_code) : $item->owner_name }}</td>@endif
-                        <td class="text-nowrap">{{ K::targetText($item->target_op, $item->target_value, $t->multiplier) }}</td>
+                        <td class="text-nowrap">{{ K::targetText($item->target_op, $item->target_value, $t->multiplier, $t->unit_label, $t->scale_labels) }}</td>
                         @foreach($months as $month)
                             @php
                                 $key = $byEnd->get($month->format('Y-m'));
@@ -53,14 +58,14 @@
                             @endphp
                             @if($r)
                                 @php $s = K::judge($r->target_op, $r->target_value, $r->value); @endphp
-                                <td class="text-center text-nowrap kpi-cell-{{ $s }}">{{ K::formatValue($r->value, $t->multiplier, $r->no_case) }}{{ $marks[$s] }}</td>
+                                <td class="text-center text-nowrap kpi-cell-{{ $s }}">{{ K::formatValue($r->value, $t->multiplier, $r->no_case, $t->unit_label, $t->scale_labels) }}{{ $marks[$s] }}</td>
                             @elseif($key && in_array($key, $due, true))
                                 <td class="text-center kpi-cell-wait">ค้าง</td>
                             @else
                                 <td></td>
                             @endif
                         @endforeach
-                        <td class="text-center text-nowrap fw-bold">{{ K::formatValue(K::cumulative($item->results, $t->multiplier), $t->multiplier) }}</td>
+                        <td class="text-center text-nowrap fw-bold">{{ K::formatValue(K::cumulative($item->results, $t->multiplier, $t->aggregation ?? 'auto'), $t->multiplier, false, $t->unit_label, $t->scale_labels) }}</td>
                     </tr>
                 @endforeach
             </tbody>

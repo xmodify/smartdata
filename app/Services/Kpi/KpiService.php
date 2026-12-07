@@ -18,9 +18,27 @@ class KpiService
 
     public const FREQUENCIES = [1 => 'รายเดือน', 3 => 'ราย 3 เดือน', 6 => 'ราย 6 เดือน', 12 => 'รายปี'];
 
-    public const MULTIPLIERS = [0 => 'นับจำนวน', 100 => 'ร้อยละ', 1000 => 'ต่อพัน', 100000 => 'ต่อแสน'];
+    public const MULTIPLIERS = [
+        0 => 'นับจำนวน',
+        1 => 'ค่าตัวเลข / ดัชนี / ระดับ',
+        100 => 'ร้อยละ',
+        1000 => 'ต่อพัน',
+        100000 => 'ต่อแสน',
+    ];
+
+    public const AGGREGATIONS = [
+        'auto' => 'อัตโนมัติ (อัตรา ΣA/ΣB · นับจำนวนรวม · ดัชนีใช้ล่าสุด)',
+        'sum' => 'รวมทุกรอบ (Σ)',
+        'latest' => 'ค่าล่าสุด',
+        'avg' => 'ค่าเฉลี่ย',
+    ];
 
     public const OPERATORS = ['>=' => 'ไม่น้อยกว่า (≥)', '>' => 'มากกว่า (>)', '<=' => 'ไม่เกิน (≤)', '<' => 'น้อยกว่า (<)', '=' => 'เท่ากับ (=)'];
+
+    public static function isRatio(int $multiplier): bool
+    {
+        return $multiplier >= 100;
+    }
 
     public const STATUSES = [
         'ok' => '✓ ผ่าน',
@@ -91,8 +109,8 @@ class KpiService
         if ($a === null) {
             return null;
         }
-        if ($multiplier === 0) {
-            return $a;
+        if (!self::isRatio($multiplier)) {
+            return round($a, 2);
         }
 
         return $b > 0 ? round($a / $b * $multiplier, 2) : null;
@@ -129,35 +147,92 @@ class KpiService
         return $value === null ? '-' : rtrim(rtrim(number_format($value, 2), '0'), '.');
     }
 
-    public static function formatValue(?float $value, int $multiplier, bool $noCase = false): string
+    public static function scaleLabel(?float $value, ?array $scaleLabels = null): ?string
+    {
+        if ($value === null || empty($scaleLabels)) {
+            return null;
+        }
+        $key = self::number($value);
+        if (isset($scaleLabels[$key])) {
+            return (string) $scaleLabels[$key];
+        }
+        $intKey = (string) (int) round($value);
+        if (abs($value - round($value)) < 0.001 && isset($scaleLabels[$intKey])) {
+            return (string) $scaleLabels[$intKey];
+        }
+
+        return null;
+    }
+
+    public static function formatValue(?float $value, int $multiplier, bool $noCase = false, ?string $unitLabel = null, ?array $scaleLabels = null): string
     {
         if ($noCase) {
             return 'ไม่มีเคส';
         }
+        if ($value === null) {
+            return '-';
+        }
+        $scale = self::scaleLabel($value, $scaleLabels);
+        if ($scale !== null) {
+            return $scale;
+        }
+        $suffix = $multiplier === 100 ? '%' : ($unitLabel ? ' ' . $unitLabel : '');
 
-        return $value === null ? '-' : self::number($value) . ($multiplier === 100 ? '%' : '');
+        return self::number($value) . $suffix;
     }
 
-    public static function targetText(?string $op, ?float $target, int $multiplier): string
+    public static function targetText(?string $op, ?float $target, int $multiplier, ?string $unitLabel = null, ?array $scaleLabels = null): string
     {
         if (!$op || $target === null) {
             return 'ไม่กำหนด';
         }
         $symbol = ['>=' => '≥ ', '<=' => '≤ ', '=' => ''][$op] ?? $op . ' ';
-        $suffix = $multiplier === 100 ? '%' : ($multiplier > 100 ? ' ต่อ ' . number_format($multiplier) : '');
+        $scale = self::scaleLabel($target, $scaleLabels);
+        if ($scale !== null) {
+            return $symbol . $scale;
+        }
+        if ($multiplier === 100) {
+            $suffix = '%';
+        } elseif ($multiplier > 100) {
+            $suffix = ' ต่อ ' . number_format($multiplier);
+        } else {
+            $suffix = $unitLabel ? ' ' . $unitLabel : '';
+        }
 
         return $symbol . self::number($target) . $suffix;
     }
 
-    /** ผลสะสมปีงบ: อัตราคิดจาก ΣA/ΣB (ห้ามเฉลี่ยร้อยละรายรอบ), จำนวนนับรวมกัน */
-    public static function cumulative(Collection $results, int $multiplier): ?float
+    /** ผลสะสมปีงบ: รองรับ ratio (ΣA/ΣB), sum (ΣA), latest (ค่าล่าสุด), avg (เฉลี่ย) */
+    public static function cumulative(Collection $results, int $multiplier, string $aggregation = 'auto'): ?float
     {
-        $rows = $results->reject(fn ($r) => $r->no_case);
+        $rows = $results->reject(fn ($r) => $r->no_case)->filter(fn ($r) => $r->value !== null);
         if ($rows->isEmpty()) {
             return null;
         }
 
-        return self::compute((float) $rows->sum('a_value'), (float) $rows->sum('b_value'), $multiplier);
+        $mode = $aggregation === 'auto'
+            ? (self::isRatio($multiplier) ? 'ratio' : ($multiplier === 1 ? 'latest' : 'sum'))
+            : $aggregation;
+
+        return match ($mode) {
+            'latest' => (float) $rows->sortBy(fn ($r) => $r->period->format('Y-m-d'))->last()->value,
+            'avg' => round((float) $rows->avg('value'), 2),
+            'sum' => round((float) $rows->sum('a_value'), 2),
+            default => self::compute((float) $rows->sum('a_value'), (float) $rows->sum('b_value'), $multiplier),
+        };
+    }
+
+    public static function cumulativeLabel(int $multiplier, string $aggregation = 'auto'): string
+    {
+        $mode = $aggregation === 'auto'
+            ? (self::isRatio($multiplier) ? 'ratio' : ($multiplier === 1 ? 'latest' : 'sum'))
+            : $aggregation;
+
+        return match ($mode) {
+            'latest' => 'ค่าล่าสุดปีงบ',
+            'avg' => 'เฉลี่ยปีงบ',
+            default => 'สะสมปีงบ',
+        };
     }
 
     /**
@@ -203,12 +278,17 @@ class KpiService
             }
 
             $latest = $current ?: $history->last();
+            $cumulative = self::cumulative($own, $item->template->multiplier, $item->template->aggregation ?? 'auto');
             $item->kpi_status = $status;
             $item->kpi_no_case = (bool) ($current?->no_case);
             $item->kpi_streak = $streak;
             $item->kpi_latest = $latest;
             $item->kpi_latest_is_old = $latest && !$current;
             $item->kpi_history = $history->slice(-6)->values();
+            $item->kpi_cumulative = $cumulative;
+            $item->kpi_annual_status = $cumulative !== null
+                ? self::judge($item->target_op, $item->target_value, $cumulative)
+                : ($lastDue ? 'wait' : 'future');
         }
 
         return $items;

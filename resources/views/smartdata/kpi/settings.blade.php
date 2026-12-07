@@ -39,7 +39,7 @@
     </div>
 
     <ul class="nav nav-tabs kpi-tab">
-        @foreach(['items' => ['ตัวชี้วัดประจำปี', 'fa-list-check'], 'teams' => ['รายชื่อทีมนำ', 'fa-users'], 'units' => ['รายชื่อหน่วยงาน', 'fa-sitemap'], 'categories' => ['หมวด', 'fa-tags'], 'tracking' => ['ติดตามการส่ง', 'fa-clock']] as $key => [$label, $icon])
+        @foreach(['items' => ['ตัวชี้วัดประจำปี', 'fa-list-check'], 'strategy' => ['แผนยุทธศาสตร์', 'fa-compass'], 'teams' => ['รายชื่อทีมนำ', 'fa-users'], 'units' => ['รายชื่อหน่วยงาน', 'fa-sitemap'], 'categories' => ['หมวด', 'fa-tags'], 'tracking' => ['ติดตามการส่ง', 'fa-clock']] as $key => [$label, $icon])
             <li class="nav-item">
                 <a class="nav-link {{ $tab === $key ? 'active' : '' }}" href="{{ route('kpi.settings', ['tab' => $key, 'year' => $year]) }}"><i class="fas {{ $icon }} me-1"></i>{{ $label }}</a>
             </li>
@@ -88,11 +88,15 @@
                     @foreach($levelItems as $item)
                         @php
                             $t = $item->template;
-                            $target = K::targetText($item->target_op, $item->target_value, $t->multiplier);
+                            $target = K::targetText($item->target_op, $item->target_value, $t->multiplier, $t->unit_label, $t->scale_labels);
                             $category = $categoryNames[$item->category_code] ?? null;
                         @endphp
                         <tr class="{{ $item->active === 'Y' ? '' : 'opacity-50' }}">
                             <td>
+                                @foreach($item->kpi_strategy_badges ?? [] as $sb)
+                                    <span class="badge text-white me-1" style="background:{{ $sb['strategy_color'] }}">{{ $sb['sp_code'] ?: $sb['strategy_code'] }}</span>
+                                    @if($sb['is_focus'])<span class="badge text-bg-warning me-1">★ เข็มมุ่ง</span>@endif
+                                @endforeach
                                 <a href="{{ route('kpi.show', $item) }}" class="text-decoration-none fw-semibold kpi-open-result">{{ $t->name }}</a>
                                 @if($item->active !== 'Y')<span class="badge bg-secondary">ยกเลิกใช้</span>@endif
                                 @if($category)<div class="small text-muted">{{ $category }}</div>@endif
@@ -115,6 +119,8 @@
                 </tbody>
             </table>
         </div>
+    @elseif($tab === 'strategy')
+        @include('smartdata.kpi.partials._settings_strategy')
     @elseif(in_array($tab, ['teams', 'units', 'categories']))
         @php
             $isTeam = $tab === 'teams';

@@ -26,9 +26,18 @@
             <input type="hidden" name="period" value="{{ $row['period']->format('Y-m-d') }}">
             <div class="d-flex flex-wrap justify-content-between gap-2">
                 <div>
+                    @if(!empty($item->kpi_strategy_badges))
+                        <div class="d-flex flex-wrap gap-1 mb-1">
+                            @foreach($item->kpi_strategy_badges as $sb)
+                                <span class="kpi-sp-chip" style="background:{{ $sb['strategy_color'] }}">{{ $sb['sp_code'] ?: $sb['strategy_code'] }}</span>
+                                @if($sb['is_focus'])<span class="kpi-focus-chip">★ เข็มมุ่ง {{ $item->budget_year }}</span>@endif
+                                <span class="badge text-bg-light border fw-normal text-muted">{{ $sb['strategy_code'] }} · {{ $sb['tactic_code'] }} {{ $sb['tactic_name'] }}</span>
+                            @endforeach
+                        </div>
+                    @endif
                     <b>{{ $t->name }}</b>
                     <div class="small text-muted">
-                        {{ K::periodLabel($row['period'], $t->frequency) }} · เป้า {{ K::targetText($item->target_op, $item->target_value, $t->multiplier) }}
+                        {{ K::periodLabel($row['period'], $t->frequency) }} · เป้า {{ K::targetText($item->target_op, $item->target_value, $t->multiplier, $t->unit_label, $t->scale_labels) }}
                     </div>
                 </div>
                 <div class="small {{ $deadline->lt(today()) ? 'text-danger fw-bold' : 'text-muted' }}">

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * ตรวจสถานะ AI provider ที่ใช้อยู่ แล้วแจ้งเตือนผู้ดูแลทาง LINE (เตือนครั้งเดียวต่อเหตุการณ์)
- *  - BMS: session ใกล้หมดอายุ (< 60 นาที) / ไม่เหลือ session ที่ใช้ได้
+ *  - BMS (หลัก หรือโหมดสำรองของ Gemini): session ใกล้หมดอายุ (< 60 นาที) / ไม่เหลือ session ที่ใช้ได้
  *  - Gemini: ใช้โควตารายวันถึง 80% / โควตารายวันเต็ม (ติดขัดสั้น ๆ ต่อนาทีไม่แจ้ง)
  *  - แจ้งกลับครั้งเดียวเมื่อเรื่องที่เคยแจ้งว่ามีปัญหากลับมาใช้ได้
  * ช่องทางแจ้ง: LINE (username ใน ai_settings.ai_alert_usernames ที่ผูก LINE ไว้) และ Telegram
@@ -37,12 +37,18 @@ class AiCheckAlertsCommand extends Command
     public function handle(GoAiClient $go, GeminiQuota $gemini, LineOaService $line): int
     {
         $provider = strtolower((string) AiSetting::get('active_provider', 'gb10'));
+        $recipients = $this->recipients();
+        $telegram = $this->telegramTarget();
+        $persist = !$this->option('dry') && ($recipients || $telegram);
         $messages = [];
 
         if ($provider === 'bms' && Schema::hasTable('bms_sessions')) {
-            $messages = array_merge($messages, $this->bmsAlerts());
+            $messages = array_merge($messages, $this->bmsAlerts(false, $persist));
         } elseif ($provider === 'gemini') {
-            $messages = array_merge($messages, $this->geminiAlerts($go, $gemini));
+            $messages = array_merge($messages, $this->geminiAlerts($go, $gemini, $persist));
+            if (AiSetting::get('ai_fallback_bms', 'Y') !== 'N' && Schema::hasTable('bms_sessions')) {
+                $messages = array_merge($messages, $this->bmsAlerts(true, $persist));
+            }
         }
 
         if (!$messages) {
@@ -51,8 +57,6 @@ class AiCheckAlertsCommand extends Command
             return self::SUCCESS;
         }
 
-        $recipients = $this->recipients();
-        $telegram = $this->telegramTarget();
         foreach ($messages as $m) {
             $this->info($m);
             if ($this->option('dry')) {
@@ -119,20 +123,34 @@ class AiCheckAlertsCommand extends Command
             ->pluck('line_user_id')->unique()->values()->all();
     }
 
-    protected function bmsAlerts(): array
+    protected function bmsAlerts(bool $backupMode = false, bool $persist = true): array
     {
         $out = [];
         $active = BmsSession::active()->get();
 
-        if ($active->isNotEmpty() && $this->downState()->pull(self::BMS_DOWN)) {
-            Cache::forget('ai_alert_bms_none');
-            $out[] = "✅ ได้ BMS Session ใหม่แล้ว ดองกี้ตอบได้ตามปกติ\n" . $this->bmsTimeLeft($active);
+        if ($active->isNotEmpty() && $this->consumeDownState(self::BMS_DOWN, $persist)) {
+            if ($persist) {
+                Cache::forget('ai_alert_bms_none');
+            }
+            $head = $backupMode
+                ? '✅ ระบบสำรอง BMS พร้อมใช้แล้ว'
+                : '✅ ได้ BMS Session ใหม่แล้ว ดองกี้ตอบได้ตามปกติ';
+            $out[] = $head . "\n" . $this->bmsTimeLeft($active);
         }
 
         if ($active->isEmpty()) {
-            if (Cache::add('ai_alert_bms_none', 1, now()->addHours(6))) {
-                $this->downState()->put(self::BMS_DOWN, 1, now()->addWeek());
-                $out[] = "ไม่มี BMS Session ที่ใช้งานได้เลย — ดองกี้จะตอบไม่ได้\nกรุณาเปิด SmartData ผ่านโปรแกรม HOSxP เพื่อรับ Session ใหม่";
+            // โหมดสำรอง (Gemini + BMS fallback): ถ้ายังไม่เคยมี BMS Session ในระบบเลย ไม่ต้องเตือนซ้ำทุก 6 ชม.
+            // (จะแจ้งวิธีเปิดระบบสำรองเมื่อโควตา Gemini ถึง 80%/เต็ม อยู่แล้ว)
+            if ($backupMode && !BmsSession::exists()) {
+                return $out;
+            }
+            if ($this->claimAlert('ai_alert_bms_none', now()->addHours(6), $persist)) {
+                if ($persist) {
+                    $this->downState()->put(self::BMS_DOWN, 1, now()->addWeek());
+                }
+                $out[] = $backupMode
+                    ? "BMS Session สำรองหมดอายุทั้งหมดแล้ว — หากโควตา Gemini เต็ม ดองกี้จะสลับไปใช้ระบบสำรองไม่ได้\nกรุณาเปิด SmartData ผ่านโปรแกรม HOSxP เพื่อรับ Session ใหม่"
+                    : "ไม่มี BMS Session ที่ใช้งานได้เลย — ดองกี้จะตอบไม่ได้\nกรุณาเปิด SmartData ผ่านโปรแกรม HOSxP เพื่อรับ Session ใหม่";
             }
 
             return $out;
@@ -140,12 +158,17 @@ class AiCheckAlertsCommand extends Command
 
         foreach ($active as $s) {
             if ($s->expires_at && $s->expires_at->lte(now()->addHour())
-                && Cache::add('ai_alert_bms_exp_' . md5($s->session_id), 1, now()->addHours(3))) {
+                && $this->claimAlert('ai_alert_bms_exp_' . md5($s->session_id . '|' . $s->expires_at->getTimestamp()), now()->addHours(3), $persist)) {
                 $mins = max(1, (int) now()->diffInMinutes($s->expires_at, false));
                 $left = $active->count() - 1;
                 $owner = app(LineOaService::class)->maskPersonName((string) $s->user_name);
-                $out[] = "BMS Session ของ {$owner} ({$s->maskedId()}) จะหมดอายุในอีกประมาณ {$mins} นาที"
-                    . ($left > 0 ? " (ยังมี Session อื่นพร้อมใช้อีก {$left} ตัว)" : " — ไม่เหลือ Session อื่นแล้ว\nกรุณาเปิด SmartData ผ่าน HOSxP ใหม่");
+                if ($backupMode) {
+                    $out[] = "BMS Session สำรองของ {$owner} ({$s->maskedId()}) จะหมดอายุในอีกประมาณ {$mins} นาที"
+                        . ($left > 0 ? " (ยังมี Session สำรองอื่นพร้อมใช้อีก {$left} ตัว)" : " — ไม่เหลือ Session สำรองแล้ว\nกรุณาเปิด SmartData ผ่าน HOSxP ใหม่ เพื่อสำรองไว้เมื่อโควตา Gemini เต็ม");
+                } else {
+                    $out[] = "BMS Session ของ {$owner} ({$s->maskedId()}) จะหมดอายุในอีกประมาณ {$mins} นาที"
+                        . ($left > 0 ? " (ยังมี Session อื่นพร้อมใช้อีก {$left} ตัว)" : " — ไม่เหลือ Session อื่นแล้ว\nกรุณาเปิด SmartData ผ่าน HOSxP ใหม่");
+                }
             }
         }
 
@@ -153,7 +176,7 @@ class AiCheckAlertsCommand extends Command
     }
 
     /** สถานะระบบสำรอง BMS: ใช้ได้อีกนานเท่าไร หรือต้องทำอะไรเพื่อให้มี Session */
-    protected function bmsBackupStatus(\Carbon\Carbon $neededUntil): string
+    protected function bmsBackupStatus(\Carbon\Carbon $neededUntil, bool $persist = true): string
     {
         $howTo = 'เข้าโปรแกรม HOSxP แล้วเปิด SmartData จากใน HOSxP เพื่อรับ BMS Session';
 
@@ -163,7 +186,9 @@ class AiCheckAlertsCommand extends Command
 
         $active = BmsSession::active()->get();
         if ($active->isEmpty()) {
-            $this->downState()->put(self::BMS_DOWN, 1, now()->addWeek());
+            if ($persist) {
+                $this->downState()->put(self::BMS_DOWN, 1, now()->addWeek());
+            }
 
             return "❌ ไม่มี BMS Session สำรอง ดองกี้จะตอบไม่ได้เมื่อโควตาเต็ม\nวิธีเปิดระบบสำรอง: {$howTo}";
         }
@@ -195,6 +220,16 @@ class AiCheckAlertsCommand extends Command
         return Cache::store('quota');
     }
 
+    protected function claimAlert(string $key, \DateTimeInterface $ttl, bool $persist): bool
+    {
+        return $persist ? Cache::add($key, 1, $ttl) : !Cache::has($key);
+    }
+
+    protected function consumeDownState(string $key, bool $persist): bool
+    {
+        return $persist ? (bool) $this->downState()->pull($key) : $this->downState()->has($key);
+    }
+
     /** ความรู้ดองกี้ที่ยังสร้างไม่ครบ (เช่น ค้างเพราะโควตาเต็ม) */
     protected function incompleteKnowledgeNote(string $embedModel): string
     {
@@ -214,15 +249,11 @@ class AiCheckAlertsCommand extends Command
         return $incomplete ? "\nยังมี {$incomplete} โมดูลสร้างความรู้ไม่ครบ — กด \"อัปเดตทั้งหมด\" ที่หน้าฐานความรู้ AI" : '';
     }
 
-    protected function geminiAlerts(GoAiClient $go, GeminiQuota $gemini): array
+    protected function geminiAlerts(GoAiClient $go, GeminiQuota $gemini, bool $persist = true): array
     {
         $out = [];
         $cfg = $go->buildLlmConfig(['provider' => 'gemini']);
         $day = now('America/Los_Angeles')->format('Y-m-d');
-
-        if (Schema::hasTable('bms_sessions') && BmsSession::active()->exists() && $this->downState()->pull(self::BMS_DOWN)) {
-            $out[] = "✅ ระบบสำรอง BMS พร้อมใช้แล้ว\n" . $this->bmsTimeLeft(BmsSession::active()->get());
-        }
 
         foreach ($gemini->status([$cfg['fast_model'], $cfg['deep_model'], $cfg['embed_model']]) as $q) {
             $m = $q['model'];
@@ -231,20 +262,22 @@ class AiCheckAlertsCommand extends Command
             $until = $q['blocked_until'];
             $downKey = 'ai_down_gem_' . md5($m);
 
-            if (!$until && $this->downState()->pull($downKey)) {
+            if (!$until && $this->consumeDownState($downKey, $persist)) {
                 $out[] = $embedOnly
                     ? "✅ โควตา Gemini ({$m}) กลับมาแล้ว ค้นเอกสารคลังความรู้ได้ตามปกติ" . $this->incompleteKnowledgeNote($m)
                     : "✅ โควตา Gemini ({$m}) กลับมาใช้ได้แล้ว ดองกี้ตอบได้ตามปกติ";
             }
 
-            if ($until && $gemini->blockedIsDaily($m) && Cache::add('ai_alert_gem_blocked_' . md5($m . $until->getTimestamp()), 1, now()->addDay())) {
-                $this->downState()->put($downKey, 1, now()->addWeek());
+            if ($until && $gemini->blockedIsDaily($m) && $this->claimAlert('ai_alert_gem_blocked_' . md5($m . $until->getTimestamp()), now()->addDay(), $persist)) {
+                if ($persist) {
+                    $this->downState()->put($downKey, 1, now()->addWeek());
+                }
                 $out[] = $embedOnly
                     ? "โควตา Gemini ({$m}) เต็มจนถึงประมาณ {$until->format('H:i')} น.\nดองกี้ยังตอบคำถามข้อมูลได้ แต่ค้นเอกสารคลังความรู้ไม่ได้ และอาจแม่นน้อยลง"
-                    : "โควตา Gemini ({$m}) เต็มจนถึงประมาณ {$until->format('H:i')} น.\n" . $this->bmsBackupStatus($until);
-            } elseif ($q['pct'] !== null && $q['pct'] >= 80 && Cache::add("ai_alert_gem_80_{$day}_" . md5($m), 1, now()->addDay())) {
+                    : "โควตา Gemini ({$m}) เต็มจนถึงประมาณ {$until->format('H:i')} น.\n" . $this->bmsBackupStatus($until, $persist);
+            } elseif ($q['pct'] !== null && $q['pct'] >= 80 && $this->claimAlert("ai_alert_gem_80_{$day}_" . md5($m), now()->addDay(), $persist)) {
                 $out[] = "โควตา Gemini ({$m}) วันนี้ใช้ไปแล้ว {$q['pct']}% ({$q['used_day']}/{$q['rpd']}) — รีเซ็ตประมาณ 15:00 น."
-                    . ($embedOnly ? '' : "\n" . $this->bmsBackupStatus($gemini->nextDailyReset()));
+                    . ($embedOnly ? '' : "\n" . $this->bmsBackupStatus($gemini->nextDailyReset(), $persist));
             }
         }
 
