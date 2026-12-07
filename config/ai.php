@@ -3,12 +3,12 @@
 return [
     /*
     |--------------------------------------------------------------------------
-    | SmartData Go AI Microservice (Laravel -> Go -> LiteLLM -> Acer GX10)
+    | SmartData Go AI Microservice (Laravel -> Go -> LiteLLM -> On-Premise AI)
     |--------------------------------------------------------------------------
     */
     'go_url' => env('GO_AI_URL', 'http://127.0.0.1:8090'),
     'go_token' => env('GO_AI_TOKEN', ''),
-    'go_version' => '1.1.0', // ต้องตรงกับที่ build ลง bin/ (ai-service/build.ps1 -Version)
+    'go_version' => '1.1.1', // ต้องตรงกับที่ build ลง bin/ (ai-service/build.ps1 -Version)
     'go_timeout' => (int) env('GO_AI_TIMEOUT', 180),
     'go_max_deep_concurrent' => (int) env('GO_AI_MAX_DEEP_CONCURRENT', 4),
     'go_deep_fallback' => filter_var(env('GO_AI_DEEP_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),

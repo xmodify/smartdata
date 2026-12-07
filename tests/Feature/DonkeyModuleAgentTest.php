@@ -38,7 +38,7 @@ class DonkeyModuleAgentTest extends TestCase
 
         $expectedCodes = [
             'hosxp', 'hr_payroll', 'warehouse', 'asset', 'incident',
-            'skpcard', 'lend', 'welfare', 'complain', 'mra',
+            'skpcard', 'lend', 'welfare', 'complain', 'mra', 'kpi',
         ];
 
         foreach ($expectedCodes as $code) {
@@ -218,7 +218,7 @@ class DonkeyModuleAgentTest extends TestCase
         $this->assertSame('hospital-fast', $cfg['fast_model']);
         $this->assertSame('hospital-deep', $cfg['deep_model']);
         $this->assertSame('hospital-embed', $cfg['embed_model']);
-        $this->assertStringContainsString('GB10', $goClient->activeProviderLabel());
+        $this->assertStringContainsString('On-Premise AI', $goClient->activeProviderLabel());
         $this->assertStringContainsString('hospital-fast', $goClient->activeProviderLabel());
 
         // Verify Admin AI Settings page renders Go Engine, 3-model GB10/GX10 & Gemini cleanly
@@ -231,7 +231,7 @@ class DonkeyModuleAgentTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.ai.settings'))
             ->assertOk()
-            ->assertSee('Acer Altos BrainSphere GB10 F1')
+            ->assertSee('On-Premise AI Server (Local LLM / Offline 100%)')
             ->assertSee('Google Gemini')
             ->assertSee('Go AI Microservice Engine')
             ->assertSee('hospital-fast')

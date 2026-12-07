@@ -26,7 +26,7 @@ class ModulePermissionTest extends TestCase
     public function test_all_twelve_modules_and_sub_module_routes_are_valid(): void
     {
         $modules = SysModule::where('is_active', true)->with('activeSubModules')->get();
-        $this->assertCount(13, $modules);
+        $this->assertCount(14, $modules);
 
         foreach ($modules as $mod) {
             $this->assertGreaterThan(0, $mod->activeSubModules->count(), "Module {$mod->code} has no sub-modules");

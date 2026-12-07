@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MraAudit;
 use App\Models\MraCriteria;
 use App\Models\MraSection;
+use App\Services\Mra\MraAiAssistService;
 use App\Services\Mra\MraHosxpService;
 use App\Services\Mra\MraScoringService;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class MraIpdController extends Controller
     public function __construct(
         private MraHosxpService $hosxp,
         private MraScoringService $scoring,
+        private MraAiAssistService $aiAssist,
     ) {
     }
 
@@ -35,8 +37,10 @@ class MraIpdController extends Controller
         ] = $this->resolveDateRange($request);
 
         $audits = MraAudit::ipd()
+            ->with(['parent', 'latestPost'])
             ->whereBetween(DB::raw('DATE(audit_date)'), [$start_date, $end_date])
             ->orderByDesc('audit_date')
+            ->orderByDesc('id')
             ->get();
 
         $returned = MraAudit::ipd()
@@ -44,27 +48,44 @@ class MraIpdController extends Controller
             ->orderBy('returned_at')
             ->get();
 
+        $preAudits = $audits->where('audit_stage', 'pre');
+        $postAudits = $audits->where('audit_stage', 'post');
+        $baseAudits = $preAudits->isNotEmpty() ? $preAudits : $audits;
+
+        $adjrwDeltaTotal = $postAudits->reduce(function (?float $carry, MraAudit $p) {
+            if ($p->adjrw === null || !$p->parent || $p->parent->adjrw === null) {
+                return $carry;
+            }
+            return ($carry ?? 0.0) + ((float) $p->adjrw - (float) $p->parent->adjrw);
+        }, null);
+
         $summary = [
-            'count'         => $audits->count(),
-            'avg_percent'   => round((float) $audits->avg('percent_score'), 2),
-            'avg_code'      => $audits->whereNotNull('code_percent')->count()
-                ? round((float) $audits->whereNotNull('code_percent')->avg('code_percent'), 2)
+            'count'             => $preAudits->count(),
+            'post_count'        => $postAudits->count(),
+            'avg_percent'       => $baseAudits->count() ? round((float) $baseAudits->avg('percent_score'), 2) : 0,
+            'post_avg_percent'  => $postAudits->count() ? round((float) $postAudits->avg('percent_score'), 2) : null,
+            'avg_code'          => $baseAudits->whereNotNull('code_percent')->count()
+                ? round((float) $baseAudits->whereNotNull('code_percent')->avg('code_percent'), 2)
                 : null,
-            'returned'      => $returned->count(),
+            'post_avg_code'     => $postAudits->whereNotNull('code_percent')->count()
+                ? round((float) $postAudits->whereNotNull('code_percent')->avg('code_percent'), 2)
+                : null,
+            'adjrw_delta_total' => $adjrwDeltaTotal !== null ? round($adjrwDeltaTotal, 4) : null,
+            'returned'          => $returned->count(),
         ];
 
-        // เรื่องที่ตกบ่อย: สัดส่วนคะแนนที่เสีย (รวม Missing/No และการหักคะแนน) ต่อคะแนนเต็มของเรื่อง
+        // เรื่องที่ตกบ่อย: ใช้ผล Pre-Audit เป็นฐาน (สะท้อนคุณภาพจริงก่อนแก้ไข)
         $topFail = collect();
-        if ($audits->isNotEmpty()) {
+        if ($baseAudits->isNotEmpty()) {
             $topFail = DB::table('mra_audit_sections as s')
                 ->leftJoin('mra_sections as m', function ($j) {
                     $j->on('m.section_code', '=', 's.section_code')->where('m.audit_type', '=', 'ipd');
                 })
-                ->whereIn('s.audit_id', $audits->pluck('id'))
+                ->whereIn('s.audit_id', $baseAudits->pluck('id'))
                 ->where('s.full_score', '>', 0)
                 ->groupBy('s.section_code', 'm.section_name')
                 ->selectRaw('COALESCE(m.section_name, s.section_code) AS section_name,
-                    SUM(s.full_score - s.score) AS fail_count,
+                    SUM(CASE WHEN s.full_score > s.score THEN s.full_score - s.score ELSE 0 END) AS fail_count,
                     SUM(s.full_score) AS total_count')
                 ->get()
                 ->map(function ($r) {
@@ -78,15 +99,30 @@ class MraIpdController extends Controller
         }
 
         $wards = [];
+        $hosxpLive = [];
         try {
             $wards = $this->hosxp->wards();
+            $ans = $audits->pluck('an')->merge($returned->pluck('an'))->filter()->unique()->values()->all();
+            if ($ans) {
+                $hosxpLive = $this->hosxp->getIpdLiveStatus($ans);
+            }
         } catch (\Throwable $e) {
-            Log::warning('MRA: cannot load HOSxP wards: ' . $e->getMessage());
+            Log::warning('MRA: cannot load HOSxP wards/live status: ' . $e->getMessage());
+        }
+
+        $hosxpAlerts = [];
+        $returnedUpdatedCount = 0;
+        foreach ($audits->merge($returned)->unique('id') as $a) {
+            $diff = $this->buildHosxpDiff($a, $hosxpLive[$a->an] ?? null);
+            $hosxpAlerts[$a->id] = $diff;
+            if ($a->correction_status === 'returned' && $diff['has_alert']) {
+                $returnedUpdatedCount++;
+            }
         }
 
         return view('smartdata.mra.ipd.index', compact(
             'audits', 'returned', 'summary', 'topFail', 'wards', 'start_date', 'end_date',
-            'budget_year', 'budget_year_select'
+            'budget_year', 'budget_year_select', 'hosxpAlerts', 'returnedUpdatedCount'
         ));
     }
 
@@ -170,20 +206,65 @@ class MraIpdController extends Controller
         }
     }
 
-    public function form(string $an)
+    public function form(Request $request, string $an)
     {
         $data = $this->hosxp->getIpdCase($an);
         abort_if(!$data, 404, 'ไม่พบ AN นี้ใน HOSxP');
 
-        $audit = MraAudit::ipd()->where('an', $an)->with(['details', 'sections', 'codes'])->latest('id')->first();
+        if ($request->filled('audit_id')) {
+            $audit = MraAudit::ipd()->where('an', $an)->where('id', (int) $request->input('audit_id'))
+                ->with(['details', 'sections', 'codes', 'parent'])->first();
+            abort_if(!$audit, 404, 'ไม่พบใบตรวจนี้');
+        } else {
+            $audit = MraAudit::ipd()->where('an', $an)->with(['details', 'sections', 'codes', 'parent'])->latest('id')->first();
+        }
+
+        return $this->renderFormResponse($request, $data, $audit, null);
+    }
+
+    /**
+     * แบบประเมิน Post-Audit (ตรวจซ้ำหลังหน้างานแก้ไขใน HOSxP)
+     * ดึงคำตอบทั้งหมดจาก Pre-Audit มาเติมให้ล่วงหน้า และไฮไลต์เฉพาะข้อที่เคยไม่ผ่าน
+     */
+    public function postForm(Request $request, MraAudit $audit)
+    {
+        abort_if($audit->audit_type !== 'ipd', 404);
+        $parent = ($audit->audit_stage === 'post' && $audit->parent) ? $audit->parent : $audit;
+        $parent->load(['details', 'sections', 'codes']);
+
+        $data = $this->hosxp->getIpdCase($parent->an);
+        abort_if(!$data, 404, 'ไม่พบ AN นี้ใน HOSxP');
+
+        return $this->renderFormResponse($request, $data, null, $parent);
+    }
+
+    private function renderFormResponse(Request $request, array $data, ?MraAudit $audit, ?MraAudit $postParent)
+    {
         $criteria = MraCriteria::type('ipd')->active()->ordered()->get();
         abort_if($criteria->isEmpty(), 500, 'ยังไม่มีเกณฑ์ IPD — รัน php artisan db:seed --class=MraCriteriaSeeder');
 
-        $existing = $audit ? $audit->details->keyBy('criteria_id') : collect();
-        $existingSections = $audit ? $audit->sections->keyBy('section_code') : collect();
+        $isPostCreate = $postParent !== null;
+        $source = $isPostCreate ? $postParent : $audit;
+        $existing = $source ? $source->details->keyBy('criteria_id') : collect();
+        $existingSections = $source ? $source->sections->keyBy('section_code') : collect();
 
-        // รหัสเริ่มต้นสำหรับ Coding Audit (จากผลเดิม หรือจาก HOSxP)
-        if ($audit && $audit->codes->isNotEmpty()) {
+        $preFailedIds = [];
+        $preDefectSections = [];
+        $preCodes = collect();
+        if ($isPostCreate) {
+            $preFailedIds = $postParent->details->where('result', 'fail')->pluck('criteria_id')->all();
+            $preDefectSections = $postParent->sections
+                ->filter(fn ($s) => in_array($s->status, ['missing', 'no'], true) || (int) $s->deduct > 0)
+                ->pluck('section_code')
+                ->merge($postParent->details->where('result', 'fail')->pluck('section_code'))
+                ->unique()->values()->all();
+            $preCodes = $postParent->codes;
+        }
+
+        // รหัสเริ่มต้นสำหรับ Coding Audit:
+        // - แก้ไขใบเดิม -> ใช้รหัสที่บันทึกไว้
+        // - ตรวจใหม่ หรือ Post-Audit -> ดึงรหัสล่าสุดจาก HOSxP เพื่อตรวจเทียบหลังแก้ไข
+        if ($audit && !$isPostCreate && $audit->codes->isNotEmpty()) {
             $codes = $audit->codes->map->only(['code_type', 'original_code', 'expected_code', 'result', 'remark'])->values();
         } else {
             $codes = collect($data['diags'])->map(fn ($d) => [
@@ -201,18 +282,106 @@ class MraIpdController extends Controller
             ]))->values();
         }
 
-        return view('smartdata.mra.ipd.form', [
-            'case'     => $data['case'],
-            'diags'    => $data['diags'],
-            'procs'    => $data['procs'],
-            'precheck' => $data['precheck'],
-            'sections' => $criteria->groupBy('section_code'),
-            'sectionMeta' => $this->sectionMeta(),
-            'existing' => $existing,
-            'existingSections' => $existingSections,
-            'codes'    => $codes,
-            'audit'    => $audit,
-        ]);
+        $icdNames = [];
+        foreach ($data['diags'] as $d) {
+            if (!empty($d->icd10)) {
+                $icdNames[strtoupper(trim($d->icd10))] = $d->icd_name ?? '';
+            }
+        }
+        foreach ($data['procs'] as $p) {
+            if (!empty($p->icd9)) {
+                $icdNames[strtoupper(trim($p->icd9))] = $p->icd_name ?? '';
+            }
+        }
+
+        $doctorDiags = $data['doctorDiags'] ?? [];
+        $diffRef = $isPostCreate ? $postParent : $audit;
+        $hosxpDiff = null;
+        if ($diffRef) {
+            $latestAuditRow = collect($doctorDiags)
+                ->filter(fn ($r) => ($r->audit_ok ?? null) === 'Y' || !empty($r->audit_diag_text))
+                ->sortByDesc('audit_datetime')
+                ->first();
+            $hosxpDiff = $this->buildHosxpDiff($diffRef, (object) [
+                'pdx'                  => $data['case']->pdx ?? null,
+                'drg'                  => $data['case']->drg ?? null,
+                'adjrw'                => $data['case']->adjrw !== null ? (float) $data['case']->adjrw : null,
+                'hosxp_audited'        => $latestAuditRow !== null,
+                'hosxp_audit_datetime' => $latestAuditRow->audit_datetime ?? null,
+                'hosxp_audit_doctor'   => $latestAuditRow->audit_doctor_name ?? null,
+            ]);
+        }
+
+        $formAction = $isPostCreate
+            ? route('mra.ipd.post_store', $postParent)
+            : ($audit ? route('mra.ipd.update', $audit) : route('mra.ipd.store'));
+        $formMethod = (!$isPostCreate && $audit) ? 'PUT' : 'POST';
+
+        $viewData = [
+            'case'              => $data['case'],
+            'diags'             => $data['diags'],
+            'procs'             => $data['procs'],
+            'doctorDiags'       => $doctorDiags,
+            'icdNames'          => $icdNames,
+            'hosxpDiff'         => $hosxpDiff,
+            'precheck'          => $data['precheck'],
+            'sections'          => $criteria->groupBy('section_code'),
+            'sectionMeta'       => $this->sectionMeta(),
+            'existing'          => $existing,
+            'existingSections'  => $existingSections,
+            'codes'             => $codes,
+            'audit'             => $audit,
+            'postParent'        => $isPostCreate ? $postParent : ($audit?->parent),
+            'isPostCreate'      => $isPostCreate,
+            'preFailedIds'      => $preFailedIds,
+            'preDefectSections' => $preDefectSections,
+            'preCodes'          => $preCodes,
+            'formAction'        => $formAction,
+            'formMethod'        => $formMethod,
+            'aiAvail'           => $this->aiAssist->availability(),
+            'aiSections'        => MraAiAssistService::IPD_SECTIONS,
+            'aiAssistUrl'       => route('mra.ipd.ai_assist', $data['case']->an),
+        ];
+
+        if ($request->boolean('modal') || $request->ajax()) {
+            $badges = [];
+            if ($isPostCreate) {
+                $badges[] = ['text' => 'Post-Audit (ตรวจซ้ำ)', 'class' => 'bg-warning text-dark'];
+            } elseif ($audit) {
+                $stageTag = $audit->audit_stage === 'post' ? 'Post-Audit' : 'Pre-Audit';
+                $badges[] = [
+                    'text'  => "แก้ไข {$stageTag} (ตรวจเมื่อ " . DateThai($audit->audit_date->format('Y-m-d')) . ' โดย ' . $audit->auditor_name . ')',
+                    'class' => 'bg-info',
+                ];
+            } else {
+                $badges[] = ['text' => 'Pre-Audit', 'class' => 'bg-light text-dark'];
+            }
+
+            return response()->json([
+                'title'    => ($isPostCreate ? 'ตรวจซ้ำ (Post-Audit) ' : 'แบบประเมิน') . "เวชระเบียนผู้ป่วยใน AN {$data['case']->an}",
+                'badges'   => $badges,
+                'full_url' => $isPostCreate
+                    ? route('mra.ipd.post_form', $postParent)
+                    : route('mra.ipd.form', array_filter([$data['case']->an, 'audit_id' => $audit?->id])),
+                'html'     => view('smartdata.mra.ipd.partials._form_content', $viewData)->render(),
+            ]);
+        }
+
+        return view('smartdata.mra.ipd.form', $viewData);
+    }
+
+    public function aiAssist(Request $request, string $an)
+    {
+        $section = (string) $request->input('section', 'all');
+
+        try {
+            return response()->json($this->aiAssist->assistIpd($an, $section));
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('MRA IPD AI assist failed: ' . $e->getMessage());
+            return response()->json(['ok' => false, 'message' => 'ไม่สามารถเรียก AI ช่วยประเมินได้: ' . $e->getMessage()], 500);
+        }
     }
 
     public function store(Request $request)
@@ -247,7 +416,74 @@ class MraIpdController extends Controller
 
         $this->saveAudit($audit, $request);
 
-        return redirect()->route('mra.ipd')->with('success', "บันทึกผล Audit AN {$c->an} เรียบร้อย");
+        $msg = "บันทึกผล Audit AN {$c->an} เรียบร้อย";
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok'                => true,
+                'message'           => $msg,
+                'audit_id'          => $audit->id,
+                'key'               => $c->an,
+                'correction_status' => $audit->correction_status,
+            ]);
+        }
+
+        return redirect()->route('mra.ipd')->with('success', $msg);
+    }
+
+    /**
+     * บันทึกผล Post-Audit (แถวใหม่ผูก parent_audit_id กับ Pre-Audit เดิม และปิดสถานะรอแก้ไขของ Pre อัตโนมัติ)
+     */
+    public function storePost(Request $request, MraAudit $audit)
+    {
+        abort_if($audit->audit_type !== 'ipd', 404);
+        $parent = ($audit->audit_stage === 'post' && $audit->parent) ? $audit->parent : $audit;
+
+        $data = $this->hosxp->getIpdCase($parent->an);
+        abort_if(!$data, 404, 'ไม่พบ AN นี้ใน HOSxP');
+
+        $c = $data['case'];
+        $post = new MraAudit([
+            'audit_type'      => 'ipd',
+            'audit_stage'     => 'post',
+            'parent_audit_id' => $parent->id,
+            'an'              => $c->an,
+            'hn'              => $c->hn,
+            'patient_name'    => $c->patient_name,
+            'regdate'         => $c->regdate,
+            'dchdate'         => $c->dchdate,
+            'ward'            => $c->ward,
+            'ward_name'       => $c->ward_name,
+            'los'             => $c->los,
+            'doctor_code'     => $c->doctor_code,
+            'doctor_name'     => $c->doctor_name,
+            'pttype'          => $c->pttype,
+            'pdx'             => $c->pdx,
+            'drg'             => $c->drg,
+            'adjrw'           => $c->adjrw,
+            'audit_date'      => now(),
+            'auditor_id'      => auth()->id(),
+            'auditor_name'    => auth()->user()->name ?? null,
+        ]);
+
+        $this->saveAudit($post, $request);
+
+        if ($parent->correction_status === 'returned') {
+            $parent->update(['correction_status' => 'corrected', 'corrected_at' => now()]);
+        }
+
+        $msg = "บันทึกผล Post-Audit AN {$c->an} เรียบร้อย (Pre {$parent->percent_score}% → Post {$post->percent_score}%)";
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok'                => true,
+                'message'           => $msg,
+                'audit_id'          => $post->id,
+                'key'               => $c->an,
+                'audit_stage'       => 'post',
+                'correction_status' => $post->correction_status,
+            ]);
+        }
+
+        return redirect()->route('mra.ipd')->with('success', $msg);
     }
 
     public function update(Request $request, MraAudit $audit)
@@ -256,7 +492,18 @@ class MraIpdController extends Controller
 
         $this->saveAudit($audit, $request);
 
-        return redirect()->route('mra.ipd')->with('success', "แก้ไขผล Audit AN {$audit->an} เรียบร้อย");
+        $msg = "แก้ไขผล Audit AN {$audit->an} เรียบร้อย";
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok'                => true,
+                'message'           => $msg,
+                'audit_id'          => $audit->id,
+                'key'               => $audit->an,
+                'correction_status' => $audit->correction_status,
+            ]);
+        }
+
+        return redirect()->route('mra.ipd')->with('success', $msg);
     }
 
     public function markCorrected(MraAudit $audit)
@@ -361,21 +608,70 @@ class MraIpdController extends Controller
         return MraSection::type('ipd')->active()->ordered()->get()->keyBy('section_code');
     }
 
+    private function buildHosxpDiff(MraAudit $audit, ?object $live): array
+    {
+        if (!$live) {
+            return [
+                'available'            => false,
+                'has_alert'            => false,
+                'hosxp_audited'        => false,
+                'hosxp_audit_datetime' => null,
+                'hosxp_audit_doctor'   => null,
+                'pdx_changed'          => false,
+                'live_pdx'             => null,
+                'adjrw_changed'        => false,
+                'live_adjrw'           => null,
+                'adjrw_diff'           => null,
+                'audit_newer'          => false,
+            ];
+        }
+
+        $pdxChanged = (string) ($live->pdx ?? '') !== (string) ($audit->pdx ?? '');
+        $adjrwChanged = $live->adjrw !== null
+            && ($audit->adjrw === null || abs((float) $live->adjrw - (float) $audit->adjrw) >= 0.0001);
+        $adjrwDiff = ($live->adjrw !== null && $audit->adjrw !== null)
+            ? round((float) $live->adjrw - (float) $audit->adjrw, 4)
+            : null;
+
+        $refTime = ($audit->correction_status === 'returned' && $audit->returned_at)
+            ? $audit->returned_at
+            : $audit->audit_date;
+        $auditNewer = !empty($live->hosxp_audit_datetime)
+            && $refTime
+            && strtotime($live->hosxp_audit_datetime) > $refTime->timestamp;
+
+        return [
+            'available'            => true,
+            'has_alert'            => $pdxChanged || $adjrwChanged || $auditNewer,
+            'hosxp_audited'        => (bool) ($live->hosxp_audited ?? false),
+            'hosxp_audit_datetime' => $live->hosxp_audit_datetime ?? null,
+            'hosxp_audit_doctor'   => $live->hosxp_audit_doctor ?? null,
+            'pdx_changed'          => $pdxChanged,
+            'live_pdx'             => $live->pdx ?? null,
+            'adjrw_changed'        => $adjrwChanged,
+            'live_adjrw'           => $live->adjrw ?? null,
+            'adjrw_diff'           => $adjrwDiff,
+            'audit_newer'          => $auditNewer,
+        ];
+    }
+
     private function filters(Request $request): array
     {
         $request->validate([
-            'start_date' => 'nullable|date',
-            'end_date'   => 'nullable|date',
-            'n'          => 'nullable|integer|min:1|max:200',
+            'start_date'   => 'nullable|date',
+            'end_date'     => 'nullable|date',
+            'chart_status' => 'nullable|in:coded,wait_coding,wait_hosxp_audit,wait_summary,all',
+            'n'            => 'nullable|integer|min:1|max:200',
         ]);
 
         return [
-            'keyword'    => $request->input('keyword'),
-            'start_date' => $request->input('start_date', date('Y-m-01')),
-            'end_date'   => $request->input('end_date', date('Y-m-d')),
-            'ward'       => $request->input('ward'),
-            'doctor'     => $request->input('doctor'),
-            'pttype'     => $request->input('pttype'),
+            'keyword'      => $request->input('keyword'),
+            'start_date'   => $request->input('start_date', date('Y-m-01')),
+            'end_date'     => $request->input('end_date', date('Y-m-d')),
+            'ward'         => $request->input('ward'),
+            'chart_status' => $request->input('chart_status', 'coded'),
+            'doctor'       => $request->input('doctor'),
+            'pttype'       => $request->input('pttype'),
         ];
     }
 }

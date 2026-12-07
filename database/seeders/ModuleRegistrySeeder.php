@@ -158,6 +158,27 @@ class ModuleRegistrySeeder extends Seeder
                 ],
             ],
 
+            [
+                'code' => 'kpi',
+                'name' => 'ระบบตัวชี้วัด (Smart KPI)',
+                'short_name' => 'Smart KPI',
+                'description' => 'บันทึกและติดตามตัวชี้วัดระดับองค์กร ทีมนำ และหน่วยงาน พร้อมนิยามและแหล่งที่มาของข้อมูล',
+                'group_code' => 'analytics',
+                'icon' => 'fas fa-bullseye',
+                'color' => '#0e7490',
+                'entry_route' => 'kpi.mine',
+                'ai_target_db' => 'mysql',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบตัวชี้วัด Smart KPI ของโรงพยาบาล ช่วยสรุปผลตัวชี้วัด ตัวที่ไม่ผ่านเกณฑ์ ตัวที่ค้างส่ง และอธิบายนิยามตัวชี้วัด',
+                'sort_order' => 28,
+                'sub_modules' => [
+                    ['code' => 'kpi.mine', 'group_label' => 'บันทึกผล', 'name' => 'งานของฉัน', 'icon' => 'fas fa-list-check', 'route_name' => 'kpi.mine', 'active_pattern' => 'kpi.mine', 'sort_order' => 1],
+                    ['code' => 'kpi.org', 'group_label' => 'ติดตามผล', 'name' => 'KPI องค์กร', 'icon' => 'fas fa-hospital', 'route_name' => 'kpi.org', 'active_pattern' => 'kpi.org', 'sort_order' => 10],
+                    ['code' => 'kpi.team', 'group_label' => 'ติดตามผล', 'name' => 'KPI ทีมนำ', 'icon' => 'fas fa-people-group', 'route_name' => 'kpi.teams', 'active_pattern' => 'kpi.team|kpi.teams', 'sort_order' => 11],
+                    ['code' => 'kpi.unit', 'group_label' => 'ติดตามผล', 'name' => 'KPI หน่วยงาน', 'icon' => 'fas fa-sitemap', 'route_name' => 'kpi.unit', 'active_pattern' => 'kpi.unit', 'sort_order' => 12],
+                    ['code' => 'kpi.settings', 'group_label' => 'ตั้งค่า', 'name' => 'ตั้งค่า', 'icon' => 'fas fa-sliders', 'route_name' => 'kpi.settings', 'active_pattern' => 'kpi.settings*', 'has_crud' => true, 'sort_order' => 20],
+                ],
+            ],
+
             // ─── Group 2: Standalone Operational CRUD Apps ───────────────
             [
                 'code' => 'skpcard',

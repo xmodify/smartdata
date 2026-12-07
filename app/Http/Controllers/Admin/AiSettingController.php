@@ -267,7 +267,7 @@ class AiSettingController extends Controller
 
         $baseUrl = $request->input('gb10_base_url') ?: AiSetting::get('gb10_base_url', '');
         if (empty($baseUrl)) {
-            return response()->json(['success' => false, 'message' => 'กรุณาระบุ URL ของเครื่อง Altos BrainSphere GB10 F1 / GX10 ก่อนดึงรายชื่อโมเดล']);
+            return response()->json(['success' => false, 'message' => 'กรุณาระบุ Endpoint URL ของเครื่อง On-Premise AI (Local Server) ก่อนดึงรายชื่อโมเดล']);
         }
 
         $apiKey = (string) ($request->input('gb10_api_key') ?? AiSetting::get('gb10_api_key', ''));

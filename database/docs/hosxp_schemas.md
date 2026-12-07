@@ -1,7 +1,7 @@
 # โครงสร้างตาราง HOSxP ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=hosxp` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 6 ธ.ค. 2569 15:49 · 114 จาก 7405 ตาราง
+> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 7 ธ.ค. 2569 12:05 · 115 จาก 7405 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `hosxp_relations.md`
@@ -31,9 +31,9 @@
 | [`drugusage`](#drugusage) | 💻 | 339,511 | - |  |
 | [`dtmain`](#dtmain) | 💻🫏 | 216,589 | 28 พ.ย. 2569 |  |
 | [`er_emergency_type`](#er_emergency_type) | 💻🫏 | 5 | - |  |
-| [`er_oper_code`](#er_oper_code) | 💻 | 337 | - |  |
+| [`er_oper_code`](#er_oper_code) | 💻🫏 | 337 | - |  |
 | [`er_regist`](#er_regist) | 💻🫏 | 512,685 | 29 พ.ย. 2569 |  |
-| [`er_regist_oper`](#er_regist_oper) | 💻 | 416,287 | - |  |
+| [`er_regist_oper`](#er_regist_oper) | 💻🫏 | 416,287 | - |  |
 | [`health_med_service`](#health_med_service) | 💻🫏 | 77,706 | 28 พ.ย. 2569 |  |
 | [`hospcode`](#hospcode) | 💻🫏 | 86,986 | - |  |
 | [`house`](#house) | 🫏 | 1,506 | 29 พ.ย. 2569 |  |
@@ -69,6 +69,7 @@
 | [`opd_qs_slot`](#opd_qs_slot) | 💻🫏 | 652,641 | 29 พ.ย. 2569 |  |
 | [`opdconfig`](#opdconfig) | 💻 | 1 | - |  |
 | [`opdscreen`](#opdscreen) | 💻🫏 | 2,048,662 | 29 พ.ย. 2569 |  |
+| [`opdscreen_audit`](#opdscreen_audit) | 💻🫏 | 23,776 | - |  |
 | [`opdscreen_bp`](#opdscreen_bp) | 💻 | 904,589 | 29 พ.ย. 2569 |  |
 | [`opduser`](#opduser) | 💻🫏 | 317 | - |  |
 | [`operation_anes`](#operation_anes) | 💻 | 626 | - |  |
@@ -111,7 +112,7 @@
 | [`rpt_505_code`](#rpt_505_code) | 💻 | 112 | - |  |
 | [`rpt_505_name`](#rpt_505_name) | 💻 | 75 | - |  |
 | [`rx_stat`](#rx_stat) | 💻 | 371,863 | 29 พ.ย. 2569 |  |
-| [`s_drugitems`](#s_drugitems) | 💻 | 3,530 | - |  |
+| [`s_drugitems`](#s_drugitems) | 💻 | 3,283 | - |  |
 | [`sex`](#sex) | 💻 | 2 | - |  |
 | [`sp_use`](#sp_use) | 💻 | 305,835 | - |  |
 | [`spclty`](#spclty) | 💻🫏 | 29 | - |  |
@@ -292,8 +293,8 @@
 
 ### clinic
 
-* แถว ~33 · 🫏 hosxp
-* ใช้ใน: `Http/Controllers/Dashboard/OappController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/NcdController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/ReferController.php`, `Http/Controllers/MophNotify/ServiceController.php`, `Services/Ai/Context/HosxpContextService.php`
+* แถว ~33 · 🫏 hosxp, mra
+* ใช้ใน: `Http/Controllers/Dashboard/OappController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/NcdController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/ReferController.php`, `Http/Controllers/MophNotify/ServiceController.php`, `Services/Ai/Context/HosxpContextService.php`, `Services/Mra/MraHosxpService.php`
 * Index: (clinic_guid) · (name) · (sss_clinic_code)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -352,8 +353,8 @@
 
 ### clinicmember
 
-* แถว ~16,523 · 🫏 hosxp
-* ใช้ใน: `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/NcdController.php`, `Http/Controllers/Hosxp/ReferController.php`
+* แถว ~16,523 · 🫏 hosxp, mra
+* ใช้ใน: `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/NcdController.php`, `Http/Controllers/Hosxp/ReferController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (clinic) · (clinic_member_status_id) · (clinic, pt_number) · (pt_number, clinic) · (doctor) · (dw_chronic_number) · (hn) · (hos_guid) · (node_id) · UNIQUE (hn, clinic) · UNIQUE (clinic, hn)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -545,7 +546,7 @@
 ### doctor
 
 * แถว ~442 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Dashboard/IpdWaitDchSummaryController.php`, `Http/Controllers/Dashboard/OappController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HosxpSettingController.php`, `Http/Controllers/Hosxp/IcuController.php`, `Http/Controllers/Hosxp/LabController.php`, `Http/Controllers/Hosxp/NcdController.php` และอีก 6 ไฟล์
+* ใช้ใน: `Http/Controllers/Admin/BmsSessionController.php`, `Http/Controllers/Dashboard/IpdWaitDchSummaryController.php`, `Http/Controllers/Dashboard/OappController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HosxpSettingController.php`, `Http/Controllers/Hosxp/IcuController.php`, `Http/Controllers/Hosxp/LabController.php` และอีก 7 ไฟล์
 * Index: (department) · (active) · (cid) · (doctor_guid) · (emp_id) · (enable_qs_call) · (licenseno) · (name_soundex) · (position_id) · (search_keyword) · (name) · (shortname)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -619,8 +620,8 @@
 
 ### doctor_operation
 
-* แถว ~1,054,365 · 🫏 hosxp
-* ใช้ใน: `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/LabController.php`, `Http/Controllers/Hosxp/OverviewController.php`
+* แถว ~1,054,365 · 🫏 hosxp, mra
+* ใช้ใน: `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/LabController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (hos_guid) · (sflag) · (vn)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1045,8 +1046,8 @@
 
 ### er_oper_code
 
-* แถว ~337
-* ใช้ใน: `Http/Controllers/Hosxp/ErController.php`
+* แถว ~337 · 🫏 mra
+* ใช้ใน: `Http/Controllers/Hosxp/ErController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (icode) · (er_oper_code_guid) · (name) · (search_keyword)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1074,8 +1075,8 @@
 
 ### er_regist
 
-* แถว ~512,685 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php`, `Http/Controllers/MophNotify/ServiceController.php`
+* แถว ~512,685 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp, mra
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php`, `Http/Controllers/MophNotify/ServiceController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (er_doctor) · (er_period) · (er_pt_type) · (er_dch_type) · (er_emergency_type) · (vn_guid) · (vstdate)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1138,8 +1139,8 @@
 
 ### er_regist_oper
 
-* แถว ~416,287
-* ใช้ใน: `Http/Controllers/Hosxp/ErController.php`
+* แถว ~416,287 · 🫏 mra
+* ใช้ใน: `Http/Controllers/Hosxp/ErController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (er_oper_code) · (hos_guid) · (hos_guid_ext) · (opi_guid) · (vn) · (vn_guid)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1918,7 +1919,7 @@
 ### kskdepartment
 
 * แถว ~46 · ข้อมูลล่าสุด (online_time) 29 พ.ย. 2569 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php`, `Http/Controllers/Hosxp/QueueController.php`
+* ใช้ใน: `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php`, `Http/Controllers/Hosxp/QueueController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (department) · (department_active) · (emp_dep_id) · (hos_guid) · (online_time)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2379,8 +2380,8 @@
 
 ### oapp
 
-* แถว ~549,194 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp
-* ใช้ใน: `Http/Controllers/Dashboard/OappController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/MophNotify/ServiceController.php`
+* แถว ~549,194 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp, mra
+* ใช้ใน: `Http/Controllers/Dashboard/OappController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/MophNotify/ServiceController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (clinic) · (doctor) · (doctor_schedule_id) · (hn) · (hos_guid) · (nextdate) · (oapp_id_guid) · (oapp_ref_id) · (opd_qs_slot_id) · (spclty) · (vstdate, hn) · (hn, vstdate) · (visit_vn) · (visit_vn, visit_no) · (visit_no, visit_vn) · (vn) · (vn, ext_ref_id) · (ext_ref_id, vn) · (vstdate)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2685,7 +2686,7 @@
 ### opdscreen
 
 * แถว ~2,048,662 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`
+* ใช้ใน: `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (hn) · (hn, height) · (height, hn) · UNIQUE (vn) · (vstdate)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2869,6 +2870,20 @@
 
 ---
 
+### opdscreen_audit
+
+* แถว ~23,776 · 🫏 mra
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: UNIQUE (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `opdscreen_audit_id` | int(11) NOT NULL | PRI |  |
+| `vn` | varchar(12) NOT NULL | UNI |  |
+| `doctor_code` | varchar(15) |  |  |
+
+---
+
 ### opdscreen_bp
 
 * แถว ~904,589 · ข้อมูลล่าสุด (screen_date) 29 พ.ย. 2569
@@ -2907,7 +2922,7 @@
 ### opduser
 
 * แถว ~317 · 🫏 hosxp
-* ใช้ใน: `Http/Controllers/Hosxp/PharController.php`
+* ใช้ใน: `Http/Controllers/Admin/BmsSessionController.php`, `Http/Controllers/Hosxp/PharController.php`
 * Index: (department) · (groupname) · (cid) · (doctorcode) · (hos_guid) · (hos_guid_ext) · (name) · (password)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -3440,7 +3455,7 @@
 ### ovst
 
 * แถว ~2,070,162 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php` และอีก 5 ไฟล์
+* ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/OverviewController.php`, `Http/Controllers/Hosxp/PharController.php` และอีก 6 ไฟล์
 * Index: (an) · (anonymous_vn) · (doctor) · (hcode) · (hn) · (vstdate, hn) · (hn, vstdate) · (hn, vstdate) · (i_refer_number) · (o_refer_number) · (pttype) · (pttypeno) · (spclty) · (staff) · (vn, anonymous_visit, anonymous_vn) · (anonymous_visit, anonymous_vn, vn) · (vn, vstdate) · (vn, vstdate) · UNIQUE (vn) · (vstdate) · (vstdate, cur_dep) · (cur_dep, vstdate)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -3531,7 +3546,7 @@
 ### ovstdiag
 
 * แถว ~4,338,719 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/LabController.php`
+* ใช้ใน: `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/LabController.php`, `Services/Mra/MraHosxpService.php`
 * Index: (doctor) · (hn) · (icd10) · (hos_guid) · (ovstdiag_severe_type_id) · UNIQUE (vn, icd10) · UNIQUE (icd10, vn) · (vn) · (vstdate)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -3988,7 +4003,7 @@
 ### pttype
 
 * แถว ~158 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Hosxp/CtScanController.php`, `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/HosxpSettingController.php`, `Http/Controllers/Hosxp/IcuController.php`, `Http/Controllers/Hosxp/LabController.php` และอีก 6 ไฟล์
+* ใช้ใน: `Http/Controllers/Hosxp/CtScanController.php`, `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/HosxpSettingController.php`, `Http/Controllers/Hosxp/IcuController.php`, `Http/Controllers/Hosxp/LabController.php` และอีก 7 ไฟล์
 * Index: (isuse) · (hipdata_code) · (nhso_code) · (nhso_subinscl) · (pcode) · (pttype_guid) · (pttype_spp_id) · (name)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -4382,7 +4397,7 @@
 
 ### s_drugitems
 
-* แถว ~3,530
+* แถว ~3,283
 * ใช้ใน: `Http/Controllers/Hosxp/CtScanController.php`
 * Index: (access_level) · (hos_guid_ext) · (icode_guid) · (name) · (name, strength, units) · (strength, units, name) · (is_medication, istatus, name, icode) · (icode, name, istatus, is_medication) · (istatus)
 
@@ -4732,7 +4747,7 @@
 ### vn_stat
 
 * แถว ~2,010,059 · ข้อมูลล่าสุด (vstdate) 29 พ.ย. 2569 · 🫏 hosxp, mra
-* ใช้ใน: `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/LabController.php`, `Http/Controllers/Hosxp/NcdController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/PcuController.php` และอีก 5 ไฟล์
+* ใช้ใน: `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/DiagnosisController.php`, `Http/Controllers/Hosxp/ErController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/LabController.php`, `Http/Controllers/Hosxp/NcdController.php`, `Http/Controllers/Hosxp/OpdController.php`, `Http/Controllers/Hosxp/PcuController.php` และอีก 6 ไฟล์
 * Index: (cid) · (debt_id_list) · (hn) · (hospmain) · (hospsub) · (hn, vn) · (hos_guid) · (pcode) · (pttype) · (vstdate) · (ym)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |

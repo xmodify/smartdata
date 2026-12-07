@@ -12,6 +12,7 @@ return new class extends Migration
             Schema::create('mra_criteria', function (Blueprint $table) {
                 $table->id();
                 $table->string('audit_type', 10)->comment('ipd / opd');
+                $table->string('case_type', 20)->nullable()->comment('general / chronic (OPD)');
                 $table->string('section_code', 30)->comment('รหัสเรื่อง/หมวด');
                 $table->string('section_name')->comment('ชื่อเรื่อง/หมวด');
                 $table->unsignedSmallInteger('section_order')->default(0)->comment('ลำดับเรื่อง');
@@ -33,6 +34,7 @@ return new class extends Migration
             Schema::create('mra_sections', function (Blueprint $table) {
                 $table->id();
                 $table->string('audit_type', 10)->comment('ipd / opd');
+                $table->string('case_type', 20)->nullable()->comment('general / chronic (OPD)');
                 $table->string('section_code', 30)->comment('รหัสเรื่อง/หมวด (Content)');
                 $table->unsignedSmallInteger('section_order')->default(0)->comment('ลำดับตามแบบฟอร์ม');
                 $table->string('section_name')->comment('ชื่อเรื่อง');
@@ -40,6 +42,8 @@ return new class extends Migration
                 $table->boolean('is_required_all')->default(true)->comment('1=ประเมินทุกราย (ห้าม NA ทั้งเรื่อง)');
                 $table->unsignedTinyInteger('max_deduct')->default(0)->comment('หักคะแนนได้สูงสุด (เช่น Nurses note = 1)');
                 $table->string('deduct_label')->nullable()->comment('เงื่อนไขการหักคะแนน');
+                $table->unsignedTinyInteger('max_bonus')->default(0)->comment('เพิ่มคะแนนได้สูงสุด (เช่น OPD History / Treatment / Follow up = 1)');
+                $table->string('bonus_label')->nullable()->comment('เงื่อนไขการเพิ่มคะแนน');
                 $table->text('doc_guide')->nullable()->comment('เอกสารที่ใช้ประเมิน / กรณีระบุ No');
                 $table->char('active', 1)->default('Y')->comment('Y=ใช้งาน N=ปิด');
                 $table->timestamps();
@@ -52,6 +56,7 @@ return new class extends Migration
             Schema::create('mra_audits', function (Blueprint $table) {
                 $table->id();
                 $table->string('audit_type', 10)->comment('ipd / opd');
+                $table->string('case_type', 20)->nullable()->comment('general / chronic (OPD)');
 
                 // อ้างอิง HOSxP (snapshot ณ วันที่ตรวจ)
                 $table->string('an', 20)->nullable()->comment('AN (IPD)');
@@ -138,7 +143,8 @@ return new class extends Migration
                 $table->string('section_code', 30)->comment('รหัสเรื่อง');
                 $table->string('status', 10)->default('assessed')->comment('assessed / na / missing / no');
                 $table->unsignedSmallInteger('full_score')->default(0)->comment('คะแนนเต็มของเรื่อง');
-                $table->unsignedSmallInteger('raw_score')->default(0)->comment('คะแนนก่อนหัก');
+                $table->unsignedSmallInteger('raw_score')->default(0)->comment('คะแนนก่อนหัก/เพิ่ม');
+                $table->unsignedTinyInteger('bonus')->default(0)->comment('คะแนนที่เพิ่ม');
                 $table->unsignedTinyInteger('deduct')->default(0)->comment('คะแนนที่หัก');
                 $table->unsignedSmallInteger('score')->default(0)->comment('คะแนนที่ได้');
                 $table->string('remark', 500)->nullable();

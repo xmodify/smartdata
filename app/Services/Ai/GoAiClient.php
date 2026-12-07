@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 /**
  * HTTP / SSE client connecting Laravel (Gateway, RBAC, UI) to the local Go AI microservice (smartdata-ai).
  *
- * Pipeline: Browser -> Laravel (auth + RBAC) -> Go ai-service (127.0.0.1:8090) -> LiteLLM -> Acer GX10.
+ * Pipeline: Browser -> Laravel (auth + RBAC) -> Go ai-service (127.0.0.1:8090) -> LiteLLM -> On-Premise AI Server.
  */
 class GoAiClient
 {
@@ -104,7 +104,7 @@ class GoAiClient
             ];
         }
 
-        // Default: Acer GX10 / GB10 F1 via LiteLLM OpenAI-compatible endpoint
+        // Default: On-Premise AI Server via LiteLLM / vLLM OpenAI-compatible endpoint
         $baseUrl = trim((string) ($overrides['gb10_base_url'] ?? AiSetting::get('gb10_base_url', config('ai.api_url', 'http://192.168.1.100:4000/v1'))));
         if ($baseUrl !== '' && !preg_match('#/v1$#i', $baseUrl)) {
             $baseUrl = rtrim($baseUrl, '/') . '/v1';
@@ -146,7 +146,7 @@ class GoAiClient
             return "Go AI → BMS Session ({$cfg['fast_model']})";
         }
 
-        return "Go AI → Acer GX10 / GB10 ({$cfg['fast_model']})";
+        return "Go AI → On-Premise AI ({$cfg['fast_model']})";
     }
 
     /**

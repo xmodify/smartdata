@@ -22,8 +22,23 @@ class MraHosxpService
             SELECT i.an, i.hn,
                    CONCAT(p.pname, p.fname, SPACE(1), p.lname) AS patient_name,
                    i.regdate, i.dchdate, i.ward, w.name AS ward_name,
-                   a.admdate AS los, a.pdx, i.drg, i.adjrw,
-                   i.pttype, i.dch_doctor AS doctor_code, d.name AS doctor_name
+                   a.admdate AS los, a.pdx, i.drg, ROUND(i.adjrw, 4) AS adjrw,
+                   i.pttype, i.dch_doctor AS doctor_code, d.name AS doctor_name,
+                   CASE
+                       WHEN a.pdx IS NOT NULL AND a.pdx <> '' THEN 'coded'
+                       WHEN EXISTS (
+                           SELECT 1 FROM ipt_doctor_diag idd
+                           WHERE idd.an = i.an
+                             AND (idd.audit_ok = 'Y'
+                                  OR (idd.audit_diag_text <> '' AND idd.audit_diag_text IS NOT NULL))
+                       ) THEN 'wait_coding'
+                       WHEN EXISTS (
+                           SELECT 1 FROM ipt_doctor_diag idd
+                           WHERE idd.an = i.an
+                             AND (idd.diag_text <> '' AND idd.diag_text IS NOT NULL)
+                       ) THEN 'wait_hosxp_audit'
+                       ELSE 'wait_summary'
+                   END AS chart_stage
             FROM ipt i
             LEFT JOIN an_stat a ON a.an = i.an
             LEFT JOIN patient p ON p.hn = i.hn
@@ -48,6 +63,32 @@ class MraHosxpService
             $where[] = 'i.dchdate BETWEEN ? AND ?';
             $params[] = $f['start_date'];
             $params[] = $f['end_date'];
+
+            $hasPdx = "(a.pdx IS NOT NULL AND a.pdx <> '')";
+            $noPdx = "(a.pdx IS NULL OR a.pdx = '')";
+            $hasAudit = "EXISTS (
+                SELECT 1 FROM ipt_doctor_diag idd
+                WHERE idd.an = i.an
+                  AND (idd.audit_ok = 'Y'
+                       OR (idd.audit_diag_text <> '' AND idd.audit_diag_text IS NOT NULL))
+            )";
+            $hasSummary = "EXISTS (
+                SELECT 1 FROM ipt_doctor_diag idd
+                WHERE idd.an = i.an
+                  AND (idd.diag_text <> '' AND idd.diag_text IS NOT NULL)
+            )";
+
+            // 4 ขั้นตอนเรียงลำดับไม่ซ้อนทับกัน: wait_summary → wait_hosxp_audit → wait_coding → coded
+            $chartStatus = $f['chart_status'] ?? 'all';
+            if ($chartStatus === 'coded') {
+                $where[] = $hasPdx;
+            } elseif ($chartStatus === 'wait_coding') {
+                $where[] = "{$noPdx} AND {$hasAudit}";
+            } elseif ($chartStatus === 'wait_hosxp_audit') {
+                $where[] = "{$noPdx} AND NOT {$hasAudit} AND {$hasSummary}";
+            } elseif ($chartStatus === 'wait_summary') {
+                $where[] = "{$noPdx} AND NOT {$hasAudit} AND NOT {$hasSummary}";
+            }
         }
         if (!empty($f['ward'])) {
             $where[] = 'i.ward = ?';
@@ -126,10 +167,22 @@ class MraHosxpService
             WHERE o.an = ?
         ", [$an]);
 
+        $doctorDiags = $this->db()->select("
+            SELECT idd.diagtype, idd.diag_text, idd.diag_datetime,
+                   idd.audit_ok, idd.audit_diag_text, idd.audit_diagtype,
+                   idd.audit_datetime,
+                   d1.name AS doctor_name, d2.name AS audit_doctor_name
+            FROM ipt_doctor_diag idd
+            LEFT JOIN doctor d1 ON d1.code = idd.doctor_code
+            LEFT JOIN doctor d2 ON d2.code = idd.audit_doctor_code
+            WHERE idd.an = ?
+            ORDER BY COALESCE(NULLIF(idd.audit_diagtype, ''), idd.diagtype), idd.ipt_doctor_diag_id
+        ", [$an]);
+
         $summary = $this->db()->selectOne("
             SELECT
-                SUM(CASE WHEN diag_text <> '' AND diag_text IS NOT NULL THEN 1 ELSE 0 END) AS summarized,
-                SUM(CASE WHEN audit_ok = 'Y' THEN 1 ELSE 0 END) AS audit_ok
+                SUM(CASE WHEN (diag_text <> '' AND diag_text IS NOT NULL) OR (audit_diag_text <> '' AND audit_diag_text IS NOT NULL) THEN 1 ELSE 0 END) AS summarized,
+                SUM(CASE WHEN audit_ok = 'Y' OR (audit_diag_text <> '' AND audit_diag_text IS NOT NULL) THEN 1 ELSE 0 END) AS audit_ok
             FROM ipt_doctor_diag WHERE an = ?
         ", [$an]);
 
@@ -144,20 +197,706 @@ class MraHosxpService
             ['label' => 'มีรหัส Principal diagnosis', 'ok' => $hasPdx],
             ['label' => 'มีบันทึกทางการพยาบาล (' . $nurseNotes . ' รายการ)', 'ok' => $nurseNotes > 0],
             ['label' => 'มีรหัสหัตถการ ICD-9 (' . count($procs) . ' รายการ) — ถ้ามี ควรประเมิน Operative note/Anesthetic', 'ok' => null],
-            ['label' => 'HOSxP Audit ผ่านแล้ว (audit_ok)', 'ok' => (int) ($summary->audit_ok ?? 0) > 0],
+            ['label' => 'HOSxP Audit แล้ว (ipt_doctor_diag)', 'ok' => (int) ($summary->audit_ok ?? 0) > 0],
         ];
 
         return [
-            'case'     => $case,
-            'diags'    => $diags,
-            'procs'    => $procs,
-            'precheck' => $precheck,
+            'case'        => $case,
+            'diags'       => $diags,
+            'procs'       => $procs,
+            'doctorDiags' => $doctorDiags,
+            'precheck'    => $precheck,
+        ];
+    }
+
+    /**
+     * ดึงสถานะล่าสุดจาก HOSxP แบบ batch (สำหรับแจ้งเตือน/เทียบค่าในหน้ารายการ IPD)
+     *
+     * @param array<string> $ans
+     * @return array<string, object> keyBy an
+     */
+    public function getIpdLiveStatus(array $ans): array
+    {
+        $ans = array_values(array_unique(array_filter($ans)));
+        if (!$ans) {
+            return [];
+        }
+
+        $result = [];
+        foreach (array_chunk($ans, 500) as $chunk) {
+            $ph = implode(',', array_fill(0, count($chunk), '?'));
+
+            $baseRows = $this->db()->select("
+                SELECT i.an, a.pdx, i.drg, ROUND(i.adjrw, 4) AS adjrw
+                FROM ipt i
+                LEFT JOIN an_stat a ON a.an = i.an
+                WHERE i.an IN ({$ph})
+            ", $chunk);
+            foreach ($baseRows as $r) {
+                $result[$r->an] = (object) [
+                    'an'                   => $r->an,
+                    'pdx'                  => $r->pdx ?: null,
+                    'drg'                  => $r->drg ?: null,
+                    'adjrw'                => $r->adjrw !== null ? (float) $r->adjrw : null,
+                    'hosxp_audited'        => false,
+                    'hosxp_audit_datetime' => null,
+                    'hosxp_audit_doctor'   => null,
+                    'hosxp_audit_items'    => 0,
+                ];
+            }
+
+            $auditRows = $this->db()->select("
+                SELECT idd.an, idd.audit_ok, idd.audit_diag_text, idd.audit_datetime,
+                       d.name AS audit_doctor_name
+                FROM ipt_doctor_diag idd
+                LEFT JOIN doctor d ON d.code = idd.audit_doctor_code
+                WHERE idd.an IN ({$ph})
+                  AND (idd.audit_ok = 'Y' OR (idd.audit_diag_text IS NOT NULL AND idd.audit_diag_text <> ''))
+                ORDER BY idd.audit_datetime DESC, idd.ipt_doctor_diag_id DESC
+            ", $chunk);
+
+            foreach ($auditRows as $ar) {
+                if (!isset($result[$ar->an])) {
+                    continue;
+                }
+                $entry = $result[$ar->an];
+                $entry->hosxp_audited = true;
+                $entry->hosxp_audit_items++;
+                if ($entry->hosxp_audit_datetime === null && !empty($ar->audit_datetime)) {
+                    $entry->hosxp_audit_datetime = $ar->audit_datetime;
+                }
+                if ($entry->hosxp_audit_doctor === null && !empty($ar->audit_doctor_name)) {
+                    $entry->hosxp_audit_doctor = $ar->audit_doctor_name;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * ข้อมูลคลินิกแบบไม่ระบุตัวตน (De-identified) สำหรับ AI ช่วยประเมิน IPD (DS_DX, NURSE, CODING)
+     * ห้ามใส่ชื่อผู้ป่วย / HN / AN / CID / เบอร์โทร / ที่อยู่ / ชื่อแพทย์
+     */
+    public function getIpdAiContext(string $an): ?array
+    {
+        $base = $this->db()->selectOne("
+            SELECT i.regdate, i.dchdate, i.dchtype, dt.name AS dchtype_name,
+                   i.dchstts, ds.name AS dchstts_name,
+                   a.admdate AS los, a.age_y, p.sex, a.pdx, i.drg, ROUND(i.adjrw, 4) AS adjrw,
+                   (i.dch_doctor IS NOT NULL AND i.dch_doctor <> '') AS has_dch_doctor
+            FROM ipt i
+            LEFT JOIN an_stat a ON a.an = i.an
+            LEFT JOIN patient p ON p.hn = i.hn
+            LEFT JOIN dchtype dt ON dt.dchtype = i.dchtype
+            LEFT JOIN dchstts ds ON ds.dchstts = i.dchstts
+            WHERE i.an = ?
+        ", [$an]);
+        if (!$base) {
+            return null;
+        }
+
+        $doctorDiags = $this->db()->select("
+            SELECT diagtype, diag_text, audit_diagtype, audit_diag_text, audit_ok,
+                   (doctor_code IS NOT NULL AND doctor_code <> '') AS has_doctor_sign
+            FROM ipt_doctor_diag
+            WHERE an = ?
+            ORDER BY COALESCE(NULLIF(audit_diagtype, ''), diagtype), ipt_doctor_diag_id
+        ", [$an]);
+
+        $diags = $this->db()->select("
+            SELECT d.icd10, d.diagtype, c.name AS icd_name
+            FROM iptdiag d
+            LEFT JOIN icd101 c ON c.code = d.icd10
+            WHERE d.an = ?
+            ORDER BY d.diagtype, d.icd10
+        ", [$an]);
+
+        $procs = $this->db()->select("
+            SELECT o.icd9, c.name AS icd_name
+            FROM iptoprt o
+            LEFT JOIN icd9cm1 c ON c.code = o.icd9
+            WHERE o.an = ?
+        ", [$an]);
+
+        $nurseNotes = $this->db()->select("
+            SELECT note_date, note_time, note
+            FROM ipd_nurse_note
+            WHERE an = ?
+            ORDER BY note_date, note_time
+            LIMIT 60
+        ", [$an]);
+
+        $drugs = $this->db()->select("
+            SELECT DISTINCT d.name
+            FROM opitemrece o
+            JOIN drugitems d ON d.icode = o.icode
+            WHERE o.an = ?
+            LIMIT 20
+        ", [$an]);
+
+        $labs = $this->db()->select("
+            SELECT li.lab_items_name AS item, lo.lab_order_result AS result, lo.abnormal_result
+            FROM lab_head lh
+            JOIN lab_order lo ON lo.lab_order_number = lh.lab_order_number
+            JOIN lab_items li ON li.lab_items_code = lo.lab_items_code
+            WHERE lh.vn = ? AND lo.lab_order_result IS NOT NULL AND lo.lab_order_result <> ''
+            ORDER BY (lo.abnormal_result = 'Y') DESC
+            LIMIT 20
+        ", [$an]);
+
+        // สรุปความต่อเนื่องเวรของ Nurses' note (ดึก 00-07, เช้า 08-15, บ่าย 16-23)
+        $shiftsByDate = [];
+        $nonEmptyNotes = [];
+        foreach ($nurseNotes as $n) {
+            $d = (string) ($n->note_date ?? '');
+            $h = (int) substr((string) ($n->note_time ?? '00'), 0, 2);
+            $shift = $h < 8 ? 'ดึก' : ($h < 16 ? 'เช้า' : 'บ่าย');
+            if ($d !== '') {
+                $shiftsByDate[$d][$shift] = true;
+            }
+            $txt = trim((string) ($n->note ?? ''));
+            if ($txt !== '' && count($nonEmptyNotes) < 12) {
+                $nonEmptyNotes[] = [
+                    'date' => $d,
+                    'shift' => $shift,
+                    'text' => mb_substr($txt, 0, 180),
+                ];
+            }
+        }
+
+        $shiftSummary = [];
+        foreach ($shiftsByDate as $d => $shifts) {
+            $shiftSummary[] = $d . ': ' . implode('/', array_keys($shifts));
+        }
+
+        return [
+            'demographics' => [
+                'sex' => (string) $base->sex === '1' ? 'ชาย' : ((string) $base->sex === '2' ? 'หญิง' : 'ไม่ระบุ'),
+                'age_y' => $base->age_y !== null ? (int) $base->age_y : null,
+                'los_days' => $base->los !== null ? (int) $base->los : null,
+                'regdate' => $base->regdate,
+                'dchdate' => $base->dchdate,
+                'dchtype' => $base->dchtype_name ?: $base->dchtype,
+                'dchstts' => $base->dchstts_name ?: $base->dchstts,
+                'is_dead' => in_array((string) $base->dchtype, ['08', '09', '8', '9'], true),
+                'has_dch_doctor' => (bool) $base->has_dch_doctor,
+                'drg' => $base->drg,
+                'adjrw' => $base->adjrw !== null ? (float) $base->adjrw : null,
+            ],
+            'doctor_diags' => array_map(fn ($r) => [
+                'diagtype' => $r->diagtype,
+                'diag_text' => $r->diag_text,
+                'audit_diagtype' => $r->audit_diagtype,
+                'audit_diag_text' => $r->audit_diag_text,
+                'audit_ok' => $r->audit_ok,
+                'has_doctor_sign' => (bool) $r->has_doctor_sign,
+            ], $doctorDiags),
+            'coded_diags' => array_map(fn ($d) => [
+                'code_type' => (string) $d->diagtype === '1' ? 'pdx' : 'sdx',
+                'diagtype' => $d->diagtype,
+                'code' => $d->icd10,
+                'name' => $d->icd_name,
+            ], $diags),
+            'coded_procs' => array_map(fn ($p) => [
+                'code_type' => 'proc',
+                'code' => $p->icd9,
+                'name' => $p->icd_name,
+            ], $procs),
+            'nurse_note_summary' => [
+                'total_rows' => count($nurseNotes),
+                'non_empty_rows' => count($nonEmptyNotes),
+                'days_covered' => count($shiftsByDate),
+                'shifts_by_date' => array_slice($shiftSummary, 0, 15),
+                'sample_notes' => $nonEmptyNotes,
+            ],
+            'drugs' => array_column($drugs, 'name'),
+            'labs' => array_map(fn ($l) => [
+                'item' => $l->item,
+                'result' => $l->result,
+                'abnormal' => $l->abnormal_result === 'Y',
+            ], $labs),
+        ];
+    }
+
+    /**
+     * ข้อมูลคลินิกแบบไม่ระบุตัวตน (De-identified) สำหรับ AI ช่วยประเมิน OPD (PROFILE, HISTORY, PE_DX, TX_INV, CODING)
+     * ส่งเฉพาะ boolean ความครบถ้วนของ Profile และข้อความคลินิก — ห้ามส่งชื่อ/HN/VN/CID/เบอร์/ที่อยู่
+     */
+    public function getOpdAiContext(string $vn): ?array
+    {
+        $base = $this->db()->selectOne("
+            SELECT o.hn, o.vstdate, o.vsttime, o.an,
+                   k.department AS dep_name,
+                   vs.age_y, vs.pdx, p.sex,
+                   (COALESCE(NULLIF(vs.dx_doctor, ''), o.doctor) IS NOT NULL
+                    AND COALESCE(NULLIF(vs.dx_doctor, ''), o.doctor) <> '') AS has_doctor,
+                   (er.vn IS NOT NULL) AS is_er,
+                   -- ตรวจความครบถ้วนของ Patient's Profile เป็น boolean เท่านั้น (ไม่ส่ง PII)
+                   (p.fname IS NOT NULL AND p.fname <> '' AND p.lname IS NOT NULL AND p.lname <> ''
+                    AND p.sex IS NOT NULL AND p.sex <> '' AND p.birthday IS NOT NULL) AS prof_has_basic,
+                   ((p.cid IS NOT NULL AND p.cid <> '') AND (p.addrpart IS NOT NULL AND p.addrpart <> '')) AS prof_has_addr_cid,
+                   (p.informname IS NOT NULL AND p.informname <> ''
+                    AND p.informrelation IS NOT NULL AND p.informrelation <> '') AS prof_has_contact,
+                   (p.drugallergy IS NOT NULL AND p.drugallergy <> '') AS prof_has_allergy_field,
+                   (p.bloodgrp IS NOT NULL AND p.bloodgrp <> '') AS prof_has_bloodgrp
+            FROM ovst o
+            LEFT JOIN vn_stat vs ON vs.vn = o.vn
+            LEFT JOIN patient p ON p.hn = o.hn
+            LEFT JOIN kskdepartment k ON k.depcode = o.main_dep
+            LEFT JOIN er_regist er ON er.vn = o.vn
+            WHERE o.vn = ?
+        ", [$vn]);
+        if (!$base) {
+            return null;
+        }
+
+        $allergyCount = (int) ($this->db()->selectOne(
+            'SELECT COUNT(*) AS c FROM opd_allergy WHERE hn = ?', [$base->hn]
+        )->c ?? 0);
+
+        $screen = $this->db()->selectOne("
+            SELECT vstdate, vsttime, cc, hpi, pmh, fh, sh, pe,
+                   bps, bpd, pulse, rr, temperature, bw, height,
+                   pe_ga, pe_heent, pe_heart, pe_lung, pe_ab, pe_ext, pe_neuro,
+                   pe_ga_text, pe_heent_text, pe_heart_text, pe_lung_text, pe_ab_text, pe_ext_text, pe_neuro_text,
+                   smoking_type_id, drinking_type_id, menstrual_cycle_type_id,
+                   vaccine_screen_type_id, development_screen_type_id
+            FROM opdscreen
+            WHERE vn = ?
+        ", [$vn]);
+
+        $caseData = $this->getOpdCase($vn);
+
+        $drugs = $this->db()->select("
+            SELECT d.name, d.strength, o.qty, CONCAT_WS(' ', du.name1, du.name2, du.name3) AS usage_text
+            FROM opitemrece o
+            JOIN drugitems d ON d.icode = o.icode
+            LEFT JOIN drugusage du ON du.drugusage = o.drugusage
+            WHERE o.vn = ?
+            LIMIT 15
+        ", [$vn]);
+
+        $labSummary = $this->db()->selectOne("
+            SELECT COUNT(DISTINCT lh.lab_order_number) AS order_count,
+                   SUM(CASE WHEN lo.lab_order_result IS NOT NULL AND lo.lab_order_result <> '' THEN 1 ELSE 0 END) AS result_count
+            FROM lab_head lh
+            LEFT JOIN lab_order lo ON lo.lab_order_number = lh.lab_order_number
+            WHERE lh.vn = ?
+        ", [$vn]);
+
+        $xrayCount = (int) ($this->db()->selectOne(
+            'SELECT COUNT(*) AS c FROM xray_report WHERE vn = ?', [$vn]
+        )->c ?? 0);
+
+        $peParts = [];
+        if ($screen) {
+            if (!empty(trim((string) $screen->pe))) {
+                $peParts[] = mb_substr(trim((string) $screen->pe), 0, 300);
+            }
+            foreach (['ga', 'heent', 'heart', 'lung', 'ab', 'ext', 'neuro'] as $sys) {
+                $flag = $screen->{"pe_{$sys}"} ?? null;
+                $txt = trim((string) ($screen->{"pe_{$sys}_text"} ?? ''));
+                if ($flag || $txt !== '') {
+                    $peParts[] = strtoupper($sys) . ':' . ($txt !== '' ? $txt : $flag);
+                }
+            }
+        }
+
+        return [
+            'demographics' => [
+                'sex' => (string) $base->sex === '1' ? 'ชาย' : ((string) $base->sex === '2' ? 'หญิง' : 'ไม่ระบุ'),
+                'age_y' => $base->age_y !== null ? (int) $base->age_y : null,
+                'dep_name' => $base->dep_name,
+                'is_er' => (bool) $base->is_er,
+                'is_admitted' => !empty($base->an),
+                'has_doctor' => (bool) $base->has_doctor,
+                'has_visit_datetime' => !empty($base->vstdate) && !empty($base->vsttime),
+                'chronic_clinics' => array_column($caseData['clinics'] ?? [], 'name'),
+            ],
+            'profile_checks' => [
+                'has_name_sex_hn_dob' => (bool) $base->prof_has_basic,
+                'has_address_and_cid' => (bool) $base->prof_has_addr_cid,
+                'has_emergency_contact' => (bool) $base->prof_has_contact,
+                'has_allergy_record' => (bool) $base->prof_has_allergy_field || $allergyCount > 0,
+                'has_bloodgrp' => (bool) $base->prof_has_bloodgrp,
+            ],
+            'opdscreen' => $screen ? [
+                'cc' => mb_substr((string) ($screen->cc ?? ''), 0, 300),
+                'hpi' => mb_substr((string) ($screen->hpi ?? ''), 0, 400),
+                'pmh' => mb_substr((string) ($screen->pmh ?? ''), 0, 200),
+                'fh' => mb_substr((string) ($screen->fh ?? ''), 0, 200),
+                'sh' => mb_substr((string) ($screen->sh ?? ''), 0, 200),
+                'pe_summary' => implode(' | ', $peParts),
+                'vitals' => [
+                    'bps' => $screen->bps,
+                    'bpd' => $screen->bpd,
+                    'pulse' => $screen->pulse,
+                    'rr' => $screen->rr,
+                    'temperature' => $screen->temperature,
+                    'bw' => $screen->bw,
+                    'height' => $screen->height,
+                ],
+                'has_smoking_or_drinking_screen' => !empty($screen->smoking_type_id) || !empty($screen->drinking_type_id),
+                'has_menstrual_screen' => !empty($screen->menstrual_cycle_type_id),
+                'has_vaccine_or_dev_screen' => !empty($screen->vaccine_screen_type_id) || !empty($screen->development_screen_type_id),
+            ] : null,
+            'coded_diags' => array_map(fn ($d) => [
+                'code_type' => (string) $d->diagtype === '1' ? 'pdx' : 'sdx',
+                'diagtype' => $d->diagtype,
+                'code' => $d->icd10,
+                'name' => $d->icd_name,
+            ], $caseData['diags'] ?? []),
+            'coded_procs' => array_map(fn ($p) => [
+                'code_type' => 'proc',
+                'code' => $p->icd9,
+                'name' => $p->icd_name,
+            ], $caseData['procs'] ?? []),
+            'treatment' => [
+                'drug_count' => count($drugs),
+                'drugs' => array_map(fn ($d) => trim("{$d->name} {$d->strength} qty={$d->qty} ({$d->usage_text})"), $drugs),
+                'lab_orders' => (int) ($labSummary->order_count ?? 0),
+                'lab_results' => (int) ($labSummary->result_count ?? 0),
+                'xray_reports' => $xrayCount,
+                'followup_appointments' => count($caseData['oapps'] ?? []),
+            ],
         ];
     }
 
     public function wards(): array
     {
         return $this->db()->select('SELECT ward, name FROM ward ORDER BY name');
+    }
+
+    public function departments(): array
+    {
+        return $this->db()->select("
+            SELECT depcode, department AS name
+            FROM kskdepartment
+            WHERE department_active = 'Y' OR department_active IS NULL
+            ORDER BY department
+        ");
+    }
+
+    // ─── OPD / ER (ผู้ป่วยนอก / ฉุกเฉิน) ─────────────────────────────
+
+    private function opdBaseSql(): string
+    {
+        return "
+            SELECT o.vn, o.hn,
+                   CONCAT(p.pname, p.fname, SPACE(1), p.lname) AS patient_name,
+                   o.vstdate AS regdate, o.vsttime,
+                   o.main_dep AS ward, k.department AS ward_name,
+                   COALESCE(NULLIF(vs.dx_doctor, ''), o.doctor) AS doctor_code,
+                   d.name AS doctor_name,
+                   vs.pdx, o.pttype, pt.name AS pttype_name,
+                   o.an, vs.age_y,
+                   CASE WHEN er.vn IS NOT NULL THEN 1 ELSE 0 END AS is_er,
+                   EXISTS (SELECT 1 FROM opdscreen_audit osa WHERE osa.vn = o.vn) AS is_hosxp_audited
+            FROM ovst o
+            LEFT JOIN vn_stat vs ON vs.vn = o.vn
+            LEFT JOIN patient p ON p.hn = o.hn
+            LEFT JOIN kskdepartment k ON k.depcode = o.main_dep
+            LEFT JOIN doctor d ON d.code = COALESCE(NULLIF(vs.dx_doctor, ''), o.doctor)
+            LEFT JOIN pttype pt ON pt.pttype = o.pttype
+            LEFT JOIN er_regist er ON er.vn = o.vn
+        ";
+    }
+
+    private function opdWhere(array $f): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+
+        if (!empty($f['keyword'])) {
+            $where[] = '(o.vn = ? OR o.hn = ?)';
+            $params[] = trim($f['keyword']);
+            $params[] = trim($f['keyword']);
+        } else {
+            $where[] = 'o.vstdate BETWEEN ? AND ?';
+            $params[] = $f['start_date'];
+            $params[] = $f['end_date'];
+        }
+        if (!empty($f['depcode'])) {
+            $where[] = 'o.main_dep = ?';
+            $params[] = $f['depcode'];
+        }
+        if (!empty($f['er_only'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM er_regist er2 WHERE er2.vn = o.vn)';
+        }
+        if (!empty($f['chronic_only'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM clinicmember cm WHERE cm.hn = o.hn)';
+        }
+        if (!empty($f['hosxp_audited_only'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM opdscreen_audit osa WHERE osa.vn = o.vn)';
+        }
+        if (!empty($f['doctor'])) {
+            $where[] = 'o.doctor = ?';
+            $params[] = $f['doctor'];
+        }
+        if (!empty($f['pttype'])) {
+            $where[] = 'o.pttype = ?';
+            $params[] = $f['pttype'];
+        }
+
+        return [implode(' AND ', $where), $params];
+    }
+
+    public function searchOpd(array $filters, int $limit = 500): array
+    {
+        [$where, $params] = $this->opdWhere($filters);
+
+        $rows = $this->db()->select(
+            $this->opdBaseSql() . " WHERE {$where} ORDER BY o.vstdate DESC, o.vn DESC LIMIT " . (int) $limit,
+            $params
+        );
+
+        return $this->markAuditedOpd($rows);
+    }
+
+    /**
+     * สุ่มเคสผู้ป่วยนอกที่ยังไม่เคยตรวจ (สุ่ม VN จาก ovst ก่อนแล้วค่อยดึงรายละเอียดเพื่อความเร็ว)
+     */
+    public function randomOpd(array $filters, int $n): array
+    {
+        [$where, $params] = $this->opdWhere($filters);
+
+        $audited = MraAudit::opd()->pluck('vn')->filter()->unique()->values()->all();
+        if ($audited) {
+            foreach (array_chunk($audited, 1000) as $chunk) {
+                $where .= ' AND o.vn NOT IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')';
+                array_push($params, ...$chunk);
+            }
+        }
+
+        $limit = max(1, min($n, 200));
+        $vns = array_column(
+            $this->db()->select("SELECT o.vn FROM ovst o WHERE {$where} ORDER BY RAND() LIMIT {$limit}", $params),
+            'vn'
+        );
+
+        if (!$vns) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($vns), '?'));
+        $rows = $this->db()->select($this->opdBaseSql() . " WHERE o.vn IN ({$placeholders})", $vns);
+
+        // คงลำดับตามที่สุ่มได้
+        $byVn = [];
+        foreach ($rows as $r) {
+            $byVn[$r->vn] = $r;
+        }
+        $ordered = [];
+        foreach ($vns as $vn) {
+            if (isset($byVn[$vn])) {
+                $ordered[] = $byVn[$vn];
+            }
+        }
+
+        return $this->markAuditedOpd($ordered);
+    }
+
+    /**
+     * ข้อมูลเคส OPD เต็มสำหรับหน้าแบบประเมิน + Pre-check อัตโนมัติ
+     */
+    public function getOpdCase(string $vn): ?array
+    {
+        $case = $this->db()->selectOne($this->opdBaseSql() . ' WHERE o.vn = ?', [$vn]);
+        if (!$case) {
+            return null;
+        }
+
+        $rawDiags = $this->db()->select("
+            SELECT d.icd10, d.diagtype, c.name AS icd_name
+            FROM ovstdiag d
+            LEFT JOIN icd101 c ON c.code = d.icd10
+            WHERE d.vn = ?
+            ORDER BY d.diagtype, d.icd10
+        ", [$vn]);
+
+        // แยก ICD-10 (ขึ้นต้นตัวอักษร) ออกจากรหัสหัตถการ ICD-9 ที่บางครั้งถูกบันทึกใน ovstdiag
+        $diags = [];
+        $procMap = [];
+        foreach ($rawDiags as $d) {
+            $code = trim((string) $d->icd10);
+            if ($code !== '' && preg_match('/^[0-9]/', $code)) {
+                $procMap[$code] = (object) ['icd9' => $code, 'icd_name' => $d->icd_name];
+            } else {
+                $diags[] = $d;
+            }
+        }
+
+        $docOps = $this->db()->select("
+            SELECT o.icd9, c.name AS icd_name
+            FROM doctor_operation o
+            LEFT JOIN icd9cm1 c ON c.code = o.icd9
+            WHERE o.vn = ? AND o.icd9 IS NOT NULL AND o.icd9 <> ''
+        ", [$vn]);
+
+        $erOps = $this->db()->select("
+            SELECT e.icd9cm AS icd9, c.name AS icd_name
+            FROM er_regist_oper r
+            JOIN er_oper_code e ON e.er_oper_code = r.er_oper_code
+            LEFT JOIN icd9cm1 c ON c.code = e.icd9cm
+            WHERE r.vn = ? AND e.icd9cm IS NOT NULL AND e.icd9cm <> ''
+        ", [$vn]);
+
+        foreach (array_merge($docOps, $erOps) as $p) {
+            $code = trim((string) $p->icd9);
+            if ($code !== '') {
+                $procMap[$code] = (object) ['icd9' => $code, 'icd_name' => $p->icd_name];
+            }
+        }
+
+        // เติมชื่อ ICD-9 สำหรับรหัสที่มาจาก ovstdiag และยังไม่มีชื่อ
+        $missingNames = array_keys(array_filter($procMap, fn ($p) => empty($p->icd_name)));
+        if ($missingNames) {
+            $ph = implode(',', array_fill(0, count($missingNames), '?'));
+            foreach ($this->db()->select("SELECT code, name FROM icd9cm1 WHERE code IN ({$ph})", $missingNames) as $row) {
+                if (isset($procMap[$row->code])) {
+                    $procMap[$row->code]->icd_name = $row->name;
+                }
+            }
+        }
+        $procs = array_values($procMap);
+
+        $screen = $this->db()->selectOne("
+            SELECT cc, hpi, pe, bps, bpd, pulse, rr, temperature, bw, height,
+                   pe_ga, pe_heent, pe_heart, pe_lung, pe_ab, pe_ext, pe_neuro
+            FROM opdscreen
+            WHERE vn = ?
+        ", [$vn]);
+
+        $clinics = $this->db()->select("
+            SELECT c.clinic, c.name
+            FROM clinicmember cm
+            JOIN clinic c ON c.clinic = cm.clinic
+            WHERE cm.hn = ?
+            ORDER BY c.name
+        ", [$case->hn]);
+
+        $oapps = $this->db()->select("
+            SELECT nextdate, app_cause
+            FROM oapp
+            WHERE vn = ?
+            ORDER BY nextdate
+            LIMIT 3
+        ", [$vn]);
+
+        $hosxpAudits = $this->db()->select("
+            SELECT osa.opdscreen_audit_id, osa.doctor_code, d.name AS doctor_name
+            FROM opdscreen_audit osa
+            LEFT JOIN doctor d ON d.code = osa.doctor_code
+            WHERE osa.vn = ?
+            ORDER BY osa.opdscreen_audit_id DESC
+        ", [$vn]);
+
+        $hasCc = !empty(trim((string) ($screen->cc ?? '')));
+        $hasVitals = $screen
+            && (float) ($screen->bps ?? 0) > 0
+            && (float) ($screen->bpd ?? 0) > 0
+            && (float) ($screen->pulse ?? 0) > 0
+            && (float) ($screen->rr ?? 0) > 0
+            && (float) ($screen->temperature ?? 0) > 0
+            && (float) ($screen->bw ?? 0) > 0;
+        $hasPe = $screen && (
+            !empty(trim((string) ($screen->pe ?? '')))
+            || collect(['pe_ga', 'pe_heent', 'pe_heart', 'pe_lung', 'pe_ab', 'pe_ext', 'pe_neuro'])
+                ->contains(fn ($col) => !empty($screen->{$col}))
+        );
+        $hasPdx = collect($diags)->contains(fn ($d) => (string) $d->diagtype === '1') || !empty($case->pdx);
+
+        $precheck = [
+            ['label' => 'มีบันทึกอาการสำคัญ CC (opdscreen)', 'ok' => $hasCc],
+            ['label' => 'มีสัญญาณชีพครบ BP / Pulse / RR / Temp / น้ำหนัก', 'ok' => $hasVitals],
+            ['label' => 'มีบันทึกตรวจร่างกาย PE (opdscreen)', 'ok' => $hasPe],
+            ['label' => 'มีรหัส Principal diagnosis', 'ok' => $hasPdx],
+            ['label' => 'มีรหัสหัตถการ ICD-9 (' . count($procs) . ' รายการ) — ถ้ามีหัตถการ OR ควรประเมิน Operative note / Informed consent', 'ok' => null],
+            [
+                'label' => $clinics
+                    ? 'สมาชิกคลินิกเรื้อรัง: ' . implode(', ', array_column($clinics, 'name')) . ' (พิจารณาประเมินแบบ Chronic case)'
+                    : 'ไม่ได้ขึ้นทะเบียนคลินิกเรื้อรัง',
+                'ok' => null,
+            ],
+            [
+                'label' => $oapps
+                    ? 'มีการนัดติดตามครั้งถัดไป (' . count($oapps) . ' รายการ)'
+                    : 'ไม่มีการนัดตรวจในระบบ (oapp)',
+                'ok' => null,
+            ],
+            [
+                'label' => $hosxpAudits
+                    ? 'HOSxP Audit แล้ว (opdscreen_audit โดย ' . ($hosxpAudits[0]->doctor_name ?: $hosxpAudits[0]->doctor_code) . ')'
+                    : 'ยังไม่มีบันทึก Audit ใน HOSxP (opdscreen_audit)',
+                'ok' => !empty($hosxpAudits),
+            ],
+        ];
+
+        return [
+            'case'        => $case,
+            'diags'       => $diags,
+            'procs'       => $procs,
+            'screen'      => $screen,
+            'clinics'     => $clinics,
+            'oapps'       => $oapps,
+            'hosxpAudits' => $hosxpAudits,
+            'precheck'    => $precheck,
+        ];
+    }
+
+    /**
+     * ดึงสถานะล่าสุดจาก HOSxP แบบ batch (สำหรับแจ้งเตือน/เทียบค่าในหน้ารายการ OPD)
+     *
+     * @param array<string> $vns
+     * @return array<string, object> keyBy vn
+     */
+    public function getOpdLiveStatus(array $vns): array
+    {
+        $vns = array_values(array_unique(array_filter($vns)));
+        if (!$vns) {
+            return [];
+        }
+
+        $result = [];
+        foreach (array_chunk($vns, 500) as $chunk) {
+            $ph = implode(',', array_fill(0, count($chunk), '?'));
+
+            $baseRows = $this->db()->select("
+                SELECT o.vn, vs.pdx
+                FROM ovst o
+                LEFT JOIN vn_stat vs ON vs.vn = o.vn
+                WHERE o.vn IN ({$ph})
+            ", $chunk);
+            foreach ($baseRows as $r) {
+                $result[$r->vn] = (object) [
+                    'vn'                 => $r->vn,
+                    'pdx'                => $r->pdx ?: null,
+                    'hosxp_audited'      => false,
+                    'hosxp_audit_doctor' => null,
+                ];
+            }
+
+            $auditRows = $this->db()->select("
+                SELECT osa.vn, osa.doctor_code, d.name AS doctor_name
+                FROM opdscreen_audit osa
+                LEFT JOIN doctor d ON d.code = osa.doctor_code
+                WHERE osa.vn IN ({$ph})
+                ORDER BY osa.opdscreen_audit_id DESC
+            ", $chunk);
+            foreach ($auditRows as $ar) {
+                if (!isset($result[$ar->vn])) {
+                    continue;
+                }
+                $entry = $result[$ar->vn];
+                $entry->hosxp_audited = true;
+                if ($entry->hosxp_audit_doctor === null) {
+                    $entry->hosxp_audit_doctor = $ar->doctor_name ?: $ar->doctor_code;
+                }
+            }
+        }
+
+        return $result;
     }
 
     private function markAudited(array $rows): array
@@ -169,6 +908,20 @@ class MraHosxpService
 
         foreach ($rows as $r) {
             $r->audit_id = $audited[$r->an] ?? null;
+        }
+
+        return $rows;
+    }
+
+    private function markAuditedOpd(array $rows): array
+    {
+        $vns = array_column($rows, 'vn');
+        $audited = $vns
+            ? MraAudit::opd()->whereIn('vn', $vns)->pluck('id', 'vn')->all()
+            : [];
+
+        foreach ($rows as $r) {
+            $r->audit_id = $audited[$r->vn] ?? null;
         }
 
         return $rows;

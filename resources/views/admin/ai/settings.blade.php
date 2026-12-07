@@ -344,7 +344,7 @@
                             <h5 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap gap-2">
                                 <span><i class="fas fa-cog text-warning me-2"></i>ตั้งค่า AI &amp; LLM Connection</span>
                                 <span id="header_provider_badge" class="badge {{ $activeProvider === 'gb10' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary' }} rounded-pill fs-6 fw-normal px-3 py-1">
-                                    {{ $activeProvider === 'gb10' ? 'Acer Altos BrainSphere GB10 F1 (DGX)' : 'Google Gemini' }}
+                                    {{ $activeProvider === 'gb10' ? 'On-Premise AI (Local Server)' : ($activeProvider === 'bms' ? 'BMS Session (BMS Cloud AI)' : 'Google Gemini') }}
                                 </span>
                             </h5>
                             <p class="text-muted small mb-0">กำหนด Endpoint และ 3 โมเดลมาตรฐาน (Fast / Deep / Embed) สำหรับดองกี้ประจำทุกโมดูล</p>
@@ -360,13 +360,13 @@
                             <div class="col-md-6">
                                 <label class="form-label fw-bold small text-muted mb-1">ผู้ให้บริการ AI (AI Provider)</label>
                                 <select id="active_provider_select" name="active_provider" class="form-select bg-light border-0 shadow-sm fw-semibold text-primary py-2" onchange="switchProvider(this.value)">
-                                    <option value="gb10" {{ $activeProvider === 'gb10' ? 'selected' : '' }}>1. Acer Altos BrainSphere GB10 F1 (NVIDIA DGX / Offline 100%)</option>
+                                    <option value="gb10" {{ $activeProvider === 'gb10' ? 'selected' : '' }}>1. On-Premise AI Server (Local LLM / Offline 100%)</option>
                                     <option value="gemini" {{ $activeProvider === 'gemini' ? 'selected' : '' }}>2. Google Gemini (Cloud API เร็ว/คุ้มค่า)</option>
                                     <option value="bms" {{ $activeProvider === 'bms' ? 'selected' : '' }}>3. BMS Session (BMS Cloud AI ผ่าน HOSxP — ชั่วคราว)</option>
                                 </select>
                                 <div class="small text-muted mt-1" id="provider_description">
                                     @if($activeProvider === 'gb10')
-                                        <span class="text-success"><i class="fas fa-microchip me-1"></i> NVIDIA Grace Blackwell GB10 (128GB) • 100% Offline ในเครือข่าย รพ.</span>
+                                        <span class="text-success"><i class="fas fa-server me-1"></i> On-Premise AI (OpenAI-Compatible / LiteLLM / vLLM) • 100% Offline ในเครือข่าย รพ.</span>
                                     @else
                                         <span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (OpenAI-Compatible ผ่าน Go AI)</span>
                                     @endif
@@ -374,7 +374,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div id="base-url-gb10" class="provider-base-url-section" style="{{ $activeProvider === 'gb10' ? '' : 'display: none;' }}">
-                                    <label class="form-label fw-bold small text-muted mb-1">GB10 / GX10 Endpoint URL (LiteLLM OpenAI-Compatible)</label>
+                                    <label class="form-label fw-bold small text-muted mb-1">On-Premise AI Endpoint URL (LiteLLM / vLLM OpenAI-Compatible)</label>
                                     <input type="text" id="gb10_base_url" name="gb10_base_url" value="{{ $gb10BaseUrl }}" class="form-control bg-light border-0 shadow-sm font-monospace py-2" placeholder="http://192.168.1.100:4000/v1">
                                     <div class="small text-muted mt-1"><i class="fas fa-network-wired me-1"></i> รองรับ LiteLLM Proxy (<code>:4000/v1</code>) หรือ vLLM (<code>:8000/v1</code>)</div>
                                 </div>
@@ -388,7 +388,7 @@
 
                         <hr class="my-3 text-muted opacity-25">
 
-                        <!-- ===== 1. Acer GX10 / GB10 F1 Config Section ===== -->
+                        <!-- ===== 1. On-Premise AI (Local Server) Config Section ===== -->
                         <div id="section-gb10" class="provider-config-section" style="{{ $activeProvider === 'gb10' ? '' : 'display: none;' }}">
                             <input type="hidden" id="gb10_api_mode" name="gb10_api_mode" value="openai">
                             <div class="row g-3 mb-3">
@@ -396,7 +396,7 @@
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
                                         <label class="form-label fw-bold small text-dark mb-0"><i class="fas fa-key text-success me-1"></i> API Token ของระบบ SmartData (LiteLLM Virtual Key)</label>
                                         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="fetchGb10Models()">
-                                            <i class="fas fa-sync-alt me-1"></i> ดึงรายชื่อโมเดลจากเครื่อง GB10
+                                            <i class="fas fa-sync-alt me-1"></i> ดึงรายชื่อโมเดลจากเครื่อง On-Premise AI
                                         </button>
                                     </div>
                                     <div class="input-group">
@@ -973,7 +973,7 @@ function switchProvider(provider) {
     if (provider === 'gb10') {
         if (badge) {
             badge.className = 'badge bg-success-subtle text-success rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
-            badge.textContent = 'Acer Altos BrainSphere GB10 F1 (DGX)';
+            badge.textContent = 'On-Premise AI (Local Server)';
         }
         if (tableBtn) tableBtn.style.display = 'none';
     } else if (provider === 'bms') {
@@ -994,7 +994,7 @@ function switchProvider(provider) {
     const desc = document.getElementById('provider_description');
     if (desc) {
         if (provider === 'gb10') {
-            desc.innerHTML = '<span class="text-success"><i class="fas fa-microchip me-1"></i> NVIDIA Grace Blackwell GB10 (128GB Unified Memory) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>';
+            desc.innerHTML = '<span class="text-success"><i class="fas fa-server me-1"></i> On-Premise AI (OpenAI-Compatible / LiteLLM / vLLM) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>';
         } else if (provider === 'bms') {
             desc.innerHTML = '<span class="text-warning-emphasis"><i class="fas fa-shield-alt me-1"></i> BMS Cloud AI Gateway • ใช้ bms-session-id จาก HOSxP</span>';
         } else {
@@ -1214,14 +1214,14 @@ function fetchGb10Models() {
     if (!baseUrl) {
         Swal.fire({
             icon: 'warning',
-            title: 'ยังไม่ได้ระบุ GB10 Endpoint URL',
-            text: 'กรุณากรอก IP / Port ของเครื่อง Altos BrainSphere GB10 F1 ก่อนดึงรายชื่อโมเดล'
+            title: 'ยังไม่ได้ระบุ On-Premise AI Endpoint URL',
+            text: 'กรุณากรอก IP / Port ของเครื่อง On-Premise AI ก่อนดึงรายชื่อโมเดล'
         });
         return;
     }
 
     Swal.fire({
-        title: 'กำลังค้นหาโมเดลบนเครื่อง GB10 F1...',
+        title: 'กำลังค้นหาโมเดลบนเครื่อง On-Premise AI...',
         text: 'กำลังเชื่อมต่อ ' + baseUrl,
         allowOutsideClick: false,
         didOpen: () => Swal.showLoading()

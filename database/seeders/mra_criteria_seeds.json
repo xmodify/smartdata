@@ -15,7 +15,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้แบบบันทึกสรุปการจำหน่าย (Discharge summary) ที่บันทึกด้วยลายมือแพทย์ผู้รับผิดชอบในการรักษา (เวชระเบียนอิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้สรุป)\n• ระบุ No: สรุปโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม และไม่มีแพทย์ลงนามรับรอง (approval)\n• ไม่นำข้อความมาประเมิน: สรุปด้วยดินสอ สรุปด้วยรหัส (ICD) สรุปหลายลายมือ หรือแก้ไขโดยไม่ลงลายมือชื่อกำกับ ณ ตำแหน่งที่แก้ไข\n• ผู้ไม่มีใบอนุญาตฯ สรุป แล้วแพทย์ผู้รักษามาแก้ไข ต้องลงลายมือชื่อกำกับทุกตำแหน่งที่แก้ไข",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -33,7 +35,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้แบบบันทึกสรุปการจำหน่าย (Discharge summary) ที่บันทึกด้วยลายมือแพทย์ผู้รับผิดชอบในการรักษา (เวชระเบียนอิเล็กทรอนิกส์ต้องสืบค้น log in ได้ว่าแพทย์ผู้ใดเป็นผู้สรุป)\n• ระบุ No: สรุปโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม และไม่มีแพทย์ลงนามรับรอง (approval)\n• ไม่นำข้อความมาประเมิน: สรุปด้วยดินสอ สรุปด้วยรหัส (ICD) สรุปหลายลายมือ หรือแก้ไขโดยไม่ลงลายมือชื่อกำกับ ณ ตำแหน่งที่แก้ไข\n• ผู้ไม่มีใบอนุญาตฯ สรุป แล้วแพทย์ผู้รักษามาแก้ไข ต้องลงลายมือชื่อกำกับทุกตำแหน่งที่แก้ไข",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -51,7 +55,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้ใบรับทราบและยินยอมรับการรักษาหรือทำหัตถการ (informed consent) ของผู้ป่วยและญาติ\n• ระบุ No: ไม่ระบุชื่อและนามสกุลผู้ป่วย (ระบุไม่ได้ว่าเป็นของผู้ป่วยรายใด) หรือไม่ระบุชื่อและนามสกุลของผู้ให้คำอธิบาย หรือของผู้รับทราบข้อมูล\n• มีหลายกิจกรรมหรือหลายใบ ให้เลือกประเมินใบที่เกี่ยวข้องกับการทำหัตถการที่สำคัญที่สุดในการรักษาครั้งนี้ (เช่น ใบยินยอมทำหัตถการสำคัญกว่าใบยินยอมเข้ารับการรักษาในโรงพยาบาล)",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -69,7 +75,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้เอกสารบันทึกแรกรับโดยแพทย์ เฉพาะส่วนที่แพทย์เป็นผู้บันทึก (นักศึกษาแพทย์/บุคลากรอื่นบันทึกแทน ต้องมีแพทย์ผู้รักษาลงนามกำกับ; อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• ระบุ No: บันทึกโดยไม่มีลายมือชื่อแพทย์ที่ระบุได้ว่าเป็นผู้ใด หรือบันทึกโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม\n• มีหลายใบและ/หรือแพทย์หลายคนบันทึก ให้ยึดใบที่บันทึกโดยแพทย์ผู้รับผิดชอบผู้ป่วย",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -87,7 +95,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้เอกสารบันทึกแรกรับโดยแพทย์ เฉพาะส่วนที่แพทย์เป็นผู้บันทึก (นักศึกษาแพทย์/บุคลากรอื่นบันทึกแทน ต้องมีแพทย์ผู้รักษาลงนามกำกับ; อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• ระบุ No: บันทึกโดยไม่มีลายมือชื่อแพทย์ที่ระบุได้ว่าเป็นผู้ใด หรือบันทึกโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม\n• มีหลายใบและ/หรือแพทย์หลายคนบันทึก ให้ยึดใบที่บันทึกโดยแพทย์ผู้รับผิดชอบผู้ป่วย",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -105,7 +115,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• เกณฑ์ข้อ 1–8 ใช้ progress note ที่บันทึกโดยแพทย์ หรือลงนามกำกับโดยแพทย์ผู้รักษา (วันแรกอนุโลมให้ใช้บันทึกการซักประวัติและตรวจร่างกายแรกรับได้)\n• เกณฑ์ข้อ 9 ใช้เอกสาร doctor's order ของแพทย์\n• ระบุ No: บันทึกโดยผู้ไม่มีใบอนุญาตประกอบวิชาชีพเวชกรรม ยกเว้นมีการลงลายมือชื่อกำกับโดยแพทย์ผู้รับผิดชอบที่ระบุได้ว่าเป็นผู้ใด (อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -123,7 +135,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้เอกสารบันทึกการส่งปรึกษา บันทึกการรับการปรึกษา คำสั่งการรักษา และบันทึกความก้าวหน้าของอาการ เมื่อมีการขอปรึกษา (consult) ระหว่างแพทย์ต่อแพทย์ต่างแผนก รวมทั้งทันตแพทย์ (ไม่นับการปรึกษาเภสัชกร พยาบาล หรือเจ้าหน้าที่เฉพาะด้านอื่นๆ)\n• โรงพยาบาลชุมชนที่ไม่มีการแบ่งแผนก ไม่ต้องประเมินใบนี้ (NA)\n• มีหลายใบ ให้ใช้ใบที่มีความสมบูรณ์น้อยที่สุด",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -141,7 +155,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ประเมินเมื่อมีการระงับความรู้สึกแบบ general anesthesia, spinal block, epidural block หรือ regional block — กรณี local block ไม่ต้องประเมิน (NA)\n• ใช้บันทึกการตรวจเยี่ยมก่อนและหลังการให้ยาระงับความรู้สึก บันทึกการให้ยาระงับความรู้สึก และบันทึกการเฝ้าระวังหลังผ่าตัด (recovery unit)",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -159,7 +175,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้เอกสารบันทึกการผ่าตัดหรือการทำหัตถการโดยแพทย์ผู้ทำหัตถการนั้น — มีหลายใบที่สมบูรณ์ต่างกัน ให้ใช้คะแนนจากใบที่มีความสมบูรณ์น้อยที่สุด\n• ต้องประเมิน: major OR procedure (ทั้งในและนอกห้องผ่าตัด) และ non-OR procedure ที่ effected Thai DRGs ที่ทำในห้องผ่าตัด (รวมห้องส่องกล้องและห้องสวนหัวใจ) — non-OR procedure ที่ทำนอกห้องผ่าตัด ไม่ต้องประเมิน\n• แบบพิมพ์สำเร็จรูปหรือ check block ใช้ประเมินได้เมื่อแพทย์ผู้ทำหัตถการลงนาม (อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• ระบุ No: ไม่มีลายมือชื่อแพทย์ผู้ทำหัตถการที่ระบุได้ว่าเป็นผู้ใด / ไม่มีรายละเอียดสิ่งที่ตรวจพบและวิธีการทำหัตถการในตำแหน่ง operative description / แบบพิมพ์สำเร็จรูปที่ไม่มีการลงนามของแพทย์ผู้ทำหัตถการ",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -177,7 +195,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้เอกสารบันทึกการติดตามเฝ้าระวังก่อนคลอด บันทึกการคลอด และบันทึกการติดตามเฝ้าระวังหลังคลอด รวมกรณีการผ่าตัดคลอด (caesarean section)\n• ประเมินเฉพาะกรณีที่มีการคลอดในโรงพยาบาล",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -195,7 +215,9 @@
                 "max_deduct": 0,
                 "deduct_label": null,
                 "doc_guide": "• ใช้เอกสารบันทึกการให้การฟื้นฟูสมรรถภาพ หรือกายภาพบำบัด หรือกิจกรรมบำบัด หรืออรรถบำบัด (speech therapy)\n• มีหลายใบ ให้เลือกประเมินเอกสารที่มีความละเอียดน้อยที่สุด",
-                "active": "Y"
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
             }
         },
         {
@@ -213,6 +235,188 @@
                 "max_deduct": 1,
                 "deduct_label": "บันทึกไม่ต่อเนื่องทุกวันและทุกเวร (หัก 1 คะแนน)",
                 "doc_guide": "• เอกสารหลัก: ใบบันทึกการพยาบาล (nurses' note)\n• เอกสารประกอบ: บันทึกทางการพยาบาลอื่นๆ (ใบประเมินสมรรถนะแรกรับ, medication administration record, graphic sheet) และบันทึกของสหวิชาชีพ (doctor's order, progress note, OPD card, ผลตรวจทางห้องปฏิบัติการ, SOS score)\n• บันทึกโดยนักศึกษาพยาบาลใช้ประเมินไม่ได้ ยกเว้นพยาบาลวิชาชีพลงลายมือชื่อกำกับและระบุได้ว่าเป็นผู้ใด (อิเล็กทรอนิกส์ต้องสืบค้น log in ได้)\n• หัก 1 คะแนนจากคะแนนที่ได้ ในกรณีบันทึกไม่ต่อเนื่องทุกวันและทุกเวร",
+                "active": "Y",
+                "max_bonus": 0,
+                "bonus_label": null
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_order": 1,
+                "section_name": "Patient's Profile",
+                "section_desc": "ข้อมูลผู้ป่วย",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 0,
+                "bonus_label": null,
+                "doc_guide": "• เวชระเบียนผู้ป่วยนอก แผ่นที่ 1 หรือหน้าแรกของเวชระเบียน หรือแผ่นที่โรงพยาบาลระบุว่าเป็นส่วนที่บันทึกข้อมูลทั่วไปของผู้ป่วย (ลายมือเจ้าหน้าที่ หรือพิมพ์จากระบบคอมพิวเตอร์)\n• กรณีพิมพ์จากระบบคอมพิวเตอร์ ต้องมีการระบุผู้รับผิดชอบ (ชื่อและนามสกุล) ตามระบบการจัดการของหน่วยบริการ\n• กรณีบันทึกหลายลายมือ หรือมีการแก้ไขเพิ่มเติม ต้องลงลายมือชื่อกำกับ (ชื่อและนามสกุล) หากไม่มีจะไม่นำข้อความนั้นมาประเมิน\n• กรณีเขียนหรือแก้ไขด้วยดินสอ จะไม่นำข้อความนั้นมาประเมิน",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_order": 2,
+                "section_name": "History (1st visit)",
+                "section_desc": "ประวัติการเจ็บป่วย",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 1,
+                "bonus_label": "บันทึก present illness ครบทั้ง 5W, 2H (what, where, when, why, who, how, how many) (เพิ่ม 1 คะแนน)",
+                "doc_guide": "• ใช้ข้อมูลการบันทึกประวัติการเจ็บป่วยในเวชระเบียนผู้ป่วยนอก โดยแพทย์ พยาบาล และ/หรือเจ้าหน้าที่สาธารณสุขที่เกี่ยวข้องกับการให้บริการในครั้งนั้น\n• ผู้ป่วยนอกทั่วไป/ฉุกเฉิน (General case): ใช้ข้อมูลประวัติจาก visit ที่ต้องการตรวจ\n• ผู้ป่วยนอกโรคเรื้อรัง (Chronic case): เป็นมาเกิน 3 เดือนใช้ 1st visit ของปีที่ตรวจ · เป็นมาน้อยกว่า 3 เดือนใช้ครั้งที่ตรวจพบโรคเรื้อรังนั้นเป็น 1st visit",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_order": 3,
+                "section_name": "Physical examination/Diagnosis",
+                "section_desc": "การตรวจร่างกายและการวินิจฉัยโรค",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 0,
+                "bonus_label": null,
+                "doc_guide": "• ใช้ข้อมูลในส่วนของการตรวจร่างกายและการวินิจฉัยโรคในเวชระเบียนผู้ป่วยนอก โดยแพทย์ พยาบาล และ/หรือเจ้าหน้าที่สาธารณสุขที่เกี่ยวข้องกับการให้บริการในครั้งนั้น",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_order": 4,
+                "section_name": "Treatment/Investigation",
+                "section_desc": "การรักษา/การตรวจเพื่อวินิจฉัย",
+                "is_required_all": 1,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 1,
+                "bonus_label": "มีการสั่งใช้ยานอกบัญชียาหลักแห่งชาติ และระบุเหตุผลการใช้ยาตามภาคผนวก ค. (เพิ่ม 1 คะแนน)",
+                "doc_guide": "• ใช้ข้อมูลในส่วนของการรักษา หรือการตรวจเพื่อวินิจฉัยในเวชระเบียนผู้ป่วยนอก โดยแพทย์ พยาบาล และ/หรือเจ้าหน้าที่สาธารณสุขที่เกี่ยวข้องกับการให้บริการในครั้งนั้น",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_order": 5,
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_desc": "การตรวจติดตาม (ครั้งที่ 1) — กรณีโรคเรื้อรัง (อย่างน้อย 1 ครั้ง) หรือโรคทั่วไปที่แพทย์นัดตรวจซ้ำ/ต่อเนื่อง",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 1,
+                "bonus_label": "มีการสั่งใช้ยานอกบัญชียาหลักแห่งชาติ และระบุเหตุผลการใช้ยาตามภาคผนวก ค. (เพิ่ม 1 คะแนน)",
+                "doc_guide": "• ใช้ข้อมูลการตรวจติดตามใน visit ที่ต้องการตรวจ (ระบุวันที่ visit ที่ตรวจในช่องหมายเหตุของเรื่องนี้)\n• ผู้ป่วยโรคเรื้อรัง (Chronic case): follow up ต่ำกว่า 5 ครั้ง ใช้ visit ที่ 1, 2, 3 · follow up ตั้งแต่ 5 ครั้งขึ้นไป ใช้ visit ที่ 1, 3, 5\n• ผู้ป่วยนอกทั่วไป (General case): ใช้ visit ที่แพทย์นัดมาตรวจซ้ำ หรือมาตรวจรักษาต่อเนื่อง (ถ้าไม่มีนัดติดตาม ให้ระบุ NA)",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_order": 6,
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_desc": "การตรวจติดตาม (ครั้งที่ 2) — กรณีโรคเรื้อรัง หรือมีนัดติดตามครั้งที่ 2",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 1,
+                "bonus_label": "มีการสั่งใช้ยานอกบัญชียาหลักแห่งชาติ และระบุเหตุผลการใช้ยาตามภาคผนวก ค. (เพิ่ม 1 คะแนน)",
+                "doc_guide": "• ใช้ข้อมูลการตรวจติดตามใน visit ครั้งที่ 2 (Chronic case: visit ที่ 2 เมื่อ follow up < 5 ครั้ง หรือ visit ที่ 3 เมื่อ follow up ≥ 5 ครั้ง) — ถ้าไม่มีให้ระบุ NA",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_order": 7,
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_desc": "การตรวจติดตาม (ครั้งที่ 3) — กรณีโรคเรื้อรัง หรือมีนัดติดตามครั้งที่ 3",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 1,
+                "bonus_label": "มีการสั่งใช้ยานอกบัญชียาหลักแห่งชาติ และระบุเหตุผลการใช้ยาตามภาคผนวก ค. (เพิ่ม 1 คะแนน)",
+                "doc_guide": "• ใช้ข้อมูลการตรวจติดตามใน visit ครั้งที่ 3 (Chronic case: visit ที่ 3 เมื่อ follow up < 5 ครั้ง หรือ visit ที่ 5 เมื่อ follow up ≥ 5 ครั้ง) — ถ้าไม่มีให้ระบุ NA",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_order": 8,
+                "section_name": "Operative note",
+                "section_desc": "บันทึกการทำผ่าตัด หรือหัตถการ",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 0,
+                "bonus_label": null,
+                "doc_guide": "• ใช้เอกสารบันทึกการทำผ่าตัด/หัตถการ (ใน OPD card, แบบฟอร์มการทำผ่าตัด/หัตถการ, หรือส่วนที่หน่วยบริการระบุ) โดยแพทย์ผู้ทำหัตถการ\n• กรณีที่ต้องประเมิน: Major OR procedure (ทั้งในและนอกห้องผ่าตัด) หรือ Non-OR procedure ที่ affected Thai DRGs และทำในห้องผ่าตัด (รวมห้องส่องกล้อง/สวนหัวใจ) · Non-OR นอกห้องผ่าตัดไม่ต้องประเมิน (ระบุ NA)\n• มีหลายใบและสมบูรณ์ต่างกัน ใช้คะแนนจากใบที่สมบูรณ์น้อยที่สุด · แบบพิมพ์สำเร็จรูป/check block ต้องมีแพทย์ผู้ทำหัตถการลงนาม · ระบบอิเล็กทรอนิกส์ต้องสืบค้น log in แพทย์ผู้บันทึกและผู้ทำหัตถการได้",
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_order": 9,
+                "section_name": "Informed consent",
+                "section_desc": "บันทึกการรับทราบข้อมูลและยินยอมรับการรักษา หรือทำหัตถการ",
+                "is_required_all": 0,
+                "max_deduct": 0,
+                "deduct_label": null,
+                "max_bonus": 0,
+                "bonus_label": null,
+                "doc_guide": "• ใช้บันทึกการรับทราบข้อมูลและยินยอมรับการรักษาหรือทำหัตถการ (อาจอยู่ใน OPD card หรือส่วนที่หน่วยบริการระบุ)\n• กรณีทำหัตถการที่เป็น major–minor OR procedure ที่มีผลต่อ DRGs ต้องมี informed consent (หากไม่มีบริการที่ต้องขอความยินยอม ให้ระบุ NA)",
                 "active": "Y"
             }
         }
@@ -2484,6 +2688,1329 @@
                 "na_requires_item": null,
                 "max_score": 1,
                 "active": "N"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีข้อมูลผู้ป่วยถูกต้อง ครบถ้วน ได้แก่ ข้อมูลชื่อ นามสกุล เพศ (หรือคำนำหน้าชื่อ เช่น นาย นาง ...) HN และอายุ หรือวัน เดือน ปีเกิดของผู้ป่วย",
+                "item_note": "ไม่ทราบวันเดือนเกิดอนุโลมให้มีเฉพาะปี พ.ศ. ได้ · ไม่ทราบว่าผู้ป่วยเป็นใครและไม่สามารถสืบค้นได้ มีระบุ \"ชายหรือหญิงไม่ทราบชื่อ\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีข้อมูลที่อยู่ปัจจุบัน และข้อมูลเลขประจำตัวประชาชนของผู้ป่วย หรือเลขที่ใบต่างด้าว",
+                "item_note": "ต่างด้าวเกิดในไทยขึ้นทะเบียนไม่ได้ระบุ \"ไม่มีเลขที่บัตร\" · ชาวต่างชาติระบุเลขที่หนังสือเดินทาง · ไม่รู้สึกตัวระบุ \"ไม่รู้สึกตัว\" · เสียชีวิตและไม่พบหลักฐานระบุ \"เสียชีวิตและไม่พบหลักฐาน\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีข้อมูลชื่อและนามสกุลของญาติ หรือผู้ที่ติดต่อได้ในกรณีฉุกเฉิน โดยระบุความสัมพันธ์กับผู้ป่วย และที่อยู่หรือหมายเลขโทรศัพท์ที่ติดต่อได้",
+                "item_note": "ที่อยู่เดียวกับผู้ป่วยอาจบันทึกว่า \"บ้านเดียวกัน\" หรือ \"บดก.\" · ไม่รู้สึกตัวหรือไม่มีญาติระบุ \"ไม่รู้สึกตัว\" หรือ \"ไม่มีญาติ\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีข้อมูลประวัติการแพ้ยาและประวัติการแพ้อื่น ๆ พร้อมระบุยาหรือสิ่งที่แพ้ หรือ \"ปฏิเสธ\" การแพ้ยา/แพ้อื่น ๆ",
+                "item_note": "หรือมีข้อความที่สื่อความหมายว่าได้มีการซักประวัติแพ้ยาและประวัติการแพ้อื่น ๆ",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "มีข้อมูลหมู่เลือด หรือบันทึกว่า \"ไม่ทราบ\" หรือ \"ไม่เคยตรวจหมู่เลือด\"",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีข้อมูลวันเดือนปีที่บันทึกข้อมูล ชื่อ และนามสกุลผู้รับผิดชอบในการบันทึกข้อมูล ที่สามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PROFILE",
+                "section_name": "Patient's Profile",
+                "section_order": 1,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีข้อมูลชื่อ นามสกุล และ HN ทุกหน้าของเวชระเบียนที่มีการบันทึกข้อมูลการรักษา",
+                "item_note": "เวชระเบียนอิเล็กทรอนิกส์ต้องมีชื่อ นามสกุล และ HN ทุกหน้าที่ส่งให้ตรวจสอบ · ฉบับจริงต้องมีในทุกแผ่น",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีบันทึก chief complaint: อาการและระยะเวลา หรือปัญหาที่ผู้ป่วยต้องมาโรงพยาบาล",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีบันทึก present illness ในส่วนของอาการแสดงและการรักษาที่ได้มาแล้ว (กรณีผู้ป่วยนอกโรคทั่วไป) หรือประวัติการรักษาที่ผ่านมา (กรณีผู้ป่วยนอกโรคเรื้อรังที่เคยรักษาที่อื่นมาก่อน)",
+                "item_note": "ไม่ได้รักษาที่ใดมาก่อนมีระบุ \"ไม่ได้รักษาจากที่ใด\" · ซักประวัติไม่ได้มีระบุ \"ซักประวัติไม่ได้\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีบันทึก underlying disease และการรักษาที่ได้รับอยู่ในปัจจุบัน",
+                "item_note": "ไม่มี underlying disease หรือไม่มีการรักษาต้องระบุ \"ไม่มี...\" · NA ได้เมื่อผู้ป่วย \"ไม่รู้สึกตัว\" หรือ \"ไม่สามารถซักประวัติได้\" และมีการบันทึกไว้",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีบันทึกประวัติการเจ็บป่วยในอดีตที่สำคัญ (past illness) และ/หรือ ประวัติความเจ็บป่วยในครอบครัว ที่เกี่ยวข้องกับปัญหาที่มา หรือสอดคล้องกับปัญหาที่สงสัย",
+                "item_note": "NA ได้เมื่อผู้ป่วย \"ไม่รู้สึกตัว\" หรือ \"ไม่สามารถซักประวัติได้\" และมีการบันทึกไว้",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "มีบันทึกประวัติการแพ้ยาและประวัติการแพ้อื่น ๆ พร้อมระบุชื่อยาหรือสิ่งที่แพ้",
+                "item_note": "NA ได้เมื่อผู้ป่วย \"ไม่รู้สึกตัว\" หรือ \"ไม่สามารถซักประวัติได้\" และมีการบันทึกไว้",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีบันทึกประวัติอื่น ๆ (Family/Personal/Social history หรือประวัติการทำงานที่เกี่ยวข้อง · หญิงอายุ 11–60 ปี มีประวัติประจำเดือน · เด็ก 0–14 ปี มีประวัติ vaccination และ growth development)",
+                "item_note": "NA ได้เมื่อผู้ป่วย \"ไม่รู้สึกตัว\" หรือ \"ไม่สามารถซักประวัติได้\" และมีการบันทึกไว้",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "HISTORY",
+                "section_name": "History (1st visit)",
+                "section_order": 2,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีบันทึกประวัติการใช้สารเสพติด หรือการสูบบุหรี่ หรือการดื่มสุรา โดยระบุจำนวน ความถี่ และระยะเวลาที่ใช้",
+                "item_note": "เด็ก 0–14 ปี ซักประวัติการใช้สารเสพติด สูบบุหรี่ และดื่มสุราของบุคคลในครอบครัว · NA ได้เมื่อผู้ป่วย \"ไม่รู้สึกตัว\" หรือ \"ไม่สามารถซักประวัติได้\" และมีการบันทึกไว้",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีบันทึกวันเดือนปี และเวลาที่ผู้ป่วยได้รับการประเมินครั้งแรก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีบันทึกการตรวจร่างกายโดยการ ดู หรือ เคาะ ที่นำไปสู่การวินิจฉัยที่สอดคล้องกับ chief complaint มีบันทึกรายงานผลสิ่งที่ตรวจพบปกติ หรือสิ่งที่ผิดปกติ",
+                "item_note": "NA ได้กรณีไม่มีความจำเป็นต้องตรวจ หรือกรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีบันทึกการตรวจร่างกายโดยการ คลำ หรือ ฟัง ที่นำไปสู่การวินิจฉัยที่สอดคล้องกับ chief complaint มีบันทึกรายงานผลสิ่งที่ตรวจพบปกติ หรือสิ่งที่ผิดปกติ",
+                "item_note": "NA ได้กรณีไม่มีความจำเป็นต้องตรวจ หรือกรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีบันทึก pulse rate, respiration rate และ temperature ทุกราย",
+                "item_note": "NA ได้กรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "มีบันทึก Blood Pressure ทุกราย ยกเว้นในเด็กเล็กอายุน้อยกว่า 5 ปี ให้พิจารณาตามสภาพปัญหาของผู้ป่วย",
+                "item_note": "NA ได้กรณีเด็กเล็กอายุ < 5 ปี ที่ไม่จำเป็นต้องบันทึก หรือกรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีบันทึกน้ำหนักทุกราย (กรณีชั่งไม่ได้ต้องระบุเหตุผล) และบันทึกส่วนสูงในเด็กทุกราย หรือผู้ใหญ่กรณีจำเป็นต้องใช้ในการวางแผนการรักษา (เช่น BMI, BSA)",
+                "item_note": "NA ได้กรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "PE_DX",
+                "section_name": "Physical examination/Diagnosis",
+                "section_order": 3,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีการสรุปการวินิจฉัยโรคเป็นคำวินิจฉัยโรค (clinical term) ไม่บันทึกเป็นรหัส ICD-10 หรือคำตามรหัส ICD-10 และสอดคล้องกับการซักประวัติ/ตรวจร่างกาย",
+                "item_note": "ทั่วไป/ฉุกเฉิน: วินิจฉัยโรคหรือ provisional diagnosis สอดคล้องกับประวัติ/ตรวจร่างกาย · โรคเรื้อรัง: วินิจฉัยเฉพาะเจาะจง เช่น diabetes mellitus type 2, CKD stage 4 · ห้ามลงเป็นรหัสหรือคำตาม ICD-10 เช่น \"J20.9 Acute bronchitis, unspecified\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 1,
+                "item_label": "มีบันทึกการสั่ง และมีผลการตรวจทางห้องปฏิบัติการ หรือรังสี หรือการตรวจอื่น ๆ (การสั่งตรวจอาจอยู่ครั้งก่อนหน้าได้)",
+                "item_note": "Standing order ต้องแสดงหลักฐาน · ข้อมูลจากใบส่งต่อ (refer) ต้องระบุ · มีแต่คำสั่งไม่มีผล หรือมีแต่ผลไม่มีคำสั่ง ถือว่าไม่ผ่าน · NA ได้กรณีไม่จำเป็นต้องส่งตรวจและไม่มีผลการตรวจ",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 2,
+                "item_label": "มีบันทึกการให้การรักษา การสั่งยา การทำหัตถการ (ถ้ามี) ที่สอดคล้องกับการวินิจฉัย ยกเว้นกรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาลต้องมีบันทึกว่า \"admit...\"",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 3,
+                "item_label": "มีบันทึกการสั่งยาที่ระบุรายละเอียด ชื่อยา ความแรง ขนาดที่ใช้ และจำนวนยาที่สั่งจ่าย หรือจำนวนวันที่สั่งจ่าย",
+                "item_note": "NA ได้กรณีไม่มีการสั่งยา",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 4,
+                "item_label": "มีบันทึกการให้คำแนะนำเกี่ยวกับโรค หรือภาวะการเจ็บป่วย หรือการปฏิบัติตัว หรือการสังเกตอาการที่ผิดปกติ หรือข้อควรระวังเกี่ยวกับการรับประทานยา",
+                "item_note": "ยกเว้นกรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาลต้องระบุเหตุผล หรือแผนการรักษา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 5,
+                "item_label": "กรณีมีการปรึกษาระหว่างแผนก ต้องมีการบันทึกผลการตรวจวินิจฉัย หรือการรักษาที่ผ่านมา",
+                "item_note": "NA ได้กรณีไม่มีการส่งพบแพทย์ต่างแผนก",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 6,
+                "item_label": "มีบันทึกแผนการดูแลรักษาต่อเนื่อง หรือการนัดมาติดตามการรักษา",
+                "item_note": "NA ได้กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาล (admit)",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "TX_INV",
+                "section_name": "Treatment/Investigation",
+                "section_order": 4,
+                "is_required_all": 1,
+                "item_no": 7,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์หรือผู้ที่รับผิดชอบในการตรวจรักษา โดยสามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": "ระบบคอมพิวเตอร์ต้องตรวจสอบได้ว่าเป็นข้อมูลของแพทย์/ผู้สั่งการรักษาท่านใด และแก้ไขย้อนหลังโดยผู้อื่นไม่ได้ · กรณี รคส.แพทย์ ต้องพบการรับรองลงนามแพทย์ หรือตรวจสอบได้ในระบบคอมพิวเตอร์",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึกประวัติ หรือเหตุผลในการมา follow up",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีการบันทึกการวินิจฉัยโรค ที่สอดคล้องกับการรักษาที่ให้",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึก vital signs ในส่วนที่เกี่ยวข้อง และ/หรือ การตรวจร่างกายที่จำเป็น (ดู คลำ เคาะ ฟัง)",
+                "item_note": "NA ได้กรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกการประเมินผลการรักษาในครั้งที่ผ่านมา (evaluation) หรือสรุปปัญหาที่เกิดขึ้น และมีบันทึกการรักษาที่ให้ในครั้งนี้ (treatment)",
+                "item_note": "กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาลต้องระบุเหตุผล หรือแผนการรักษา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกการสั่ง และมีผลการตรวจทางห้องปฏิบัติการ หรือการตรวจทางรังสี หรือการตรวจอื่น ๆ (การสั่งตรวจอาจอยู่ใน visit ครั้งก่อนหน้าได้)",
+                "item_note": "Standing order ต้องแสดงหลักฐาน · ข้อมูลจากใบส่งต่อ (refer) ต้องระบุ · มีแต่คำสั่งไม่มีผล หรือมีแต่ผลไม่มีคำสั่ง ถือว่าไม่ผ่าน · NA ได้กรณีไม่จำเป็นต้องส่งตรวจวินิจฉัยและไม่มีผลการตรวจ",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึกการให้คำแนะนำเกี่ยวกับการปฏิบัติตัว หรือการสังเกตอาการที่ผิดปกติ หรือข้อควรระวังเกี่ยวกับการรับประทานยา แผนการดูแลรักษาต่อเนื่อง หรือการนัดมาติดตามการรักษาครั้งต่อไป",
+                "item_note": "NA ได้กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาล (admit)",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_1",
+                "section_name": "Follow up ครั้งที่ 1",
+                "section_order": 5,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์หรือผู้ที่รับผิดชอบในการตรวจรักษา โดยสามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": "ระบบคอมพิวเตอร์ต้องตรวจสอบได้ว่าเป็นข้อมูลของแพทย์/ผู้สั่งการรักษาท่านใด และแก้ไขย้อนหลังโดยผู้อื่นไม่ได้ · กรณี รคส.แพทย์ ต้องพบการรับรองลงนามแพทย์ หรือตรวจสอบได้ในระบบคอมพิวเตอร์",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึกประวัติ หรือเหตุผลในการมา follow up",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีการบันทึกการวินิจฉัยโรค ที่สอดคล้องกับการรักษาที่ให้",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึก vital signs ในส่วนที่เกี่ยวข้อง และ/หรือ การตรวจร่างกายที่จำเป็น (ดู คลำ เคาะ ฟัง)",
+                "item_note": "NA ได้กรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกการประเมินผลการรักษาในครั้งที่ผ่านมา (evaluation) หรือสรุปปัญหาที่เกิดขึ้น และมีบันทึกการรักษาที่ให้ในครั้งนี้ (treatment)",
+                "item_note": "กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาลต้องระบุเหตุผล หรือแผนการรักษา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกการสั่ง และมีผลการตรวจทางห้องปฏิบัติการ หรือการตรวจทางรังสี หรือการตรวจอื่น ๆ (การสั่งตรวจอาจอยู่ใน visit ครั้งก่อนหน้าได้)",
+                "item_note": "Standing order ต้องแสดงหลักฐาน · ข้อมูลจากใบส่งต่อ (refer) ต้องระบุ · มีแต่คำสั่งไม่มีผล หรือมีแต่ผลไม่มีคำสั่ง ถือว่าไม่ผ่าน · NA ได้กรณีไม่จำเป็นต้องส่งตรวจวินิจฉัยและไม่มีผลการตรวจ",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึกการให้คำแนะนำเกี่ยวกับการปฏิบัติตัว หรือการสังเกตอาการที่ผิดปกติ หรือข้อควรระวังเกี่ยวกับการรับประทานยา แผนการดูแลรักษาต่อเนื่อง หรือการนัดมาติดตามการรักษาครั้งต่อไป",
+                "item_note": "NA ได้กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาล (admit)",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_2",
+                "section_name": "Follow up ครั้งที่ 2",
+                "section_order": 6,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์หรือผู้ที่รับผิดชอบในการตรวจรักษา โดยสามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": "ระบบคอมพิวเตอร์ต้องตรวจสอบได้ว่าเป็นข้อมูลของแพทย์/ผู้สั่งการรักษาท่านใด และแก้ไขย้อนหลังโดยผู้อื่นไม่ได้ · กรณี รคส.แพทย์ ต้องพบการรับรองลงนามแพทย์ หรือตรวจสอบได้ในระบบคอมพิวเตอร์",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึกประวัติ หรือเหตุผลในการมา follow up",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีการบันทึกการวินิจฉัยโรค ที่สอดคล้องกับการรักษาที่ให้",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึก vital signs ในส่วนที่เกี่ยวข้อง และ/หรือ การตรวจร่างกายที่จำเป็น (ดู คลำ เคาะ ฟัง)",
+                "item_note": "NA ได้กรณีญาติรับยาแทน",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกการประเมินผลการรักษาในครั้งที่ผ่านมา (evaluation) หรือสรุปปัญหาที่เกิดขึ้น และมีบันทึกการรักษาที่ให้ในครั้งนี้ (treatment)",
+                "item_note": "กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาลต้องระบุเหตุผล หรือแผนการรักษา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกการสั่ง และมีผลการตรวจทางห้องปฏิบัติการ หรือการตรวจทางรังสี หรือการตรวจอื่น ๆ (การสั่งตรวจอาจอยู่ใน visit ครั้งก่อนหน้าได้)",
+                "item_note": "Standing order ต้องแสดงหลักฐาน · ข้อมูลจากใบส่งต่อ (refer) ต้องระบุ · มีแต่คำสั่งไม่มีผล หรือมีแต่ผลไม่มีคำสั่ง ถือว่าไม่ผ่าน · NA ได้กรณีไม่จำเป็นต้องส่งตรวจวินิจฉัยและไม่มีผลการตรวจ",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีบันทึกการให้คำแนะนำเกี่ยวกับการปฏิบัติตัว หรือการสังเกตอาการที่ผิดปกติ หรือข้อควรระวังเกี่ยวกับการรับประทานยา แผนการดูแลรักษาต่อเนื่อง หรือการนัดมาติดตามการรักษาครั้งต่อไป",
+                "item_note": "NA ได้กรณีแพทย์รับผู้ป่วยเข้าพักรักษาอยู่ในโรงพยาบาล (admit)",
+                "allow_na": 1,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "FOLLOWUP_3",
+                "section_name": "Follow up ครั้งที่ 3",
+                "section_order": 7,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์หรือผู้ที่รับผิดชอบในการตรวจรักษา โดยสามารถระบุได้ว่าเป็นผู้ใด",
+                "item_note": "ระบบคอมพิวเตอร์ต้องตรวจสอบได้ว่าเป็นข้อมูลของแพทย์/ผู้สั่งการรักษาท่านใด และแก้ไขย้อนหลังโดยผู้อื่นไม่ได้ · กรณี รคส.แพทย์ ต้องพบการรับรองลงนามแพทย์ หรือตรวจสอบได้ในระบบคอมพิวเตอร์",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึกชื่อ และนามสกุลผู้ป่วยชัดเจน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีบันทึกสิ่งที่ตรวจพบจากการผ่าตัดหรือหัตถการ (operative findings)",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีบันทึกวิธีการทำผ่าตัด หรือหัตถการ (operative procedures)",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีบันทึกวิธีการให้ยาชา หรือยาระงับความรู้สึก",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีบันทึกผลการทำผ่าตัดหรือหัตถการ หรือการวินิจฉัยโรคหลังทำ (post-operative diagnosis) รวมถึงภาวะแทรกซ้อนที่เกิดขึ้น",
+                "item_note": "กรณีตัดชิ้นเนื้อเพื่อส่งตรวจ ต้องมีการติดตามผล pathology หรือระบุว่า \"รอผล pathology\" หรือ \"รอผลชิ้นเนื้อ\"",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "บันทึกวันเดือนปี และเวลาที่เริ่มต้นและสิ้นสุดการทำผ่าตัดหรือหัตถการ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "OPNOTE",
+                "section_name": "Operative note",
+                "section_order": 8,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีการบันทึกด้วยลายมือที่อ่านออกได้ และลงลายมือชื่อแพทย์หรือผู้รับผิดชอบในการผ่าตัด โดยสามารถระบุได้ว่าเป็นผู้ใด จากชื่อ นามสกุล และเลขที่ใบอนุญาตประกอบวิชาชีพเวชกรรม",
+                "item_note": "ผู้บันทึกไม่มีใบอนุญาตฯ ต้องมีแพทย์ลงนามกำกับทุกครั้ง · ระบบอิเล็กทรอนิกส์ต้องสืบค้น log in แพทย์ผู้บันทึกและผู้ทำหัตถการ พร้อมเลขที่ใบอนุญาตฯ ได้",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 1,
+                "item_label": "มีการบันทึกชื่อ และนามสกุลผู้ป่วยถูกต้องชัดเจน",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 2,
+                "item_label": "มีลายมือชื่อ หรือลายพิมพ์นิ้วมือ (ระบุว่าเป็นของใครและใช้นิ้วใด) ชื่อ และนามสกุลของผู้รับทราบข้อมูลและยินยอม (อายุน้อยกว่า 18 ปี ยกเว้นสมรสตามกฎหมาย หรือสติสัมปชัญญะไม่สมบูรณ์ ให้ผู้แทนลงนามพร้อมระบุความสัมพันธ์ชัดเจน)",
+                "item_note": "ภาวะฉุกเฉิน/สติสัมปชัญญะไม่สมบูรณ์ที่อันตรายต่อชีวิต ช่วยเหลือทันทีไม่ต้องรอยินยอม · อายุ < 18 ปีมาคนเดียวและฉุกเฉิน ยินยอมเองได้โดยระบุว่ามาคนเดียว และให้ผู้ปกครองเซ็นรับทราบภายหลังพร้อมวันเดือนปีและเวลา",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 3,
+                "item_label": "มีลายมือชื่อพยานครบถ้วน โดยระบุชื่อ นามสกุล และความสัมพันธ์กับผู้ป่วยอย่างชัดเจน",
+                "item_note": "มาคนเดียวระบุ \"ผู้ป่วยมาคนเดียว\" · ยกเว้นเจาะเลือดส่งตรวจที่เป็นความลับ เช่น HIV ซึ่งมีการบันทึกในขั้นตอน counseling",
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 4,
+                "item_label": "มีการบันทึกเหตุผล ความจำเป็นที่ต้องทำการผ่าตัด หรือหัตถการ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 5,
+                "item_label": "มีการบันทึกการให้ข้อมูลเกี่ยวกับภาวะแทรกซ้อนที่อาจเกิดขึ้นโดยสังเขป",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 6,
+                "item_label": "มีการระบุลายมือชื่อผู้ให้ข้อมูล หรือรายละเอียดของการทำผ่าตัด หรือหัตถการ",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
+            }
+        },
+        {
+            "match_by": [
+                "audit_type",
+                "section_code",
+                "item_no"
+            ],
+            "data": {
+                "audit_type": "opd",
+                "section_code": "CONSENT",
+                "section_name": "Informed consent",
+                "section_order": 9,
+                "is_required_all": 0,
+                "item_no": 7,
+                "item_label": "มีการบันทึกระบุ วัน เดือน ปี และเวลาที่รับทราบและยินยอมให้ทำการรักษา",
+                "item_note": null,
+                "allow_na": 0,
+                "na_requires_item": null,
+                "max_score": 1,
+                "active": "Y"
             }
         }
     ]

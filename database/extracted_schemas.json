@@ -5817,6 +5817,13 @@
                 "default": null,
                 "extra": ""
             },
+            "case_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "an": {
                 "type": "varchar",
                 "length": 20,
@@ -6384,6 +6391,20 @@
                 "default": null,
                 "extra": ""
             },
+            "max_bonus": {
+                "type": "tinyint",
+                "length": 3,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "bonus_label": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "doc_guide": {
                 "type": "text",
                 "length": null,
@@ -6471,6 +6492,13 @@
             "raw_score": {
                 "type": "smallint",
                 "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "bonus": {
+                "type": "tinyint",
+                "length": 3,
                 "nullable": false,
                 "default": "0",
                 "extra": ""
@@ -7201,6 +7229,754 @@
                     "message_id"
                 ],
                 "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_teams": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 50,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "full_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_teams_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "kpi_categories": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_categories_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "kpi_templates": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "definition": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "numerator": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "denominator": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "multiplier": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "100",
+                "extra": ""
+            },
+            "frequency": {
+                "type": "tinyint",
+                "length": 3,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "source_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "note": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_templates_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "kpi_items": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "budget_year": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "template_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "owner_type": {
+                "type": "varchar",
+                "length": 10,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "owner_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "owner_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "category_code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "target_op": {
+                "type": "varchar",
+                "length": 2,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "target_value": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "show_org": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "active": {
+                "type": "char",
+                "length": 1,
+                "nullable": false,
+                "default": "Y",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_items_uniq": {
+                "columns": [
+                    "budget_year",
+                    "template_code",
+                    "owner_type",
+                    "owner_code"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "kpi_items_owner_idx": {
+                "columns": [
+                    "budget_year",
+                    "owner_type",
+                    "owner_code"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_item_users": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "item_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_item_users_uniq": {
+                "columns": [
+                    "item_id",
+                    "user_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "kpi_item_users_user_idx": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_results": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "item_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "period": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "a_value": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "b_value": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "value": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "no_case": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "target_op": {
+                "type": "varchar",
+                "length": 2,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "target_value": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "analysis": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "source_note": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "data_as_of": {
+                "type": "date",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "confirmed_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "confirmed_at": {
+                "type": "datetime",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_results_uniq": {
+                "columns": [
+                    "item_id",
+                    "period"
+                ],
+                "unique": true,
+                "primary": false
+            }
+        }
+    },
+    "kpi_result_logs": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "item_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "result_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "action": {
+                "type": "varchar",
+                "length": 10,
+                "nullable": false,
+                "default": "edit",
+                "extra": ""
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "old_data": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "reason": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_result_logs_result_idx": {
+                "columns": [
+                    "result_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "kpi_result_logs_item_idx": {
+                "columns": [
+                    "item_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "kpi_units": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "sort_order": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "deleted_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "kpi_units_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
                 "primary": false
             }
         }

@@ -55,7 +55,8 @@ class MraAgent extends AbstractModuleAgent
                 'mra_audit_codes', 'mra_sections', 'mra_criteria',
             ],
             'hosxp' => [
-                'ovst', 'vn_stat', 'opdscreen', 'ovstdiag', 'kskdepartment',
+                'ovst', 'vn_stat', 'opdscreen', 'opdscreen_audit', 'ovstdiag', 'kskdepartment',
+                'doctor_operation', 'er_regist', 'er_regist_oper', 'er_oper_code', 'clinicmember', 'clinic', 'oapp',
                 'ipt', 'an_stat', 'iptdiag', 'ipt_doctor_diag', 'iptoprt', 'ward',
                 'patient', 'doctor', 'icd101', 'icd9cm1', 'pttype', 'dchtype', 'dchstts',
             ],
@@ -182,6 +183,16 @@ class MraAgent extends AbstractModuleAgent
                 'sql' => "SELECT s.section_order AS 'ลำดับ', s.section_name AS 'หัวข้อ', IF(s.is_required_all = 1, 'ต้องมีทุกราย', 'เฉพาะบางราย') AS 'การบังคับ', COUNT(c.id) AS 'จำนวนเกณฑ์ย่อย' FROM mra_sections s LEFT JOIN mra_criteria c ON c.audit_type = s.audit_type AND c.section_code = s.section_code AND c.active = 'Y' WHERE s.audit_type = 'ipd' AND s.active = 'Y' GROUP BY s.id, s.section_order, s.section_name, s.is_required_all ORDER BY s.section_order LIMIT 30",
             ],
             [
+                'question' => 'มาตรฐานหัวข้อประเมินเวชระเบียน OPD มีกี่หัวข้อ อะไรบ้าง และมีกี่เกณฑ์ย่อย',
+                'db' => 'mysql',
+                'sql' => "SELECT s.section_order AS 'ลำดับ', s.section_name AS 'หัวข้อ', IF(s.is_required_all = 1, 'ต้องมีทุกราย', 'เมื่อมีบริการ') AS 'การบังคับ', s.max_bonus AS 'เพิ่มคะแนนได้', COUNT(c.id) AS 'จำนวนเกณฑ์ย่อย' FROM mra_sections s LEFT JOIN mra_criteria c ON c.audit_type = s.audit_type AND c.section_code = s.section_code AND c.active = 'Y' WHERE s.audit_type = 'opd' AND s.active = 'Y' GROUP BY s.id, s.section_order, s.section_name, s.is_required_all, s.max_bonus ORDER BY s.section_order LIMIT 30",
+            ],
+            [
+                'question' => 'คะแนนความสมบูรณ์เวชระเบียนผู้ป่วยนอก (OPD) เฉลี่ยแยกตามประเภท General / Chronic ปีงบนี้',
+                'db' => 'mysql',
+                'sql' => "SELECT COALESCE(NULLIF(case_type, ''), 'general') AS 'ประเภทผู้ป่วยนอก', COUNT(*) AS 'จำนวนใบตรวจ', ROUND(AVG(percent_score), 2) AS 'ร้อยละความสมบูรณ์เฉลี่ย', ROUND(AVG(code_percent), 2) AS 'ร้อยละความถูกต้องรหัสเฉลี่ย' FROM mra_audits WHERE audit_type = 'opd' AND audit_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND audit_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01') GROUP BY case_type ORDER BY 1 LIMIT 10",
+            ],
+            [
                 'question' => 'เกณฑ์ย่อยที่ถูกประเมินไม่ผ่าน (fail) บ่อยที่สุด 10 อันดับ ปีงบนี้',
                 'db' => 'mysql',
                 'sql' => "SELECT c.section_name AS 'หัวข้อ', c.item_no AS 'ข้อ', c.item_label AS 'เกณฑ์', COUNT(*) AS 'จำนวนที่ไม่ผ่าน' FROM mra_audit_details d JOIN mra_audits a ON a.id = d.audit_id JOIN mra_criteria c ON c.id = d.criteria_id WHERE d.result = 'fail' AND a.audit_date >= CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)) - 1, '-10-01') AND a.audit_date < CONCAT(YEAR(DATE_ADD(CURDATE(), INTERVAL 3 MONTH)), '-10-01') GROUP BY c.id, c.section_name, c.item_no, c.item_label ORDER BY COUNT(*) DESC LIMIT 10",
@@ -205,6 +216,11 @@ class MraAgent extends AbstractModuleAgent
                 'question' => 'ผลตรวจความถูกต้องของรหัสโรค/หัตถการ (Coding Audit) แยกตามประเภทรหัสและผล',
                 'db' => 'mysql',
                 'sql' => "SELECT CASE code_type WHEN 'pdx' THEN 'โรคหลัก' WHEN 'sdx' THEN 'โรคร่วม/แทรก' ELSE 'หัตถการ' END AS 'ประเภทรหัส', CASE result WHEN 'correct' THEN 'ถูกต้อง' WHEN 'wrong' THEN 'รหัสผิด' WHEN 'under' THEN 'ให้รหัสขาด' ELSE 'ให้รหัสเกิน' END AS 'ผล', COUNT(*) AS 'จำนวน' FROM mra_audit_codes GROUP BY code_type, result ORDER BY code_type, result LIMIT 20",
+            ],
+            [
+                'question' => 'เปรียบเทียบคะแนนความสมบูรณ์ MRA ก่อนและหลังแก้ไข (Pre vs Post Audit) แยกตามประเภท OPD/IPD',
+                'db' => 'mysql',
+                'sql' => "SELECT UPPER(p.audit_type) AS 'ประเภท', COUNT(*) AS 'จำนวนเคสตรวจซ้ำ', ROUND(AVG(pre.percent_score), 2) AS 'MRA เฉลี่ย (Pre)', ROUND(AVG(p.percent_score), 2) AS 'MRA เฉลี่ย (Post)', ROUND(AVG(p.percent_score - pre.percent_score), 2) AS 'คะแนนเพิ่มขึ้นเฉลี่ย', ROUND(SUM(COALESCE(p.adjrw, 0) - COALESCE(pre.adjrw, 0)), 4) AS 'ผลต่าง AdjRW รวม' FROM mra_audits p JOIN mra_audits pre ON pre.id = p.parent_audit_id WHERE p.audit_stage = 'post' GROUP BY p.audit_type ORDER BY 1 LIMIT 10",
             ],
             [
                 'question' => 'เคสที่ AdjRW เปลี่ยนหลังแก้รหัส (Pre/Post Audit) 20 รายการล่าสุด',

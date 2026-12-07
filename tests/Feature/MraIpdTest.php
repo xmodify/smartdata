@@ -32,6 +32,13 @@ class MraIpdTest extends TestCase
 
         $hosxp = Mockery::mock(MraHosxpService::class);
         $hosxp->shouldReceive('wards')->andReturn([]);
+        $hosxp->shouldReceive('getIpdLiveStatus')->andReturn([
+            '690000001' => (object) [
+                'an' => '690000001', 'pdx' => 'J181', 'drg' => '04530', 'adjrw' => 1.25,
+                'hosxp_audited' => true, 'hosxp_audit_datetime' => '2026-12-07 10:00:00',
+                'hosxp_audit_doctor' => 'นพ.ออดิท', 'hosxp_audit_items' => 1,
+            ],
+        ]);
         $hosxp->shouldReceive('getIpdCase')->andReturn([
             'case' => (object) [
                 'an' => '690000001', 'hn' => '000123', 'patient_name' => 'ทดสอบ ระบบ',
@@ -41,6 +48,13 @@ class MraIpdTest extends TestCase
             ],
             'diags' => [(object) ['icd10' => 'J189', 'diagtype' => '1', 'icd_name' => 'Pneumonia']],
             'procs' => [],
+            'doctorDiags' => [
+                (object) [
+                    'diagtype' => '1', 'diag_text' => 'pneumonia', 'diag_datetime' => '2026-11-05 10:00:00',
+                    'audit_ok' => 'Y', 'audit_diag_text' => 'lobar pneumonia', 'audit_diagtype' => '1',
+                    'audit_datetime' => '2026-11-06 09:00:00', 'doctor_name' => 'นพ.ทดสอบ', 'audit_doctor_name' => 'นพ.ออดิท',
+                ],
+            ],
             'precheck' => [],
         ]);
         $this->app->instance(MraHosxpService::class, $hosxp);
@@ -229,9 +243,16 @@ class MraIpdTest extends TestCase
         $this->actingAs($admin)->put("/mra/ipd/{$audit->id}/corrected")->assertRedirect();
         $this->assertSame('corrected', $audit->fresh()->correction_status);
 
-        // เปิดผลเดิมกลับมาแก้ไขได้ และหน้ารายการแสดง Top 5 จากผลรายเรื่อง
-        $this->actingAs($admin)->get('/mra/ipd/form/690000001')->assertStatus(200)->assertSee('Overall finding');
-        $this->actingAs($admin)->get('/mra/ipd')->assertStatus(200)->assertSee('Discharge summary: Diagnosis, Operation');
+        // เปิดผลเดิมกลับมาแก้ไขได้ และหน้ารายการแสดง Top 5 + แจ้งเตือน HOSxP อัปเดตแล้ว
+        $this->actingAs($admin)->get('/mra/ipd/form/690000001')
+            ->assertStatus(200)
+            ->assertSee('Overall finding')
+            ->assertSee('lobar pneumonia');
+        $this->actingAs($admin)->get('/mra/ipd')
+            ->assertStatus(200)
+            ->assertSee('Discharge summary: Diagnosis, Operation')
+            ->assertSee('HOSxP อัปเดตแล้ว')
+            ->assertSee('J181');
     }
 
     public function test_overall_finding_is_required(): void
@@ -255,5 +276,177 @@ class MraIpdTest extends TestCase
     {
         $this->get('/mra/ipd')->assertRedirect();
         $this->get('/mra/manual')->assertRedirect();
+    }
+
+    public function test_search_and_random_forward_chart_status_filter(): void
+    {
+        $hosxp = Mockery::mock(MraHosxpService::class);
+        $hosxp->shouldReceive('wards')->andReturn([]);
+        $hosxp->shouldReceive('getIpdLiveStatus')->andReturn([]);
+        $hosxp->shouldReceive('searchIpd')->once()->with(Mockery::on(fn ($f) => ($f['chart_status'] ?? null) === 'coded'))->andReturn([]);
+        $hosxp->shouldReceive('randomIpd')->once()->with(Mockery::on(fn ($f) => ($f['chart_status'] ?? null) === 'wait_hosxp_audit'), 10)->andReturn([]);
+        $this->app->instance(MraHosxpService::class, $hosxp);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->getJson('/mra/ipd/search')->assertOk()->assertJson(['data' => []]);
+        $this->actingAs($admin)->getJson('/mra/ipd/random?chart_status=wait_hosxp_audit&n=10')->assertOk()->assertJson(['data' => []]);
+        $this->actingAs($admin)->getJson('/mra/ipd/search?chart_status=invalid')->assertStatus(422);
+    }
+
+    public function test_modal_form_and_json_store_work_for_ipd(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->getJson('/mra/ipd/form/690000001?modal=1')
+            ->assertOk()
+            ->assertJsonStructure(['title', 'full_url', 'html'])
+            ->assertJsonPath('title', 'แบบประเมินเวชระเบียนผู้ป่วยใน AN 690000001');
+
+        $this->actingAs($admin)->postJson('/mra/ipd', [
+            'an' => '690000001',
+            'results' => $this->results(),
+            'sections' => $this->sectionInputs(),
+            'overall_finding' => 'no_issue',
+            'codes' => [['code_type' => 'pdx', 'original_code' => 'J189', 'result' => 'correct']],
+        ])->assertOk()->assertJson(['ok' => true, 'key' => '690000001']);
+    }
+
+    public function test_ai_assist_blocks_cloud_provider_for_ipd(): void
+    {
+        $admin = $this->admin();
+
+        $goCloud = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $goCloud->shouldReceive('buildLlmConfig')->andReturn(['provider' => 'gemini', 'fast_model' => 'gemini-2.0-flash']);
+        $goCloud->shouldNotReceive('complete');
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $goCloud);
+
+        $this->actingAs($admin)->postJson('/mra/ipd/ai-assist/690000001', ['section' => 'all'])
+            ->assertStatus(422)
+            ->assertJson(['ok' => false]);
+    }
+
+    public function test_ai_assist_sanitizes_on_premise_ipd_response(): void
+    {
+        $admin = $this->admin();
+
+        $hosxp = Mockery::mock(MraHosxpService::class);
+        $hosxp->shouldReceive('getIpdAiContext')->once()->with('690000001')->andReturn([
+            'demographics' => ['sex' => 'หญิง', 'age_y' => 45, 'los_days' => 2, 'is_dead' => false],
+            'doctor_diags' => [['diagtype' => '1', 'diag_text' => 'HT urgency', 'audit_diag_text' => 'HT', 'audit_ok' => 'Y']],
+            'coded_diags' => [['code_type' => 'pdx', 'diagtype' => '1', 'code' => 'I10', 'name' => 'Essential hypertension']],
+            'coded_procs' => [],
+            'nurse_note_summary' => ['total_rows' => 2, 'days_covered' => 1, 'shifts_by_date' => ['2026-11-20: บ่าย'], 'sample_notes' => []],
+            'drugs' => [],
+            'labs' => [],
+        ]);
+        $this->app->instance(MraHosxpService::class, $hosxp);
+
+        $goLocal = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $goLocal->shouldReceive('buildLlmConfig')->andReturn(['provider' => 'gb10', 'fast_model' => 'hospital-fast']);
+        $goLocal->shouldReceive('complete')->once()->with(Mockery::on(function ($msgs) {
+            $prompt = $msgs[1]['content'] ?? '';
+            return !str_contains($prompt, 'ทดสอบ ระบบ') && !str_contains($prompt, '690000001') && str_contains($prompt, 'HT urgency');
+        }), Mockery::type('array'))->andReturn(
+            "```json\n" . json_encode([
+                'summary' => 'แพทย์ลง clinical term ครบ แต่บันทึกการพยาบาลไม่ครบทุกเวร',
+                'sections' => [
+                    'DS_DX' => [
+                        'note' => 'ตรวจสอบจาก ipt_doctor_diag',
+                        'items' => [
+                            '1' => ['result' => 'pass', 'reason' => 'เป็น clinical term'],
+                            '9' => ['result' => 'na', 'reason' => 'ลองส่ง NA ข้อที่ห้าม NA'],
+                        ],
+                    ],
+                    'NURSE' => [
+                        'deduct' => true,
+                        'note' => 'ขาดเวรเช้า/ดึก',
+                        'items' => ['1' => ['result' => 'unknown', 'reason' => 'ต้องดูแฟ้มจริง']],
+                    ],
+                ],
+                'coding' => [
+                    ['original_code' => 'I10', 'code_type' => 'pdx', 'result' => 'correct', 'expected_code' => '', 'reason' => 'ตรงกับ HT'],
+                ],
+                'missing_codes' => [
+                    ['code_type' => 'sdx', 'expected_code' => 'F101', 'reason' => 'มีประวัติ alcohol drinking'],
+                ],
+            ], JSON_UNESCAPED_UNICODE) . "\n```"
+        );
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $goLocal);
+
+        $res = $this->actingAs($admin)->postJson('/mra/ipd/ai-assist/690000001', ['section' => 'all'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('sections.NURSE.deduct', true)
+            ->assertJsonPath('coding.0.result', 'correct')
+            ->assertJsonPath('missing_codes.0.expected_code', 'F101');
+
+        // DS_DX ข้อ 9 ห้าม NA ตามคู่มือ -> service ต้องแปลงเป็น unknown อัตโนมัติ
+        $dsItem9Id = $this->resultFor('DS_DX', 9);
+        $this->assertSame('unknown', $res->json("sections.DS_DX.items.{$dsItem9Id}.result"));
+    }
+
+    public function test_post_audit_workflow_preserves_pre_and_compares_scores_for_ipd(): void
+    {
+        $admin = $this->admin();
+
+        // 1) สร้าง Pre-Audit ที่ส่งคืนแก้ไข (ได้ 55/56 = 98.21%, DS_DX ข้อ 1 ไม่ผ่าน)
+        $this->actingAs($admin)->post('/mra/ipd', [
+            'an' => '690000001',
+            'results' => $this->results(),
+            'sections' => $this->sectionInputs(),
+            'overall_finding' => 'issue',
+            'overall_note' => 'DS_DX ข้อ 1 ไม่ผ่าน',
+            'codes' => [['code_type' => 'pdx', 'original_code' => 'J189', 'result' => 'wrong', 'expected_code' => 'J181']],
+            'return' => 1,
+            'returned_to' => 'นพ.ทดสอบ',
+            'returned_note' => 'แก้คำวินิจฉัยโรคหลัก',
+        ])->assertRedirect(route('mra.ipd'));
+
+        $pre = MraAudit::ipd()->pre()->firstOrFail();
+        $this->assertSame('returned', $pre->correction_status);
+
+        // 2) เปิดฟอร์ม Post-Audit (ทั้งหน้าเต็มและ modal) ต้องเห็นข้อมูล Pre + ไฮไลต์ข้อที่เคยไม่ผ่าน
+        $this->actingAs($admin)->get("/mra/ipd/post-form/{$pre->id}")
+            ->assertOk()
+            ->assertSee('โหมดตรวจซ้ำ (Post-Audit)')
+            ->assertSee('Pre: ไม่ผ่าน')
+            ->assertSee('แก้คำวินิจฉัยโรคหลัก');
+
+        $this->actingAs($admin)->getJson("/mra/ipd/post-form/{$pre->id}?modal=1")
+            ->assertOk()
+            ->assertJsonPath('badges.0.text', 'Post-Audit (ตรวจซ้ำ)');
+
+        // 3) บันทึก Post-Audit โดยแก้ DS_DX ข้อ 1 เป็น pass (ได้ 56/56 = 100%)
+        $fixedResults = $this->results();
+        $fixedResults[$this->resultFor('DS_DX', 1)] = ['result' => 'pass'];
+
+        $this->actingAs($admin)->postJson("/mra/ipd/{$pre->id}/post", [
+            'results' => $fixedResults,
+            'sections' => $this->sectionInputs(),
+            'overall_finding' => 'no_issue',
+            'codes' => [['code_type' => 'pdx', 'original_code' => 'J189', 'result' => 'correct']],
+        ])->assertOk()->assertJson(['ok' => true, 'audit_stage' => 'post']);
+
+        // 4) ต้องมีทั้ง Pre (ไม่โดนแก้ทับ) และ Post (ผูก parent_audit_id) + Pre ปิดสถานะเป็น corrected อัตโนมัติ
+        $this->assertSame(2, MraAudit::ipd()->count());
+        $pre->refresh();
+        $this->assertSame('corrected', $pre->correction_status);
+        $this->assertEqualsWithDelta(98.21, $pre->percent_score, 0.01);
+
+        $post = MraAudit::ipd()->post()->firstOrFail();
+        $this->assertSame($pre->id, (int) $post->parent_audit_id);
+        $this->assertEquals(100.0, $post->percent_score);
+        $this->assertSame('none', $post->correction_status);
+
+        // 5) หน้ารายการแสดงเทียบ Pre vs Post และเปิดแก้ใบ Post เฉพาะเจาะจงด้วย ?audit_id= ได้
+        $this->actingAs($admin)->get('/mra/ipd')
+            ->assertOk()
+            ->assertSee('Post')
+            ->assertSee('หลังแก้ (Post):')
+            ->assertSee('100%');
+
+        $this->actingAs($admin)->get("/mra/ipd/form/690000001?audit_id={$post->id}")
+            ->assertOk()
+            ->assertSee('แก้ไข Post-Audit');
     }
 }

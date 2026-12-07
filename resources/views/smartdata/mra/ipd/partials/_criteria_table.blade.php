@@ -43,6 +43,9 @@
                         @else
                             <span class="badge bg-light text-muted border ms-2">เมื่อมีบริการ</span>
                         @endif
+                        @if (in_array($code, $preDefectSections ?? [], true))
+                            <span class="badge bg-warning text-dark ms-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>เคยมีข้อบกพร่อง (Pre)</span>
+                        @endif
                         <span class="ms-auto me-3 d-flex align-items-center gap-2">
                             <span class="badge sec-status bg-light text-dark border">-</span>
                             <span class="badge bg-light text-dark sec-score">-</span>
@@ -75,8 +78,18 @@
                         <div class="sec-status-msg small rounded-3 px-3 py-2 mb-2 d-none"></div>
 
                         <div class="sec-items">
-                            <div class="mb-1">
+                            <div class="ai-sec-note alert alert-primary py-1 px-2 small mb-2 d-none"></div>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                 <button type="button" class="btn btn-sm btn-outline-success btn-section-pass"><i class="fa-solid fa-check-double me-1"></i>ผ่านทุกข้อ</button>
+                                @if (in_array($code, $aiSections ?? [], true))
+                                    @if (!empty($aiAvail['available']))
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-ai-assist" data-section="{{ $code }}">
+                                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI ช่วยดูเรื่องนี้
+                                        </button>
+                                    @endif
+                                @else
+                                    <span class="small text-muted"><i class="fa-regular fa-file-lines me-1"></i>ไม่มีข้อความใน HOSxP — ตรวจจากชาร์ต/ใบสแกน</span>
+                                @endif
                             </div>
                             <div class="table-responsive"><table class="table table-sm crit-table mb-0">
                                 <tbody>
@@ -84,15 +97,20 @@
                                     @php
                                         $old = old("results.{$c->id}.result", optional($existing->get($c->id))->result);
                                         $oldRemark = old("results.{$c->id}.remark", optional($existing->get($c->id))->remark);
+                                        $wasPreFail = in_array($c->id, $preFailedIds ?? [], true);
                                     @endphp
-                                    <tr class="crit-row" data-item-no="{{ $c->item_no }}" data-na-requires="{{ $c->na_requires_item }}"
+                                    <tr class="crit-row {{ $wasPreFail ? 'table-warning' : '' }}" data-item-no="{{ $c->item_no }}" data-na-requires="{{ $c->na_requires_item }}"
                                         data-label="ข้อ {{ $c->item_no }}. {{ $c->item_label }}">
                                         <td style="width:36px" class="text-muted text-center">{{ $c->item_no }}</td>
                                         <td>
                                             {{ $c->item_label }}
+                                            @if ($wasPreFail)
+                                                <span class="badge bg-warning text-dark ms-1">Pre: ไม่ผ่าน</span>
+                                            @endif
                                             @if ($c->item_note)
                                                 <div class="crit-note"><i class="fa-solid fa-circle-info me-1"></i>{{ $c->item_note }}</div>
                                             @endif
+                                            <div class="ai-item-hint d-none mt-1" data-criteria-id="{{ $c->id }}"></div>
                                         </td>
                                         <td style="width:230px">
                                             <div class="btn-group" role="group">

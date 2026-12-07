@@ -1,0 +1,120 @@
+{
+    "kpi_teams": [
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT",
+                "name": "PCT",
+                "full_name": "ทีมดูแลผู้ป่วย (Patient Care Team)",
+                "sort_order": 1
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "IC",
+                "name": "IC",
+                "full_name": "ป้องกันและควบคุมการติดเชื้อ",
+                "sort_order": 2
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "RM",
+                "name": "RM",
+                "full_name": "บริหารความเสี่ยง",
+                "sort_order": 3
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "ENV",
+                "name": "ENV",
+                "full_name": "สิ่งแวดล้อมและความปลอดภัย",
+                "sort_order": 4
+            }
+        }
+    ],
+    "kpi_categories": [
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C1",
+                "name": "การเสียชีวิตทั้งหมด",
+                "sort_order": 1
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C2",
+                "name": "Specific clinical risk",
+                "sort_order": 2
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C3",
+                "name": "การเข้าถึง",
+                "sort_order": 3
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C4",
+                "name": "การดูแลต่อเนื่องและการเข้ารักษาซ้ำ",
+                "sort_order": 4
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C5",
+                "name": "การดูแลทั่วไป",
+                "sort_order": 5
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C6",
+                "name": "มาตรฐานสำคัญจำเป็น / 3P safety / เฉพาะโรค",
+                "sort_order": 6
+            }
+        },
+        {
+            "match_by": [
+                "code"
+            ],
+            "data": {
+                "code": "PCT-C7",
+                "name": "การดูแลเฉพาะ",
+                "sort_order": 7
+            }
+        }
+    ]
+}

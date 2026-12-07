@@ -332,6 +332,7 @@ class LineOaService
             'complain' => '💬',
             'moph_alert' => '🔔',
             'mra' => '📋',
+            'kpi' => '🎯',
             'admin' => '🛡️',
             default => '🫏',
         };

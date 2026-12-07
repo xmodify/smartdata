@@ -228,6 +228,20 @@ class SmartdataContextService
 - ระบุตัวบุคคลด้วยชื่อ (requester_name / borrower_name) + ตำแหน่ง/กลุ่มงาน เท่านั้น
 - งวดผ่อนเกินกำหนด = `i.status IN ('pending', 'partial') AND i.due_date < CURDATE()` JOIN `welfare_loans l ON l.id = i.loan_id AND l.status IN ('borrowed', 'partial')`
 ",
+            'kpi' => "
+-- ฐานข้อมูล SmartData [Connection: mysql] (ขอบเขตเฉพาะโมดูลระบบตัวชี้วัด Smart KPI)
+- kpi_templates: นิยามตัวชี้วัด (code, name, definition, numerator, denominator, multiplier [0=นับจำนวน, 100=ร้อยละ, 1000, 100000], frequency [รอบการส่งเป็นเดือน 1/3/6/12], source_name, note, deleted_at)
+- kpi_items: ตัวชี้วัดประจำปีงบ (id, budget_year [พ.ศ.], template_code [FK kpi_templates.code], owner_type ['org'=ตัวชี้วัดองค์กรโดยตรง/'team'/'unit'], owner_code [ORG / kpi_teams.code / kpi_units.code], owner_name [ชื่อเจ้าของ/หน่วยงาน], category_code [FK kpi_categories.code], target_op ['>=','>','<=','<','=' หรือ NULL=ไม่กำหนดเป้า], target_value, show_org [1=อยู่ในหน้า KPI องค์กร รวม owner_type='org'], active ['Y'/'N'], deleted_at)
+- kpi_results: ผลที่ยืนยันแล้ว 1 แถว = 1 ตัวชี้วัด 1 รอบ (item_id [FK kpi_items.id], period [วันแรกของรอบ], a_value, b_value, value, no_case [1=ไม่มีเคส], target_op, target_value, analysis, source_note, data_as_of, confirmed_at)
+- kpi_teams: ทีมนำ (code, name, full_name, deleted_at)
+- kpi_units: หน่วยงาน (code, name, deleted_at)
+- kpi_categories: หมวดตัวชี้วัด (code, name, deleted_at)
+**กฎ:**
+- ปีงบประมาณ = 1 ต.ค.–30 ก.ย. (ปีงบ 2570 เริ่ม 2026-10-01)
+- นับตัวชี้วัดเฉพาะ `kpi_items.deleted_at IS NULL AND kpi_items.active = 'Y'`
+- ผลสะสมของอัตราคิดจาก SUM(a_value)/SUM(b_value)*multiplier ห้ามใช้ AVG(value)
+- ไม่มีแถวใน kpi_results = ยังไม่ส่งผล ห้ามตอบว่าเป็น 0
+",
             'complain' => "
 -- ฐานข้อมูล SmartData (ขอบเขตเฉพาะโมดูลระบบรับเรื่องร้องเรียน/ความคิดเห็น)
 - customer_complains: รายการความคิดเห็นและข้อร้องเรียนผู้รับบริการ (

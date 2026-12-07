@@ -68,6 +68,9 @@ Schedule::command('db:backup')->dailyAt('02:00');
 // 7.1 ตรวจสอบรายการยืมเงินสวัสดิการใกล้ครบกำหนด/เกินกำหนด ทุกวันเวลา 08:30 น.
 Schedule::command('welfare:check-due-loans')->dailyAt('08:30');
 
+// 7.2 แจ้งเตือนตัวชี้วัด Smart KPI ค้างส่งผ่าน MOPH Alert (วันที่ 1, 8 และ 11 ของเดือน เวลา 08:30 น.)
+Schedule::command('kpi:send-reminders')->dailyAt('08:30')->withoutOverlapping();
+
 // 8. Heartbeat ตรวจสอบความเคลื่อนไหวของ Scheduler ทุกๆ 1 นาที
 Schedule::call(function () {
     $nowStr = now()->toDateTimeString();

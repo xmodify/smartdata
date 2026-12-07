@@ -1,7 +1,7 @@
 # โครงสร้างตาราง Backoffice ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=backoffice` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 7 ธ.ค. 2569 08:37 · 91 จาก 1231 ตาราง
+> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 7 ธ.ค. 2569 12:05 · 91 จาก 1231 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `backoffice_relations.md`
@@ -743,7 +743,7 @@
 ข้อมูลหน่วยงานซึ่งจะใช้เป็นหน่วยเบิกของงานพัสดุด้วย
 
 * แถว ~55 · 🫏 hr_payroll, asset, incident
-* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/Ai/Context/BackofficeContextService.php` และอีก 2 ไฟล์
+* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/Ai/Context/BackofficeContextService.php` และอีก 4 ไฟล์
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -767,7 +767,7 @@
 ข้อมูลบุคลากร
 
 * แถว ~331 · 🫏 hr_payroll
-* ใช้ใน: `Http/Controllers/Admin/StructureController.php`, `Http/Controllers/Auth/RegisterController.php`, `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php` และอีก 2 ไฟล์
+* ใช้ใน: `Http/Controllers/Admin/StructureController.php`, `Http/Controllers/Auth/RegisterController.php`, `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php` และอีก 3 ไฟล์
 * Index: (book_bank_id, book_bank_ot_id) · (HR_STATUS_ID, HR_POSITION_ID) · UNIQUE (ID) · (HR_CID, HR_FNAME, HR_LNAME)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -903,7 +903,7 @@
 ประเภทบุคลากร ลูกจ้าง ข้าราชการ
 
 * แถว ~7 · 🫏 hr_payroll
-* ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Services/StaffProfileSyncService.php`
 * Index: (HR_PERSON_TYPE_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -924,7 +924,7 @@
 เก็บข้อมูลตำแหน่งบุคลากร
 
 * แถว ~112 · 🫏 hr_payroll
-* ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`, `Services/StaffProfileSyncService.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -957,7 +957,7 @@
 สถานะการทำงาน
 
 * แถว ~8 · 🫏 hr_payroll
-* ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
+* ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`, `Services/StaffProfileSyncService.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|

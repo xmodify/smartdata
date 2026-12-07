@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าจำลอง Smart KPI (ข้อมูลสมมติ)</title>
+<style>
+:root{--main:#0f766e;--bg:#f4f6f8;--line:#e3e8ee;--mute:#64748b;--ok:#15803d;--okbg:#dcfce7;--no:#b91c1c;--nobg:#fee2e2;--wait:#a16207;--waitbg:#fef9c3}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Sarabun","Leelawadee UI",Tahoma,sans-serif;background:var(--bg);color:#1e293b;font-size:15px;line-height:1.5}
+.demo{background:#7f1d1d;color:#fff;text-align:center;padding:4px 10px;font-size:13px}
+.app{display:flex;min-height:100vh}
+nav{width:210px;background:#fff;border-right:1px solid var(--line);padding:14px 10px;flex-shrink:0}
+nav h1{font-size:18px;margin:0 8px 14px;color:var(--main)}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer}
+nav button.on{background:var(--main);color:#fff}
+main{flex:1;padding:20px;max-width:1080px;min-width:0}
+h2{margin:0;font-size:21px}
+.sub{color:var(--mute);margin:0 0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stat{cursor:pointer;margin:0}.stat b{font-size:28px;display:block;line-height:1.2}
+.stat.on{outline:2px solid var(--main)}
+.badge{display:inline-block;border-radius:99px;padding:1px 10px;font-size:13px;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)}.no{background:var(--nobg);color:var(--no)}.wait{background:var(--waitbg);color:var(--wait)}.na{background:#e2e8f0;color:#475569}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 90px 100px 105px 90px;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line);cursor:pointer}
+.row:hover{background:#f8fafc}
+.row.head{color:var(--mute);font-size:13px;cursor:default;border:0;padding:4px}
+.row small{display:block;color:var(--mute);font-size:12.5px}
+.streak{color:var(--no)!important}
+details summary{cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details summary::before{content:"▸";color:var(--mute)}details[open] summary::before{content:"▾"}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}
+.btn.pri{background:var(--main);border-color:var(--main);color:#fff}
+.btn.link{border:0;background:none;color:var(--main);padding:4px;text-decoration:underline}
+.btn.del{color:var(--no)}
+input,select,textarea{font:inherit;font-size:16px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;width:100%;background:#fff}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:2px}
+.fields{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0}
+.fields>div{flex:1 1 200px}
+.between{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.grid .card{cursor:pointer;margin:0}.grid .card:hover{border-color:var(--main)}
+.tabs{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
+.tabs button{white-space:nowrap}
+.bars{display:flex;gap:6px;align-items:flex-end;height:150px;overflow-x:auto;padding-top:18px}
+.bars div{flex:1;min-width:46px;text-align:center;font-size:11.5px;color:var(--mute);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bars i{display:block;border-radius:4px 4px 0 0;min-height:3px}
+dl{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0}dt{color:var(--mute)}dd{margin:0}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-top:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:400;font-size:13px;border:0}
+.scroll{overflow-x:auto}
+@media(max-width:760px){
+ .app{display:block}nav{width:100%;display:flex;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--line)}
+ nav h1{display:none}nav button{width:auto;white-space:nowrap}main{padding:12px}
+ .row{grid-template-columns:1fr auto auto}.row>:first-child{grid-column:1/-1}.row>.hide{display:none}.row.head{display:none}
+ dl{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="demo">หน้าจำลองเพื่อดูการออกแบบ · ตัวเลขผลงานทั้งหมดเป็นข้อมูลสมมติ · การกรอกและแก้ไขจะหายเมื่อปิดหน้า</div>
+<div class="app">
+<nav id="nav"><h1>Smart KPI</h1></nav>
+<main id="main"></main>
+</div>
+<script>
+// [รหัส, ชื่อ, หมวด, รอบ(เดือน), เกณฑ์, ค่าเป้า, ตัวคูณ(0=นับจำนวน), ตัวตั้ง, ตัวหาร, แหล่งข้อมูล]
+const CATS=['การเสียชีวิต','Specific clinical risk','การเข้าถึง','การดูแลต่อเนื่องและการเข้ารักษาซ้ำ','การดูแลทั่วไป','มาตรฐานสำคัญจำเป็น / เฉพาะโรค','การดูแลเฉพาะ'];
+const RAW=`01|การเสียชีวิตนอกโรงพยาบาล|0|12|||0|HDC
+02|การเสียชีวิตในโรงพยาบาลทุกประเภท|0|1|||0|HOSxP
+03|การเสียชีวิตก่อนถึงโรงพยาบาล|0|12|||0|ทะเบียน ER
+04|การเสียชีวิตที่ห้องอุบัติเหตุ|0|1|||0|ทะเบียน ER
+05|การเสียชีวิตที่แผนกผู้ป่วยใน|0|1|||0|HOSxP
+06|ผู้ป่วยเสียชีวิตเฉียบพลันในโรงพยาบาล|0|1|=|0|0|รายงานอุบัติการณ์
+07|การเสียชีวิตของมารดา|0|1|||100000|ทะเบียนห้องคลอด
+08|Perinatal mortality rate|0|1|<|9|1000|ทะเบียนห้องคลอด
+09|Neonatal mortality rate|0|1|<|9|1000|ทะเบียนห้องคลอด
+10|Pneumonia เกิด Respiratory failure ขณะ Admit|1|1|<|2|100|HOSxP
+11|COPD/Asthma เกิด Respiratory failure ขณะ Admit|1|1|=|0|100|HOSxP
+12|CHF เกิด Respiratory failure|1|1|<|2|100|HOSxP
+13|Sepsis เกิด Septic shock ขณะ Admit|1|1|<|2|100|Sepsis registry
+14|ACS เกิด Cardiogenic shock|1|1|=|0|100|ทะเบียน ACS
+15|ผู้บาดเจ็บเกิด Hypovolemic shock|1|1|=|0|100|ทะเบียน Trauma
+16|PPH เกิด Hypovolemic shock|1|1|=|0|100|ทะเบียนห้องคลอด
+17|ผู้ป่วยแพ้ยาที่แพ้ยาซ้ำ|1|1|=|0|100|รายงาน ADR
+18|ผู้ป่วย Fast track เข้าถึงระบบ EMS|2|12|>|50|100|ทะเบียน ER
+19|ผู้ป่วยนอกมีนัดใช้เวลาไม่เกิน 120 นาที|2|3|≥|80|100|HOSxP
+20|การส่งต่อล่าช้าในผู้ป่วยที่ต้องส่งต่อทันที|2|1|=|0|100|ทะเบียน Refer
+21|การเข้าถึงบริการผู้ป่วยโรคซึมเศร้า|2|12|≥|80|100|HDC
+22|Stroke เฉียบพลันเข้าถึง Fast track|2|12|≥|80|100|ทะเบียน Stroke
+23|การเข้าถึงบริการบำบัดทดแทนไต|2|12|≥|80|100|ทะเบียน CKD
+24|Re-admission รวมใน 28 วัน|3|3|<|2|100|HOSxP
+25|OPD re-visit ใน 48 ชม. โดยไม่ได้วางแผน|3|1|<|2|100|HOSxP
+26|Re-admit COPD ด้วย acute exacerbation|3|3|<|2|100|HOSxP
+27|Re-admit Asthma ด้วย acute exacerbation|3|3|<|2|100|HOSxP
+28|Re-admit ESRD จากภาวะแทรกซ้อนเฉียบพลัน|3|3|<|2|100|HOSxP
+29|Re-admit ผู้ป่วยจิตเวชฉุกเฉิน|3|3|<|2|100|HOSxP
+30|Re-admit Hypoglycemia|3|3|<|2|100|HOSxP
+30B|Re-admit Hyperglycemia|3|3|<|2|100|HOSxP
+31|Re-admit CHF จากภาวะแทรกซ้อนเฉียบพลัน|3|3|<|2|100|HOSxP
+32|Pneumonia ในผู้ป่วยติดเตียง|3|12|<|2|100|ทะเบียน LTC
+33|การเกิดแผลกดทับ|4|1|=|0|1000|รายงานอุบัติการณ์
+34|ผู้ป่วยพลัดตกหกล้ม|4|1|=|0|0|รายงานอุบัติการณ์
+35|การส่งต่อโดยไม่ได้วางแผน (unplanned refer)|4|1|=|0|100|ทะเบียน Refer
+36|ผ่าตัดผิดคน ผิดข้าง ผิดตำแหน่ง (ระดับ E ขึ้นไป)|5|1|=|0|0|ระบบความเสี่ยง
+37|ปฏิกิริยาจากการให้เลือด|5|1|=|0|0|ธนาคารเลือด
+38|ระบุตัวผู้ป่วยผิดพลาด (ระดับ E ขึ้นไป)|5|1|=|0|0|ระบบความเสี่ยง
+39|เหตุไม่พึงประสงค์จากการใช้ยา (ระดับ E ขึ้นไป)|5|1|=|0|0|ระบบความเสี่ยง
+40|คัดกรองผิดพลาด (ระดับ E ขึ้นไป)|5|1|=|0|0|ระบบความเสี่ยง
+41|วินิจฉัยผิดพลาด (ระดับ E ขึ้นไป)|5|1|=|0|0|ระบบความเสี่ยง
+42|สายช่วยชีวิตเลื่อนหลุด|5|1|=|0|0|รายงานอุบัติการณ์
+70|หย่าเครื่องช่วยหายใจสำเร็จ|5|1|≥|90|100|ทะเบียน ICU
+68|รายงานผล Lab คลาดเคลื่อน (ระดับ E ขึ้นไป)|5|1|=|0|0|ระบบความเสี่ยง
+69|รายงานค่าวิกฤตทันเวลา|5|1|≥|95|100|LIS
+43|ช่วยฟื้นคืนชีพสำเร็จ (ROSC)|5|3|>|50|100|CPR record
+44|การตายของผู้ป่วย STEMI|5|12|||100|ทะเบียน STEMI
+45|STEMI ได้ยา SK ภายใน 30 นาที|5|3|≥|80|100|ทะเบียน STEMI
+46|การป่วยตายด้วย Stroke เฉียบพลัน|5|12|<|7|100|ทะเบียน Stroke
+47|ป่วยตายด้วย Sepsis / Septic shock|5|12|||100|Sepsis registry
+48|เบาหวานเกิด Hyperglycemia เฉียบพลัน|5|12|<|2|100|HDC
+49|Metformin-associated lactic acidosis|5|3|=|0|100|HOSxP
+50|เบาหวานเกิด Hypoglycemia เฉียบพลัน|5|12|<|2|100|HDC
+51|เบาหวานที่ HbA1c ≤ 7|5|12|≥|40|100|HDC
+52|ความดันโลหิตสูงที่ควบคุมได้|5|12|≥|60|100|HDC
+53|CKD ที่ eGFR ลดลงน้อยกว่า 5 ต่อปี|5|12|≥|66|100|HDC
+54|Birth Asphyxia|5|12|||1000|ทะเบียนห้องคลอด
+55|ตกเลือดหลังคลอด|5|1|<|5|100|ทะเบียนห้องคลอด
+56|รักษาวัณโรคสำเร็จ|5|12|≥|88|100|NTIP
+57|กดปริมาณเชื้อ HIV ได้|5|12|≥|95|100|NAP
+58|ป่วยตายด้วยมะเร็งตับ/ท่อน้ำดี|5|12|<|24|100000|HDC
+59|อัตราตายผู้ป่วยบาดเจ็บศีรษะ|5|12|<|1|100|ทะเบียน Trauma
+60|ถอนพิษสุราชักซ้ำขณะ Admit|5|3|=|0|100|HOSxP
+61|ภาวะแทรกซ้อนขณะฟอกเลือด|5|3|=|0|100|หน่วยไตเทียม
+62|ฆ่าตัวตายสำเร็จ|5|12|<|6.3|100000|รายงาน 506S
+63|Palliative ได้ทำ Family meeting และ ACP|6|6|≥|50|100|ทะเบียน Palliative
+64|Palliative ได้รับ Strong Opioid อย่างมีคุณภาพ|6|6|≥|40|100|ทะเบียน Palliative
+65|IMC ได้รับการฟื้นฟูและติดตามครบ|6|6|≥|80|100|ทะเบียน IMC
+66|ผู้ป่วยระยะสุดท้ายได้รับการดูแลที่บ้าน|6|6|≥|40|100|ทะเบียน COC
+67|ผู้ป่วย DM/HT ลด CVD Risk ได้|6|12|≥|50|100|HDC`;
+
+const FREQ={1:'รายเดือน',3:'ราย 3 เดือน',6:'ราย 6 เดือน',12:'รายปี'};
+const PERIOD={1:'พ.ย. 2569',3:'ก.ค.–ก.ย. 2569',6:'เม.ย.–ก.ย. 2569',12:'ปีงบ 2569'};
+const LABELS={1:['มิ.ย. 69','ก.ค. 69','ส.ค. 69','ก.ย. 69','ต.ค. 69','พ.ย. 69'],3:['เม.ย.–มิ.ย. 68','ก.ค.–ก.ย. 68','ต.ค.–ธ.ค. 68','ม.ค.–มี.ค. 69','เม.ย.–มิ.ย. 69','ก.ค.–ก.ย. 69'],6:['ต.ค.–มี.ค. 67','เม.ย.–ก.ย. 67','ต.ค.–มี.ค. 68','เม.ย.–ก.ย. 68','ต.ค.–มี.ค. 69','เม.ย.–ก.ย. 69'],12:['2564','2565','2566','2567','2568','2569']};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let teams=[{id:1,name:'PCT',full:'ทีมดูแลผู้ป่วย'},{id:2,name:'IC',full:'ป้องกันการติดเชื้อ'},{id:3,name:'RM',full:'บริหารความเสี่ยง'},{id:4,name:'ENV',full:'สิ่งแวดล้อมและความปลอดภัย'}];
+const units=['หอผู้ป่วยใน','อุบัติเหตุ-ฉุกเฉิน','ผู้ป่วยนอก','ห้องคลอด','เภสัชกรรม'];
+const ORG=['06','07','10','19','20','24','25','33','46','51','52','56','69'];
+const MINE=['33','34','25','20','69','10'];
+
+// ข้อมูลสมมติ สร้างแบบคงที่จากรหัส
+function fake(k,i){
+ const h=[...k.code].reduce((a,c)=>a*31+c.charCodeAt(0),7)+i*17, bad=h%7===0||(k.code==='20'&&i>1)||(k.code==='69'&&i===5);
+ if(!k.mult) return k.op?(bad?1:0):h%4+(k.code==='01'?340:0);
+ if(k.op===''||k.op===undefined) return k.code==='07'?0:+(3+h%50/10).toFixed(1);
+ const t=k.target, d=(h%9+1)/20;
+ if(k.op==='=') return bad?+(2+h%30/10).toFixed(1):0;
+ if(k.op==='<') return +(bad?t*(1+d):t*(1-d)).toFixed(2);
+ return +(bad?t*(1-d/2):Math.min(100,t*(1+d/4))).toFixed(1);
+}
+let kpis=RAW.split('\n').map(l=>{const [code,name,cat,freq,op,target,mult,source]=l.split('|');
+ const k={code,name,team:1,unit:'',cat:+cat,freq:+freq,op,target:target===''?null:+target,mult:+mult,source,active:true,org:ORG.includes(code)};
+ k.hist=LABELS[k.freq].map((_,i)=>fake(k,i));
+ if(['15','17','39'].includes(code)) k.hist[5]=null;
+ if(MINE.includes(code)) k.hist[5]=null;
+ return k;});
+
+function judge(k,v){
+ if(v===null||v===undefined) return 'wait';
+ if(v==='none'||!k.op) return 'na';
+ const t=k.target;
+ return ({'=':v===t,'<':v<t,'≤':v<=t,'>':v>t,'≥':v>=t})[k.op]?'ok':'no';
+}
+// สถานะ = ค่ารอบล่าสุด
+const status=k=>judge(k,k.hist[5]);
+const TXT={ok:'✓ ผ่าน',no:'✕ ไม่ผ่าน',wait:'… ยังไม่ส่ง',na:'– ดูแนวโน้ม'};
+const badge=s=>`<span class="badge ${s}">${TXT[s]}</span>`;
+const unitText=k=>k.mult===100?'%':'';
+const fmt=(k,v)=>v===null?'-':v==='none'?'ไม่มีเคส':v+unitText(k);
+const targetText=k=>k.op?`${k.op==='='?'':k.op+' '}${k.target}${unitText(k)}${k.mult>100?' ต่อ '+k.mult.toLocaleString():''}`:'ไม่กำหนด';
+function streak(k){let n=0;for(let i=5;i>=0;i--){if(k.hist[i]===null&&i===5)continue;if(judge(k,k.hist[i])==='no')n++;else break;}return n;}
+function spark(k){const v=k.hist.map(x=>typeof x==='number'?x:null),m=Math.max(1e-9,...v.filter(x=>x!==null));
+ return `<svg width="78" height="24" aria-label="แนวโน้ม 6 รอบ">`+v.map((x,i)=>x===null?'':`<rect x="${i*13}" y="${22-x/m*20}" width="9" height="${x/m*20+2}" rx="1" fill="${{ok:'#16a34a',no:'#dc2626',na:'#94a3b8'}[judge(k,x)]}"/>`).join('')+'</svg>';}
+
+const rows=list=>`<div class="row head"><span>ตัวชี้วัด</span><span>เป้า</span><span>ล่าสุด</span><span>สถานะ</span><span>แนวโน้ม</span></div>`+list.map(k=>{
+ const n=streak(k),last=k.hist[5]===null?k.hist[4]:k.hist[5];
+ return `<div class="row" data-go="kpi:${k.code}"><span>${esc(k.name)}<small class="${n>=3?'streak':''}">${n>=3?'ไม่ผ่านติดกัน '+n+' รอบ':FREQ[k.freq]+' · '+PERIOD[k.freq]}</small></span><span class="hide">${targetText(k)}</span><span><b>${fmt(k,last)}</b>${k.hist[5]===null?'<small>รอบก่อน</small>':''}</span><span>${badge(status(k))}</span><span class="hide">${spark(k)}</span></div>`}).join('');
+
+let page='mine',arg=null,filter='',setTab='kpi',editing=null,back='mine';
+const MENU=[['mine','งานของฉัน'],['org','KPI องค์กร'],['teams','KPI ทีมนำ'],['units','KPI หน่วยงาน'],['setting','ตั้งค่า']];
+const cats=()=>CATS;
+const active=()=>kpis.filter(k=>k.active);
+
+function summary(list){
+ const c=s=>list.filter(k=>status(k)===s).length;
+ return '<div class="stats">'+[['ok','ผ่าน'],['no','ไม่ผ่าน'],['wait','ยังไม่ส่ง'],['na','ดูแนวโน้ม']].map(([s,t])=>`<div class="card stat ${filter===s?'on':''}" data-filter="${s}"><span class="badge ${s}">${t}</span><b>${c(s)}</b></div>`).join('')+'</div>';
+}
+function grouped(list){
+ if(!list.length) return '<div class="card">ยังไม่มีตัวชี้วัด เพิ่มได้ที่เมนูตั้งค่า</div>';
+ return cats().map((c,i)=>{const l=list.filter(k=>k.cat===i&&(!filter||status(k)===filter));if(!l.length)return'';
+  const bad=l.filter(k=>status(k)==='no').length;
+  return `<details class="card" ${filter||bad?'open':''}><summary>${c} <span class="sub" style="margin:0">${l.length} ตัว</span>${bad?`<span class="badge no">ไม่ผ่าน ${bad}</span>`:''}</summary>${rows(l)}</details>`}).join('')||'<div class="card">ไม่มีรายการในสถานะนี้</div>';
+}
+
+const V={
+ mine(){
+  const mine=active().filter(k=>MINE.includes(k.code)),todo=mine.filter(k=>k.hist[5]===null);
+  return `<h2>งานของฉัน</h2><p class="sub">รอบ พ.ย. 2569 · เหลือ ${todo.length} จาก ${mine.length} รายการ · ส่งภายใน 10 ธ.ค. 2569</p>`+
+  todo.map(k=>`<div class="card" data-entry="${k.code}"><div class="between"><b>${esc(k.name)}</b><span class="sub" style="margin:0">เป้า ${targetText(k)}</span></div>
+   <div class="fields"><div><label>${k.mult?'ตัวตั้ง: จำนวนที่เกิด':'จำนวนครั้ง / คน'}</label><input type="number" min="0" class="a" inputmode="numeric"></div>
+   ${k.mult?'<div><label>ตัวหาร: จำนวนทั้งหมด</label><input type="number" min="0" class="b" inputmode="numeric"></div>':''}</div>
+   <div class="out"></div>
+   <div class="between"><span>${k.mult?'<label style="display:inline"><input type="checkbox" class="nocase" style="width:auto"> เดือนนี้ไม่มีเคส</label> ':''}
+   ${k.source==='HOSxP'||k.source==='LIS'?`<button class="btn" data-pull>ดึงจาก ${k.source}</button>`:`<span class="sub">แหล่งข้อมูล: ${esc(k.source)}</span>`}</span>
+   <span><button class="btn link" data-go="kpi:${k.code}">ดูนิยาม</button> <button class="btn pri" data-confirm>ยืนยัน</button></span></div></div>`).join('')+
+  (todo.length?'':'<div class="card">✓ ส่งครบแล้วสำหรับรอบนี้</div>')+
+  `<details class="card"><summary>ส่งแล้ว ${mine.length-todo.length} รายการ</summary>${rows(mine.filter(k=>k.hist[5]!==null))}</details>`;
+ },
+ org(){
+  const l=active().filter(k=>k.org),watch=l.filter(k=>filter?status(k)===filter:(status(k)==='no'||streak(k)>=3)).sort((a,b)=>streak(b)-streak(a));
+  return `<h2>KPI องค์กร</h2><p class="sub">ปีงบ 2570 · ทั้งหมด ${l.length} ตัว</p>${summary(l)}
+  <div class="card"><b>${filter?'รายการที่เลือก':'ต้องติดตาม'}</b>${watch.length?rows(watch):'<p>ไม่มีรายการ</p>'}</div>
+  ${filter?'':`<details class="card"><summary>ดูตัวชี้วัดองค์กรทั้งหมด</summary>${rows(l)}</details>`}`;
+ },
+ teams(){
+  return `<h2>KPI ทีมนำ</h2><p class="sub">เลือกทีม</p><div class="grid">`+teams.map(t=>{const l=active().filter(k=>k.team===t.id),c=s=>l.filter(k=>status(k)===s).length;
+   return `<div class="card" data-go="team:${t.id}"><b style="font-size:19px">${esc(t.name)}</b><div class="sub">${esc(t.full)}</div>${l.length?`<span class="badge ok">ผ่าน ${c('ok')}</span> <span class="badge no">ไม่ผ่าน ${c('no')}</span> <span class="badge wait">ค้าง ${c('wait')}</span>`:'<span class="badge na">ยังไม่มีตัวชี้วัด</span>'}</div>`}).join('')+'</div>';
+ },
+ team(){
+  const t=teams.find(t=>t.id===+arg),l=active().filter(k=>k.team===t.id);
+  return `<button class="btn link" data-go="teams">← ทุกทีม</button><h2>${esc(t.name)}</h2><p class="sub">${esc(t.full)} · ปีงบ 2570 · กดกล่องสถานะเพื่อกรอง</p>${summary(l)}${grouped(l)}`;
+ },
+ units(){
+  const u=arg||units[0],l=active().filter(k=>k.unit===u||(u===units[0]&&['33','34','05','37'].includes(k.code)));
+  return `<h2>KPI หน่วยงาน</h2><div class="fields"><div style="max-width:320px"><label>หน่วยงาน</label><select id="unit">${units.map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select></div></div>${summary(l)}${l.length?`<div class="card">${rows(l.filter(k=>!filter||status(k)===filter))}</div>`:'<div class="card">ยังไม่มีตัวชี้วัด เพิ่มได้ที่เมนูตั้งค่า</div>'}`;
+ },
+ kpi(){
+  const k=kpis.find(k=>k.code===arg),nums=k.hist.filter(x=>typeof x==='number'),m=Math.max(1e-9,...nums);
+  return `<button class="btn link" data-go="${back}">← กลับ</button><h2>${esc(k.name)}</h2><p class="sub">เป้า ${targetText(k)} · ${FREQ[k.freq]} · ${badge(status(k))}</p>
+  <div class="card"><b>ผลย้อนหลัง</b><div class="bars">${k.hist.map((v,i)=>`<div><span>${fmt(k,v)}</span><i style="height:${typeof v==='number'?v/m*80:0}%;background:${{ok:'#16a34a',no:'#dc2626',na:'#94a3b8',wait:'#facc15'}[judge(k,v)]}"></i>${LABELS[k.freq][i]}</div>`).join('')}</div></div>
+  <div class="card"><b>ที่มาของข้อมูล</b><p style="margin:6px 0 0">${esc(k.source)} · ${k.hist[5]===null?'รอบล่าสุดยังไม่ส่ง':'ยืนยันโดย ผู้ใช้ตัวอย่าง เมื่อ 5 ธ.ค. 2569'}</p></div>
+  ${status(k)==='no'?'<div class="card"><b>สาเหตุและแนวทางพัฒนา</b><textarea rows="3" placeholder="บันทึกโดยผู้รับผิดชอบ"></textarea></div>':''}
+  <details class="card"><summary>นิยามตัวชี้วัด</summary><dl style="margin-top:10px"><dt>สูตร</dt><dd>${k.mult?'(ตัวตั้ง / ตัวหาร) × '+k.mult.toLocaleString():'นับจำนวน'}</dd><dt>แหล่งข้อมูล</dt><dd>${esc(k.source)}</dd><dt>หมวด</dt><dd>${cats()[k.cat]}</dd><dt>ความหมาย</dt><dd>${esc(k.def||'ใช้ข้อความนิยามที่ทีมอนุมัติ')}</dd></dl></details>`;
+ },
+ setting(){
+  const tabs=`<h2>ตั้งค่า</h2><p class="sub">สำหรับผู้ดูแล KPI</p><div class="tabs">${[['kpi','ตัวชี้วัด'],['team','ทีมนำ'],['cat','หมวด']].map(([t,n])=>`<button class="btn ${setTab===t?'pri':''}" data-tab="${t}">${n}</button>`).join('')}</div>`;
+  if(editing!==null) return tabs+form();
+  if(setTab==='team') return tabs+`<div class="card scroll"><table><tr><th>ชื่อย่อ</th><th>ชื่อเต็ม</th><th>ตัวชี้วัด</th><th></th></tr>${teams.map(t=>{const n=kpis.filter(k=>k.team===t.id).length;return `<tr><td>${esc(t.name)}</td><td>${esc(t.full)}</td><td>${n}</td><td><button class="btn" data-teamedit="${t.id}">แก้ไข</button> ${n?'':`<button class="btn del" data-teamdel="${t.id}">ลบ</button>`}</td></tr>`}).join('')}</table></div><button class="btn pri" data-teamadd>+ เพิ่มทีม</button>`;
+  if(setTab==='cat') return tabs+`<div class="card scroll"><table>${CATS.map((c,i)=>`<tr><td>${esc(c)}</td><td style="width:90px"><button class="btn" data-catedit="${i}">แก้ไข</button></td></tr>`).join('')}</table></div><button class="btn pri" data-catadd>+ เพิ่มหมวด</button>`;
+  return tabs+`<div class="between" style="margin-bottom:10px"><input id="q" placeholder="ค้นหาชื่อตัวชี้วัด" style="max-width:320px"><span><button class="btn">คัดลอกจากปีก่อน</button> <button class="btn">นำเข้า Excel</button> <button class="btn pri" data-new>+ เพิ่มตัวชี้วัด</button></span></div>
+  <div class="card scroll"><table id="tb"><tr><th>ตัวชี้วัด</th><th>เจ้าของ</th><th>รอบ</th><th>เป้า</th><th></th></tr>${kpis.map(k=>`<tr style="${k.active?'':'opacity:.5'}"><td>${esc(k.name)}</td><td>${esc(k.unit||teams.find(t=>t.id===k.team)?.name)}</td><td>${FREQ[k.freq]}</td><td>${targetText(k)}</td><td style="white-space:nowrap"><button class="btn" data-edit="${k.code}">แก้ไข</button> <button class="btn del" data-del="${k.code}">${!k.active?'ใช้อีกครั้ง':k.hist.some(x=>x!==null)?'ยกเลิกใช้':'ลบ'}</button></td></tr>`).join('')}</table></div>`;
+ }
+};
+function form(){
+ const k=kpis.find(k=>k.code===editing)||{name:'',team:1,unit:'',cat:0,freq:1,op:'≥',target:80,mult:100,source:'',def:''};
+ const opt=(list,val)=>list.map(([v,t])=>`<option value="${v}" ${String(v)===String(val)?'selected':''}>${esc(t)}</option>`).join('');
+ return `<div class="card"><b>${editing?'แก้ไขตัวชี้วัด':'เพิ่มตัวชี้วัด'}</b>
+ <div class="fields"><div style="flex-basis:100%"><label>ชื่อตัวชี้วัด</label><input id="f_name" value="${esc(k.name)}"></div>
+ <div><label>เจ้าของ</label><select id="f_owner">${opt([...teams.map(t=>['t'+t.id,'ทีม '+t.name]),...units.map(u=>['u'+u,u])],k.unit?'u'+k.unit:'t'+k.team)}</select></div>
+ <div><label>หมวด</label><select id="f_cat">${opt(CATS.map((c,i)=>[i,c]),k.cat)}</select></div>
+ <div><label>รอบการส่ง</label><select id="f_freq">${opt(Object.entries(FREQ),k.freq)}</select></div></div>
+ <div class="fields"><div><label>วิธีคิด</label><select id="f_mult">${opt([[0,'นับจำนวน'],[100,'ร้อยละ'],[1000,'ต่อพัน'],[100000,'ต่อแสน']],k.mult)}</select></div>
+ <div><label>เกณฑ์</label><select id="f_op">${opt([['','ไม่กำหนดเป้า'],['≥','ไม่น้อยกว่า (≥)'],['>','มากกว่า (>)'],['≤','ไม่เกิน (≤)'],['<','น้อยกว่า (<)'],['=','เท่ากับ']],k.op)}</select></div>
+ <div><label>ค่าเป้าหมาย</label><input id="f_target" type="number" value="${k.target??''}"></div></div>
+ <div class="fields"><div><label>แหล่งข้อมูล</label><input id="f_source" value="${esc(k.source)}" placeholder="HOSxP, HDC, ทะเบียนหน่วยงาน"></div>
+ <div><label>ผู้รับผิดชอบ (เลือกได้หลายคน)</label><input placeholder="ค้นหาเจ้าหน้าที่ รพ."></div></div>
+ <div class="fields"><div><label>ความหมาย / นิยาม</label><textarea id="f_def" rows="2">${esc(k.def)}</textarea></div></div>
+ <label style="display:inline"><input type="checkbox" id="f_org" style="width:auto" ${k.org?'checked':''}> แสดงในหน้า KPI องค์กร</label>
+ <div style="margin-top:12px"><button class="btn pri" data-save>บันทึก</button> <button class="btn" data-cancel>ยกเลิก</button></div></div>`;
+}
+function render(){
+ document.getElementById('main').innerHTML=V[page]();
+ const on={team:'teams',kpi:back.split(':')[0]==='team'?'teams':back.split(':')[0]}[page]||page;
+ document.getElementById('nav').innerHTML='<h1>Smart KPI</h1>'+MENU.map(([p,t])=>`<button class="${p===on?'on':''}" data-go="${p}">${t}</button>`).join('');
+}
+function go(to){const [p,a]=to.split(':');if(p==='kpi'&&page!=='kpi')back=page+(arg?':'+arg:'');page=p;arg=a||null;filter='';editing=null;render();scrollTo(0,0);}
+
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-go],[data-filter],[data-confirm],[data-pull],[data-tab],[data-new],[data-edit],[data-del],[data-save],[data-cancel],[data-teamadd],[data-teamedit],[data-teamdel],[data-catadd],[data-catedit]');
+ if(!el)return;const d=el.dataset;
+ if('go'in d) return go(d.go);
+ if('filter'in d){filter=filter===d.filter?'':d.filter;return render();}
+ const box=el.closest('[data-entry]');
+ if('pull'in d){const k=kpis.find(k=>k.code===box.dataset.entry),b=box.querySelector('.b');box.querySelector('.a').value=3;if(b)b.value=120;preview(box);
+  box.querySelector('.out').innerHTML+=`<div class="sub">ดึงจาก ${esc(k.source)} (สมมติ) · ตรวจสอบแล้วกดยืนยัน</div>`;return;}
+ if('confirm'in d){const k=kpis.find(k=>k.code===box.dataset.entry),v=calc(box,k);if(v===null)return alert('กรอกตัวเลขให้ครบก่อน');k.hist[5]=v;return render();}
+ if('tab'in d){setTab=d.tab;editing=null;return render();}
+ if('new'in d){editing='';return render();}
+ if('edit'in d){editing=d.edit;return render();}
+ if('cancel'in d){editing=null;return render();}
+ if('del'in d){const k=kpis.find(k=>k.code===d.del);
+  if(!k.active)k.active=true;else if(k.hist.some(x=>x!==null)){if(confirm('มีผลบันทึกแล้ว จะยกเลิกใช้ (ข้อมูลเดิมยังอยู่) ใช่ไหม'))k.active=false;}else if(confirm('ลบตัวชี้วัดนี้ใช่ไหม'))kpis=kpis.filter(x=>x!==k);return render();}
+ if('save'in d){const val=i=>document.getElementById('f_'+i).value.trim();if(!val('name'))return alert('กรุณาใส่ชื่อตัวชี้วัด');
+  if(val('op')&&val('target')==='')return alert('กรุณาใส่ค่าเป้าหมาย');
+  let k=kpis.find(k=>k.code===editing);if(!k){k={code:'N'+Date.now(),active:true,hist:[null,null,null,null,null,null]};kpis.push(k);}
+  const o=val('owner');Object.assign(k,{name:val('name'),team:o[0]==='t'?+o.slice(1):0,unit:o[0]==='u'?o.slice(1):'',cat:+val('cat'),freq:+val('freq'),mult:+val('mult'),op:val('op'),target:val('target')===''?null:+val('target'),source:val('source'),def:val('def'),org:document.getElementById('f_org').checked});
+  editing=null;return render();}
+ if('teamadd'in d){const n=prompt('ชื่อย่อทีม');if(n){teams.push({id:Math.max(0,...teams.map(t=>t.id))+1,name:n,full:prompt('ชื่อเต็ม')||''});render();}return;}
+ if('teamedit'in d){const t=teams.find(t=>t.id===+d.teamedit),n=prompt('ชื่อย่อทีม',t.name);if(n){t.name=n;t.full=prompt('ชื่อเต็ม',t.full)??t.full;render();}return;}
+ if('teamdel'in d){if(confirm('ลบทีมนี้ใช่ไหม')){teams=teams.filter(t=>t.id!==+d.teamdel);render();}return;}
+ if('catadd'in d){const n=prompt('ชื่อหมวด');if(n){CATS.push(n);render();}return;}
+ if('catedit'in d){const n=prompt('ชื่อหมวด',CATS[+d.catedit]);if(n){CATS[+d.catedit]=n;render();}}
+});
+function calc(box,k){
+ if(box.querySelector('.nocase')?.checked)return'none';
+ const a=box.querySelector('.a').value,b=box.querySelector('.b')?.value;
+ if(a===''||+a<0)return null;if(!k.mult)return+a;
+ if(b===''||+b<=0)return null;return+(a/b*k.mult).toFixed(2);
+}
+function preview(box){const k=kpis.find(k=>k.code===box.dataset.entry),v=calc(box,k);
+ box.querySelector('.out').innerHTML=v===null?'':`<p>ผล <b>${fmt(k,v)}</b> ${badge(judge(k,v))}</p>`+(judge(k,v)==='no'?'<textarea rows="2" placeholder="สาเหตุและแนวทางแก้ไข" style="margin-bottom:10px"></textarea>':'');}
+document.addEventListener('input',e=>{
+ if(e.target.id==='q'){const q=e.target.value.toLowerCase();document.querySelectorAll('#tb tr').forEach((r,i)=>{if(i)r.hidden=!r.cells[0].textContent.toLowerCase().includes(q);});return;}
+ const box=e.target.closest('[data-entry]');if(box&&e.target.tagName!=='TEXTAREA')preview(box);
+});
+document.addEventListener('change',e=>{if(e.target.id==='unit'){arg=e.target.value;filter='';render();}});
+render();
+</script>
+</body>
+</html>

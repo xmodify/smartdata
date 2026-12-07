@@ -554,16 +554,29 @@ Route::middleware(['auth'])->group(function () {
         ->name('mophalert.history');
 
     // ─── Module 8: ระบบ Audit เวชระเบียน (MRA) ────────────────────────
-    Route::get('/mra/opd', [App\Http\Controllers\HubController::class, 'mraPage'])
-        ->defaults('type', 'opd')
-        ->middleware('module.access:mra.opd,view')
-        ->name('mra.opd');
+    Route::prefix('mra/opd')->group(function () {
+        $c = App\Http\Controllers\Mra\MraOpdController::class;
+        Route::get('/', [$c, 'index'])->middleware('module.access:mra.opd,view')->name('mra.opd');
+        Route::get('/search', [$c, 'search'])->middleware('module.access:mra.opd,view')->name('mra.opd.search');
+        Route::get('/random', [$c, 'random'])->middleware('module.access:mra.opd,view')->name('mra.opd.random');
+        Route::get('/form/{vn}', [$c, 'form'])->middleware('module.access:mra.opd,view')->name('mra.opd.form');
+        Route::get('/post-form/{audit}', [$c, 'postForm'])->middleware('module.access:mra.opd,create')->name('mra.opd.post_form');
+        Route::post('/{audit}/post', [$c, 'storePost'])->middleware('module.access:mra.opd,create')->name('mra.opd.post_store');
+        Route::post('/ai-assist/{vn}', [$c, 'aiAssist'])->middleware('module.access:mra.opd,view')->name('mra.opd.ai_assist');
+        Route::post('/', [$c, 'store'])->middleware('module.access:mra.opd,create')->name('mra.opd.store');
+        Route::put('/{audit}', [$c, 'update'])->middleware('module.access:mra.opd,edit')->name('mra.opd.update');
+        Route::put('/{audit}/corrected', [$c, 'markCorrected'])->middleware('module.access:mra.opd,edit')->name('mra.opd.corrected');
+        Route::delete('/{audit}', [$c, 'destroy'])->middleware('module.access:mra.opd,delete')->name('mra.opd.destroy');
+    });
     Route::prefix('mra/ipd')->group(function () {
         $c = App\Http\Controllers\Mra\MraIpdController::class;
         Route::get('/', [$c, 'index'])->middleware('module.access:mra.ipd,view')->name('mra.ipd');
         Route::get('/search', [$c, 'search'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.search');
         Route::get('/random', [$c, 'random'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.random');
         Route::get('/form/{an}', [$c, 'form'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.form');
+        Route::get('/post-form/{audit}', [$c, 'postForm'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.post_form');
+        Route::post('/{audit}/post', [$c, 'storePost'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.post_store');
+        Route::post('/ai-assist/{an}', [$c, 'aiAssist'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.ai_assist');
         Route::post('/', [$c, 'store'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.store');
         Route::put('/{audit}', [$c, 'update'])->middleware('module.access:mra.ipd,edit')->name('mra.ipd.update');
         Route::put('/{audit}/corrected', [$c, 'markCorrected'])->middleware('module.access:mra.ipd,edit')->name('mra.ipd.corrected');
@@ -572,6 +585,47 @@ Route::middleware(['auth'])->group(function () {
     Route::view('/mra/manual', 'smartdata.mra.manual')
         ->middleware('module.access:mra.manual,view')
         ->name('mra.manual');
+
+    // ─── Smart KPI (docs/kpi/design.md) ────────────────────────────────
+    Route::prefix('kpi')->group(function () {
+        $c = App\Http\Controllers\Kpi\KpiController::class;
+        $s = App\Http\Controllers\Kpi\KpiSettingController::class;
+
+        Route::get('/', [$c, 'mine'])->middleware('module.access:kpi.mine,view')->name('kpi.mine');
+        Route::get('/org', [$c, 'org'])->middleware('module.access:kpi.org,view')->name('kpi.org');
+        Route::get('/teams', [$c, 'teams'])->middleware('module.access:kpi.team,view')->name('kpi.teams');
+        Route::get('/teams/{code}', [$c, 'team'])->middleware('module.access:kpi.team,view')->name('kpi.team');
+        Route::get('/units', [$c, 'unit'])->middleware('module.access:kpi.unit,view')->name('kpi.unit');
+        Route::get('/items/{item}', [$c, 'show'])->middleware('module.access:kpi,view')->name('kpi.show');
+        // สิทธิ์กรอกตรวจใน Controller: ผู้รับผิดชอบ KPI นั้น หรือผู้ดูแล KPI
+        Route::post('/items/{item}/results/batch', [$c, 'storeBatch'])->middleware('module.access:kpi,view')->name('kpi.results.batch');
+        Route::post('/items/{item}/results', [$c, 'storeResult'])->middleware('module.access:kpi,view')->name('kpi.results.store');
+        Route::delete('/items/{item}/results/{result}', [$c, 'destroyResult'])->middleware('module.access:kpi,view')->name('kpi.results.destroy');
+
+        Route::prefix('settings')->group(function () use ($s) {
+            Route::get('/', [$s, 'index'])->middleware('module.access:kpi.settings,view')->name('kpi.settings');
+            Route::get('/items/create', [$s, 'createItem'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.items.create');
+            Route::post('/items', [$s, 'storeItem'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.items.store');
+            Route::post('/copy-year', [$s, 'copyYear'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.copy');
+            Route::get('/import/template', [$s, 'importTemplate'])->middleware('module.access:kpi.settings,view')->name('kpi.settings.import.template');
+            Route::post('/import', [$s, 'import'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.import');
+            Route::post('/notify', [$s, 'notifyPending'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.notify');
+            Route::post('/items/{item}/notify', [$s, 'notifyItem'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.items.notify');
+            Route::get('/items/{item}/edit', [$s, 'editItem'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.items.edit');
+            Route::put('/items/{item}', [$s, 'updateItem'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.items.update');
+            Route::delete('/items/{item}', [$s, 'destroyItem'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.items.destroy');
+            Route::post('/teams', [$s, 'saveTeam'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.teams.store');
+            Route::put('/teams/{team}', [$s, 'saveTeam'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.teams.update');
+            Route::delete('/teams/{team}', [$s, 'destroyTeam'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.teams.destroy');
+            Route::post('/units', [$s, 'saveUnit'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.units.store');
+            Route::post('/units/import', [$s, 'importUnits'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.units.import');
+            Route::put('/units/{unit}', [$s, 'saveUnit'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.units.update');
+            Route::delete('/units/{unit}', [$s, 'destroyUnit'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.units.destroy');
+            Route::post('/categories', [$s, 'saveCategory'])->middleware('module.access:kpi.settings,create')->name('kpi.settings.categories.store');
+            Route::put('/categories/{category}', [$s, 'saveCategory'])->middleware('module.access:kpi.settings,edit')->name('kpi.settings.categories.update');
+            Route::delete('/categories/{category}', [$s, 'destroyCategory'])->middleware('module.access:kpi.settings,delete')->name('kpi.settings.categories.destroy');
+        });
+    });
 
     // ─── Module-Aware AI Copilot (Embedded Across All Modules) ────────
     Route::prefix('ai')->group(function () {

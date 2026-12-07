@@ -16,6 +16,7 @@
 | `lend_transactions.hn` | HOSxP `patient.hn` | |
 | `root_cause_analyses.an` | HOSxP `ipt.an` | |
 | `aopod_deaths.hn`, `icd10` | HOSxP `patient.hn`, `icd101.code` | |
+| `kpi_units.code` | backoffice `hrd_department_sub_sub.HR_DEPARTMENT_SUB_SUB_ID` | เฉพาะหน่วยงานที่ดึงจาก backoffice (ตัวเลขล้วน); เพิ่มเองขึ้นต้น `U` |
 
 ---
 
@@ -248,6 +249,33 @@
   * คอลัมน์: `id (PK)`, `cid`, `name`, `birthday`, `address`, `phone`, `buy_date`, `ex_date`, `price`, `rcpt`
 * **`customer_complains`** — Model `CustomerComplain` — เรื่องร้องเรียน/ข้อเสนอแนะ
   * คอลัมน์: `id (PK)`, `type`, `name`, `detail`, `call_back`, `phone`, `email`, `status`, `responded_by`, `response_note`, `responded_at`
+
+---
+
+## 10.5. ระบบตัวชี้วัด (Smart KPI)
+ดูรายละเอียดการออกแบบที่ `docs/kpi/design.md`
+
+* **`kpi_teams`** — Model `KpiTeam` — รายชื่อทีมนำ (soft delete)
+  * คอลัมน์: `id (PK)`, `code (UNIQUE)`, `name`, `full_name`, `sort_order`, `deleted_at`
+* **`kpi_units`** — Model `KpiUnit` — รายชื่อหน่วยงาน (soft delete) · รหัสตัวเลข = ดึงจาก backoffice `hrd_department_sub_sub.HR_DEPARTMENT_SUB_SUB_ID`, ขึ้นต้น `U` = เพิ่มเอง
+  * คอลัมน์: `id (PK)`, `code (UNIQUE)`, `name`, `sort_order`, `deleted_at`
+* **`kpi_categories`** — Model `KpiCategory` — หมวดตัวชี้วัด (soft delete)
+  * คอลัมน์: `id (PK)`, `code (UNIQUE)`, `name`, `sort_order`, `deleted_at`
+* **`kpi_templates`** — Model `KpiTemplate` — นิยามตัวชี้วัด (soft delete)
+  * คอลัมน์: `id (PK)`, `code (UNIQUE)`, `name`, `definition`, `numerator`, `denominator`, `multiplier`, `frequency`, `source_name`, `note`, `deleted_at`
+  * ← `kpi_items.template_code` (hasMany) ↗ (`items()`)
+* **`kpi_items`** — Model `KpiItem` — ตัวชี้วัดประจำปีงบประมาณ (soft delete, unique `(budget_year, template_code, owner_type, owner_code)`)
+  * คอลัมน์: `id (PK)`, `budget_year`, `template_code`, `owner_type` (`org`/`team`/`unit`), `owner_code`, `owner_name`, `category_code`, `target_op`, `target_value`, `show_org`, `sort_order`, `active`, `deleted_at`
+  * `kpi_items.template_code` → `kpi_templates.code` ↗ (`template()`)
+  * ← `kpi_results.item_id` (hasMany) ↗ (`results()`)
+  * ↔ `users` ผ่าน `kpi_item_users` ↗ (`users()`)
+* **`kpi_item_users`** — ผู้รับผิดชอบตัวชี้วัด (`item_id`, `user_id`)
+  * คอลัมน์: `id (PK)`, `item_id`, `user_id`
+* **`kpi_results`** — Model `KpiResult` — ผลรายรอบที่ยืนยันแล้ว (unique `(item_id, period)`)
+  * คอลัมน์: `id (PK)`, `item_id`, `period`, `a_value`, `b_value`, `value`, `no_case`, `target_op`, `target_value`, `analysis`, `source_note`, `data_as_of`, `confirmed_by`, `confirmed_at`
+  * `kpi_results.confirmed_by` → `users.id` ↗ (`confirmer()`)
+* **`kpi_result_logs`** — ประวัติการแก้ไข/ยกเลิกผลที่ยืนยันแล้ว
+  * คอลัมน์: `id (PK)`, `item_id`, `result_id`, `action` (`edit`/`cancel`), `user_id`, `old_data`, `reason`
 
 ---
 

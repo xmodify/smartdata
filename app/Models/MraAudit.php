@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class MraAudit extends Model
 {
     protected $fillable = [
-        'audit_type', 'an', 'vn', 'hn', 'patient_name', 'regdate', 'dchdate',
+        'audit_type', 'case_type', 'an', 'vn', 'hn', 'patient_name', 'regdate', 'dchdate',
         'ward', 'ward_name', 'los', 'doctor_code', 'doctor_name', 'pttype',
         'pdx', 'drg', 'adjrw', 'adjrw_after',
         'audit_stage', 'parent_audit_id',
@@ -40,6 +40,17 @@ class MraAudit extends Model
         'issue'      => 'Certain issues in question specify (มีปัญหาจากการทบทวนที่ต้องค้นต่อ)',
     ];
 
+    /** ประเภทผู้ป่วยนอกตามคู่มือ MRA สปสช. 2563 */
+    public const CASE_TYPE_LABELS = [
+        'general' => 'ผู้ป่วยนอกทั่วไป/ฉุกเฉิน (General case)',
+        'chronic' => 'ผู้ป่วยนอกโรคเรื้อรัง (Chronic case)',
+    ];
+
+    public const STAGE_LABELS = [
+        'pre'  => 'Pre-Audit',
+        'post' => 'Post-Audit',
+    ];
+
     public const CORRECTION_LABELS = [
         'none'      => 'ไม่ต้องแก้ไข',
         'returned'  => 'รอแก้ไข',
@@ -66,8 +77,38 @@ class MraAudit extends Model
         return $this->belongsTo(User::class, 'auditor_id');
     }
 
+    public function parent()
+    {
+        return $this->belongsTo(self::class, 'parent_audit_id');
+    }
+
+    public function postAudits()
+    {
+        return $this->hasMany(self::class, 'parent_audit_id')->orderByDesc('id');
+    }
+
+    public function latestPost()
+    {
+        return $this->hasOne(self::class, 'parent_audit_id')->latestOfMany('id');
+    }
+
     public function scopeIpd($query)
     {
         return $query->where('audit_type', 'ipd');
+    }
+
+    public function scopeOpd($query)
+    {
+        return $query->where('audit_type', 'opd');
+    }
+
+    public function scopePre($query)
+    {
+        return $query->where('audit_stage', 'pre');
+    }
+
+    public function scopePost($query)
+    {
+        return $query->where('audit_stage', 'post');
     }
 }

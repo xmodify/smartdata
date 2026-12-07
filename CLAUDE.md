@@ -20,4 +20,5 @@
 - **วันที่ในตารางทุกที่ต้องแสดงเป็นปฏิทินไทยย่อ** เช่น `26 พ.ย. 2569` (รวมตารางในแชทดองกี้ ข้อความ LINE และไฟล์ส่งออก) — ใช้ `DateThai()` / `sdDateThai` · รายละเอียดใน GEMINI.md ข้อ 2
 - **ก่อนสร้างหน้า/ตาราง/โมดูลใหม่** ให้อ่านมาตรฐานใน `docs/standards/` ที่เกี่ยวข้องก่อนเสมอ (`date_picker_standard.md`, `datatables_standard.md`, `donkey_ai_standard.md`) และดูโมดูลที่มีอยู่เป็นแบบอย่าง (เช่น `lend`, `welfare`; DataTables ต้นแบบ `hosxp/stats/top20_opd.blade.php`)
 - กฎฐานข้อมูลภายนอก/PDPA และเอกสาร `database/docs/` อยู่ใน GEMINI.md ข้อ 5 · กฎดองกี้อยู่ใน GEMINI.md ข้อ 6
+- เอกสารออกแบบโมดูล Smart KPI: `docs/kpi/design.md` (อ่านก่อนแก้โมดูล `kpi`)
 - เอกสารออกแบบโมดูล Audit เวชระเบียน: `docs/mra/design.md` — เกณฑ์ต้องตรงกับคู่มือ `docs/mra/nhso_mra_guideline_2563.pdf` (สปสช. 2563; ข้อความไทยใน PDF ดึงเป็นข้อความไม่ได้ ต้อง render เป็นภาพ)

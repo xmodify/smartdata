@@ -68,6 +68,11 @@ class DatabaseSeeder extends Seeder
                     continue;
                 }
 
+                // ชุดเริ่มต้นที่ผู้ใช้จัดการต่อเองทั้งหมด: ใส่ครั้งเดียวตอนตารางยังว่าง จะได้ไม่เติมของที่ลบ/ย้ายกลับมา
+                if (in_array($table, ['kpi_teams', 'kpi_categories'], true) && DB::table($table)->exists()) {
+                    continue;
+                }
+
                 $seededCount = 0;
                 $updatedCount = 0;
 

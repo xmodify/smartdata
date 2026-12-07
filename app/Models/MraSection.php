@@ -11,12 +11,13 @@ class MraSection extends Model
 
     protected $fillable = [
         'audit_type', 'section_code', 'section_order', 'section_name', 'section_desc',
-        'is_required_all', 'max_deduct', 'deduct_label', 'doc_guide', 'active',
+        'is_required_all', 'max_deduct', 'deduct_label', 'max_bonus', 'bonus_label', 'doc_guide', 'active',
     ];
 
     protected $casts = [
         'is_required_all' => 'boolean',
         'max_deduct'      => 'integer',
+        'max_bonus'       => 'integer',
     ];
 
     public function scopeActive($query)

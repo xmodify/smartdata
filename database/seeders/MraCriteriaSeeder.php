@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * เกณฑ์ประเมินความสมบูรณ์เวชระเบียน (MRA) ตามคู่มือ Medical Record Audit Guideline สปสช. 2563
- * (docs/mra/nhso_mra_guideline_2563.pdf — ผู้ป่วยใน หน้า 33–58)
+ * (docs/mra/nhso_mra_guideline_2563.pdf — ผู้ป่วยนอก หน้า 15–30, ผู้ป่วยใน หน้า 33–58)
  *
  * แหล่งข้อมูลเดียว: database/seeders/mra_criteria_seeds.json
  *  - Production: ปุ่มอัปเกรดโครงสร้าง (DatabaseSeeder::syncJsonSeeds) — mra_sections / mra_criteria

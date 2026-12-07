@@ -94,7 +94,7 @@ var (
 	individualPatientQRe = regexp.MustCompile(`(?i)(\b(hn|an|vn)\s*[:#-]?\s*\d{4,}|รายชื่อ\s*(ผู้ป่วย|คนไข้|ผู้รับบริการ)|คนไข้.*มีใครบ้าง|ผู้ป่วย.*มีใครบ้าง|ประวัติ\s*(ผู้ป่วย|คนไข้|การรักษา|แล็บ|ยา)\s*(ราย|คน|hn|an)|วิเคราะห์\s*(ผู้ป่วย|คนไข้)\s*(ราย|hn|an)|ผลแล็บ\s*(hn|an|ผู้ป่วย|คนไข้))`)
 	sqlPatientIdentityRe = regexp.MustCompile(`(?i)(\bfname\b|\blname\b|\bptname\b|\bpname\b|ชื่อ.?สกุล|ชื่อผู้ป่วย|ชื่อคนไข้|\bhn\b|\ban\b)`)
 	sqlAggregateRe       = regexp.MustCompile(`(?i)\b(count|sum|avg|group\s+by)\b`)
-	cloudPDPARefusalMsg  = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud (Gemini) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (Acer GX10 / GB10) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
+	cloudPDPARefusalMsg  = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud (Gemini) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (On-Premise AI) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
 	deepKeywords         = []string{
 		"แนวโน้ม", "คาดการณ์", "พยากรณ์", "วิเคราะห์เชิงลึก", "วิเคราะห์",
 		"ความเสี่ยงทางคลินิก", "surveillance", "pre-audit", "pre audit",
@@ -218,7 +218,7 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 	}
 
 	// Cloud PDPA Gate: External Cloud LLM (Gemini) is strictly forbidden from accessing individual patient records (HN/AN/names).
-	// Individual patient clinical history & analysis require the hospital's on-premise AI server (Acer GX10 / GB10).
+	// Individual patient clinical history & analysis require the hospital's on-premise AI server.
 	isClinicalModule := req.Agent.TargetDB == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra"
 	if IsCloudProvider(req.LLM) && isClinicalModule && IsIndividualPatientRequest(req.Question) {
 		notify(api.Event{Type: "token", Text: cloudPDPARefusalMsg})

@@ -18,7 +18,14 @@
     .mra-tab .nav-link.active { color:#e11d48; }
     .table-mra td { vertical-align:middle; font-size:.88rem; }
     .pct-badge { min-width:58px; display:inline-block; text-align:center; }
+    @media (max-width: 575.98px) {
+        .input-group-date, .input-group-budget { width: 100% !important; }
+        .mra-tab { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+        .mra-tab::-webkit-scrollbar { display: none; }
+        .mra-tab .nav-link { white-space: nowrap; }
+    }
 </style>
+@include('smartdata.mra.partials._form_styles')
 @endpush
 
 @php
@@ -72,20 +79,39 @@
     <div class="row g-3 mb-3">
         <div class="col-6 col-lg-3">
             <div class="card stat-card shadow-sm p-3">
-                <small class="text-muted">จำนวนเคสที่ตรวจ</small>
+                <small class="text-muted">จำนวนเคสที่ตรวจ (Pre)</small>
                 <div class="val text-primary">{{ number_format($summary['count']) }}</div>
+                @if (($summary['post_count'] ?? 0) > 0)
+                    <small class="text-muted">ตรวจซ้ำ (Post): <strong class="text-success">{{ number_format($summary['post_count']) }}</strong> เคส</small>
+                @endif
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="card stat-card shadow-sm p-3">
-                <small class="text-muted">ความสมบูรณ์เฉลี่ย (MRA)</small>
-                <div class="val text-success">{{ $summary['count'] ? $summary['avg_percent'] . '%' : '-' }}</div>
+                <small class="text-muted">ความสมบูรณ์เฉลี่ย (MRA · Pre)</small>
+                <div class="val text-success">{{ ($summary['count'] || ($summary['post_count'] ?? 0)) ? $summary['avg_percent'] . '%' : '-' }}</div>
+                @if (($summary['post_avg_percent'] ?? null) !== null)
+                    @php $mraDiff = round($summary['post_avg_percent'] - $summary['avg_percent'], 2); @endphp
+                    <small class="text-success">หลังแก้ (Post): <strong>{{ $summary['post_avg_percent'] }}%</strong>
+                        @if ($summary['count'] > 0) ({{ $mraDiff >= 0 ? '+' : '' }}{{ $mraDiff }}%) @endif
+                    </small>
+                @endif
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="card stat-card shadow-sm p-3">
-                <small class="text-muted">รหัสโรค/หัตถการถูกต้องเฉลี่ย</small>
+                <small class="text-muted">รหัสโรค/หัตถการถูกต้องเฉลี่ย (Pre)</small>
                 <div class="val text-info">{{ $summary['avg_code'] !== null ? $summary['avg_code'] . '%' : '-' }}</div>
+                @if (($summary['post_avg_code'] ?? null) !== null || ($summary['adjrw_delta_total'] ?? null) !== null)
+                    <small class="text-muted">
+                        @if (($summary['post_avg_code'] ?? null) !== null)
+                            Post: <strong class="text-info">{{ $summary['post_avg_code'] }}%</strong>
+                        @endif
+                        @if (($summary['adjrw_delta_total'] ?? null) !== null && abs($summary['adjrw_delta_total']) >= 0.0001)
+                            · ΔAdjRW: <strong class="{{ $summary['adjrw_delta_total'] > 0 ? 'text-success' : 'text-danger' }}">{{ $summary['adjrw_delta_total'] > 0 ? '+' : '' }}{{ number_format($summary['adjrw_delta_total'], 4) }}</strong>
+                        @endif
+                    </small>
+                @endif
             </div>
         </div>
         <div class="col-6 col-lg-3">
@@ -120,7 +146,11 @@
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-search" type="button">
             <i class="fa-solid fa-shuffle me-1"></i>สุ่ม / ค้นหาเคส</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-returned" type="button">
-            <i class="fa-solid fa-rotate-left me-1"></i>รอแก้ไข <span class="badge bg-danger">{{ $returned->count() }}</span></button></li>
+            <i class="fa-solid fa-rotate-left me-1"></i>รอแก้ไข <span class="badge bg-danger">{{ $returned->count() }}</span>
+            @if (($returnedUpdatedCount ?? 0) > 0)
+                <span class="badge bg-warning text-dark ms-1" title="ตรวจพบการแก้ไขใน HOSxP แล้ว"><i class="fa-solid fa-bell me-1"></i>{{ $returnedUpdatedCount }}</span>
+            @endif
+        </button></li>
     </ul>
 
     <div class="tab-content bg-white border border-top-0 rounded-bottom-4 p-3 shadow-sm">
@@ -130,22 +160,41 @@
             <div class="table-responsive">
                 <table id="tableAudited" class="table table-hover align-middle table-mra mb-0" style="width: 100%">
                     <thead><tr>
-                        <th>วันที่ตรวจ</th><th>AN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>วอร์ด</th><th>แพทย์</th>
+                        <th>วันที่ตรวจ</th><th>รอบ</th><th>AN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>วอร์ด</th><th>แพทย์</th>
                         <th>D/C</th><th class="text-center">MRA %</th><th class="text-center">รหัสถูก %</th>
-                        <th>สถานะ</th><th>ผู้ตรวจ</th><th class="no-export"></th>
+                        <th>สถานะ</th><th>สถานะ HOSxP</th><th>ผู้ตรวจ</th><th class="no-export"></th>
                     </tr></thead>
                     <tbody>
                     @foreach ($audits as $a)
                         <tr>
                             <td data-order="{{ $a->audit_date }}">{{ DateThai($a->audit_date->format('Y-m-d')) }}</td>
+                            <td>
+                                @if ($a->audit_stage === 'post')
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Post</span>
+                                @else
+                                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">Pre</span>
+                                @endif
+                            </td>
                             <td>{{ $a->an }}</td>
                             <td>{{ $a->hn }}</td>
                             <td>{{ $a->patient_name }}</td>
                             <td>{{ $a->ward_name }}</td>
                             <td>{{ $a->doctor_name }}</td>
-                            <td>{{ $a->dchdate ? DateThai($a->dchdate->format('Y-m-d')) : '' }}</td>
+                            <td data-order="{{ $a->dchdate ? $a->dchdate->format('Y-m-d') : '' }}">{{ $a->dchdate ? DateThai($a->dchdate->format('Y-m-d')) : '-' }}</td>
                             <td class="text-center"><span class="badge pct-badge {{ $pctClass($a->percent_score) }}">{{ $a->percent_score }}</span>
-                                <div class="small text-muted">{{ $a->sum_score }}/{{ $a->full_score }}</div></td>
+                                <div class="small text-muted">{{ $a->sum_score }}/{{ $a->full_score }}</div>
+                                @if ($a->audit_stage === 'post' && $a->parent)
+                                    @php $delta = round($a->percent_score - $a->parent->percent_score, 2); @endphp
+                                    <div class="small {{ $delta >= 0 ? 'text-success' : 'text-danger' }}">
+                                        Pre {{ $a->parent->percent_score }}% ({{ $delta >= 0 ? '+' : '' }}{{ $delta }}%)
+                                    </div>
+                                @elseif ($a->audit_stage === 'pre' && $a->latestPost)
+                                    @php $delta = round($a->latestPost->percent_score - $a->percent_score, 2); @endphp
+                                    <div class="small text-success">
+                                        Post {{ $a->latestPost->percent_score }}% ({{ $delta >= 0 ? '+' : '' }}{{ $delta }}%)
+                                    </div>
+                                @endif
+                            </td>
                             <td class="text-center"><span class="badge pct-badge {{ $pctClass($a->code_percent) }}">{{ $a->code_percent ?? '-' }}</span>
                                 <div class="small text-muted">{{ $a->code_correct }}/{{ $a->code_total }}</div></td>
                             <td>
@@ -157,9 +206,13 @@
                                     <span class="badge bg-light text-dark">-</span>
                                 @endif
                             </td>
+                            <td>@include('smartdata.mra.partials._hosxp_status_cell', ['audit' => $a])</td>
                             <td class="small">{{ $a->auditor_name }}</td>
                             <td class="text-nowrap">
-                                <a href="{{ route('mra.ipd.form', $a->an) }}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen"></i></a>
+                                @if ($a->audit_stage === 'pre' && $a->correction_status === 'returned')
+                                    <a href="{{ route('mra.ipd.post_form', $a) }}" class="btn btn-sm btn-primary btn-open-audit" title="ตรวจซ้ำ (Post-Audit)"><i class="fa-solid fa-arrows-rotate"></i></a>
+                                @endif
+                                <a href="{{ route('mra.ipd.form', [$a->an, 'audit_id' => $a->id]) }}" class="btn btn-sm btn-outline-primary btn-open-audit" title="แก้ไขใบตรวจนี้"><i class="fa-solid fa-pen"></i></a>
                                 <form method="POST" action="{{ route('mra.ipd.destroy', $a) }}" class="d-inline form-delete">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
@@ -201,6 +254,16 @@
                     </select>
                 </div>
                 <div class="col-auto">
+                    <label class="form-label small mb-1">สถานะชาร์ต (HOSxP)</label>
+                    <select name="chart_status" class="form-select form-select-sm">
+                        <option value="coded" selected>ลงรหัสโรค (PDX) แล้ว — พร้อมตรวจครบ</option>
+                        <option value="wait_coding">ผ่าน HOSxP Audit แล้ว — รอลงรหัสโรค</option>
+                        <option value="wait_hosxp_audit">แพทย์สรุปแล้ว — รอ HOSxP Audit</option>
+                        <option value="wait_summary">รอแพทย์สรุปชาร์ต</option>
+                        <option value="all">ทั้งหมด (ทุกขั้นตอน)</option>
+                    </select>
+                </div>
+                <div class="col-auto">
                     <label class="form-label small mb-1">AN / HN (ค้นหาเจาะจง)</label>
                     <input type="text" name="keyword" class="form-control form-control-sm" placeholder="ไม่บังคับ">
                 </div>
@@ -216,7 +279,7 @@
                 <table class="table table-hover align-middle table-mra mb-0" style="width: 100%" id="tableSearch">
                     <thead><tr>
                         <th>AN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>Admit</th><th>D/C</th><th>LOS</th>
-                        <th>วอร์ด</th><th>แพทย์</th><th>PDX</th><th>AdjRW</th><th class="no-export"></th>
+                        <th>วอร์ด</th><th>แพทย์</th><th>สถานะชาร์ต</th><th>PDX</th><th>AdjRW</th><th class="no-export"></th>
                     </tr></thead>
                     <tbody></tbody>
                 </table>
@@ -225,16 +288,22 @@
 
         {{-- รอแก้ไข --}}
         <div class="tab-pane fade" id="tab-returned">
+            @if (($returnedUpdatedCount ?? 0) > 0)
+                <div class="alert alert-warning py-2 small mb-3">
+                    <i class="fa-solid fa-bell me-1"></i>
+                    ตรวจพบ <strong>{{ $returnedUpdatedCount }}</strong> เคสที่มีการอัปเดตผล Audit หรือรหัสโรค/AdjRW ใน HOSxP แล้ว — เปิดดูเทียบในแบบประเมินก่อนกด "แก้ไขแล้ว" ได้
+                </div>
+            @endif
             <div class="table-responsive">
                 <table id="tableReturned" class="table table-hover align-middle table-mra mb-0" style="width: 100%">
                     <thead><tr>
                         <th>ส่งคืนเมื่อ</th><th>AN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>วอร์ด</th><th>แพทย์</th>
-                        <th>ส่งคืนให้</th><th>ข้อความแจ้งแก้ไข</th><th class="text-center">MRA %</th><th class="no-export"></th>
+                        <th>ส่งคืนให้</th><th>ข้อความแจ้งแก้ไข</th><th class="text-center">MRA %</th><th>แจ้งเตือน HOSxP</th><th class="no-export"></th>
                     </tr></thead>
                     <tbody>
                     @foreach ($returned as $r)
                         <tr>
-                            <td data-order="{{ $r->returned_at }}">{{ $r->returned_at ? DateThai($r->returned_at->format('Y-m-d')) : '' }}</td>
+                            <td data-order="{{ $r->returned_at }}">{{ $r->returned_at ? DateThai($r->returned_at->format('Y-m-d')) : '-' }}</td>
                             <td>{{ $r->an }}</td>
                             <td>{{ $r->hn }}</td>
                             <td>{{ $r->patient_name }}</td>
@@ -243,14 +312,16 @@
                             <td>{{ $r->returned_to }}</td>
                             <td style="white-space:pre-line">{{ $r->returned_note }}</td>
                             <td class="text-center">{{ $r->percent_score }}</td>
+                            <td>@include('smartdata.mra.partials._hosxp_status_cell', ['audit' => $r])</td>
                             <td class="text-nowrap">
+                                <a href="{{ route('mra.ipd.post_form', $r) }}" class="btn btn-sm btn-primary btn-open-audit text-nowrap" title="ตรวจซ้ำ Post-Audit (ดึงผล Pre มาแก้ต่อ)"><i class="fa-solid fa-arrows-rotate me-1"></i>ตรวจซ้ำ (Post)</a>
                                 <button type="button" class="btn btn-sm btn-outline-secondary btn-copy"
                                     data-text="แจ้งแก้ไขเวชระเบียน AN {{ $r->an }} (HN {{ $r->hn }}) {{ $r->ward_name }}&#10;ถึง: {{ $r->returned_to }}&#10;{{ $r->returned_note }}"
                                     title="คัดลอกข้อความแจ้งแก้ไข"><i class="fa-regular fa-copy"></i></button>
-                                <a href="{{ route('mra.ipd.form', $r->an) }}" class="btn btn-sm btn-outline-primary" title="เปิดแบบประเมิน"><i class="fa-solid fa-pen"></i></a>
+                                <a href="{{ route('mra.ipd.form', [$r->an, 'audit_id' => $r->id]) }}" class="btn btn-sm btn-outline-primary btn-open-audit" title="แก้ไขใบ Pre-Audit"><i class="fa-solid fa-pen"></i></a>
                                 <form method="POST" action="{{ route('mra.ipd.corrected', $r) }}" class="d-inline">
                                     @csrf @method('PUT')
-                                    <button class="btn btn-sm btn-success text-nowrap"><i class="fa-solid fa-check me-1"></i>แก้ไขแล้ว</button>
+                                    <button class="btn btn-sm btn-outline-success text-nowrap" title="ปิดสถานะรอแก้ไขโดยไม่ทำ Post-Audit"><i class="fa-solid fa-check me-1"></i>แก้ไขแล้ว</button>
                                 </form>
                             </td>
                         </tr>
@@ -271,6 +342,9 @@
 <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
 <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
 <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
+@include('layouts.partials._staff_search')
+@include('smartdata.mra.partials._form_js')
+@include('smartdata.mra.partials._form_modal')
 <script>
 // ── ปฏิทิน พ.ศ. ตามมาตรฐาน docs/standards/date_picker_standard.md ──
 $(document).ready(function () {
@@ -360,14 +434,20 @@ $(function () {
             { data: 'los', className: 'text-center', render: d => esc(d) },
             { data: 'ward_name', render: d => esc(d) },
             { data: 'doctor_name', render: d => esc(d) },
+            { data: 'chart_stage', render: s => ({
+                coded: '<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">ลงรหัสแล้ว</span>',
+                wait_coding: '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">รอลงรหัสโรค</span>',
+                wait_hosxp_audit: '<span class="badge bg-warning text-dark">รอ HOSxP Audit</span>',
+                wait_summary: '<span class="badge bg-light text-muted border">รอแพทย์สรุป</span>',
+            }[s] || '-') },
             { data: 'pdx', render: d => esc(d) },
-            { data: 'adjrw', className: 'text-end', render: d => esc(d) },
+            { data: 'adjrw', className: 'text-end', render: (d, t) => (d === null || d === '' || isNaN(Number(d))) ? '-' : (t === 'display' ? Number(d).toFixed(4) : Number(d)) },
             { data: null, orderable: false, searchable: false, className: 'text-nowrap no-export',
               render: r => {
                   const url = formUrl.replace(':an', encodeURIComponent(r.an));
                   return r.audit_id
-                      ? `<a class="btn btn-sm btn-outline-success" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`
-                      : `<a class="btn btn-sm btn-primary" href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
+                      ? `<a class="btn btn-sm btn-outline-success btn-open-audit" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`
+                      : `<a class="btn btn-sm btn-primary btn-open-audit" href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
               } },
         ],
     });
@@ -406,6 +486,10 @@ $(function () {
             confirmButtonText: 'ลบ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#dc3545' })
             .then(r => { if (r.isConfirmed) form.submit(); });
     });
+
+    if (typeof initMraAuditModal === 'function') {
+        initMraAuditModal({ type: 'ipd', searchTable, keyField: 'an' });
+    }
 });
 </script>
 @endpush

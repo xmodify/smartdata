@@ -451,6 +451,7 @@ class PermissionService
             str_starts_with($routeName, 'customer_complain.') || str_starts_with($path, 'customer-complain') => 'complain',
             str_starts_with($routeName, 'mophalert.') || str_starts_with($path, 'mophalert') => 'moph_alert',
             str_starts_with($routeName, 'mra.') || str_starts_with($path, 'mra') => 'mra',
+            str_starts_with($routeName, 'kpi.') || str_starts_with($path, 'kpi') => 'kpi',
             str_starts_with($routeName, 'admin.') || str_starts_with($routeName, 'license.') || str_starts_with($path, 'admin') => 'admin',
             default => null,
         };
