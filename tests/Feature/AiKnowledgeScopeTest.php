@@ -53,6 +53,7 @@ class AiKnowledgeScopeTest extends TestCase
 
     public function test_upload_requires_a_valid_donkey_module_scope(): void
     {
+        Storage::fake(AiKnowledgeDoc::DISK);
         Storage::fake('public');
         (new DatabaseSeeder())->syncJsonSeeds();
         $admin = $this->admin();
@@ -84,6 +85,36 @@ class AiKnowledgeScopeTest extends TestCase
                 ->assertSessionHasNoErrors();
         }
         $this->assertEqualsCanonicalizing(['mra', 'global'], AiKnowledgeDoc::pluck('module_code')->all());
+        $this->assertCount(2, Storage::disk(AiKnowledgeDoc::DISK)->allFiles('knowledge'));
+        $this->assertSame([], Storage::disk('public')->allFiles('knowledge'));
+    }
+
+    public function test_upgrade_moves_old_public_files_to_private_storage(): void
+    {
+        Storage::fake(AiKnowledgeDoc::DISK);
+        Storage::fake('public');
+        // บัญชีผู้ดูแลโปรแกรมเท่านั้นที่กดอัปเกรดได้
+        $super = User::factory()->create(['username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME, 'role' => 'admin', 'active' => 'Y']);
+        Storage::disk('public')->put('knowledge/old.md', 'แผนยุทธศาสตร์');
+        $doc = AiKnowledgeDoc::create([
+            'title' => 'แผน', 'category' => 'นโยบาย / แผนยุทธศาสตร์', 'filename' => 'แผน.md',
+            'file_path' => 'knowledge/old.md', 'file_size' => 10, 'file_type' => 'md',
+            'status' => 'failed', 'uploaded_by' => $super->id, 'module_code' => 'global',
+        ]);
+        $this->assertSame('แผนยุทธศาสตร์', file_get_contents($doc->storage_path)); // ยังอ่านได้ก่อนย้าย
+
+        $steps = $this->actingAs($super)->postJson(route('admin.upgrade_structure'), ['action' => 'get_steps'])->assertOk();
+        $this->assertContains('secure_knowledge_files', array_column($steps->json('steps'), 'id'));
+        $this->actingAs($super)->postJson(route('admin.upgrade_structure'), ['step' => 'secure_knowledge_files'])
+            ->assertOk()->assertJsonPath('message', 'ย้ายไฟล์แล้ว 1 ไฟล์');
+
+        Storage::disk('public')->assertMissing('knowledge/old.md');
+        Storage::disk(AiKnowledgeDoc::DISK)->assertExists('knowledge/old.md');
+        $this->assertSame('แผนยุทธศาสตร์', file_get_contents($doc->storage_path));
+        $this->actingAs($super)->get(route('ai.knowledge.download', $doc->id))->assertOk();
+
+        $doc->deleteWithFiles();
+        Storage::disk(AiKnowledgeDoc::DISK)->assertMissing('knowledge/old.md');
     }
 
     public function test_index_shows_per_module_stats_and_filters(): void

@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Storage;
 
 class AiKnowledgeDoc extends Model
 {
+    /** ที่เก็บไฟล์ต้นฉบับ: storage/app/private — เปิดได้ผ่านปุ่มที่ตรวจสิทธิ์เท่านั้น */
+    public const DISK = 'local';
+
     protected $table = 'ai_knowledge_docs';
     protected $fillable = [
         'title',
@@ -46,14 +49,42 @@ class AiKnowledgeDoc extends Model
         return $bytes . ' B';
     }
 
-    public function getFileUrlAttribute(): string
-    {
-        return asset('storage/' . $this->file_path);
-    }
-
     public function getStoragePathAttribute(): string
     {
-        return storage_path('app/public/' . $this->file_path);
+        $private = Storage::disk(self::DISK)->path($this->file_path);
+        $legacy = Storage::disk('public')->path($this->file_path);
+
+        // ไฟล์ที่อัปไว้ก่อนย้ายมาเก็บแบบส่วนตัว ยังอ่านได้จนกว่าจะถูกย้าย
+        return !file_exists($private) && file_exists($legacy) ? $legacy : $private;
+    }
+
+    /**
+     * ย้ายไฟล์ที่เคยเก็บในโฟลเดอร์ public (เปิดผ่าน URL ได้โดยไม่ล็อกอิน) ไปพื้นที่ส่วนตัว — รันซ้ำได้
+     * ลบต้นทางเมื่อคัดลอกครบขนาดแล้วเท่านั้น
+     *
+     * @return array{moved: int, failed: int}
+     */
+    public static function moveFilesToPrivate(): array
+    {
+        $from = Storage::disk('public');
+        $to = Storage::disk(self::DISK);
+        $result = ['moved' => 0, 'failed' => 0];
+
+        foreach ($from->allFiles('knowledge') as $path) {
+            $stream = $from->readStream($path);
+            if ($stream) {
+                $to->writeStream($path, $stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }
+            clearstatcache();
+
+            $copied = $stream && $to->exists($path) && $to->size($path) === $from->size($path);
+            $result[$copied && $from->delete($path) ? 'moved' : 'failed']++;
+        }
+
+        return $result;
     }
 
     /**
@@ -62,8 +93,10 @@ class AiKnowledgeDoc extends Model
     public function deleteWithFiles(): bool
     {
         // 1. Delete physical file from storage
-        if ($this->file_path && Storage::disk('public')->exists($this->file_path)) {
-            Storage::disk('public')->delete($this->file_path);
+        foreach ([self::DISK, 'public'] as $disk) {
+            if ($this->file_path && Storage::disk($disk)->exists($this->file_path)) {
+                Storage::disk($disk)->delete($this->file_path);
+            }
         }
 
         // 2. Delete all related chunks

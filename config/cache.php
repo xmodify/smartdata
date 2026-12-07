@@ -47,6 +47,13 @@ return [
             'lock_table' => env('DB_CACHE_LOCK_TABLE'),
         ],
 
+        // ตัวนับโควตา AI แยกที่เก็บ — ปุ่ม Update Version สั่ง optimize:clear ซึ่งล้างเฉพาะ cache หลัก
+        'quota' => [
+            'driver' => env('QUOTA_CACHE_DRIVER', 'file'),
+            'path' => storage_path('framework/cache/quota'),
+            'lock_path' => storage_path('framework/cache/quota'),
+        ],
+
         'file' => [
             'driver' => 'file',
             'path' => storage_path('framework/cache/data'),

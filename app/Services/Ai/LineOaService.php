@@ -1061,7 +1061,7 @@ class LineOaService
         return (bool) preg_match('/(fname|lname|ptname|patient_name|fullname|ชื่อ.*สกุล|ชื่อผู้ป่วย|ชื่อคนไข้)/iu', $col);
     }
 
-    protected function maskPersonName(string $name): string
+    public function maskPersonName(string $name): string
     {
         $trimmed = trim($name);
         if ($trimmed === '' || $trimmed === '-' || str_contains($trimmed, '***')) {

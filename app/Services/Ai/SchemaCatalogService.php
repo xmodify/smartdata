@@ -146,6 +146,24 @@ class SchemaCatalogService
     }
 
     /**
+     * จำนวนหัวข้อที่เป็นปัจจุบันแล้ว / ที่ควรมี ของดองกี้ 1 โมดูล ด้วยโมเดล embedding ที่ใช้อยู่
+     *
+     * @return array{ready: int, expected: int}
+     */
+    public function vectorCoverage(ModuleAgentInterface $agent, string $moduleCode, string $embedModel): array
+    {
+        $sections = $this->buildVectorSections($agent);
+        $stored = \App\Models\AiKnowledgeVector::where('module_code', $moduleCode)->where('embed_model', $embedModel)
+            ->where('embedding_dim', '>', 0)->get(['content_hash', 'domain', 'title', 'content'])
+            ->keyBy(fn (\App\Models\AiKnowledgeVector $v) => $v->fingerprint());
+
+        return [
+            'ready' => count(array_filter($sections, fn ($s) => $stored->has(self::sectionHash($s)))),
+            'expected' => count($sections),
+        ];
+    }
+
+    /**
      * Render compact real column lists for a list of tables on a given DB connection.
      *
      * @param array<int, string> $tables

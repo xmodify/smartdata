@@ -21,6 +21,17 @@ class GeminiQuota
         '/flash|pro/' => ['rpm' => 5, 'rpd' => 20],
     ];
 
+    protected function store(): \Illuminate\Contracts\Cache\Repository
+    {
+        return Cache::store('quota');
+    }
+
+    /** นับคำขอที่ Laravel ส่งเอง (สร้างความรู้ / ฝังเอกสาร) — การนับต้องไม่ทำให้งานหลักล้ม */
+    public function recordCalls(string $model, int $n = 1): void
+    {
+        rescue(fn () => $this->bump($model, $n));
+    }
+
     public function isGemini(array $payload): bool
     {
         return ($payload['llm']['provider'] ?? '') === 'gemini';
@@ -56,24 +67,24 @@ class GeminiQuota
 
     public function usedToday(string $model): int
     {
-        return (int) Cache::get("gq_day_{$model}_" . $this->ptDay(), 0);
+        return (int) $this->store()->get("gq_day_{$model}_" . $this->ptDay(), 0);
     }
 
     public function usedThisMinute(string $model): int
     {
-        return (int) Cache::get("gq_min_{$model}_" . now()->format('YmdHi'), 0);
+        return (int) $this->store()->get("gq_min_{$model}_" . now()->format('YmdHi'), 0);
     }
 
     public function blockedUntil(string $model): ?Carbon
     {
-        $b = Cache::get('gq_block_' . md5($model));
+        $b = $this->store()->get('gq_block_' . md5($model));
 
         return (is_array($b) && $b['until'] > time()) ? Carbon::createFromTimestamp($b['until'], 'Asia/Bangkok') : null;
     }
 
-    protected function blockedIsDaily(string $model): bool
+    public function blockedIsDaily(string $model): bool
     {
-        $b = Cache::get('gq_block_' . md5($model));
+        $b = $this->store()->get('gq_block_' . md5($model));
 
         return is_array($b) && !empty($b['daily']);
     }
@@ -97,7 +108,7 @@ class GeminiQuota
             $daily = !empty($go['quota_daily']);
             $wait = (int) ($go['quota_retry_after_sec'] ?? 0);
             $until = $daily ? $this->nextDailyReset() : now('Asia/Bangkok')->addSeconds(max($wait, 15));
-            Cache::put('gq_block_' . md5($model), ['until' => $until->getTimestamp(), 'daily' => $daily], $until->copy()->addMinute());
+            $this->store()->put('gq_block_' . md5($model), ['until' => $until->getTimestamp(), 'daily' => $daily], $until->copy()->addMinute());
 
             if (($go['success'] ?? true) === false) {
                 $go['content'] = $this->message($model, $daily, $until);
@@ -137,10 +148,10 @@ class GeminiQuota
         $dayKey = "gq_day_{$model}_" . $this->ptDay();
         $minKey = "gq_min_{$model}_" . now()->format('YmdHi');
         foreach ([[$dayKey, 172800], [$minKey, 180]] as [$k, $ttl]) {
-            if (!Cache::has($k)) {
-                Cache::put($k, 0, $ttl);
+            if (!$this->store()->has($k)) {
+                $this->store()->put($k, 0, $ttl);
             }
-            Cache::increment($k, $n);
+            $this->store()->increment($k, $n);
         }
     }
 

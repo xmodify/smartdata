@@ -66,6 +66,117 @@ class AiAlertsTest extends TestCase
         Http::assertSent(fn ($r) => str_contains($r['messages'][0]['text'], 'ไม่มี BMS Session'));
     }
 
+    private function blockGemini(string $model): void
+    {
+        app(\App\Services\Ai\GeminiQuota::class)->afterChat(
+            ['llm' => ['provider' => 'gemini']],
+            ['success' => false, 'quota_hit' => true, 'quota_daily' => true, 'quota_model' => $model]
+        );
+    }
+
+    private function sentText(): string
+    {
+        return collect(Http::recorded())->map(fn ($pair) => $pair[0]['messages'][0]['text'])->implode("\n---\n");
+    }
+
+    public function test_quota_full_tells_whether_bms_backup_is_ready(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('gemini_model', 'chat-model');
+        AiSetting::set('gemini_deep_model', 'chat-model');
+        $this->blockGemini('chat-model');
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->assertStringContainsString('ไม่มี BMS Session สำรอง', $this->sentText());
+        $this->assertStringContainsString('HOSxP แล้วเปิด SmartData', $this->sentText());
+
+        Cache::flush();
+        $this->blockGemini('chat-model');
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'user_name' => 'นายสมชาย ใจดี', 'expires_at' => now()->addDays(2), 'is_active' => 'Y']);
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        $this->assertStringContainsString('ระบบสำรอง BMS พร้อมใช้แล้ว', $this->sentText()); // แจ้งกลับ
+        $this->assertStringContainsString('ใช้ได้อีกประมาณ 4', $this->sentText()); // ~47-48 ชม.
+        $this->assertStringNotContainsString('สมชาย', $this->sentText());
+    }
+
+    public function test_embedding_quota_full_does_not_claim_donkey_is_down(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('gemini_embed_model', 'embed-model');
+        $this->blockGemini('embed-model');
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        $this->assertStringContainsString('ยังตอบคำถามข้อมูลได้', $this->sentText());
+        $this->assertStringNotContainsString('BMS', $this->sentText());
+    }
+
+    public function test_recovery_is_announced_once_after_quota_resets(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('gemini_model', 'chat-model');
+        AiSetting::set('gemini_deep_model', 'chat-model');
+        AiSetting::set('gemini_embed_model', 'embed-model');
+        AiSetting::set('ai_fallback_bms', 'N');
+        $this->blockGemini('chat-model');
+        $this->blockGemini('embed-model');
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->assertStringNotContainsString('กลับมา', $this->sentText());
+
+        $this->travel(2)->days();
+        // บล็อกเก็บเป็นเวลาจริง (time()) จึงจำลองการหมดเวลาด้วยการล้างรายการพัก
+        foreach (['chat-model', 'embed-model'] as $model) {
+            Cache::store('quota')->forget('gq_block_' . md5($model));
+        }
+        $this->travelBack();
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $count = count(Http::recorded());
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        $this->assertStringContainsString('ดองกี้ตอบได้ตามปกติ', $this->sentText());
+        $this->assertStringContainsString('ค้นเอกสารคลังความรู้ได้ตามปกติ', $this->sentText());
+        $this->assertStringContainsString('สร้างความรู้ไม่ครบ', $this->sentText());
+        $this->assertSame($count, count(Http::recorded()));
+    }
+
+    public function test_short_per_minute_limit_is_not_announced(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'gemini');
+        AiSetting::set('gemini_model', 'chat-model');
+        app(\App\Services\Ai\GeminiQuota::class)->afterChat(
+            ['llm' => ['provider' => 'gemini']],
+            ['success' => false, 'quota_hit' => true, 'quota_daily' => false, 'quota_retry_after_sec' => 30, 'quota_model' => 'chat-model']
+        );
+
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_new_bms_session_after_none_is_announced(): void
+    {
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+        $this->setupAdminWithLine();
+        AiSetting::set('active_provider', 'bms');
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        BmsSession::create(['session_id' => 'AAAAAAAA-1', 'expires_at' => now()->addHours(5), 'is_active' => 'Y']);
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+        $this->artisan('ai:check-alerts')->assertSuccessful();
+
+        Http::assertSentCount(2);
+        $this->assertStringContainsString('ได้ BMS Session ใหม่แล้ว', $this->sentText());
+    }
+
     public function test_gemini_quota_80_percent_alert(): void
     {
         Http::fake(['api.line.me/*' => Http::response([], 200)]);

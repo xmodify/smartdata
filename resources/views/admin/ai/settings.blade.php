@@ -505,7 +505,7 @@
                         <div id="section-gemini" class="provider-config-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
                             @if(!empty($geminiQuota))
                             <div class="card border-0 bg-light mb-3"><div class="card-body py-2 px-3">
-                                <div class="fw-bold small mb-1"><i class="fas fa-tachometer-alt text-primary me-1"></i> โควตา Gemini วันนี้ (นับโดยระบบนี้)</div>
+                                <div class="fw-bold small mb-1"><i class="fas fa-tachometer-alt text-primary me-1"></i> โควตา Gemini วันนี้ (นับโดยระบบนี้ — รวมแชตและการสร้างความรู้)</div>
                                 @foreach($geminiQuota as $q)
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small py-1">
                                         <code>{{ $q['model'] }}</code>

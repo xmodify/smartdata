@@ -81,6 +81,20 @@ class IndexAiSchemasSkipUnchangedTest extends TestCase
             ->assertSee(DateThai(now()->toDateString()));
     }
 
+    public function test_indexing_is_counted_in_embedding_quota_and_survives_cache_clear(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true, 'embedding' => [0.1, 0.2, 0.3]], 200)]);
+        \App\Models\AiSetting::set('active_provider', 'gemini');
+        \App\Models\AiSetting::set('gemini_embed_model', 'embed-model');
+
+        $this->artisan('ai:index-schemas', ['--module' => 'complain'])->assertExitCode(0);
+        \Illuminate\Support\Facades\Cache::flush(); // เหมือน optimize:clear ตอน Update Version
+
+        $quota = app(\App\Services\Ai\GeminiQuota::class);
+        $this->assertSame($this->embedCalls(), $quota->usedToday('embed-model'));
+        $this->assertGreaterThan(0, $quota->usedToday('embed-model'));
+    }
+
     public function test_vectors_built_before_content_hash_existed_are_not_embedded_again(): void
     {
         Http::fake(['*' => Http::response(['success' => true, 'embedding' => [0.1, 0.2, 0.3]], 200)]);

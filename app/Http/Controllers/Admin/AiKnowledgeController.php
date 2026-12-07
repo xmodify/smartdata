@@ -110,17 +110,14 @@ class AiKnowledgeController extends Controller
                 fn () => app(\App\Services\Ai\SchemaCatalogService::class)->driftReport($agent)
             );
             // เทียบจากเนื้อหาจริง ไม่ใช่เวลาแก้ไฟล์ (git pull เปลี่ยนเวลาไฟล์แม้เนื้อหาเดิม)
-            $sections = app(\App\Services\Ai\SchemaCatalogService::class)->buildVectorSections($agent);
-            $stored = $hasTable
-                ? \App\Models\AiKnowledgeVector::where('module_code', $code)->where('embed_model', $embedModel)
-                    ->where('embedding_dim', '>', 0)->get(['content_hash', 'domain', 'title', 'content'])
-                    ->keyBy(fn (\App\Models\AiKnowledgeVector $v) => $v->fingerprint())
-                : collect();
-            $ready = count(array_filter($sections, fn ($s) => $stored->has(\App\Services\Ai\SchemaCatalogService::sectionHash($s))));
+            $catalog = app(\App\Services\Ai\SchemaCatalogService::class);
+            $coverage = $hasTable
+                ? $catalog->vectorCoverage($agent, $code, $embedModel)
+                : ['ready' => 0, 'expected' => count($catalog->buildVectorSections($agent))];
 
             $rows[] = [
-                'expected' => count($sections),
-                'ready' => $ready,
+                'expected' => $coverage['expected'],
+                'ready' => $coverage['ready'],
                 'drift' => $drift,
                 'code' => $code,
                 'name' => $agent->shortName(),
@@ -243,9 +240,11 @@ class AiKnowledgeController extends Controller
             $ext = strtolower($file->getClientOriginalExtension());
             $size = $file->getSize();
 
-            // Store in storage/app/public/knowledge
             $storedName = Str::uuid() . '.' . $ext;
-            $path = $file->storeAs('knowledge', $storedName, 'public');
+            $path = $file->storeAs('knowledge', $storedName, AiKnowledgeDoc::DISK);
+            if (!$path) {
+                throw new Exception('บันทึกไฟล์ลง storage/app/private ไม่ได้ ตรวจสิทธิ์เขียนของโฟลเดอร์');
+            }
 
             $docData = [
                 'title' => $request->input('title'),

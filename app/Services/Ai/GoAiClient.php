@@ -421,6 +421,10 @@ class GoAiClient
         }
 
         $resp = $this->http(90)->post($this->baseUrl() . '/v1/embed', $body);
+        // Go ตอบกลับ = คำขอถึง Gemini แล้ว (รวมที่ถูกปฏิเสธ) — แชตนับแยกจาก llm_calls จึงไม่นับซ้ำ
+        if (($llm['provider'] ?? '') === 'gemini') {
+            app(GeminiQuota::class)->recordCalls((string) $llm['embed_model'], is_array($input) ? count($input) : 1);
+        }
         if (!$resp->successful() || !$resp->json('success')) {
             $msg = $resp->json('message') ?? ('HTTP ' . $resp->status());
             throw new Exception('Go AI Embed Failed: ' . $msg);

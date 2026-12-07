@@ -300,7 +300,8 @@ class StructureController extends Controller
             }
 
             $steps[] = ['id' => 'sync_seed_data', 'name' => 'นำเข้าข้อมูลตั้งต้นระบบ...'];
-            $steps[] = ['id' => 'check_go_ai_service', 'name' => 'ตรวจสอบบริการ Go AI Microservice (smartdata-ai)...'];
+            $steps[] = ['id' => 'secure_knowledge_files', 'name' => 'ย้ายไฟล์ฐานความรู้ไปพื้นที่ส่วนตัว...'];
+            $steps[] = ['id' => 'check_go_ai_service','name' => 'ตรวจสอบบริการ Go AI Microservice (smartdata-ai)...'];
 
             // สร้าง Vector ของ schema/ตัวอย่าง SQL ใหม่ทีละโมดูล (แยกขั้นเพื่อไม่ให้ request เดียวนานเกินไป)
             foreach (app(\App\Services\Ai\Modules\ModuleAgentRegistry::class)->allModuleAgents() as $code => $agent) {
@@ -344,6 +345,15 @@ class StructureController extends Controller
                         'success' => true, 
                         'message' => count($log) > 0 ? implode(', ', $log) : 'ข้อมูลตั้งต้นระบบเป็นปัจจุบันแล้ว'
                     ]);
+
+                case 'secure_knowledge_files':
+                    $res = \App\Models\AiKnowledgeDoc::moveFilesToPrivate();
+                    $msg = $res['moved'] > 0 ? "ย้ายไฟล์แล้ว {$res['moved']} ไฟล์" : 'ไม่มีไฟล์ที่ต้องย้าย';
+                    if ($res['failed'] > 0) {
+                        $msg .= " [แจ้งเตือน] ย้ายไม่สำเร็จ {$res['failed']} ไฟล์ ตรวจสิทธิ์เขียนของ storage";
+                    }
+
+                    return response()->json(['success' => true, 'message' => $msg]);
 
                 case 'check_go_ai_service':
                     $res = app(\App\Services\Ai\GoAiProcessManager::class)->ensureRunning(false);

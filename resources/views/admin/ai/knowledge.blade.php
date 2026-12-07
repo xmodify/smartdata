@@ -214,7 +214,7 @@
             <h5 class="fw-bold mb-0 text-dark">
                 <i class="fas fa-folder-open text-primary me-2"></i>รายการเอกสารความรู้{{ $filterModule === '' ? 'ทั้งหมด' : ' — ' . ($moduleMap->get($filterModule)->name ?? 'ข้อมูล รพ.') }}
             </h5>
-            <span class="text-muted small">จัดเก็บที่ <code>storage/app/public/knowledge/</code></span>
+            <span class="text-muted small">จัดเก็บที่ <code>storage/app/private/knowledge/</code></span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
