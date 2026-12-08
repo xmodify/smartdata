@@ -525,6 +525,31 @@ class KpiModuleTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSentCount(3);
     }
 
+    public function test_reimport_applies_the_revised_digital_hospital_kpis(): void
+    {
+        $import = fn () => \App\Services\Kpi\KpiStrategySeedService::importHuataphan2570(2570);
+        $link = fn (string $sp) => \App\Models\KpiStrategyLink::with('item.template')->where('sp_code', $sp)->sole();
+        $import();
+
+        // จำลองข้อมูลที่นำเข้าจากแผนฉบับก่อนแก้: นวัตกรรมใช้รหัส SP4.4.03 และยังไม่มีตัว PDPA
+        $pdpa = $link('SP4.4.03');
+        $pdpa->item->forceDelete();
+        $pdpa->item->template->forceDelete();
+        $pdpa->delete();
+        $innovation = $link('SP4.4.04');
+        $innovation->update(['sp_code' => 'SP4.4.03', 'sort_order' => 3]);
+        $link('SP4.4.02')->item->template->update(['name' => 'อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์ = 0 และผ่าน PDPA 100%']);
+
+        $import();
+        $import();
+
+        $this->assertSame($innovation->item_id, $link('SP4.4.04')->item_id);
+        $this->assertSame('SP4_4_03_PDPA', $link('SP4.4.03')->item->template_code);
+        $this->assertSame('อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์', $link('SP4.4.02')->item->template->name);
+        $this->assertNotNull($link('SP1.2.05')->item);
+        $this->assertSame(48, \App\Models\KpiStrategyLink::count());
+    }
+
     public function test_strategic_plan_import_views_scoring_and_multi_year_rollover(): void
     {
         Carbon::setTestNow('2027-04-15'); // ปีงบ 2570 จบ Q1–Q2 แล้ว

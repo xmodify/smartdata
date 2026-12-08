@@ -92,6 +92,8 @@ class KpiStrategySeedService
                 $focusMap[$order] = $focus->id;
             }
 
+            self::applyRevisions($plan->id);
+
             // โครงสร้าง 4 ชั้น: พันธกิจ → ยุทธศาสตร์ → เป้าประสงค์ → กลยุทธ์
             $tree = self::planBlueprint();
             $pctTeam = KpiTeam::where('code', 'PCT')->first();
@@ -154,6 +156,25 @@ class KpiStrategySeedService
         });
 
         return $stats;
+    }
+
+    /**
+     * ปรับข้อมูลที่นำเข้าไว้ก่อนแผนฉบับแก้ไข (ต้องทำก่อนจับคู่ด้วยรหัส SP) — กดนำเข้าซ้ำได้
+     * SP4.4.02 เดิมแยกเป็น 2 ตัว (ภัยไซเบอร์ / PDPA) ทำให้ KPI นวัตกรรมเลื่อนจาก SP4.4.03 เป็น SP4.4.04
+     */
+    private static function applyRevisions(int $planId): void
+    {
+        $nodeIds = KpiStrategicNode::where('plan_id', $planId)->pluck('id');
+
+        KpiStrategyLink::whereIn('tactic_id', $nodeIds)
+            ->where('sp_code', 'SP4.4.03')
+            ->whereHas('item', fn ($q) => $q->where('template_code', 'SP4_4_03'))
+            ->update(['sp_code' => 'SP4.4.04', 'sort_order' => 4]);
+
+        // เปลี่ยนชื่อเฉพาะตัวที่ยังเป็นชื่อเดิม ไม่ทับชื่อที่ผู้ใช้แก้เอง
+        KpiTemplate::where('code', 'SP4_4_02')
+            ->where('name', 'อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์ = 0 และผ่าน PDPA 100%')
+            ->update(['name' => 'อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์']);
     }
 
     private static function upsertNode(int $planId, ?int $parentId, string $type, string $code, array $attrs, array &$stats): KpiStrategicNode
@@ -223,7 +244,7 @@ class KpiStrategySeedService
         }
 
         // 2. สร้าง Template + Item ใหม่
-        $tplCode = str_replace('.', '_', $kDef['sp']);
+        $tplCode = $kDef['tpl'] ?? str_replace('.', '_', $kDef['sp']);
         $template = KpiTemplate::withTrashed()->where('code', $tplCode)->first();
         if ($template && $template->trashed()) {
             $template->restore();
@@ -264,7 +285,7 @@ class KpiStrategySeedService
         ]);
     }
 
-    /** โครงแผนยุทธศาสตร์ รพ.หัวตะพาน 2570–2574 ครบ 4 พันธกิจ 4 ยุทธศาสตร์ 14 กลยุทธ์ 44 KPI */
+    /** โครงแผนยุทธศาสตร์ รพ.หัวตะพาน 2570–2574 ครบ 4 พันธกิจ 4 ยุทธศาสตร์ 14 กลยุทธ์ 48 KPI */
     private static function planBlueprint(): array
     {
         $tpsScale = ['1' => 'D', '2' => 'C', '3' => 'B', '4' => 'B+', '5' => 'A'];
@@ -300,6 +321,7 @@ class KpiStrategySeedService
                                     ['sp' => 'SP1.2.02', 'pct_code' => 'KPI52', 'src' => 'KPI52 · PCT', 'name' => 'ผู้ป่วยความดันโลหิตสูงควบคุม BP < 140/90 mmHg', 'mult' => 100, 'freq' => 3, 'op' => '>=', 'target' => 60],
                                     ['sp' => 'SP1.2.03', 'pct_code' => 'KPI53', 'src' => 'KPI53 · PCT', 'name' => 'ผู้ป่วย CKD ที่อัตราการลดลงของ eGFR < 5/ปี', 'mult' => 100, 'freq' => 3, 'op' => '>=', 'target' => 66],
                                     ['sp' => 'SP1.2.04', 'pct_code' => 'KPI63', 'src' => 'KPI63 · PCT', 'name' => 'ผู้ป่วย Palliative ได้ทำ Family meeting และ ACP', 'mult' => 100, 'freq' => 3, 'op' => '>=', 'target' => 50],
+                                    ['sp' => 'SP1.2.05', 'pct_code' => 'KPI67', 'src' => 'KPI67 · PCT', 'name' => 'ร้อยละผู้ป่วยเบาหวาน/ความดันโลหิตสูงที่ CVD Risk ≥20% ในไตรมาส 1–2 แล้วลดเป็น <20% ในไตรมาส 3–4', 'mult' => 100, 'freq' => 12, 'op' => '>=', 'target' => 50],
                                 ],
                             ],
                             [
@@ -452,8 +474,10 @@ class KpiStrategySeedService
                                 'code' => '4.4', 'tag' => 'WO', 'name' => 'Digital Hospital & ความปลอดภัยข้อมูล', 'desc' => 'AI • Paperless • Telemedicine • Cybersecurity • PDPA',
                                 'kpis' => [
                                     ['sp' => 'SP4.4.01', 'src' => 'เกณฑ์ กสธ.', 'name' => 'ผ่านเกณฑ์โรงพยาบาลอัจฉริยะ (Smart Hospital) ระดับเพชร', 'mult' => 1, 'agg' => 'latest', 'scale' => $smartScale, 'freq' => 12, 'op' => '>=', 'target' => 3],
-                                    ['sp' => 'SP4.4.02', 'src' => 'เสนอ', 'name' => 'อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์ = 0 และผ่าน PDPA 100%', 'mult' => 0, 'unit' => 'ครั้ง', 'agg' => 'sum', 'freq' => 3, 'op' => '=', 'target' => 0],
-                                    ['sp' => 'SP4.4.03', 'src' => 'เสนอ', 'name' => 'นวัตกรรม/R2R ที่นำไปใช้จริงและมีผลลัพธ์วัดได้ (อย่างน้อย 1 เรื่องต่อยุทธศาสตร์)', 'mult' => 0, 'unit' => 'เรื่อง', 'agg' => 'sum', 'freq' => 6, 'op' => '>=', 'target' => 4],
+                                    ['sp' => 'SP4.4.02', 'src' => 'เสนอ', 'name' => 'อุบัติการณ์ข้อมูลรั่วไหล/ระบบหยุดชะงักจากภัยไซเบอร์', 'mult' => 0, 'unit' => 'ครั้ง', 'agg' => 'sum', 'freq' => 3, 'op' => '=', 'target' => 0],
+                                    ['sp' => 'SP4.4.03', 'tpl' => 'SP4_4_03_PDPA', 'src' => 'เสนอ', 'name' => 'หน่วยงานผ่านการตรวจประเมิน PDPA ภายใน', 'mult' => 100, 'freq' => 3, 'op' => '=', 'target' => 100],
+                                    // tpl คงรหัสเดิมไว้ เพื่อให้ผลงานของ KPI ตัวนี้ต่อเนื่องจากตอนที่ใช้รหัส SP4.4.03
+                                    ['sp' => 'SP4.4.04', 'tpl' => 'SP4_4_03', 'src' => 'เสนอ', 'name' => 'นวัตกรรม/R2R ที่นำไปใช้จริงและมีผลลัพธ์วัดได้ (อย่างน้อย 1 เรื่องต่อยุทธศาสตร์)', 'mult' => 0, 'unit' => 'เรื่อง', 'agg' => 'sum', 'freq' => 6, 'op' => '>=', 'target' => 4],
                                 ],
                             ],
                         ],

@@ -21,10 +21,11 @@
 
 ## การเชื่อมโยงแผนยุทธศาสตร์ (2570–2574 และปีถัดไป)
 - แยกโครง **แผน 5 ปี** (`kpi_strategic_plans`, `kpi_strategic_nodes` 4 ชั้น: `mission → strategy → goal → tactic`, `kpi_strategic_plan_years`) ออกจาก **ข้อมูลรายปีงบ** (`kpi_annual_focuses`, `kpi_items`, `kpi_strategy_links`) จึงรองรับแผนรอบถัดไปและย้อนดูปีเดิมโดยประวัติไม่เพี้ยน
-- **Single Source of Truth:** KPI ของทีมนำ/หน่วยงาน (เช่น 14 ตัวที่คัดจาก PCT) ผูกขึ้นกลยุทธ์ผ่าน `kpi_strategy_links` ได้โดยไม่สร้างซ้ำ รหัสยุทธศาสตร์ `SPx.x.xx` เก็บแยกที่ตารางลิงก์และรันอัตโนมัติ (ไม่ทับ `kpi_templates.code`)
+- **Single Source of Truth:** KPI ของทีมนำ/หน่วยงาน (เช่น ตัวที่คัดจาก PCT) ผูกขึ้นกลยุทธ์ผ่าน `kpi_strategy_links` ได้โดยไม่สร้างซ้ำ รหัสยุทธศาสตร์ `SPx.x.xx` เก็บแยกที่ตารางลิงก์และรันอัตโนมัติ (ไม่ทับ `kpi_templates.code`)
 - **ชนิดค่าและวิธีสรุปสะสม:** `kpi_templates` รองรับ `multiplier = 1` (ค่าตัวเลข/ดัชนี/ระดับ), `unit_label`, `aggregation` (`auto` / `sum` / `latest` / `avg`), `allow_negative` (เช่น EBITDA), และ `scale_labels` (เกรด TPS / ระดับ Smart Hospital) · `kpi_items` เก็บ `baseline_year`, `baseline_value`, `baseline_note`
 - **คัดลอกข้ามปี (`copyYear`):** คัดลอก `kpi_items`, `kpi_item_users` และสายเชื่อมกลยุทธ์ (`kpi_strategy_links` + `sp_code`) ไปปีงบถัดไปอัตโนมัติ
 - **คำนวณคะแนนยุทธศาสตร์ (`KpiStrategyService`):** คิดคะแนนระดับ KPI → กลยุทธ์ → ยุทธศาสตร์ S1–S4 → ถ่วงน้ำหนักเป็น `SP0.0.01` (ตั้งค่าแผนได้ 2 โหมด: `pass_fail` ผ่าน=100%/ไม่ผ่าน=0% หรือ `proportional` สัดส่วนเทียบเป้า)
+- **อัปเดตแผน รพ.หัวตะพานจาก `docs/kpi/mindmap.html`:** หน้า Mind Map ในระบบสร้างจากฐานข้อมูล ไม่ได้อ่านไฟล์ HTML — ต้องแก้ `KpiStrategySeedService::planBlueprint()` ให้ตรงกัน แล้วกดปุ่ม “นำเข้าโครงแผน รพ.หัวตะพาน” (ตั้งค่า → แผนยุทธศาสตร์) ปุ่มอัปเกรดไม่ทำให้ · ถ้ารหัส SP ถูกเลื่อน/แยก ต้องเพิ่มขั้นย้ายข้อมูลเดิมใน `applyRevisions()` เพราะการนำเข้าจับคู่ด้วยรหัส SP
 
 ## สิทธิ์
 - เจ้าหน้าที่ที่เปิดใช้งานทุกคนเข้า Smart KPI ได้อัตโนมัติ ไม่ต้องติ๊กสิทธิ์: เห็น งานของฉัน / แผนยุทธศาสตร์ รพ. / องค์กร / ทีมนำ / หน่วยงาน ดูได้ทุกทีมและหน่วยงาน (`PermissionService::getUserProfile()`)
