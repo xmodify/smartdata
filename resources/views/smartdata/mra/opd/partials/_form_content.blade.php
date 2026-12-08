@@ -122,14 +122,14 @@
                 <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
                     <div>
                         <div class="fw-bold text-primary small">
-                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>คำแนะนำเบื้องต้นจาก AI (On-Premise · ตัดข้อมูลส่วนบุคคลแล้ว)
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>คำแนะนำเบื้องต้นจาก AI (ตัดข้อมูลส่วนบุคคลแล้ว)
                             <span class="badge bg-primary-subtle text-primary ms-1" id="aiModelBadge"></span>
                         </div>
                         <div class="small mt-1" id="aiSummaryText"></div>
                     </div>
                     <div class="d-flex flex-wrap gap-1">
-                        <button type="button" class="btn btn-sm btn-primary" id="btnAiApply"><i class="fa-solid fa-check-double me-1"></i>เติมคำแนะนำ AI (เฉพาะข้อที่ยังไม่เลือก)</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAiClear">ล้าง</button>
+                        <button type="button" class="btn btn-sm btn-primary btn-ai-apply"><i class="fa-solid fa-check-double me-1"></i>เติมคำแนะนำ AI (เฉพาะข้อที่ยังไม่เลือก)</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-ai-clear">ล้าง</button>
                     </div>
                 </div>
             </div>
@@ -214,17 +214,21 @@
                 <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-floppy-disk me-1"></i>{{ !empty($isPostCreate) ? 'บันทึกผล Post-Audit' : 'บันทึกผล Audit' }}</button>
                 <hr class="my-3">
                 @if (!empty($aiAvail['available']))
-                    <button type="button" class="btn btn-outline-primary w-100 btn-ai-assist" data-section="all">
-                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI ช่วยประเมินเบื้องต้น
-                    </button>
-                    <div class="text-muted mt-1" style="font-size:.73rem">
-                        ช่วยร่าง: Content 1–4 และ Coding Audit (On-Premise GB10 · ไม่ส่งชื่อ/HN/VN)
+                    <div id="aiStickyActions" class="d-none mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary w-100 btn-ai-apply">
+                            <i class="fa-solid fa-check-double me-1"></i>เติมคำแนะนำ AI (ข้อที่ยังว่าง)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1 btn-ai-clear">
+                            ล้างคำแนะนำ AI
+                        </button>
+                    </div>
+                    <div class="text-muted" style="font-size:.73rem">
+                        <i class="fa-solid fa-wand-magic-sparkles text-primary me-1"></i>AI พร้อมใช้งานในส่วน A และส่วน B ({{ $aiAvail['label'] ?? 'On-Premise GB10' }} · ไม่ส่งชื่อ/HN/VN)
                     </div>
                 @else
-                    <button type="button" class="btn btn-outline-secondary w-100" disabled title="{{ $aiAvail['reason'] ?? '' }}">
-                        <i class="fa-solid fa-shield-halved me-1"></i>AI ช่วยประเมิน (ปิดตาม PDPA)
-                    </button>
-                    <div class="text-muted mt-1" style="font-size:.73rem">{{ $aiAvail['reason'] ?? 'ใช้ได้เฉพาะ On-Premise AI (GB10)' }}</div>
+                    <div class="text-muted" style="font-size:.73rem">
+                        <i class="fa-solid fa-shield-halved me-1"></i>{{ $aiAvail['reason'] ?? 'AI ช่วยประเมินยังไม่พร้อมใช้งาน' }}
+                    </div>
                 @endif
                 @else
                     <div class="alert alert-secondary small mb-0">

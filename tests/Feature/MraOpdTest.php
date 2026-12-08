@@ -12,7 +12,9 @@ use App\Services\PermissionService;
 use Database\Seeders\ModuleRegistrySeeder;
 use Database\Seeders\MraCriteriaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Mockery;
 use Tests\TestCase;
@@ -28,6 +30,8 @@ class MraOpdTest extends TestCase
         \Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
         (new ModuleRegistrySeeder())->run();
         (new MraCriteriaSeeder())->run();
+        Cache::flush();
+        Cache::put(\App\Services\Mra\MraAiAssistService::GB10_HEALTH_CACHE_PREFIX . md5('http://192.168.1.100:4000/v1'), false, 60);
         PermissionService::clearAllCaches();
 
         $hosxp = Mockery::mock(MraHosxpService::class);
@@ -372,23 +376,86 @@ class MraOpdTest extends TestCase
         ])->assertOk()->assertJson(['ok' => true, 'key' => '691129000001']);
     }
 
-    public function test_ai_assist_blocks_cloud_provider_for_opd(): void
+    public function test_ai_assist_blocks_when_gb10_and_bms_unavailable_for_opd(): void
     {
         $admin = $this->admin();
 
-        $goCloud = Mockery::mock(\App\Services\Ai\GoAiClient::class);
-        $goCloud->shouldReceive('buildLlmConfig')->andReturn(['provider' => 'bms', 'fast_model' => 'gemma4']);
-        $goCloud->shouldNotReceive('complete');
-        $this->app->instance(\App\Services\Ai\GoAiClient::class, $goCloud);
+        $go = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'bms'])->andReturn([
+            'provider' => 'bms',
+            'base_url' => 'https://ai-api.kube.bmscloud.in.th/v1',
+            'api_key' => '',
+            'fast_model' => 'gemma4',
+        ]);
+        $go->shouldNotReceive('complete');
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $go);
 
         $this->actingAs($admin)->postJson('/mra/opd/ai-assist/691129000001', ['section' => 'all'])
             ->assertStatus(422)
             ->assertJson(['ok' => false]);
     }
 
+    public function test_ai_assist_falls_back_to_bms_when_gb10_unreachable_for_opd(): void
+    {
+        $admin = $this->admin();
+
+        $hosxp = Mockery::mock(MraHosxpService::class);
+        $hosxp->shouldReceive('getOpdAiContext')->once()->with('691129000001')->andReturn([
+            'demographics' => ['sex' => 'ชาย', 'age_y' => 35, 'is_er' => false, 'is_admitted' => false],
+            'profile_checks' => ['has_name_sex_hn_dob' => true, 'has_address_and_cid' => true, 'has_emergency_contact' => true, 'has_allergy_record' => true, 'has_bloodgrp' => true],
+            'opdscreen' => ['cc' => 'ไข้ ไอ 2 วัน', 'hpi' => 'มีไข้ ไอแห้ง 2 วัน', 'pe_summary' => 'throat injected', 'vitals' => ['bps' => 120, 'bpd' => 80, 'pulse' => 76, 'rr' => 20, 'temperature' => 37.5, 'bw' => 60, 'height' => 165]],
+            'coded_diags' => [['code_type' => 'pdx', 'diagtype' => '1', 'code' => 'J069', 'name' => 'Acute URI']],
+            'coded_procs' => [],
+            'treatment' => ['drug_count' => 1, 'drugs' => ['Paracetamol 500mg'], 'lab_orders' => 0, 'lab_results' => 0, 'xray_reports' => 0, 'followup_appointments' => 0],
+        ]);
+        $this->app->instance(MraHosxpService::class, $hosxp);
+
+        $go = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'bms'])->andReturn([
+            'provider' => 'bms',
+            'base_url' => 'https://ai-api.kube.bmscloud.in.th/v1',
+            'api_key' => 'bms-session-live-123',
+            'fast_model' => 'gemma4',
+        ]);
+        $go->shouldReceive('complete')->once()
+            ->with(Mockery::type('array'), Mockery::type('array'), ['provider' => 'bms', '_rotate' => true])
+            ->andReturn(json_encode([
+                'summary' => 'ใช้ BMS สำรองวิเคราะห์ครบถ้วน',
+                'sections' => [
+                    'HISTORY' => ['bonus' => false, 'note' => 'มี CC และ HPI', 'items' => ['1' => ['result' => 'pass', 'reason' => 'ครบ']]],
+                ],
+                'coding' => [['original_code' => 'J069', 'code_type' => 'pdx', 'result' => 'correct', 'expected_code' => '', 'reason' => 'ตรง']],
+                'missing_codes' => [],
+            ], JSON_UNESCAPED_UNICODE));
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $go);
+
+        $this->actingAs($admin)->postJson('/mra/opd/ai-assist/691129000001', ['section' => 'MRA'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('target', 'MRA')
+            ->assertJsonPath('provider', 'bms')
+            ->assertJsonPath('fallback', true)
+            ->assertJsonPath('model', 'gemma4')
+            ->assertJsonPath('coding', []);
+    }
+
     public function test_ai_assist_works_on_gb10_for_opd(): void
     {
         $admin = $this->admin();
+        Cache::flush();
+        Http::fake(['http://192.168.1.100:4000/v1/models' => Http::response(['data' => []], 200)]);
 
         $hosxp = Mockery::mock(MraHosxpService::class);
         $hosxp->shouldReceive('getOpdAiContext')->once()->with('691129000001')->andReturn([
@@ -402,26 +469,35 @@ class MraOpdTest extends TestCase
         $this->app->instance(MraHosxpService::class, $hosxp);
 
         $goLocal = Mockery::mock(\App\Services\Ai\GoAiClient::class);
-        $goLocal->shouldReceive('buildLlmConfig')->andReturn(['provider' => 'gb10', 'fast_model' => 'hospital-fast']);
-        $goLocal->shouldReceive('complete')->once()->andReturn(json_encode([
-            'summary' => 'บันทึก CC และสัญญาณชีพครบถ้วน',
-            'sections' => [
-                'HISTORY' => [
-                    'bonus' => true,
-                    'note' => 'มี CC และ HPI',
-                    'items' => ['1' => ['result' => 'pass', 'reason' => 'มีอาการและระยะเวลา 2 วัน']],
+        $goLocal->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
+        $goLocal->shouldReceive('complete')->once()
+            ->with(Mockery::type('array'), Mockery::type('array'), ['provider' => 'gb10'])
+            ->andReturn(json_encode([
+                'summary' => 'บันทึก CC และสัญญาณชีพครบถ้วน',
+                'sections' => [
+                    'HISTORY' => [
+                        'bonus' => true,
+                        'note' => 'มี CC และ HPI',
+                        'items' => ['1' => ['result' => 'pass', 'reason' => 'มีอาการและระยะเวลา 2 วัน']],
+                    ],
                 ],
-            ],
-            'coding' => [
-                ['original_code' => 'J069', 'code_type' => 'pdx', 'result' => 'correct', 'expected_code' => '', 'reason' => 'สอดคล้องกับ URI'],
-            ],
-            'missing_codes' => [],
-        ], JSON_UNESCAPED_UNICODE));
+                'coding' => [
+                    ['original_code' => 'J069', 'code_type' => 'pdx', 'result' => 'correct', 'expected_code' => '', 'reason' => 'สอดคล้องกับ URI'],
+                ],
+                'missing_codes' => [],
+            ], JSON_UNESCAPED_UNICODE));
         $this->app->instance(\App\Services\Ai\GoAiClient::class, $goLocal);
 
         $this->actingAs($admin)->postJson('/mra/opd/ai-assist/691129000001', ['section' => 'all'])
             ->assertOk()
             ->assertJsonPath('ok', true)
+            ->assertJsonPath('provider', 'gb10')
+            ->assertJsonPath('fallback', false)
             ->assertJsonPath('sections.HISTORY.bonus', true)
             ->assertJsonPath('coding.0.result', 'correct');
     }
@@ -479,5 +555,57 @@ class MraOpdTest extends TestCase
             ->assertOk()
             ->assertSee('หลังแก้ (Post):')
             ->assertSee('100%');
+    }
+
+    public function test_opd_queue_workflow_store_sync_on_audit_and_cleanup(): void
+    {
+        $admin = $this->admin();
+
+        // 1) เก็บเคสเข้าคิวรอตรวจ (พร้อมชื่อชุด/รอบ)
+        $this->actingAs($admin)->postJson('/mra/opd/queue', [
+            'batch_name' => 'ต.ค. 2569',
+            'cases' => [
+                ['vn' => '691129000001', 'hn' => '123456789', 'patient_name' => 'นายทดสอบ ระบบ', 'regdate' => '2026-11-29', 'ward_name' => 'OPD อายุรกรรม', 'pdx' => 'J069'],
+                ['vn' => '691129000002', 'hn' => '123456790', 'patient_name' => 'นางทดสอบ สอง', 'regdate' => '2026-11-29', 'ward_name' => 'OPD ทั่วไป', 'pdx' => 'I10'],
+            ],
+        ])->assertOk()->assertJson(['ok' => true, 'added' => 2, 'skipped' => 0, 'pending_count' => 2]);
+
+        // เก็บซ้ำต้องข้าม
+        $this->actingAs($admin)->postJson('/mra/opd/queue', [
+            'batch_name' => 'ต.ค. 2569',
+            'cases' => [['vn' => '691129000001', 'hn' => '123456789']],
+        ])->assertOk()->assertJson(['ok' => true, 'added' => 0, 'skipped' => 1]);
+
+        $this->actingAs($admin)->get('/mra/opd')
+            ->assertOk()
+            ->assertSee('ต.ค. 2569')
+            ->assertSee('691129000001');
+
+        // 2) บันทึกผลประเมิน VN 691129000001 -> คิวเปลี่ยนเป็น audited อัตโนมัติ
+        $this->actingAs($admin)->post('/mra/opd', [
+            'vn' => '691129000001',
+            'case_type' => 'general',
+            'results' => $this->results(),
+            'sections' => $this->sectionInputs(),
+            'overall_finding' => 'no_issue',
+            'codes' => [['code_type' => 'pdx', 'original_code' => 'J069', 'result' => 'correct']],
+        ])->assertRedirect(route('mra.opd'));
+
+        $q1 = \App\Models\MraQueue::opd()->where('vn', '691129000001')->firstOrFail();
+        $this->assertSame('audited', $q1->status);
+        $this->assertNotNull($q1->audit_id);
+
+        // 3) ล้างเคสที่ตรวจแล้วออกจากคิว -> เหลือเฉพาะเคส pending
+        $this->actingAs($admin)->postJson('/mra/opd/queue/clear-audited')
+            ->assertOk()
+            ->assertJson(['ok' => true, 'deleted' => 1]);
+        $this->assertSame(1, \App\Models\MraQueue::opd()->count());
+
+        // 4) นำเคสที่เหลือออกจากคิว
+        $q2 = \App\Models\MraQueue::opd()->where('vn', '691129000002')->firstOrFail();
+        $this->actingAs($admin)->deleteJson("/mra/opd/queue/{$q2->id}")
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+        $this->assertSame(0, \App\Models\MraQueue::opd()->count());
     }
 }

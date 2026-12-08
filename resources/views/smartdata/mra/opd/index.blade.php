@@ -143,6 +143,8 @@
     <ul class="nav nav-tabs mra-tab" role="tablist">
         <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-audited" type="button">
             <i class="fa-solid fa-clipboard-check me-1"></i>เคสที่ตรวจแล้ว</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-queue" type="button">
+            <i class="fa-solid fa-list-check me-1"></i>รอตรวจ <span class="badge bg-primary" id="queuePendingBadge">{{ $queuePendingCount ?? 0 }}</span></button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-search" type="button">
             <i class="fa-solid fa-shuffle me-1"></i>สุ่ม / ค้นหาเคส</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-returned" type="button">
@@ -232,6 +234,91 @@
             </div>
         </div>
 
+        {{-- รอตรวจ (คิวที่เลือกไว้) --}}
+        <div class="tab-pane fade" id="tab-queue">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <select id="filterQueueBatch" class="form-select form-select-sm" style="width:auto;min-width:160px">
+                        <option value="">ชุด/รอบทั้งหมด</option>
+                        @foreach ($queueBatches ?? [] as $b)
+                            <option value="{{ $b }}">{{ $b }}</option>
+                        @endforeach
+                    </select>
+                    <select id="filterQueueStatus" class="form-select form-select-sm" style="width:auto">
+                        <option value="">สถานะทั้งหมด</option>
+                        <option value="รอตรวจ" selected>เฉพาะรอตรวจ</option>
+                        <option value="ตรวจแล้ว">เฉพาะตรวจแล้ว</option>
+                    </select>
+                    <span class="small text-muted">
+                        รอตรวจ <strong class="text-primary">{{ $queuePendingCount ?? 0 }}</strong> เคส
+                        · ตรวจแล้ว <strong class="text-success">{{ $queueAuditedCount ?? 0 }}</strong> / {{ ($queueItems ?? collect())->count() }} เคส
+                    </span>
+                </div>
+                @if (($queueAuditedCount ?? 0) > 0 && $canCreate)
+                    <form method="POST" action="{{ route('mra.opd.queue.clear_audited') }}" class="d-inline form-clear-queue">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="fa-solid fa-broom me-1"></i>ล้างเคสที่ตรวจแล้วออกจากคิว ({{ $queueAuditedCount }})
+                        </button>
+                    </form>
+                @endif
+            </div>
+            <div class="table-responsive">
+                <table id="tableQueue" class="table table-hover align-middle table-mra mb-0" style="width: 100%">
+                    <thead><tr>
+                        <th>ชุด/รอบ</th><th>VN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>วันที่รับบริการ</th>
+                        <th>แผนก/ห้องตรวจ</th><th>แพทย์</th><th>PDX</th><th>สิทธิ</th><th>สถานะ</th><th>เลือกเข้าคิว</th><th class="no-export"></th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach ($queueItems ?? [] as $q)
+                        <tr>
+                            <td>{{ $q->batch_name ?: '-' }}</td>
+                            <td>{{ $q->vn }}</td>
+                            <td>{{ $q->hn }}</td>
+                            <td>{{ $q->patient_name }}</td>
+                            <td data-order="{{ $q->regdate ? $q->regdate->format('Y-m-d') : '' }}">{{ $q->regdate ? DateThai($q->regdate->format('Y-m-d')) : '-' }}</td>
+                            <td>{{ $q->ward_name }}</td>
+                            <td>{{ $q->doctor_name }}</td>
+                            <td>{{ $q->pdx }}</td>
+                            <td>{{ $q->pttype_name ?: $q->pttype }}</td>
+                            <td>
+                                @if ($q->status === 'audited')
+                                    <span class="badge bg-success">ตรวจแล้ว</span>
+                                    @if ($q->audit)
+                                        <span class="small text-muted ms-1">{{ $q->audit->percent_score }}%</span>
+                                    @endif
+                                @else
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">รอตรวจ</span>
+                                @endif
+                            </td>
+                            <td data-order="{{ $q->queued_at ? $q->queued_at->format('Y-m-d H:i:s') : '' }}" class="small">
+                                {{ $q->queued_at ? DateThai($q->queued_at->format('Y-m-d')) : '-' }}
+                                @if ($q->queued_by_name) <div class="text-muted">{{ $q->queued_by_name }}</div> @endif
+                            </td>
+                            <td class="text-nowrap">
+                                @if ($q->status === 'audited' && $q->audit_id)
+                                    <a href="{{ route('mra.opd.form', [$q->vn, 'audit_id' => $q->audit_id]) }}" class="btn btn-sm btn-outline-success btn-open-audit" title="ดู/แก้ไขผลตรวจ">
+                                        <i class="fa-solid fa-check me-1"></i>ดูผลตรวจ
+                                    </a>
+                                @else
+                                    <a @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="{{ route('mra.opd.form', $q->vn) }}" class="btn btn-sm btn-primary {{ $canCreate ? '' : 'opacity-50' }} btn-open-audit">
+                                        <i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน
+                                    </a>
+                                @endif
+                                @if ($canCreate)
+                                    <form method="POST" action="{{ route('mra.opd.queue.destroy', $q) }}" class="d-inline form-remove-queue">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="นำออกจากคิว"><i class="fa-solid fa-xmark"></i></button>
+                                    </form>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         {{-- สุ่ม / ค้นหา --}}
         <div class="tab-pane fade" id="tab-search">
             <form id="searchForm" class="row g-2 align-items-end mb-3">
@@ -281,9 +368,26 @@
                     <button type="button" id="btnRandom" @unless($canCreate) data-mra-deny="สุ่มเคสเพื่อประเมิน" @endunless class="btn btn-sm btn-warning text-nowrap {{ $canCreate ? '' : 'opacity-50' }}"><i class="fa-solid fa-shuffle me-1"></i>สุ่มเคส (ยังไม่ตรวจ)</button>
                 </div>
             </form>
+            @if ($canCreate)
+                <div id="queueSelectBar" class="d-none align-items-center flex-wrap gap-2 bg-light border rounded-3 px-3 py-2 mb-3">
+                    <span class="small fw-semibold text-primary"><i class="fa-solid fa-list-check me-1"></i>เลือกเก็บเข้าคิวรอตรวจ:</span>
+                    <button type="button" id="btnSelectAllSearch" class="btn btn-sm btn-outline-secondary">เลือกทั้งหมดที่ยังไม่ตรวจ</button>
+                    <input type="text" id="queueBatchName" class="form-control form-control-sm" style="max-width:240px"
+                        list="queueBatchDatalist" placeholder="ชื่อชุด/รอบ เช่น ต.ค. 2569 (ไม่บังคับ)">
+                    <datalist id="queueBatchDatalist">
+                        @foreach ($queueBatches ?? [] as $b)
+                            <option value="{{ $b }}"></option>
+                        @endforeach
+                    </datalist>
+                    <button type="button" id="btnSaveToQueue" class="btn btn-sm btn-primary" disabled>
+                        <i class="fa-solid fa-bookmark me-1"></i>เก็บเข้าคิวรอตรวจ (<span id="selectedQueueCount">0</span>)
+                    </button>
+                </div>
+            @endif
             <div class="table-responsive">
                 <table class="table table-hover align-middle table-mra mb-0" style="width: 100%" id="tableSearch">
                     <thead><tr>
+                        <th class="text-center no-export" style="width:34px"><input type="checkbox" id="chkAllSearch" class="form-check-input" title="เลือกทั้งหมดในหน้านี้"></th>
                         <th>VN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>วันที่รับบริการ</th>
                         <th>แผนก/ห้องตรวจ</th><th>แพทย์</th><th>PDX</th><th>สิทธิ</th><th class="no-export"></th>
                     </tr></thead>
@@ -414,25 +518,61 @@ const excelBtn = (title) => [{ extend: 'excelHtml5', text: '<i class="fa-solid f
     className: 'btn btn-success', title, exportOptions: { columns: ':not(.no-export)' } }];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const formUrl = `{{ route('mra.opd.form', ':vn') }}`;
+const queueStoreUrl = `{{ route('mra.opd.queue.store') }}`;
+const csrfToken = `{{ csrf_token() }}`;
 
 $(function () {
     $('#tableAudited').DataTable({ dom: dtDom, order: [[0, 'desc']], language: dtLang,
         buttons: excelBtn('ผล Audit เวชระเบียน OPD {{ $start_date }} ถึง {{ $end_date }}') });
+    const queueTable = $('#tableQueue').DataTable({ dom: dtDom, order: [[10, 'desc']], language: { ...dtLang, emptyTable: 'ยังไม่มีเคสในคิวรอตรวจ — ไปที่แท็บ "สุ่ม / ค้นหาเคส" เพื่อเลือกเก็บเข้าคิว' },
+        buttons: excelBtn('รายการเวชระเบียน OPD รอตรวจ (คิวที่เลือกไว้)') });
     $('#tableReturned').DataTable({ dom: dtDom, order: [[0, 'asc']], language: dtLang,
         buttons: excelBtn('รายการเวชระเบียน OPD รอแก้ไข') });
-    $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
+
+    function applyQueueFilters() {
+        const batch = $('#filterQueueBatch').val();
+        const status = $('#filterQueueStatus').val();
+        queueTable.column(0).search(batch ? '^' + $.fn.dataTable.util.escapeRegex(batch) + '$' : '', true, false);
+        queueTable.column(9).search(status || '', false, false);
+        queueTable.draw();
+    }
+    $('#filterQueueBatch, #filterQueueStatus').on('change', applyQueueFilters);
+    applyQueueFilters();
+
+    let queueNeedsReload = false;
+    $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+        if (queueNeedsReload && $(e.target).attr('data-bs-target') === '#tab-queue') {
+            window.location.hash = '#tab-queue';
+            window.location.reload();
+            return;
+        }
         $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
     });
 
     const searchHint = 'เลือกเงื่อนไขแล้วกด ค้นหา หรือ สุ่มเคส';
+    const selectedVns = new Set();
+
+    function syncQueueSelectionUi() {
+        $('#selectedQueueCount').text(selectedVns.size);
+        $('#btnSaveToQueue').prop('disabled', selectedVns.size === 0);
+        const visibleBoxes = $('#tableSearch tbody input.chk-search-row:not(:disabled)');
+        const checkedBoxes = visibleBoxes.filter(':checked');
+        $('#chkAllSearch').prop('checked', visibleBoxes.length > 0 && visibleBoxes.length === checkedBoxes.length);
+    }
 
     const searchTable = $('#tableSearch').DataTable({
         dom: dtDom,
         language: { ...dtLang, emptyTable: searchHint },
         buttons: excelBtn('รายการเคสผู้ป่วยนอก (HOSxP)'),
-        order: [[3, 'desc']],
+        order: [[4, 'desc']],
         pageLength: 25,
         columns: [
+            { data: null, orderable: false, searchable: false, className: 'text-center no-export',
+              render: r => {
+                  const locked = Boolean(r.audit_id || r.queue_id);
+                  const checked = !locked && selectedVns.has(String(r.vn)) ? 'checked' : '';
+                  return `<input type="checkbox" class="form-check-input chk-search-row" data-key="${esc(r.vn)}" ${locked ? 'disabled' : checked}>`;
+              } },
             { data: 'vn', render: d => esc(d) },
             { data: 'hn', render: d => esc(d) },
             { data: 'patient_name', render: d => esc(d) },
@@ -444,23 +584,30 @@ $(function () {
             { data: null, orderable: false, searchable: false, className: 'text-nowrap no-export',
               render: r => {
                   const url = formUrl.replace(':vn', encodeURIComponent(r.vn));
-                  return r.audit_id
-                      ? `<a class="btn btn-sm btn-outline-success btn-open-audit" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`
-                      : `<a class="btn btn-sm btn-primary btn-open-audit @unless($canCreate) opacity-50 @endunless" @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
+                  if (r.audit_id) {
+                      return `<a class="btn btn-sm btn-outline-success btn-open-audit" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`;
+                  }
+                  const qBadge = r.queue_id ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">อยู่ในคิว</span>' : '';
+                  return `${qBadge}<a class="btn btn-sm btn-primary btn-open-audit @unless($canCreate) opacity-50 @endunless" @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
               } },
         ],
     });
+    searchTable.on('draw', syncQueueSelectionUi);
 
     function loadCases(url, isRandom) {
         const $btns = $('#btnSearch, #btnRandom').prop('disabled', true);
+        selectedVns.clear();
+        $('#chkAllSearch').prop('checked', false);
         searchTable.clear();
         searchTable.settings()[0].oLanguage.sEmptyTable = '<span class="spinner-border spinner-border-sm"></span> กำลังดึงข้อมูลจาก HOSxP...';
         searchTable.draw();
         $.getJSON(url, $('#searchForm').serialize())
             .done(res => {
                 searchTable.settings()[0].oLanguage.sEmptyTable = 'ไม่พบเคส';
-                searchTable.order(isRandom ? [] : [[3, 'desc']]);
+                searchTable.order(isRandom ? [] : [[4, 'desc']]);
                 searchTable.rows.add(res.data).draw();
+                $('#queueSelectBar').toggleClass('d-none', !res.data || res.data.length === 0).toggleClass('d-flex', Boolean(res.data && res.data.length > 0));
+                syncQueueSelectionUi();
             })
             .fail(xhr => {
                 searchTable.settings()[0].oLanguage.sEmptyTable =
@@ -471,6 +618,82 @@ $(function () {
     }
     $('#btnSearch').on('click', () => loadCases(`{{ route('mra.opd.search') }}`, false));
     $('#btnRandom').on('click', () => loadCases(`{{ route('mra.opd.random') }}`, true));
+
+    $('#tableSearch').on('change', 'input.chk-search-row', function () {
+        const key = String($(this).data('key'));
+        if (this.checked) selectedVns.add(key); else selectedVns.delete(key);
+        syncQueueSelectionUi();
+    });
+    $('#chkAllSearch').on('change', function () {
+        const checked = this.checked;
+        $('#tableSearch tbody input.chk-search-row:not(:disabled)').each(function () {
+            this.checked = checked;
+            const key = String($(this).data('key'));
+            if (checked) selectedVns.add(key); else selectedVns.delete(key);
+        });
+        syncQueueSelectionUi();
+    });
+    $('#btnSelectAllSearch').on('click', function () {
+        searchTable.rows().every(function () {
+            const r = this.data();
+            if (r && !r.audit_id && !r.queue_id) selectedVns.add(String(r.vn));
+        });
+        searchTable.draw(false);
+        syncQueueSelectionUi();
+    });
+    $('#btnSaveToQueue').on('click', function () {
+        if (selectedVns.size === 0) return;
+        const cases = [];
+        searchTable.rows().every(function () {
+            const r = this.data();
+            if (r && selectedVns.has(String(r.vn))) cases.push(r);
+        });
+        const $btn = $(this).prop('disabled', true);
+        fetch(queueStoreUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ batch_name: $('#queueBatchName').val(), cases }),
+        })
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data.ok) throw new Error(data.message || 'บันทึกคิวไม่สำเร็จ');
+            const queuedSet = new Set((data.queued_keys || []).map(String));
+            searchTable.rows().every(function () {
+                const r = this.data();
+                if (r && queuedSet.has(String(r.vn))) {
+                    r.queue_id = 1;
+                    this.invalidate();
+                }
+            });
+            selectedVns.clear();
+            searchTable.draw(false);
+            $('#queuePendingBadge').text(data.pending_count ?? 0);
+            queueNeedsReload = true;
+            Swal.fire({
+                icon: 'success',
+                title: data.message,
+                showCancelButton: true,
+                confirmButtonText: 'ไปแท็บ รอตรวจ',
+                cancelButtonText: 'อยู่หน้านี้ต่อ',
+            }).then(res => {
+                if (res.isConfirmed) {
+                    window.location.hash = '#tab-queue';
+                    window.location.reload();
+                }
+            });
+        })
+        .catch(err => Swal.fire({ icon: 'warning', title: 'ไม่สามารถบันทึกเข้าคิวได้', text: err.message }))
+        .finally(() => { $btn.prop('disabled', selectedVns.size === 0); syncQueueSelectionUi(); });
+    });
+
+    $(document).on('submit', '.form-remove-queue', function (e) {
+        e.preventDefault();
+        const form = this;
+        Swal.fire({ icon: 'question', title: 'นำเคสนี้ออกจากคิวรอตรวจ?', showCancelButton: true,
+            confirmButtonText: 'นำออก', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#dc3545' })
+            .then(r => { if (r.isConfirmed) form.submit(); });
+    });
 
     $(document).on('click', '.btn-copy', function () {
         navigator.clipboard.writeText($(this).data('text')).then(() =>

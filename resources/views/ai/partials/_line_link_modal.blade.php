@@ -22,12 +22,23 @@
                         <div class="text-muted mt-1" style="font-size: 0.78rem;">ผูกเมื่อ <span id="line-connected-at">-</span> • ถามแล้ว <span id="line-connected-count">0</span> ครั้ง</div>
                     </div>
                     <div class="p-3 bg-light rounded-3 small mb-3">
-                        <div class="fw-bold text-dark mb-1">วิธีใช้งานบน LINE ส่วนตัว:</div>
-                        <ul class="mb-0 ps-3 text-muted">
-                            <li>พิมพ์คำถามได้ทันที (ไม่ต้องพิมพ์คำว่า "ดองกี้" นำหน้า)</li>
-                            <li>พิมพ์ <code>/home</code> หรือกดปุ่ม <strong>🏠 หน้าหลัก</strong> เพื่อสลับระหว่างโมดูลที่คุณมีสิทธิ์</li>
-                            <li>สิทธิ์ข้อมูลอ้างอิงจากบัญชี SmartData ของคุณโดยตรง</li>
-                        </ul>
+                        <div class="d-flex flex-column flex-sm-row align-items-center align-items-sm-start gap-3">
+                            <div class="flex-grow-1">
+                                <div class="fw-bold text-dark mb-1">วิธีใช้งานบน LINE ส่วนตัว:</div>
+                                <ul class="mb-0 ps-3 text-muted">
+                                    <li>พิมพ์คำถามได้ทันที (ไม่ต้องพิมพ์คำว่า "ดองกี้" นำหน้า)</li>
+                                    <li>พิมพ์ <code>/home</code> หรือกดปุ่ม <strong>🏠 หน้าหลัก</strong> เพื่อสลับระหว่างโมดูลที่คุณมีสิทธิ์</li>
+                                    <li>สิทธิ์ข้อมูลอ้างอิงจากบัญชี SmartData ของคุณโดยตรง</li>
+                                </ul>
+                            </div>
+                            <div class="text-center flex-shrink-0">
+                                <a href="{{ asset('images/L_addfriends_donkey.png') }}" target="_blank" title="คลิกเพื่อขยาย QR Code">
+                                    <img src="{{ asset('images/M_addfriends_donkey.png') }}" alt="QR Code เพิ่มเพื่อน LINE ดองกี้"
+                                         class="bg-white p-1 rounded-3 border shadow-sm" style="width: 108px; height: 108px; object-fit: contain;">
+                                </a>
+                                <div class="text-muted mt-1" style="font-size: 0.7rem;">สแกนเปิดแชตดองกี้</div>
+                            </div>
+                        </div>
                     </div>
                     <div class="d-flex justify-content-end gap-2">
                         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="unlinkLineAccount()">
@@ -45,11 +56,26 @@
                         ผูกบัญชี SmartData ของคุณกับ LINE ส่วนตัว เพื่อคุยกับดองกี้ในทุกโมดูลที่คุณมีสิทธิ์ได้จากมือถือ (ปลอดภัยตามสิทธิ์ SmartData + PDPA)
                     </p>
 
+                    <div class="p-3 bg-light border rounded-3 text-center mb-3">
+                        <div class="small fw-bold text-dark mb-2">
+                            <span class="badge bg-success rounded-pill me-1">1</span>สแกน QR Code เพื่อเพิ่มเพื่อน LINE ดองกี้
+                        </div>
+                        <a href="{{ asset('images/L_addfriends_donkey.png') }}" target="_blank" title="คลิกเพื่อขยาย QR Code">
+                            <img src="{{ asset('images/M_addfriends_donkey.png') }}" alt="QR Code เพิ่มเพื่อน LINE ดองกี้"
+                                 class="bg-white p-2 rounded-3 border shadow-sm" style="width: 168px; height: 168px; object-fit: contain;">
+                        </a>
+                        <div class="text-muted mt-2" style="font-size: 0.75rem;">
+                            เปิดแอป LINE → เพิ่มเพื่อน → สแกน QR Code (คลิกที่รูปเพื่อขยาย)
+                        </div>
+                    </div>
+
                     <div id="line-code-box" class="p-3 bg-light border rounded-3 text-center mb-3" style="display: none;">
-                        <div class="small text-muted mb-1">ส่งข้อความนี้ไปที่แชตส่วนตัวของบอท LINE ดองกี้ (อายุรหัส 10 นาที):</div>
-                        <div class="d-flex justify-content-center align-items-center gap-2 my-2">
+                        <div class="small text-muted mb-1">
+                            <span class="badge bg-success rounded-pill me-1">2</span>ส่งข้อความนี้ไปที่แชตส่วนตัวของบอท LINE ดองกี้ (อายุรหัส 10 นาที):
+                        </div>
+                        <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 my-2">
                             <code id="line-code-command" class="fs-4 fw-bold text-success px-3 py-1 bg-white rounded-3 border">link 000000</code>
-                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="copyLineLinkCommand()">
+                            <button type="button" id="btn-copy-line-code" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="copyLineLinkCommand()">
                                 <i class="fas fa-copy me-1"></i> คัดลอก
                             </button>
                         </div>
@@ -170,7 +196,14 @@ function generateLineLinkCode() {
 function copyLineLinkCommand() {
     const text = document.getElementById('line-code-command')?.textContent || '';
     if (!text) return;
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('btn-copy-line-code');
+        if (btn) {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check me-1"></i> คัดลอกแล้ว';
+            setTimeout(() => { btn.innerHTML = orig; }, 1500);
+        }
+    });
 }
 
 function unlinkLineAccount() {

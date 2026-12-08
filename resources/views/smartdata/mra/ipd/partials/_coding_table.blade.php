@@ -5,18 +5,18 @@
     $codeRows = old('codes', $codes->all());
 @endphp
 <div class="card mra-card p-3 mb-3">
-    <div class="d-flex justify-content-between align-items-start mb-2">
-        <div>
+    <div class="mb-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
             <h6 class="fw-bold mb-0"><i class="fa-solid fa-barcode text-info me-1"></i>ส่วน B — Coding Audit (ความถูกต้องการให้รหัสโรค/หัตถการ)</h6>
-            <small class="text-muted">ตรวจรหัสเดิมจาก HOSxP ทีละรหัส · รหัสที่ควรมีแต่ไม่ได้ลง ให้เพิ่มแถวแล้วเลือก "ขาด (Under)" · ร้อยละ = ถูกต้อง / ทุกแถว</small>
+            <div class="d-flex flex-wrap gap-1">
+                @if (!empty($aiAvail['available']))
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-ai-assist" data-section="CODING"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI ช่วยตรวจรหัส</button>
+                @endif
+                <button type="button" class="btn btn-sm btn-outline-success" id="btnCodingAllCorrect"><i class="fa-solid fa-check-double me-1"></i>ถูกต้องทั้งหมด</button>
+                <button type="button" class="btn btn-sm btn-outline-info" id="btnAddCode"><i class="fa-solid fa-plus me-1"></i>เพิ่มรหัส</button>
+            </div>
         </div>
-        <div class="d-flex flex-wrap gap-1">
-            @if (!empty($aiAvail['available']))
-                <button type="button" class="btn btn-sm btn-outline-primary btn-ai-assist" data-section="CODING"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI ช่วยตรวจรหัส</button>
-            @endif
-            <button type="button" class="btn btn-sm btn-outline-success" id="btnCodingAllCorrect"><i class="fa-solid fa-check-double me-1"></i>ถูกต้องทั้งหมด</button>
-            <button type="button" class="btn btn-sm btn-outline-info" id="btnAddCode"><i class="fa-solid fa-plus me-1"></i>เพิ่มรหัส</button>
-        </div>
+        <small class="text-muted">ตรวจรหัสเดิมจาก HOSxP ทีละรหัส · รหัสที่ควรมีแต่ไม่ได้ลง ให้เพิ่มแถวแล้วเลือก "ขาด (Under)" · ร้อยละ = ถูกต้อง / ทุกแถว</small>
     </div>
     @if (!empty($isPostCreate) && ($preCodes ?? collect())->isNotEmpty())
         <div class="bg-light rounded-3 px-3 py-2 mb-2 small border">

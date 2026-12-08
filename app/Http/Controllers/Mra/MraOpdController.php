@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mra;
 use App\Http\Controllers\Controller;
 use App\Models\MraAudit;
 use App\Models\MraCriteria;
+use App\Models\MraQueue;
 use App\Models\MraSection;
 use App\Services\Mra\MraAiAssistService;
 use App\Services\Mra\MraHosxpService;
@@ -112,9 +113,17 @@ class MraOpdController extends Controller
             }
         }
 
+        $queueItems = Schema::hasTable('mra_queue')
+            ? MraQueue::opd()->with('audit')->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->orderByDesc('queued_at')->orderByDesc('id')->get()
+            : collect();
+        $queueBatches = $queueItems->pluck('batch_name')->filter()->unique()->values();
+        $queuePendingCount = $queueItems->where('status', 'pending')->count();
+        $queueAuditedCount = $queueItems->where('status', 'audited')->count();
+
         return view('smartdata.mra.opd.index', compact(
             'audits', 'returned', 'summary', 'topFail', 'departments', 'start_date', 'end_date',
-            'budget_year', 'budget_year_select', 'hosxpAlerts', 'returnedUpdatedCount'
+            'budget_year', 'budget_year_select', 'hosxpAlerts', 'returnedUpdatedCount',
+            'queueItems', 'queueBatches', 'queuePendingCount', 'queueAuditedCount'
         ));
     }
 
@@ -503,10 +512,106 @@ class MraOpdController extends Controller
         return back()->with('success', "VN {$audit->vn} แก้ไขแล้ว");
     }
 
+    public function storeQueue(Request $request)
+    {
+        $data = $request->validate([
+            'batch_name'           => 'nullable|string|max:120',
+            'cases'                => 'required|array|min:1|max:200',
+            'cases.*.vn'           => 'required|string|max:20',
+            'cases.*.hn'           => 'required|string|max:20',
+            'cases.*.patient_name' => 'nullable|string|max:255',
+            'cases.*.regdate'      => 'nullable|date',
+            'cases.*.ward'         => 'nullable|string|max:10',
+            'cases.*.ward_name'    => 'nullable|string|max:255',
+            'cases.*.doctor_code'  => 'nullable|string|max:20',
+            'cases.*.doctor_name'  => 'nullable|string|max:255',
+            'cases.*.pttype'       => 'nullable|string|max:10',
+            'cases.*.pttype_name'  => 'nullable|string|max:255',
+            'cases.*.pdx'          => 'nullable|string|max:10',
+        ]);
+
+        $batchName = trim((string) ($data['batch_name'] ?? '')) ?: null;
+        $user = auth()->user();
+        $vns = collect($data['cases'])->pluck('vn')->unique()->values()->all();
+        $existingAudits = MraAudit::opd()->whereIn('vn', $vns)->pluck('id', 'vn')->all();
+        $existingQueued = MraQueue::opd()->whereIn('vn', $vns)->pluck('id', 'vn')->all();
+
+        $added = 0;
+        $skipped = 0;
+        $queuedVns = [];
+        foreach ($data['cases'] as $c) {
+            $vn = trim((string) $c['vn']);
+            if ($vn === '' || isset($existingAudits[$vn]) || isset($existingQueued[$vn])) {
+                $skipped++;
+                continue;
+            }
+            MraQueue::create([
+                'audit_type'     => 'opd',
+                'batch_name'     => $batchName,
+                'vn'             => $vn,
+                'hn'             => trim((string) $c['hn']),
+                'patient_name'   => $c['patient_name'] ?? null,
+                'regdate'        => $c['regdate'] ?? null,
+                'ward'           => $c['ward'] ?? null,
+                'ward_name'      => $c['ward_name'] ?? null,
+                'doctor_code'    => $c['doctor_code'] ?? null,
+                'doctor_name'    => $c['doctor_name'] ?? null,
+                'pttype'         => $c['pttype'] ?? null,
+                'pttype_name'    => $c['pttype_name'] ?? null,
+                'pdx'            => $c['pdx'] ?? null,
+                'status'         => 'pending',
+                'queued_by'      => $user?->id,
+                'queued_by_name' => $user?->name,
+                'queued_at'      => now(),
+            ]);
+            $existingQueued[$vn] = true;
+            $queuedVns[] = $vn;
+            $added++;
+        }
+
+        return response()->json([
+            'ok'            => true,
+            'added'         => $added,
+            'skipped'       => $skipped,
+            'queued_keys'   => $queuedVns,
+            'pending_count' => MraQueue::opd()->pending()->count(),
+            'message'       => $added > 0
+                ? "เก็บเข้าคิวรอตรวจ {$added} เคสแล้ว" . ($skipped > 0 ? " (ข้ามซ้ำ/ตรวจแล้ว {$skipped} เคส)" : '')
+                : 'เคสที่เลือกอยู่ในคิวหรือตรวจแล้วทั้งหมด',
+        ]);
+    }
+
+    public function destroyQueue(Request $request, MraQueue $queue)
+    {
+        abort_if($queue->audit_type !== 'opd', 404);
+        $vn = $queue->vn;
+        $queue->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => "นำ VN {$vn} ออกจากคิวแล้ว"]);
+        }
+
+        return redirect(route('mra.opd') . '#tab-queue')->with('success', "นำ VN {$vn} ออกจากคิวรอตรวจแล้ว");
+    }
+
+    public function clearAuditedQueue(Request $request)
+    {
+        $deleted = MraQueue::opd()->where('status', 'audited')->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'deleted' => $deleted]);
+        }
+
+        return redirect(route('mra.opd') . '#tab-queue')->with('success', "ล้างเคสที่ตรวจแล้วออกจากคิว {$deleted} รายการ");
+    }
+
     public function destroy(MraAudit $audit)
     {
         abort_if($audit->audit_type !== 'opd', 404);
 
+        if (Schema::hasTable('mra_queue')) {
+            MraQueue::syncAfterAuditDeleted($audit);
+        }
         $audit->delete();
 
         return back()->with('success', "ลบผล Audit VN {$audit->vn} แล้ว");
@@ -590,6 +695,10 @@ class MraOpdController extends Controller
 
             $audit->codes()->delete();
             $audit->codes()->createMany($coding['codes']);
+
+            if (Schema::hasTable('mra_queue')) {
+                MraQueue::markAudited($audit);
+            }
         });
     }
 

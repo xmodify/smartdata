@@ -575,6 +575,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [$c, 'index'])->middleware('module.access:mra.opd,view')->name('mra.opd');
         Route::get('/search', [$c, 'search'])->middleware('module.access:mra.opd,view')->name('mra.opd.search');
         Route::get('/random', [$c, 'random'])->middleware('module.access:mra.opd,create')->name('mra.opd.random');
+        Route::post('/queue', [$c, 'storeQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.store');
+        Route::post('/queue/clear-audited', [$c, 'clearAuditedQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.clear_audited');
+        Route::delete('/queue/{queue}', [$c, 'destroyQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.destroy');
         Route::get('/form/{vn}', [$c, 'form'])->middleware('module.access:mra.opd,view')->name('mra.opd.form');
         Route::get('/post-form/{audit}', [$c, 'postForm'])->middleware('module.access:mra.opd,create')->name('mra.opd.post_form');
         Route::post('/{audit}/post', [$c, 'storePost'])->middleware('module.access:mra.opd,create')->name('mra.opd.post_store');
@@ -589,6 +592,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [$c, 'index'])->middleware('module.access:mra.ipd,view')->name('mra.ipd');
         Route::get('/search', [$c, 'search'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.search');
         Route::get('/random', [$c, 'random'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.random');
+        Route::post('/queue', [$c, 'storeQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.store');
+        Route::post('/queue/clear-audited', [$c, 'clearAuditedQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.clear_audited');
+        Route::delete('/queue/{queue}', [$c, 'destroyQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.destroy');
         Route::get('/form/{an}', [$c, 'form'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.form');
         Route::get('/post-form/{audit}', [$c, 'postForm'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.post_form');
         Route::post('/{audit}/post', [$c, 'storePost'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.post_store');

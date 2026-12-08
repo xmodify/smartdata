@@ -10,7 +10,14 @@
 @endphp
 <div class="card mra-card mb-3">
     <div class="p-3 pb-2">
-        <h6 class="fw-bold mb-1"><i class="fa-solid fa-list-check text-primary me-1"></i>ส่วน A — ความสมบูรณ์การบันทึกเวชระเบียน (MRA)</h6>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+            <h6 class="fw-bold mb-0"><i class="fa-solid fa-list-check text-primary me-1"></i>ส่วน A — ความสมบูรณ์การบันทึกเวชระเบียน (MRA)</h6>
+            @if (!empty($aiAvail['available']))
+                <button type="button" class="btn btn-sm btn-outline-primary btn-ai-assist" data-section="MRA">
+                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI ช่วยประเมินความสมบูรณ์
+                </button>
+            @endif
+        </div>
         <div class="small text-muted">
             ตามแบบตรวจ Medical Record Audit Form (IPD) สปสช. 2563 · ผ่าน = 1 คะแนน, ไม่ผ่าน = 0, NA = ไม่นำมาคิด (เฉพาะข้อที่คู่มือระบุ)
             · เรื่องที่ <span class="badge bg-danger">บังคับ</span> ประเมินทุกราย ห้าม NA ทั้งเรื่อง
@@ -47,6 +54,7 @@
                             <span class="badge bg-warning text-dark ms-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>เคยมีข้อบกพร่อง (Pre)</span>
                         @endif
                         <span class="ms-auto me-3 d-flex align-items-center gap-2">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle ai-sec-badge d-none"><i class="fa-solid fa-robot me-1"></i>AI</span>
                             <span class="badge sec-status bg-light text-dark border">-</span>
                             <span class="badge bg-light text-dark sec-score">-</span>
                         </span>
@@ -81,13 +89,7 @@
                             <div class="ai-sec-note alert alert-primary py-1 px-2 small mb-2 d-none"></div>
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                 <button type="button" class="btn btn-sm btn-outline-success btn-section-pass"><i class="fa-solid fa-check-double me-1"></i>ผ่านทุกข้อ</button>
-                                @if (in_array($code, $aiSections ?? [], true))
-                                    @if (!empty($aiAvail['available']))
-                                        <button type="button" class="btn btn-sm btn-outline-primary btn-ai-assist" data-section="{{ $code }}">
-                                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI ช่วยดูเรื่องนี้
-                                        </button>
-                                    @endif
-                                @else
+                                @if (!in_array($code, $aiSections ?? [], true))
                                     <span class="small text-muted"><i class="fa-regular fa-file-lines me-1"></i>ไม่มีข้อความใน HOSxP — ตรวจจากชาร์ต/ใบสแกน</span>
                                 @endif
                             </div>

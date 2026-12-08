@@ -12,7 +12,9 @@ use App\Services\PermissionService;
 use Database\Seeders\ModuleRegistrySeeder;
 use Database\Seeders\MraCriteriaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Mockery;
 use Tests\TestCase;
@@ -28,6 +30,8 @@ class MraIpdTest extends TestCase
         \Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
         (new ModuleRegistrySeeder())->run();
         (new MraCriteriaSeeder())->run();
+        Cache::flush();
+        Cache::put(\App\Services\Mra\MraAiAssistService::GB10_HEALTH_CACHE_PREFIX . md5('http://192.168.1.100:4000/v1'), false, 60);
         PermissionService::clearAllCaches();
 
         $hosxp = Mockery::mock(MraHosxpService::class);
@@ -344,14 +348,25 @@ class MraIpdTest extends TestCase
         $this->actingAs($viewer)->get('/mra/ipd')->assertOk()->assertSee('data-mra-deny="ลบผลประเมิน"', false)->assertSee('ดูผลตรวจ');
     }
 
-    public function test_ai_assist_blocks_cloud_provider_for_ipd(): void
+    public function test_ai_assist_blocks_when_gb10_unreachable_and_no_bms_session_for_ipd(): void
     {
         $admin = $this->admin();
 
-        $goCloud = Mockery::mock(\App\Services\Ai\GoAiClient::class);
-        $goCloud->shouldReceive('buildLlmConfig')->andReturn(['provider' => 'gemini', 'fast_model' => 'gemini-2.0-flash']);
-        $goCloud->shouldNotReceive('complete');
-        $this->app->instance(\App\Services\Ai\GoAiClient::class, $goCloud);
+        $go = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'bms'])->andReturn([
+            'provider' => 'bms',
+            'base_url' => 'https://ai-api.kube.bmscloud.in.th/v1',
+            'api_key' => '',
+            'fast_model' => 'gemma4',
+        ]);
+        $go->shouldNotReceive('complete');
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $go);
 
         $this->actingAs($admin)->postJson('/mra/ipd/ai-assist/690000001', ['section' => 'all'])
             ->assertStatus(422)
@@ -361,6 +376,8 @@ class MraIpdTest extends TestCase
     public function test_ai_assist_sanitizes_on_premise_ipd_response(): void
     {
         $admin = $this->admin();
+        Cache::flush();
+        Http::fake(['http://192.168.1.100:4000/v1/models' => Http::response(['data' => []], 200)]);
 
         $hosxp = Mockery::mock(MraHosxpService::class);
         $hosxp->shouldReceive('getIpdAiContext')->once()->with('690000001')->andReturn([
@@ -375,11 +392,16 @@ class MraIpdTest extends TestCase
         $this->app->instance(MraHosxpService::class, $hosxp);
 
         $goLocal = Mockery::mock(\App\Services\Ai\GoAiClient::class);
-        $goLocal->shouldReceive('buildLlmConfig')->andReturn(['provider' => 'gb10', 'fast_model' => 'hospital-fast']);
+        $goLocal->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
         $goLocal->shouldReceive('complete')->once()->with(Mockery::on(function ($msgs) {
             $prompt = $msgs[1]['content'] ?? '';
             return !str_contains($prompt, 'ทดสอบ ระบบ') && !str_contains($prompt, '690000001') && str_contains($prompt, 'HT urgency');
-        }), Mockery::type('array'))->andReturn(
+        }), Mockery::type('array'), ['provider' => 'gb10'])->andReturn(
             "```json\n" . json_encode([
                 'summary' => 'แพทย์ลง clinical term ครบ แต่บันทึกการพยาบาลไม่ครบทุกเวร',
                 'sections' => [
@@ -409,6 +431,8 @@ class MraIpdTest extends TestCase
         $res = $this->actingAs($admin)->postJson('/mra/ipd/ai-assist/690000001', ['section' => 'all'])
             ->assertOk()
             ->assertJsonPath('ok', true)
+            ->assertJsonPath('provider', 'gb10')
+            ->assertJsonPath('fallback', false)
             ->assertJsonPath('sections.NURSE.deduct', true)
             ->assertJsonPath('coding.0.result', 'correct')
             ->assertJsonPath('missing_codes.0.expected_code', 'F101');
@@ -416,6 +440,131 @@ class MraIpdTest extends TestCase
         // DS_DX ข้อ 9 ห้าม NA ตามคู่มือ -> service ต้องแปลงเป็น unknown อัตโนมัติ
         $dsItem9Id = $this->resultFor('DS_DX', 9);
         $this->assertSame('unknown', $res->json("sections.DS_DX.items.{$dsItem9Id}.result"));
+    }
+
+    public function test_ai_assist_fails_over_from_gb10_to_bms_on_runtime_error_for_ipd(): void
+    {
+        $admin = $this->admin();
+        Cache::flush();
+        Http::fake(['http://192.168.1.100:4000/v1/models' => Http::response(['data' => []], 200)]);
+
+        $hosxp = Mockery::mock(MraHosxpService::class);
+        $hosxp->shouldReceive('getIpdAiContext')->once()->with('690000001')->andReturn([
+            'demographics' => ['sex' => 'หญิง', 'age_y' => 45, 'los_days' => 2, 'is_dead' => false],
+            'doctor_diags' => [],
+            'coded_diags' => [['code_type' => 'pdx', 'diagtype' => '1', 'code' => 'I10', 'name' => 'Essential hypertension']],
+            'coded_procs' => [],
+            'nurse_note_summary' => ['total_rows' => 1, 'days_covered' => 1, 'shifts_by_date' => [], 'sample_notes' => []],
+            'drugs' => [],
+            'labs' => [],
+        ]);
+        $this->app->instance(MraHosxpService::class, $hosxp);
+
+        $go = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'bms'])->andReturn([
+            'provider' => 'bms',
+            'base_url' => 'https://ai-api.kube.bmscloud.in.th/v1',
+            'api_key' => 'bms-session-live-123',
+            'fast_model' => 'gemma4',
+        ]);
+        $go->shouldReceive('complete')->once()->with(Mockery::type('array'), Mockery::type('array'), ['provider' => 'gb10'])
+            ->andThrow(new \RuntimeException('GB10 connection refused'));
+        $go->shouldReceive('complete')->once()->with(Mockery::type('array'), Mockery::type('array'), ['provider' => 'bms', '_rotate' => true])
+            ->andReturn(json_encode([
+                'summary' => 'วิเคราะห์ด้วย BMS สำรองเรียบร้อย',
+                'sections' => [],
+                'coding' => [['original_code' => 'I10', 'code_type' => 'pdx', 'result' => 'correct', 'expected_code' => '', 'reason' => 'ตรง']],
+                'missing_codes' => [],
+            ], JSON_UNESCAPED_UNICODE));
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $go);
+
+        $this->actingAs($admin)->postJson('/mra/ipd/ai-assist/690000001', ['section' => 'CODING'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('provider', 'bms')
+            ->assertJsonPath('fallback', true)
+            ->assertJsonPath('model', 'gemma4')
+            ->assertJsonPath('coding.0.result', 'correct');
+    }
+
+    public function test_ai_assist_ipd_mra_runs_two_batches_covering_six_core_sections(): void
+    {
+        $admin = $this->admin();
+
+        $hosxp = Mockery::mock(MraHosxpService::class);
+        $hosxp->shouldReceive('getIpdAiContext')->once()->with('690000001')->andReturn([
+            'demographics' => ['sex' => 'หญิง', 'age_y' => 45, 'los_days' => 3, 'is_dead' => false],
+            'profile_checks' => ['has_name_sex_dob' => true, 'has_cid' => true, 'has_address' => true, 'has_admit_datetime' => true, 'has_discharge_datetime' => true, 'has_los' => true, 'has_dx_coder' => true],
+            'doctor_diags' => [['diagtype' => '1', 'diag_text' => 'Acute pyelonephritis', 'audit_ok' => 'Y']],
+            'discharge_summary' => ['audit_summary_text' => 'Complete summary', 'confirm_final_summary' => true],
+            'or_procedures' => [],
+            'admission_screen' => ['cc' => 'ไข้หนาวสั่น 2 วัน', 'pmh' => 'HT', 'pe_summary' => 'CVA tenderness', 'vitals' => ['bps' => 120, 'bpd' => 80, 'pulse' => 92, 'rr' => 20, 'temperature' => 38.5]],
+            'progress_note_summary' => ['total_order_rows' => 6, 'days_with_soap' => 3, 'all_have_datetime' => true, 'all_have_doctor' => true, 'sample_soap_notes' => []],
+            'nurse_note_summary' => ['total_rows' => 9, 'days_covered' => 3, 'all_have_datetime' => true, 'all_have_staff' => true, 'shifts_by_date' => ['2026-10-01: ดึก/เช้า/บ่าย']],
+            'nurse_diagnoses' => ['total_rows' => 4, 'has_target' => true, 'has_plan' => true, 'has_evaluation' => true, 'samples' => []],
+            'nursing_forms' => ['has_nursing_assessment_form' => true, 'has_nursing_discharge_summary' => true, 'nurse_plan_rows' => 10],
+            'coded_diags' => [],
+            'coded_procs' => [],
+            'drugs' => [],
+            'labs' => [],
+        ]);
+        $this->app->instance(MraHosxpService::class, $hosxp);
+
+        $go = Mockery::mock(\App\Services\Ai\GoAiClient::class);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'gb10'])->andReturn([
+            'provider' => 'gb10',
+            'base_url' => 'http://192.168.1.100:4000/v1',
+            'api_key' => '',
+            'fast_model' => 'hospital-fast',
+        ]);
+        $go->shouldReceive('buildLlmConfig')->with(['provider' => 'bms'])->andReturn([
+            'provider' => 'bms',
+            'base_url' => 'https://ai-api.kube.bmscloud.in.th/v1',
+            'api_key' => 'bms-session-live-123',
+            'fast_model' => 'gemma4',
+        ]);
+        // Batch 1: DS_DX, DS_OTHER, HISTORY, PE
+        $go->shouldReceive('complete')->once()->with(Mockery::on(function ($msgs) {
+            $p = $msgs[1]['content'] ?? '';
+            return str_contains($p, '[DS_DX]') && str_contains($p, '[DS_OTHER]') && str_contains($p, '[HISTORY]') && str_contains($p, '[PE]') && !str_contains($p, '[PROGRESS]');
+        }), Mockery::type('array'), ['provider' => 'bms', '_rotate' => true])->andReturn(json_encode([
+            'summary' => 'ส่วนสรุปจำหน่ายและแรกรับครบถ้วน',
+            'sections' => [
+                'DS_DX' => ['note' => 'PDX ถูกต้อง', 'items' => ['1' => ['result' => 'pass', 'reason' => 'ครบ']]],
+                'DS_OTHER' => ['note' => 'ข้อมูลครบ', 'items' => ['1' => ['result' => 'pass', 'reason' => 'มีข้อมูลผู้ป่วยครบ']]],
+                'HISTORY' => ['note' => 'มี CC/PMH', 'items' => ['1' => ['result' => 'pass', 'reason' => 'มี CC พร้อมระยะเวลา']]],
+                'PE' => ['note' => 'มี Vitals/PE', 'items' => ['1' => ['result' => 'pass', 'reason' => 'สัญญาณชีพครบ']]],
+            ],
+        ], JSON_UNESCAPED_UNICODE));
+        // Batch 2: PROGRESS, NURSE
+        $go->shouldReceive('complete')->once()->with(Mockery::on(function ($msgs) {
+            $p = $msgs[1]['content'] ?? '';
+            return str_contains($p, '[PROGRESS]') && str_contains($p, '[NURSE]') && !str_contains($p, '[DS_DX]');
+        }), Mockery::type('array'), ['provider' => 'bms', '_rotate' => true])->andReturn(json_encode([
+            'summary' => 'Progress note และบันทึกพยาบาลครบทุกวัน',
+            'sections' => [
+                'PROGRESS' => ['note' => 'SOAP ครบ 3 วัน', 'items' => ['1' => ['result' => 'pass', 'reason' => 'ลงวันเวลาครบ']]],
+                'NURSE' => ['note' => 'บันทึกครบทุกเวร', 'items' => ['2' => ['result' => 'pass', 'reason' => 'มีข้อวินิจฉัยการพยาบาล']]],
+            ],
+        ], JSON_UNESCAPED_UNICODE));
+        $this->app->instance(\App\Services\Ai\GoAiClient::class, $go);
+
+        $res = $this->actingAs($admin)->postJson('/mra/ipd/ai-assist/690000001', ['section' => 'MRA'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('target', 'MRA')
+            ->assertJsonPath('provider', 'bms')
+            ->assertJsonPath('coding', []);
+
+        foreach (['DS_DX', 'DS_OTHER', 'HISTORY', 'PE', 'PROGRESS', 'NURSE'] as $sec) {
+            $this->assertArrayHasKey($sec, $res->json('sections'));
+        }
     }
 
     public function test_post_audit_workflow_preserves_pre_and_compares_scores_for_ipd(): void
@@ -481,5 +630,35 @@ class MraIpdTest extends TestCase
         $this->actingAs($admin)->get("/mra/ipd/form/690000001?audit_id={$post->id}")
             ->assertOk()
             ->assertSee('แก้ไข Post-Audit');
+    }
+
+    public function test_ipd_queue_workflow_store_sync_on_audit_and_revert_on_delete(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->postJson('/mra/ipd/queue', [
+            'batch_name' => 'ต.ค. 2569',
+            'cases' => [
+                ['an' => '690000001', 'hn' => '123456789', 'patient_name' => 'ทดสอบ ระบบ', 'regdate' => '2026-11-20', 'dchdate' => '2026-11-22', 'los' => 2, 'ward_name' => 'อายุรกรรม', 'pdx' => 'I10', 'adjrw' => 1.25],
+            ],
+        ])->assertOk()->assertJson(['ok' => true, 'added' => 1, 'pending_count' => 1]);
+
+        $this->actingAs($admin)->post('/mra/ipd', [
+            'an' => '690000001',
+            'results' => $this->results(),
+            'sections' => $this->sectionInputs(),
+            'overall_finding' => 'no_issue',
+            'codes' => [['code_type' => 'pdx', 'original_code' => 'I10', 'result' => 'correct']],
+        ])->assertRedirect(route('mra.ipd'));
+
+        $q = \App\Models\MraQueue::ipd()->where('an', '690000001')->firstOrFail();
+        $this->assertSame('audited', $q->status);
+        $this->assertNotNull($q->audit_id);
+
+        // ลบผลตรวจ -> คิวต้องกลับเป็น pending
+        $this->actingAs($admin)->delete("/mra/ipd/{$q->audit_id}")->assertRedirect();
+        $q->refresh();
+        $this->assertSame('pending', $q->status);
+        $this->assertNull($q->audit_id);
     }
 }

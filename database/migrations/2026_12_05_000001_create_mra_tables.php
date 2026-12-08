@@ -166,10 +166,47 @@ return new class extends Migration
                 $table->timestamps();
             });
         }
+
+        if (!Schema::hasTable('mra_queue')) {
+            Schema::create('mra_queue', function (Blueprint $table) {
+                $table->id();
+                $table->string('audit_type', 10)->comment('ipd / opd');
+                $table->string('batch_name', 120)->nullable()->comment('ชื่อชุด/รอบการสุ่ม เช่น ต.ค. 2569');
+                $table->string('an', 20)->nullable()->comment('AN (IPD)');
+                $table->string('vn', 20)->nullable()->comment('VN (OPD)');
+                $table->string('hn', 20)->comment('HN');
+                $table->string('patient_name')->nullable()->comment('ชื่อผู้ป่วย');
+                $table->date('regdate')->nullable()->comment('วันที่ admit / วันที่รับบริการ');
+                $table->date('dchdate')->nullable()->comment('วันที่จำหน่าย (IPD)');
+                $table->integer('los')->nullable()->comment('วันนอน (IPD)');
+                $table->string('ward', 10)->nullable()->comment('รหัสวอร์ด/แผนก');
+                $table->string('ward_name')->nullable()->comment('ชื่อวอร์ด/แผนก');
+                $table->string('doctor_code', 20)->nullable()->comment('รหัสแพทย์');
+                $table->string('doctor_name')->nullable()->comment('ชื่อแพทย์');
+                $table->string('pttype', 10)->nullable()->comment('สิทธิ');
+                $table->string('pttype_name')->nullable()->comment('ชื่อสิทธิ');
+                $table->string('pdx', 10)->nullable()->comment('PDX');
+                $table->decimal('adjrw', 10, 4)->nullable()->comment('AdjRW (IPD)');
+                $table->string('status', 20)->default('pending')->comment('pending / audited');
+                $table->unsignedBigInteger('audit_id')->nullable()->comment('อ้างอิงผลตรวจใน mra_audits');
+                $table->unsignedBigInteger('queued_by')->nullable()->comment('ผู้เลือกเข้าคิว');
+                $table->string('queued_by_name')->nullable()->comment('ชื่อผู้เลือกเข้าคิว');
+                $table->timestamp('queued_at')->nullable()->comment('วันที่เลือกเข้าคิว');
+                $table->timestamps();
+
+                $table->index(['audit_type', 'status']);
+                $table->index(['audit_type', 'batch_name']);
+                $table->unique(['audit_type', 'an'], 'mra_queue_ipd_uniq');
+                $table->unique(['audit_type', 'vn'], 'mra_queue_opd_uniq');
+                $table->foreign('audit_id')->references('id')->on('mra_audits')->nullOnDelete();
+                $table->foreign('queued_by')->references('id')->on('users')->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('mra_queue');
         Schema::dropIfExists('mra_audit_codes');
         Schema::dropIfExists('mra_audit_sections');
         Schema::dropIfExists('mra_audit_details');

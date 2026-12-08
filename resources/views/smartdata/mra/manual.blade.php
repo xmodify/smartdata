@@ -77,7 +77,7 @@
                 <h5><i class="fa-solid fa-route me-2"></i>1. ภาพรวมขั้นตอนการทำงาน (Closed-Loop Pre → Post Audit)</h5>
                 <p>ระบบดึงข้อมูลเคสจาก HOSxP แบบ <strong>อ่านอย่างเดียว (Read-Only)</strong> เพื่อใช้ประกอบการตรวจและแจ้งเตือนการแก้ไข <strong>ระบบไม่เขียนหรือแก้ไขข้อมูลใน HOSxP</strong> ผลการตรวจทั้งหมดเก็บที่ SmartData</p>
                 <div class="step-flow">
-                    <div class="step"><span class="num">1</span><strong>เลือกเคส</strong><br>สุ่มหรือค้นหาเคสจาก HOSxP ในแท็บ "สุ่ม / ค้นหาเคส"</div>
+                    <div class="step"><span class="num">1</span><strong>สุ่ม &amp; เก็บเข้าคิว</strong><br>สุ่มหรือค้นหาเคสในแท็บ "สุ่ม / ค้นหาเคส" ติ๊กเลือกเก็บเข้าแท็บ "รอตรวจ" ไว้ทยอยตรวจหรือส่งออก Excel เบิกชาร์ตได้</div>
                     <div class="step"><span class="num">2</span><strong>Pre-Audit</strong><br>กด "ประเมิน" เปิด Modal ตรวจส่วน A (MRA), ส่วน B (Coding) และ Overall finding</div>
                     <div class="step"><span class="num">3</span><strong>ส่งคืน (ถ้ามีข้อบกพร่อง)</strong><br>เปิดสวิตช์ส่งคืนหน้างานพร้อมข้อความแจ้งแก้ไข เคสไปรอที่แท็บ "รอแก้ไข"</div>
                     <div class="step"><span class="num">4</span><strong>แจ้งเตือน HOSxP</strong><br>เมื่อหน้างานไปแก้ใน HOSxP ระบบขึ้นป้าย <span class="badge bg-warning text-dark">HOSxP อัปเดตแล้ว</span> อัตโนมัติ</div>
@@ -91,11 +91,12 @@
                     <li><strong>ตัวกรองวันที่ตรวจ</strong> (มุมขวาบน) — เลือกปีงบประมาณหรือช่วงวันที่อิสระ การ์ดสรุป Top 5 และแท็บ "เคสที่ตรวจแล้ว" จะแสดงตามช่วงนี้</li>
                     <li><strong>การ์ดสรุป 4 ใบ</strong> — แสดงค่าเฉลี่ย <strong>Pre-Audit</strong> เป็นตัวชี้วัดหลัก (คุณภาพการบันทึกจริงของหน้างานก่อนแก้ไข) และแสดงค่าเฉลี่ย <strong>หลังแก้ (Post)</strong> คู่กันเมื่อมีการตรวจซ้ำ (IPD แสดงผลต่าง <strong>ΔAdjRW รวม</strong> ด้วย)</li>
                     <li><strong>เรื่องที่ไม่ผ่านบ่อย (Top 5)</strong> — คำนวณจากผล Pre-Audit เพื่อชี้จุดที่ควรพัฒนาหน้างานจริง</li>
-                    <li><strong>แท็บ 3 แท็บ</strong>
+                    <li><strong>แท็บ 4 แท็บ</strong>
                         <div class="table-responsive mt-2"><table class="table table-sm table-bordered table-manual mb-0">
                             <tbody>
                                 <tr><th style="width:190px"><i class="fa-solid fa-clipboard-check me-1"></i>เคสที่ตรวจแล้ว</th><td>แสดงทั้งใบ <span class="badge bg-primary-subtle text-primary-emphasis border">Pre</span> และ <span class="badge bg-success-subtle text-success-emphasis border">Post</span> พร้อมคะแนนเทียบ Pre → Post, คอลัมน์ <strong>สถานะ HOSxP</strong>, ปุ่มแก้ไข/ลบ และส่งออก <span class="ui-chip bg-success text-white">Excel</span></td></tr>
-                                <tr><th><i class="fa-solid fa-shuffle me-1"></i>สุ่ม / ค้นหาเคส</th><td>ค้นหาหรือสุ่มเคสที่ยังไม่เคยตรวจ เมื่อกด <span class="ui-chip bg-primary text-white">ประเมิน</span> แบบประเมินจะเปิดเป็น <strong>Modal</strong> ไม่สลับหน้า เมื่อบันทึกเสร็จปุ่มเคสนั้นจะเปลี่ยนเป็น <span class="ui-chip border border-success text-success">ตรวจแล้ว</span> โดยรายการที่สุ่มไว้ยังคงอยู่ครบ</td></tr>
+                                <tr><th><i class="fa-solid fa-list-check me-1"></i>รอตรวจ</th><td>คิวเคสที่สุ่ม/เลือกเก็บไว้ถาวรในฐานข้อมูล (จัดกลุ่มตามชื่อชุด/รอบได้) ไม่หายเมื่อปิดเว็บ ส่งออก <span class="ui-chip bg-success text-white">Excel</span> เพื่อเบิกชาร์ตได้ และเมื่อบันทึกผลตรวจเสร็จเคสจะเปลี่ยนสถานะเป็น <strong>ตรวจแล้ว</strong> อัตโนมัติ</td></tr>
+                                <tr><th><i class="fa-solid fa-shuffle me-1"></i>สุ่ม / ค้นหาเคส</th><td>ค้นหาหรือสุ่มเคสที่ยังไม่เคยตรวจและไม่อยู่ในคิวรอตรวจ สามารถติ๊กเลือกเก็บเข้าคิวรอตรวจ หรือกด <span class="ui-chip bg-primary text-white">ประเมิน</span> เปิด <strong>Modal</strong> ตรวจทันทีก็ได้</td></tr>
                                 <tr><th><i class="fa-solid fa-rotate-left me-1"></i>รอแก้ไข</th><td>รายการที่ส่งคืนหน้างานแล้ว (นับทุกช่วงเวลา) มีคอลัมน์ <strong>แจ้งเตือน HOSxP</strong> ปุ่ม <span class="ui-chip bg-primary text-white"><i class="fa-solid fa-arrows-rotate"></i> ตรวจซ้ำ (Post)</span>, คัดลอกข้อความ, ส่งออก Excel และปุ่ม <span class="ui-chip border border-success text-success">แก้ไขแล้ว</span> (กรณีปิดงานโดยไม่ทำ Post)</td></tr>
                             </tbody>
                         </table></div>
@@ -125,9 +126,9 @@
                     <li>กด <span class="ui-chip bg-primary text-white"><i class="fa-solid fa-arrows-rotate"></i> ตรวจซ้ำ (Post)</span> ระบบจะคัดลอกคำตอบจาก Pre มาเติมให้ พร้อมไฮไลต์สีเหลืองเฉพาะข้อที่เคยไม่ผ่าน/Missing/No ให้แก้เฉพาะข้อที่ปรับปรุงแล้ว เมื่อบันทึกจะสร้างใบ <strong>Post</strong> แยกไม่ทับคะแนน Pre เดิม และปิดสถานะรอแก้ไขของใบ Pre อัตโนมัติ</li>
                 </ol>
 
-                <h6>3.3 ปุ่ม AI ช่วยประเมินเบื้องต้น (On-Premise AI & PDPA)</h6>
-                <p>ในกล่องคะแนนสดและหัวข้อที่มีข้อมูลข้อความจริงใน HOSxP มีปุ่ม <span class="ui-chip border border-primary text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> AI ช่วยประเมินเบื้องต้น</span> ระบบจะตัดข้อมูลส่วนบุคคล (ชื่อ-สกุล, HN, AN, VN, CID) ออกทั้งหมดก่อนส่งให้ <strong>On-Premise AI (Local Server)</strong> และแสดงคำแนะนำพร้อมเหตุผลใต้แต่ละข้อ สามารถกด <strong>เติมคำแนะนำ AI (เฉพาะข้อที่ยังไม่เลือก)</strong> โดยไม่ทับข้อที่ผู้ตรวจติ๊กเองแล้ว</p>
-                <div class="warn"><i class="fa-solid fa-shield-halved me-1"></i>ตามนโยบาย PDPA หากตั้งค่า AI ของระบบเป็น Cloud (เช่น Gemini หรือ BMS) ปุ่ม AI ช่วยประเมินรายเคสจะถูกปิดอัตโนมัติ</div>
+                <h6>3.3 ปุ่ม AI ช่วยประเมินเบื้องต้น (GB10 หลัก · สำรอง BMS AI · แยกจากดองกี้)</h6>
+                <p>ที่หัวการ์ดส่วน A มีปุ่ม <span class="ui-chip border border-primary text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> AI ช่วยประเมินความสมบูรณ์</span> และที่หัวการ์ดส่วน B มีปุ่ม <span class="ui-chip border border-primary text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> AI ช่วยตรวจรหัส</span> ระบบจะตัดข้อมูลส่วนบุคคล (ชื่อ-สกุล, HN, AN, VN, CID) ออกทั้งหมดก่อนส่งให้ AI โดยฟิกเส้นทางแยกจากการตั้งค่าของดองกี้: <strong>ใช้ On-Premise AI (GB10) เป็นหลัก</strong> และหากเชื่อม GB10 ไม่ได้หรือไม่ทำงานจะ<strong>สลับไปใช้ BMS AI สำรองอัตโนมัติ</strong> (เมื่อมี BMS Session ที่ยังไม่หมดอายุ) แล้วแสดงคำแนะนำพร้อมเหตุผลใต้แต่ละข้อ สามารถกด <strong>เติมคำแนะนำ AI (ข้อที่ยังว่าง)</strong> จากแถบสรุปหรือกล่องด้านขวาโดยไม่ทับข้อที่ผู้ตรวจติ๊กเองแล้ว</p>
+                <div class="warn"><i class="fa-solid fa-shield-halved me-1"></i>ตามนโยบาย PDPA ฟีเจอร์นี้ไม่อนุญาตให้ส่งข้อมูลไปยัง Gemini โดยเด็ดขาด หากเชื่อม GB10 ไม่ได้และไม่มี BMS Session สำรอง ปุ่มจะถูกปิดอัตโนมัติ</div>
             </div>
 
             <div class="manual-card">
@@ -210,7 +211,7 @@
                     <li><strong>Full score</strong> = ผลรวมข้อที่ประเมิน + เรื่อง Missing (ไม่รวมเรื่องและข้อที่เป็น NA) — General ≥ 14, Chronic ≥ 18</li>
                     <li><strong>Sum score</strong> = ผลรวมข้อที่ผ่าน + คะแนนเพิ่ม (+1 ใน History / Treatment / Follow up)</li>
                     <li><strong>MRA %</strong> = Sum score ÷ Full score × 100 · เลือก <strong>Overall finding</strong> 1 ข้อก่อนบันทึกเสมอ</li>
-                    <li><strong>AI ช่วยประเมิน OPD (On-Premise):</strong> ช่วยวิเคราะห์ Content 1–4 และส่วน B Coding Audit จาก <code>opdscreen</code>, <code>ovstdiag</code>, ยา, แล็บ และนัดตรวจ</li>
+                    <li><strong>AI ช่วยประเมิน OPD (GB10 / BMS สำรอง):</strong> ช่วยวิเคราะห์ Content 1–4 และส่วน B Coding Audit จาก <code>opdscreen</code>, <code>ovstdiag</code>, ยา, แล็บ และนัดตรวจ</li>
                 </ul>
             </div>
         </div>
@@ -274,7 +275,7 @@
                     <li><strong>Sum score</strong> = ผลรวมข้อที่ผ่าน ลบคะแนนที่หัก (Nurses' note หัก 1 คะแนน) · <strong>MRA %</strong> = Sum score ÷ Full score × 100</li>
                     <li><strong>Overall finding:</strong> ติ๊กพบปัญหาการจัดเรียง/เอกสารไม่มีชื่อ-HN-AN (ถ้ามี) และเลือกผลการทบทวน 1 ข้อเสมอ</li>
                     <li><strong>AdjRW:</strong> แสดงทศนิยม 4 ตำแหน่ง ใส่ <em>AdjRW หลังแก้</em> ในส่วน B หรือเทียบค่าอัตโนมัติหลังทำ Post-Audit เพื่อดูผลต่าง <strong>ΔAdjRW</strong></li>
-                    <li><strong>AI ช่วยประเมิน IPD (On-Premise):</strong> ช่วยวิเคราะห์ Discharge summary (Dx/Op), Nurses' note (พร้อมเช็กความต่อเนื่องเวร) และส่วน B Coding Audit</li>
+                    <li><strong>AI ช่วยประเมิน IPD (GB10 / BMS สำรอง):</strong> ส่วน A ช่วยวิเคราะห์ 6 เรื่องหลักที่มีข้อมูลใน HOSxP (Discharge summary Dx/Op &amp; Others, History, Physical exam, Progress note/Doctor's order และ Nurses' note พร้อม Nursing diagnosis) และส่วน B ช่วยตรวจ Coding Audit พร้อมป้าย <code>AI</code> บนหัวข้อที่มีคำแนะนำ</li>
                 </ul>
                 <div class="warn mb-0"><i class="fa-solid fa-triangle-exclamation me-1"></i>เอกสารที่ไม่มีชื่อ-สกุล อายุ HN AN ของผู้ป่วยครบถ้วน ถือว่าไม่ใช่ข้อมูลของผู้ป่วยรายนั้น และไม่นำมาใช้ประเมิน</div>
             </div>

@@ -1,7 +1,7 @@
 # โครงสร้างตาราง HOSxP ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=hosxp` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 7 ธ.ค. 2569 23:01 · 124 จาก 7405 ตาราง
+> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 8 ธ.ค. 2569 11:21 · 133 จาก 7405 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `hosxp_relations.md`
@@ -19,6 +19,7 @@
 | [`allergy_result`](#allergy_result) | 💻🫏 | 5 | - |  |
 | [`allergy_seriousness`](#allergy_seriousness) | 💻🫏 | 8 | - |  |
 | [`an_stat`](#an_stat) | 💻🫏 | 77,174 | 7 ธ.ค. 2569 |  |
+| [`assessment_head`](#assessment_head) | 💻 | 57,725 | - |  |
 | [`bedno`](#bedno) | 💻 | 896 | - |  |
 | [`clinic`](#clinic) | 💻🫏 | 33 | - |  |
 | [`clinic_member_status`](#clinic_member_status) | 💻🫏 | 12 | - |  |
@@ -48,10 +49,16 @@
 | [`icd101`](#icd101) | 💻🫏 | 43,496 | - |  |
 | [`icd9cm1`](#icd9cm1) | 💻🫏 | 7,321 | - |  |
 | [`income`](#income) | 💻🫏 | 19 | - |  |
+| [`ipd_do_nurse_plan`](#ipd_do_nurse_plan) | 💻 | 909,778 | - |  |
+| [`ipd_doctor_order`](#ipd_doctor_order) | 💻 | 117,075 | 7 ธ.ค. 2569 |  |
+| [`ipd_doctor_order_summary`](#ipd_doctor_order_summary) | 💻 | 81,851 | - |  |
+| [`ipd_nurse_diagnosis`](#ipd_nurse_diagnosis) | 💻 | 283,810 | - |  |
 | [`ipd_nurse_note`](#ipd_nurse_note) | 💻 | 262,498 | 7 ธ.ค. 2569 |  |
 | [`ipt`](#ipt) | 💻🫏 | 76,787 | 7 ธ.ค. 2569 |  |
+| [`ipt_discharge`](#ipt_discharge) | 💻 | 42,830 | - |  |
 | [`ipt_doctor_diag`](#ipt_doctor_diag) | 💻🫏 | 21,298 | - |  |
 | [`ipt_doctor_list`](#ipt_doctor_list) | 💻🫏 | 65,827 | - |  |
+| [`ipt_labour`](#ipt_labour) | 💻 | 1,065 | - |  |
 | [`ipt_order_no`](#ipt_order_no) | 💻 | 795,463 | 7 ธ.ค. 2569 |  |
 | [`ipt_pregnancy`](#ipt_pregnancy) | 💻🫏 | 1,369 | - |  |
 | [`ipt_pregnancy_deliver_type`](#ipt_pregnancy_deliver_type) | 💻 | 5 | - |  |
@@ -92,6 +99,7 @@
 | [`operation_list`](#operation_list) | 💻🫏 | 2,119 | 2 ธ.ค. 2569 |  |
 | [`operation_list_anes_type`](#operation_list_anes_type) | 💻 | 4 | - |  |
 | [`operation_room`](#operation_room) | 💻🫏 | 3 | - |  |
+| [`operation_room_procedure`](#operation_room_procedure) | 💻 | 124 | - |  |
 | [`operation_status`](#operation_status) | 💻 | 4 | - |  |
 | [`operation_team`](#operation_team) | 💻🫏 | 6,229 | - |  |
 | [`operation_type`](#operation_type) | 💻 | 2 | - |  |
@@ -108,6 +116,7 @@
 | [`person_vaccine`](#person_vaccine) | 🫏 | 140 | - |  |
 | [`physic_list`](#physic_list) | 💻🫏 | 242,641 | - |  |
 | [`physic_plan`](#physic_plan) | 💻 | 58,896 | 7 ธ.ค. 2569 |  |
+| [`physic_register`](#physic_register) | 💻 | 15,308 | - |  |
 | [`provis_instype`](#provis_instype) | 💻🫏 | 139 | - |  |
 | [`provis_typedis`](#provis_typedis) | 🫏 | 12 | - |  |
 | [`pttype`](#pttype) | 💻🫏 | 109 | - |  |
@@ -342,6 +351,25 @@
 | `last_sos_score` | int(11) |  |  |
 | `iclaim_list_text` | varchar(50) |  |  |
 | `wtlos` | double(15,3) |  |  |
+
+---
+
+### assessment_head
+
+* แถว ~57,725
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `assessment_head_id` | int(11) NOT NULL | PRI |  |
+| `vnan` | varchar(13) |  |  |
+| `assessment_head_staff` | varchar(100) |  |  |
+| `assessment_head_datetime` | datetime |  |  |
+| `assessment_form_id` | int(11) |  |  |
+| `assessment_head_lastupdate` | datetime |  |  |
+| `patient_type` | varchar(10) |  |  |
+| `vn` | varchar(13) |  |  |
+| `an` | varchar(9) |  |  |
 
 ---
 
@@ -1568,6 +1596,120 @@
 
 ---
 
+### ipd_do_nurse_plan
+
+* แถว ~909,778
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: (an) · (ipd_doctor_order_detail_id) · (ipd_doctor_order_detail_id, plan_date, plan_time) · (ipd_doctor_order_detail_id, plan_date, plan_time)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipd_do_nurse_plan_id` | int(11) NOT NULL | PRI |  |
+| `ipd_doctor_order_detail_id` | int(11) | MUL |  |
+| `plan_date` | date |  |  |
+| `plan_time` | time |  |  |
+| `plan_duration_minute` | int(11) |  |  |
+| `an` | varchar(9) | MUL |  |
+| `process_datetime` | datetime |  |  |
+| `process_note` | text |  |  |
+| `flag` | int(11) |  |  |
+| `process_ok` | char(1) |  |  |
+| `doctor_code` | varchar(15) |  |  |
+| `ref_job_id` | int(11) |  |  |
+| `is_skip` | char(1) |  |  |
+| `doctor_code_2nd` | varchar(15) |  |  |
+| `double_check_staff` | varchar(25) |  |  |
+| `double_check_datetime` | datetime |  |  |
+
+---
+
+### ipd_doctor_order
+
+* แถว ~117,075 · ข้อมูลล่าสุด (order_date) 7 ธ.ค. 2569
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: (an) · (an, ipd_doctor_order_id) · (order_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipd_doctor_order_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | MUL |  |
+| `order_date` | date | MUL |  |
+| `order_time` | time |  |  |
+| `doctor_code` | varchar(15) |  |  |
+| `pn_s` | varchar(2000) |  |  |
+| `pn_o` | varchar(2000) |  |  |
+| `pn_a` | varchar(2000) |  |  |
+| `pn_risk` | varchar(2000) |  |  |
+| `pn_sign` | varchar(100) |  |  |
+| `pn_p` | varchar(2000) |  |  |
+| `order_type_list_text` | varchar(200) |  |  |
+| `ack_status` | char(1) |  |  |
+| `entry_staff` | varchar(25) |  |  |
+| `take_order_from_doctor` | char(1) |  |  |
+| `pn_note` | varchar(2000) |  |  |
+| `take_order_ack` | char(1) |  |  |
+| `take_order_ack_datetime` | datetime |  |  |
+| `order_approved` | char(1) |  |  |
+| `order_approved_datetime` | datetime |  |  |
+| `approve_comment` | varchar(250) |  |  |
+| `order_doctor_code` | varchar(15) |  |  |
+| `approve_doctor_code` | varchar(15) |  |  |
+| `is_apply` | char(1) |  |  |
+| `entry_datetime` | datetime |  |  |
+| `back_entry_reason` | varchar(250) |  |  |
+| `verbal_readback` | char(1) |  |  |
+| `verbal_readback_staff` | varchar(25) |  |  |
+| `verbal_readback_datetime` | datetime |  |  |
+| `ref_pre_admission_order_id` | int(11) |  |  |
+| `ref_pre_admission_an` | varchar(9) |  |  |
+
+---
+
+### ipd_doctor_order_summary
+
+* แถว ~81,851
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: (an) · UNIQUE (an, order_date) · UNIQUE (an, order_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipd_doctor_order_summary_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | MUL |  |
+| `order_date` | date |  |  |
+| `order_oneday_text` | blob |  |  |
+| `order_continue_text` | blob |  |  |
+| `total_order_count` | int(11) |  |  |
+| `total_order_start` | int(11) |  |  |
+| `summary_status` | char(1) |  |  |
+| `total_order_med_count` | int(11) |  |  |
+| `total_order_med_start` | int(11) |  |  |
+| `summary_med_status` | char(1) |  |  |
+| `total_order_ack` | int(11) |  |  |
+| `summary_ack_status` | char(1) |  |  |
+
+---
+
+### ipd_nurse_diagnosis
+
+* แถว ~283,810
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: (an)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipd_nurse_diagnosis_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | MUL |  |
+| `diag_start_datetime` | datetime |  |  |
+| `diag_finish_datetime` | datetime |  |  |
+| `doctor_code` | varchar(15) |  |  |
+| `diagnosis_text` | text |  |  |
+| `target_text` | text |  |  |
+| `plan_text` | text |  |  |
+| `evaluation_text` | text |  |  |
+| `problem_solved` | char(1) |  |  |
+
+---
+
 ### ipd_nurse_note
 
 * แถว ~262,498 · ข้อมูลล่าสุด (note_date) 7 ธ.ค. 2569
@@ -1798,6 +1940,25 @@
 
 ---
 
+### ipt_discharge
+
+* แถว ~42,830
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: (an, discharge_order_status)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `an` | varchar(9) NOT NULL | PRI |  |
+| `discharge_order_status` | char(1) |  |  |
+| `discharge_order_datetime` | datetime |  |  |
+| `discharge_note` | text |  |  |
+| `confirm_final_summary` | char(1) |  |  |
+| `confirm_audit_summary` | char(1) |  |  |
+| `confirm_coding_summary` | char(1) |  |  |
+| `audit_summary_text` | varchar(250) |  |  |
+
+---
+
 ### ipt_doctor_diag
 
 * แถว ~21,298 · 🫏 hosxp, mra
@@ -1843,6 +2004,45 @@
 | `finish_time` | time |  |  |
 | `ipt_doctor_type_id` | int(11) |  |  |
 | `active_doctor` | char(1) | MUL |  |
+
+---
+
+### ipt_labour
+
+* แถว ~1,065
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: UNIQUE (an) · (ipt_labour_guid)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipt_labour_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | UNI |  |
+| `g` | int(11) |  |  |
+| `p` | int(11) |  |  |
+| `a` | int(11) |  |  |
+| `l` | int(11) |  |  |
+| `labour_place_id` | int(11) |  |  |
+| `lmp` | date |  |  |
+| `edc` | date |  |  |
+| `anc_count` | int(11) |  |  |
+| `ga` | int(11) |  |  |
+| `hn` | varchar(9) |  |  |
+| `labour_type_id` | int(11) |  |  |
+| `anc_place_name` | varchar(100) |  |  |
+| `ipt_labour_guid` | varchar(38) | MUL |  |
+| `delivery_type_id` | int(11) |  |  |
+| `membrane_explode_type_id` | int(11) |  |  |
+| `membrane_type_id` | int(11) |  |  |
+| `labour_before_visit` | char(1) |  |  |
+| `t` | int(11) |  |  |
+| `entry_staff` | varchar(50) |  |  |
+| `entry_datetime` | datetime |  |  |
+| `ipt_labour_place_id` | int(11) |  |  |
+| `ipt_labour_anc_type_id` | int(11) |  |  |
+| `lmp_from_us` | char(1) |  |  |
+| `hos_guid` | varchar(38) |  |  |
+| `preg_no` | int(11) |  |  |
+| `ga_day` | int(11) |  |  |
 
 ---
 
@@ -3554,6 +3754,39 @@
 
 ---
 
+### operation_room_procedure
+
+* แถว ~124
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `operation_room_procedure_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) NOT NULL |  |  |
+| `icdcode` | varchar(9) |  |  |
+| `operation_name` | varchar(250) |  |  |
+| `begin_date` | date |  |  |
+| `begin_time` | time |  |  |
+| `end_date` | date |  |  |
+| `end_time` | time |  |  |
+| `type_procedure` | int(11) |  |  |
+| `doctor` | varchar(10) |  |  |
+| `lastupdate` | datetime |  |  |
+| `operation_item_id` | int(11) |  |  |
+| `operation_item_name` | varchar(250) |  |  |
+| `operation_clinical_term_id` | int(11) |  |  |
+| `clinical_term_name` | varchar(250) |  |  |
+| `doctor_diagnosis` | varchar(10) |  |  |
+| `ref_or_detail_id` | int(11) |  |  |
+| `diag_ext_type_id` | int(11) |  |  |
+| `ext_code` | varchar(10) |  |  |
+| `incision_date` | date |  |  |
+| `incision_time` | time |  |  |
+| `closure_date` | date |  |  |
+| `closure_time` | time |  |  |
+
+---
+
 ### operation_status
 
 * แถว ~4
@@ -4197,6 +4430,51 @@
 | `physic_plan_a_text` | text |  |  |
 | `physic_plan_p_text` | text |  |  |
 | `physic_plan_vas` | int(11) |  |  |
+
+---
+
+### physic_register
+
+* แถว ~15,308
+* ใช้ใน: `Services/Mra/MraHosxpService.php`
+* Index: (an) · (hn) · (physic_dch_status_id) · (physic_status_id) · (physic_type_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_register_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `physic_register_date` | date |  |  |
+| `physic_type_id` | int(11) | MUL |  |
+| `physic_status_id` | int(11) | MUL |  |
+| `physic_register_dch_date` | date |  |  |
+| `physic_dch_status_id` | int(11) | MUL |  |
+| `physic_register_doctor` | varchar(6) |  |  |
+| `physic_register_doctor_etn` | int(11) |  |  |
+| `physic_register_cc` | text |  |  |
+| `physic_register_consult_pt` | text |  |  |
+| `physic_register_staff` | varchar(255) |  |  |
+| `physic_register_lastupdate` | datetime |  |  |
+| `physic_register_time` | time |  |  |
+| `physic_register_depcode` | char(3) |  |  |
+| `physic_register_doctor_pt` | varchar(6) |  |  |
+| `physic_register_note` | text |  |  |
+| `physic_register_doctor_etn1` | char(1) |  |  |
+| `physic_register_doctor_etn2` | char(1) |  |  |
+| `physic_group_id` | int(11) |  |  |
+| `physic_register_doctor_ot` | varchar(6) |  |  |
+| `physic_register_doctor_po` | varchar(6) |  |  |
+| `care_frequency_per_week` | int(11) |  |  |
+| `care_duration_weeks` | int(11) |  |  |
+| `reeval_due_date` | date |  |  |
+| `home_program_text` | text |  |  |
+| `referral_datetime` | datetime |  |  |
+| `care_consent_flag` | char(1) |  |  |
+| `care_consent_date` | date |  |  |
+| `care_consent_doctor` | varchar(15) |  |  |
+| `care_consent_person` | varchar(150) |  |  |
+| `care_consent_staff` | varchar(25) |  |  |
+| `care_consent_datetime` | datetime |  |  |
 
 ---
 

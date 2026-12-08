@@ -271,6 +271,7 @@ window.initMraAuditForm = function (root, opts = {}) {
         Object.entries(aiDraft.sections).forEach(([code, sec]) => {
             const secEl = root.querySelector(`.section-block[data-code="${code}"]`);
             if (!secEl) return;
+            secEl.querySelector('.ai-sec-badge')?.classList.remove('d-none');
             const noteEl = secEl.querySelector('.ai-sec-note');
             if (noteEl) {
                 const notes = [];
@@ -380,16 +381,24 @@ window.initMraAuditForm = function (root, opts = {}) {
 
             const banner = q('#aiResultBanner');
             if (banner) {
-                q('#aiModelBadge').textContent = data.model || 'GB10';
+                const badgeParts = [
+                    data.provider_label || (data.provider === 'bms' ? 'BMS AI (สำรอง)' : 'On-Premise GB10'),
+                    data.model || '',
+                ].filter(Boolean);
+                q('#aiModelBadge').textContent = badgeParts.join(' · ');
                 q('#aiSummaryText').textContent = data.summary || 'AI วิเคราะห์ข้อมูลจาก HOSxP เรียบร้อย กรุณาตรวจสอบคำแนะนำในแต่ละเรื่องก่อนกดยืนยัน';
                 banner.classList.remove('d-none');
             }
+            const stickyActions = q('#aiStickyActions');
+            if (stickyActions) {
+                stickyActions.classList.remove('d-none');
+            }
             renderAiDraft();
 
-            // เปิด accordion ของเรื่องที่ AI วิเคราะห์ให้เห็นผลทันที (เฉพาะเรื่องแรกเมื่อเลือก all หรือเรื่องที่กด)
-            const openCode = target !== 'all' && target !== 'CODING'
+            // เปิด accordion ของเรื่องที่ AI วิเคราะห์ให้เห็นผลทันที (เมื่อประเมินส่วน A)
+            const openCode = !['all', 'MRA', 'CODING'].includes(target)
                 ? target
-                : Object.keys(data.sections || {})[0];
+                : (target !== 'CODING' ? Object.keys(data.sections || {})[0] : null);
             if (openCode) {
                 const colEl = root.querySelector(`#sec-${openCode}`);
                 if (colEl && typeof bootstrap !== 'undefined') {
@@ -404,11 +413,12 @@ window.initMraAuditForm = function (root, opts = {}) {
         }
     }));
 
-    q('#btnAiApply')?.addEventListener('click', () => {
+    qa('.btn-ai-apply').forEach(btn => btn.addEventListener('click', () => {
         let applied = 0;
         Object.entries(aiDraft.sections).forEach(([code, sec]) => {
             const secEl = root.querySelector(`.section-block[data-code="${code}"]`);
             if (!secEl) return;
+            secEl.querySelector('.ai-sec-badge')?.classList.remove('d-none');
             // ถ้ายังไม่เลือกสถานะเอกสาร ให้ตั้งเป็น assessed
             if (!secEl.querySelector('.sec-status-input:checked')) {
                 const assessedRadio = secEl.querySelector('.sec-status-input[value="assessed"]');
@@ -459,17 +469,19 @@ window.initMraAuditForm = function (root, opts = {}) {
             title: applied > 0 ? `เติมคำแนะนำ AI แล้ว ${applied} รายการ (กรุณาตรวจสอบก่อนบันทึก)` : 'ไม่มีข้อที่ว่างให้เติมเพิ่มเติม',
             timer: 2600, showConfirmButton: false,
         });
-    });
+    }));
 
-    q('#btnAiClear')?.addEventListener('click', () => {
+    qa('.btn-ai-clear').forEach(btn => btn.addEventListener('click', () => {
         aiDraft.sections = {};
         aiDraft.coding = [];
         aiDraft.missing_codes = [];
         q('#aiResultBanner')?.classList.add('d-none');
+        q('#aiStickyActions')?.classList.add('d-none');
+        qa('.ai-sec-badge').forEach(el => el.classList.add('d-none'));
         qa('.ai-sec-note, .ai-item-hint, .ai-code-hint').forEach(el => { el.classList.add('d-none'); el.innerHTML = ''; });
         const missBox = q('#aiMissingCodesBox');
         if (missBox) { missBox.classList.add('d-none'); missBox.innerHTML = ''; }
-    });
+    }));
 
     recalc();
 

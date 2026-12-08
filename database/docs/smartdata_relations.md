@@ -114,6 +114,10 @@
 * **`mra_audit_codes`** — Model `MraAuditCode` — ผล Coding Audit รายรหัส
   * คอลัมน์: `id (PK)`, `audit_id`, `code_type`, `original_code`, `expected_code`, `result`, `remark`
   * `mra_audit_codes.audit_id` → `mra_audits.id` 🔒
+* **`mra_queue`** — Model `MraQueue` — คิวเคสรอตรวจที่สุ่ม/เลือกเก็บไว้ล่วงหน้า (รองรับจัดกลุ่มชุด/รอบ `batch_name`)
+  * คอลัมน์: `id (PK)`, `audit_type`, `batch_name`, `an`, `vn`, `hn`, `patient_name`, `regdate`, `dchdate`, `los`, `ward`, `ward_name`, `doctor_code`, `doctor_name`, `pttype`, `pttype_name`, `pdx`, `adjrw`, `status`, `audit_id`, `queued_by`, `queued_by_name`, `queued_at`
+  * `mra_queue.audit_id` → `mra_audits.id` 🔒
+  * `mra_queue.queued_by` → `users.id` 🔒
 
 ---
 

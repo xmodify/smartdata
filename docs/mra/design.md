@@ -85,6 +85,7 @@ Migration: `database/migrations/2026_12_05_000001_create_mra_tables.php`
 - **`mra_audit_sections`** — ผลรายเรื่อง: `audit_id`, `section_code`, `status` (`assessed`/`na`/`missing`/`no`), `full_score`, `raw_score`, `bonus`, `deduct`, `score`, `remark`
 - **`mra_audit_details`** — ผลรายข้อ (เฉพาะเรื่องที่ `assessed`): `audit_id`, `criteria_id`, `section_code`, `result` (`pass`/`fail`/`na`), `score`, `remark`
 - **`mra_audit_codes`** — ผล Coding Audit: `audit_id`, `code_type` (`pdx`/`sdx`/`proc`), `original_code`, `expected_code`, `result`, `remark`
+- **`mra_queue`** — คิวเคสรอตรวจที่สุ่ม/เลือกเก็บไว้ล่วงหน้า: `audit_type` (`opd`/`ipd`), `batch_name` (ชื่อชุด/รอบ), `an`/`vn`, `hn`, snapshot เคสจาก HOSxP (`patient_name`, `regdate`, `dchdate`, `los`, `ward`, `ward_name`, `doctor_code`, `doctor_name`, `pttype`, `pttype_name`, `pdx`, `adjrw`), `status` (`pending`/`audited`), `audit_id`, `queued_by`, `queued_by_name`, `queued_at` — บันทึกผลตรวจแล้วอัปเดตเป็น `audited` อัตโนมัติ และสุ่มเคสใหม่จะไม่สุ่มซ้ำเคสที่ยัง `pending` ในคิว
 
 คะแนนคำนวณที่ server เสมอ (`App\Services\Mra\MraScoringService`) ตามกติกาในข้อ 2.2
 
@@ -95,19 +96,20 @@ Migration: `database/migrations/2026_12_05_000001_create_mra_tables.php`
 
 | Route | Method | หน้าที่ | สิทธิ์ |
 |---|---|---|---|
-| `mra.opd` / `mra.ipd` | GET `/mra/opd`, `/mra/ipd` | หน้ารายการ: การ์ดสรุป, Top 5 เรื่องที่ตกบ่อย, แท็บ ตรวจแล้ว / สุ่ม-ค้นหา / รอแก้ไข | `mra.opd,view` / `mra.ipd,view` |
-| `mra.*.search` / `mra.*.random` | GET (AJAX) | ค้นหา/สุ่มเคสจาก HOSxP (สุ่มเฉพาะเคสที่ยังไม่ตรวจ) | view / create |
+| `mra.opd` / `mra.ipd` | GET `/mra/opd`, `/mra/ipd` | หน้ารายการ: การ์ดสรุป, Top 5 เรื่องที่ตกบ่อย, แท็บ ตรวจแล้ว / รอตรวจ (คิวที่เลือกไว้) / สุ่ม-ค้นหา / รอแก้ไข | `mra.opd,view` / `mra.ipd,view` |
+| `mra.*.search` / `mra.*.random` | GET (AJAX) | ค้นหา/สุ่มเคสจาก HOSxP (สุ่มเฉพาะเคสที่ยังไม่ตรวจและไม่อยู่ในคิวรอตรวจ) | view / create |
+| `mra.*.queue.store` / `destroy` / `clear_audited` | POST / DELETE `/mra/*/queue*` | เก็บเคสที่เลือกเข้าคิวรอตรวจ (ระบุชุด/รอบได้), นำออกจากคิว, ล้างเคสที่ตรวจแล้วออกจากคิว | create |
 | `mra.opd.form` / `mra.ipd.form` | GET `/mra/opd/form/{vn}`, `/mra/ipd/form/{an}` | แบบประเมิน Pre-Audit / แก้ไขใบตรวจ (`?audit_id=`, รองรับหน้าเต็มและ `?modal=1`) | view |
 | `mra.opd.post_form` / `mra.ipd.post_form` | GET `/mra/opd/post-form/{audit}`, `/mra/ipd/post-form/{audit}` | แบบประเมิน Post-Audit (ดึงคำตอบจาก Pre-Audit มาแก้ต่อ + ไฮไลต์ข้อที่เคยตก) | create |
 | `mra.opd.post_store` / `mra.ipd.post_store` | POST `/mra/opd/{audit}/post`, `/mra/ipd/{audit}/post` | บันทึก Post-Audit แยกแถวผูก `parent_audit_id` + ปิดสถานะรอแก้ไขของ Pre อัตโนมัติ | create |
-| `mra.opd.ai_assist` / `mra.ipd.ai_assist` | POST `/mra/opd/ai-assist/{vn}`, `/mra/ipd/ai-assist/{an}` | AI ช่วยประเมินเบื้องต้น (On-Premise AI เท่านั้น, De-identified, Human-in-the-Loop) | view |
+| `mra.opd.ai_assist` / `mra.ipd.ai_assist` | POST `/mra/opd/ai-assist/{vn}`, `/mra/ipd/ai-assist/{an}` | AI ช่วยประเมินเบื้องต้น (แยกเส้นทางจากดองกี้: **GB10 หลัก → สำรอง BMS AI อัตโนมัติ**, บล็อก Gemini ตาม PDPA, De-identified, Human-in-the-Loop) | view |
 | `mra.*.store` / `mra.*.update` | POST / PUT | บันทึก/แก้ไขผล | create / edit |
 | `mra.*.corrected` | PUT | เปลี่ยนสถานะเป็น "แก้ไขแล้ว" | edit |
 | `mra.*.destroy` | DELETE | ลบผล | delete |
 | `mra.manual` | GET `/mra/manual` | คู่มือการใช้งาน (OPD & IPD) | `mra.manual,view` |
 
 - Controllers: `app/Http/Controllers/Mra/MraOpdController.php`, `app/Http/Controllers/Mra/MraIpdController.php`
-- HOSxP (read-only): `app/Services/Mra/MraHosxpService.php` (OPD: `ovst`, `vn_stat`, `opdscreen`, `opdscreen_audit`, `ovstdiag`, `kskdepartment`, `doctor_operation`, `er_regist`, `er_regist_oper`, `er_oper_code`, `clinicmember`, `clinic`, `oapp` · IPD: `ipt`, `an_stat`, `iptdiag`, `iptoprt`, `ipt_doctor_diag`, `ipd_nurse_note`)
+- HOSxP (read-only): `app/Services/Mra/MraHosxpService.php` (OPD: `ovst`, `vn_stat`, `opdscreen`, `opdscreen_audit`, `ovstdiag`, `kskdepartment`, `doctor_operation`, `er_regist`, `er_regist_oper`, `er_oper_code`, `clinicmember`, `clinic`, `oapp` · IPD: `ipt`, `an_stat`, `iptdiag`, `iptoprt`, `ipt_doctor_diag`, `ipt_discharge`, `operation_room_procedure`, `opdscreen`, `ipd_doctor_order`, `ipd_doctor_order_summary`, `ipd_nurse_note`, `ipd_nurse_diagnosis`, `ipd_do_nurse_plan`, `assessment_head`, `ipt_labour`, `physic_register`)
   - **Read-Only HOSxP Audit Comparison & Live Alerts:** ไม่เขียนข้อมูลกลับ HOSxP แต่แสดงคอลัมน์ "สถานะ/แจ้งเตือน HOSxP" ในหน้ารายการ (ตรวจแล้ว & รอแก้ไข) แจ้งเตือนเมื่อ `ipt_doctor_diag.audit_datetime` อัปเดตใหม่ หรือ `pdx` / `adjrw` เปลี่ยนเทียบกับ snapshot ที่บันทึกไว้ใน SmartData พร้อมตารางเทียบ `diag_text` vs `audit_diag_text` (IPD) และสถานะ `opdscreen_audit` (OPD) ในหน้าแบบประเมิน
 - Views: `resources/views/smartdata/mra/opd/`, `resources/views/smartdata/mra/ipd/`
 - Tests: `tests/Feature/MraOpdTest.php`, `tests/Feature/MraIpdTest.php`

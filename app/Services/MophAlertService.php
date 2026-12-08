@@ -51,39 +51,66 @@ class MophAlertService
 
             $lineText = !empty($lineMessage) ? $lineMessage : $messageText;
 
-            $payload = [
-                'cid' => $cidsArray,
-                'messages' => [
-                    [
-                        'text' => $lineText,
-                        'type' => 'text'
-                    ]
-                ],
-                'message_title' => $title,
-                'message_html'  => $messageHtml,
-                'message_text'  => $messageText,
-                'message_type'  => 'HPT'
-            ];
+            // แบ่งส่งเป็นชุด (batch) ละ 50 คน และเพิ่ม timeout เป็น 30 วินาที เพื่อป้องกัน timeout เมื่อส่งทั้งโรงพยาบาล
+            $chunks = array_chunk($cidsArray, 50);
+            $sentCount = 0;
+            $failedCount = 0;
+            $lastSuccessRes = null;
+            $errors = [];
 
-            $response = Http::timeout(10)
-                ->withoutVerifying()
-                ->withHeaders([
-                    'Content-Type' => 'application/json',
-                    'client-key'   => $config->client_id,
-                    'secret-key'   => $config->secret,
-                ])
-                ->post('https://morpromt2c.moph.go.th/alert/v3.1/messages', $payload);
+            foreach ($chunks as $batchIndex => $chunk) {
+                $payload = [
+                    'cid' => $chunk,
+                    'messages' => [
+                        [
+                            'text' => $lineText,
+                            'type' => 'text'
+                        ]
+                    ],
+                    'message_title' => $title,
+                    'message_html'  => $messageHtml,
+                    'message_text'  => $messageText,
+                    'message_type'  => 'HPT'
+                ];
 
-            $resJson = $response->json();
-            $isSuccess = $response->successful() && is_array($resJson) && isset($resJson['message_code']) && (int)$resJson['message_code'] === 200;
+                $response = Http::timeout(30)
+                    ->withoutVerifying()
+                    ->withHeaders([
+                        'Content-Type' => 'application/json',
+                        'client-key'   => $config->client_id,
+                        'secret-key'   => $config->secret,
+                    ])
+                    ->post('https://morpromt2c.moph.go.th/alert/v3.1/messages', $payload);
 
-            if ($isSuccess) {
-                Log::info("MOPH Alert sent successfully to CID: " . implode(',', $cidsArray));
-                return $resJson;
+                $resJson = $response->json();
+                $isSuccess = $response->successful() && is_array($resJson) && isset($resJson['message_code']) && (int)$resJson['message_code'] === 200;
+
+                if ($isSuccess) {
+                    $sentCount += count($chunk);
+                    $lastSuccessRes = $resJson;
+                } else {
+                    $failedCount += count($chunk);
+                    $errorMsg = is_array($resJson) && isset($resJson['message']) ? $resJson['message'] : $response->body();
+                    $errors[] = 'Batch ' . ($batchIndex + 1) . ": HTTP {$response->status()} - {$errorMsg}";
+                    Log::error("MOPH Alert SendFreeForm batch " . ($batchIndex + 1) . " failed: HTTP {$response->status()} - {$errorMsg}");
+                }
             }
 
-            $errorMsg = is_array($resJson) && isset($resJson['message']) ? $resJson['message'] : $response->body();
-            Log::error("MOPH Alert SendFreeForm failed: HTTP {$response->status()} - {$errorMsg}");
+            if ($sentCount > 0) {
+                Log::info("MOPH Alert sent successfully to {$sentCount} recipient(s)" . ($failedCount > 0 ? " ({$failedCount} failed)" : ''));
+                if (count($chunks) === 1) {
+                    return $lastSuccessRes;
+                }
+                return [
+                    'message_code'  => 200,
+                    'sent_count'    => $sentCount,
+                    'failed_count'  => $failedCount,
+                    'batches'       => count($chunks),
+                    'errors'        => $errors,
+                    'last_response' => $lastSuccessRes,
+                ];
+            }
+
             return false;
 
         } catch (\Exception $e) {

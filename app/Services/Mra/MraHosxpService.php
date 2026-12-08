@@ -3,7 +3,9 @@
 namespace App\Services\Mra;
 
 use App\Models\MraAudit;
+use App\Models\MraQueue;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * อ่านข้อมูลเคสจาก HOSxP (Read-Only) สำหรับระบบ Audit เวชระเบียน
@@ -126,9 +128,13 @@ class MraHosxpService
         [$where, $params] = $this->ipdWhere($filters);
 
         $audited = MraAudit::ipd()->pluck('an')->filter()->unique()->values()->all();
-        if ($audited) {
+        $queued = Schema::hasTable('mra_queue')
+            ? MraQueue::ipd()->pending()->pluck('an')->filter()->unique()->values()->all()
+            : [];
+        $excluded = array_values(array_unique(array_merge($audited, $queued)));
+        if ($excluded) {
             // แบ่งเป็นก้อนเพื่อไม่ให้ placeholder เยอะเกินไป
-            foreach (array_chunk($audited, 1000) as $chunk) {
+            foreach (array_chunk($excluded, 1000) as $chunk) {
                 $where .= ' AND i.an NOT IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')';
                 array_push($params, ...$chunk);
             }
@@ -190,13 +196,27 @@ class MraHosxpService
             'SELECT COUNT(*) AS c FROM ipd_nurse_note WHERE an = ?', [$an]
         )->c ?? 0);
 
+        $progressRows = $this->safeCount('SELECT COUNT(*) AS c FROM ipd_doctor_order WHERE an = ?', [$an]);
+        $orRows = $this->safeCount('SELECT COUNT(*) AS c FROM operation_room_procedure WHERE an = ?', [$an]);
+        $labourRows = $this->safeCount('SELECT COUNT(*) AS c FROM ipt_labour WHERE an = ?', [$an]);
+        $rehabRows = $this->safeCount('SELECT COUNT(*) AS c FROM physic_register WHERE an = ?', [$an]);
+
         $hasPdx = collect($diags)->contains(fn ($d) => (string) $d->diagtype === '1') || !empty($case->pdx);
 
         $precheck = [
             ['label' => 'แพทย์สรุปชาร์ตแล้ว (ipt_doctor_diag)', 'ok' => (int) ($summary->summarized ?? 0) > 0],
             ['label' => 'มีรหัส Principal diagnosis', 'ok' => $hasPdx],
+            ['label' => 'มี Progress note / Order (' . $progressRows . ' รายการ)', 'ok' => $progressRows > 0],
             ['label' => 'มีบันทึกทางการพยาบาล (' . $nurseNotes . ' รายการ)', 'ok' => $nurseNotes > 0],
-            ['label' => 'มีรหัสหัตถการ ICD-9 (' . count($procs) . ' รายการ) — ถ้ามี ควรประเมิน Operative note/Anesthetic', 'ok' => null],
+            ['label' => $orRows > 0
+                ? 'มีการผ่าตัดห้อง OR (' . $orRows . ' รายการ) — ควรประเมิน Anesthetic / Operative note'
+                : 'ไม่พบประวัติห้องผ่าตัด OR (รหัสหัตถการ ' . count($procs) . ' รายการ) — เรื่อง 8–9 ระบุ NA ได้หากไม่มีผ่าตัด', 'ok' => null],
+            ['label' => $labourRows > 0
+                ? 'มีบันทึกคลอด (ipt_labour) — ควรประเมิน Labour record'
+                : 'ไม่ใช่เคสคลอด — เรื่อง 10 (Labour) ระบุ NA ได้', 'ok' => null],
+            ['label' => $rehabRows > 0
+                ? 'มีบันทึกกายภาพบำบัด (' . $rehabRows . ' รายการ) — ควรประเมิน Rehabilitation'
+                : 'ไม่พบประวัติกายภาพบำบัด — เรื่อง 11 (Rehab) ระบุ NA ได้', 'ok' => null],
             ['label' => 'HOSxP Audit แล้ว (ipt_doctor_diag)', 'ok' => (int) ($summary->audit_ok ?? 0) > 0],
         ];
 
@@ -275,16 +295,25 @@ class MraHosxpService
     }
 
     /**
-     * ข้อมูลคลินิกแบบไม่ระบุตัวตน (De-identified) สำหรับ AI ช่วยประเมิน IPD (DS_DX, NURSE, CODING)
+     * ข้อมูลคลินิกแบบไม่ระบุตัวตน (De-identified) สำหรับ AI ช่วยประเมิน IPD
+     * ครอบคลุม 6 เรื่องหลักที่มีข้อมูลจริงใน HOSxP: DS_DX, DS_OTHER, HISTORY, PE, PROGRESS, NURSE และ CODING
      * ห้ามใส่ชื่อผู้ป่วย / HN / AN / CID / เบอร์โทร / ที่อยู่ / ชื่อแพทย์
      */
     public function getIpdAiContext(string $an): ?array
     {
         $base = $this->db()->selectOne("
-            SELECT i.regdate, i.dchdate, i.dchtype, dt.name AS dchtype_name,
+            SELECT i.hn, i.vn, i.regdate, i.regtime, i.dchdate, i.dchtime,
+                   i.dchtype, dt.name AS dchtype_name,
                    i.dchstts, ds.name AS dchstts_name,
+                   i.prediag,
                    a.admdate AS los, a.age_y, p.sex, a.pdx, i.drg, ROUND(i.adjrw, 4) AS adjrw,
-                   (i.dch_doctor IS NOT NULL AND i.dch_doctor <> '') AS has_dch_doctor
+                   (i.dch_doctor IS NOT NULL AND i.dch_doctor <> '') AS has_dch_doctor,
+                   (i.admdoctor IS NOT NULL AND i.admdoctor <> '') AS has_admdoctor,
+                   (p.fname IS NOT NULL AND p.fname <> '' AND p.lname IS NOT NULL AND p.lname <> ''
+                    AND p.sex IS NOT NULL AND p.sex <> '' AND p.birthday IS NOT NULL) AS prof_has_basic,
+                   (p.cid IS NOT NULL AND p.cid <> '') AS prof_has_cid,
+                   (p.addrpart IS NOT NULL AND p.addrpart <> '') AS prof_has_addr,
+                   (p.drugallergy IS NOT NULL AND p.drugallergy <> '') AS prof_has_allergy_field
             FROM ipt i
             LEFT JOIN an_stat a ON a.an = i.an
             LEFT JOIN patient p ON p.hn = i.hn
@@ -305,7 +334,8 @@ class MraHosxpService
         ", [$an]);
 
         $diags = $this->db()->select("
-            SELECT d.icd10, d.diagtype, c.name AS icd_name
+            SELECT d.icd10, d.diagtype, c.name AS icd_name,
+                   (d.staff IS NOT NULL AND d.staff <> '') AS has_coder
             FROM iptdiag d
             LEFT JOIN icd101 c ON c.code = d.icd10
             WHERE d.an = ?
@@ -313,19 +343,171 @@ class MraHosxpService
         ", [$an]);
 
         $procs = $this->db()->select("
-            SELECT o.icd9, c.name AS icd_name
+            SELECT o.icd9, c.name AS icd_name,
+                   (o.doctor IS NOT NULL AND o.doctor <> '') AS has_coder
             FROM iptoprt o
             LEFT JOIN icd9cm1 c ON c.code = o.icd9
             WHERE o.an = ?
         ", [$an]);
 
+        // ใบสรุปจำหน่ายเพิ่มเติม (ipt_discharge) + หัตถการห้องผ่าตัด (operation_room_procedure)
+        $dischargeInfo = $this->safeSelectOne("
+            SELECT discharge_order_status, discharge_note, audit_summary_text,
+                   confirm_final_summary, confirm_audit_summary, confirm_coding_summary
+            FROM ipt_discharge
+            WHERE an = ?
+        ", [$an]);
+
+        $orProcs = $this->safeSelect("
+            SELECT operation_name, begin_date, begin_time, end_date, end_time, type_procedure
+            FROM operation_room_procedure
+            WHERE an = ?
+            ORDER BY begin_date, begin_time
+            LIMIT 10
+        ", [$an]);
+
+        // ประวัติและตรวจร่างกายแรกรับจาก opdscreen (ผูกผ่าน ipt.vn) + opd_allergy
+        $allergyCount = !empty($base->hn)
+            ? $this->safeCount('SELECT COUNT(*) AS c FROM opd_allergy WHERE hn = ?', [$base->hn])
+            : 0;
+        $screen = !empty($base->vn)
+            ? $this->safeSelectOne("
+                SELECT cc, hpi, pmh, fh, sh, pe,
+                       bps, bpd, pulse, rr, temperature, bw, height,
+                       pe_ga, pe_heent, pe_heart, pe_lung, pe_ab, pe_ext, pe_neuro,
+                       pe_ga_text, pe_heent_text, pe_heart_text, pe_lung_text, pe_ab_text, pe_ext_text, pe_neuro_text
+                FROM opdscreen
+                WHERE vn = ?
+            ", [$base->vn])
+            : null;
+
+        $peParts = [];
+        if ($screen) {
+            if (!empty(trim((string) ($screen->pe ?? '')))) {
+                $peParts[] = mb_substr(trim((string) $screen->pe), 0, 350);
+            }
+            foreach (['ga', 'heent', 'heart', 'lung', 'ab', 'ext', 'neuro'] as $sys) {
+                $flag = $screen->{"pe_{$sys}"} ?? null;
+                $txt = trim((string) ($screen->{"pe_{$sys}_text"} ?? ''));
+                if ($flag || $txt !== '') {
+                    $peParts[] = strtoupper($sys) . ':' . ($txt !== '' ? $txt : $flag);
+                }
+            }
+        }
+
+        // Progress note & Doctor's order (ipd_doctor_order + ipd_doctor_order_summary)
+        $progressOrders = $this->safeSelect("
+            SELECT order_date, order_time,
+                   (doctor_code IS NOT NULL AND doctor_code <> '') AS has_doctor,
+                   pn_s, pn_o, pn_a, pn_p, pn_risk, order_type_list_text
+            FROM ipd_doctor_order
+            WHERE an = ?
+            ORDER BY order_date, order_time, ipd_doctor_order_id
+            LIMIT 40
+        ", [$an]);
+
+        $orderSummaries = $this->safeSelect("
+            SELECT order_date,
+                   (order_oneday_text IS NOT NULL AND order_oneday_text <> '') AS has_oneday,
+                   (order_continue_text IS NOT NULL AND order_continue_text <> '') AS has_continue,
+                   total_order_count
+            FROM ipd_doctor_order_summary
+            WHERE an = ?
+            ORDER BY order_date
+            LIMIT 20
+        ", [$an]);
+
+        $pnDates = [];
+        $pnSoapByDate = [];
+        $pnAllHaveDatetime = count($progressOrders) > 0;
+        $pnAllHaveDoctor = count($progressOrders) > 0;
+        $pnSamples = [];
+        foreach ($progressOrders as $po) {
+            $d = (string) ($po->order_date ?? '');
+            $t = (string) ($po->order_time ?? '');
+            if ($d === '' || $t === '') {
+                $pnAllHaveDatetime = false;
+            }
+            if (empty($po->has_doctor)) {
+                $pnAllHaveDoctor = false;
+            }
+            $s = trim((string) ($po->pn_s ?? ''));
+            $o = trim((string) ($po->pn_o ?? ''));
+            $a = trim((string) ($po->pn_a ?? ''));
+            $p = trim((string) ($po->pn_p ?? ''));
+            $hasAnySoap = ($s !== '' || $o !== '' || $a !== '' || $p !== '');
+            if ($d !== '') {
+                $pnDates[$d] = true;
+                if ($hasAnySoap) {
+                    $pnSoapByDate[$d] = [
+                        's' => ($pnSoapByDate[$d]['s'] ?? false) || $s !== '',
+                        'o' => ($pnSoapByDate[$d]['o'] ?? false) || $o !== '',
+                        'a' => ($pnSoapByDate[$d]['a'] ?? false) || $a !== '',
+                        'p' => ($pnSoapByDate[$d]['p'] ?? false) || $p !== '',
+                    ];
+                }
+            }
+            if ($hasAnySoap && count($pnSamples) < 10) {
+                $pnSamples[] = [
+                    'date' => $d,
+                    'time' => substr($t, 0, 5),
+                    'has_doctor' => (bool) $po->has_doctor,
+                    's' => mb_substr($s, 0, 140),
+                    'o' => mb_substr($o, 0, 140),
+                    'a' => mb_substr($a, 0, 140),
+                    'p' => mb_substr($p, 0, 140),
+                ];
+            }
+        }
+
+        // ตรวจ 3 วันแรกของการ admit (เกณฑ์ PROGRESS ข้อ 2-3)
+        $first3Days = [];
+        if (!empty($base->regdate)) {
+            $regTs = strtotime((string) $base->regdate);
+            $dchTs = !empty($base->dchdate) ? strtotime((string) $base->dchdate) : $regTs;
+            for ($i = 0; $i < 3; $i++) {
+                $dayTs = $regTs + ($i * 86400);
+                if ($dchTs && $dayTs > $dchTs) {
+                    break;
+                }
+                $dayStr = date('Y-m-d', $dayTs);
+                $soap = $pnSoapByDate[$dayStr] ?? null;
+                $first3Days[$dayStr] = [
+                    'has_order' => isset($pnDates[$dayStr]),
+                    'soap_fields' => $soap ? implode('', array_keys(array_filter($soap))) : '',
+                ];
+            }
+        }
+
+        // Nurses' note + Nursing diagnosis + Nursing assessment/discharge forms
         $nurseNotes = $this->db()->select("
-            SELECT note_date, note_time, note
+            SELECT note_date, note_time, note,
+                   (staff IS NOT NULL AND staff <> '') AS has_staff
             FROM ipd_nurse_note
             WHERE an = ?
             ORDER BY note_date, note_time
             LIMIT 60
         ", [$an]);
+
+        $nurseDiags = $this->safeSelect("
+            SELECT diagnosis_text, target_text, plan_text, evaluation_text, problem_solved
+            FROM ipd_nurse_diagnosis
+            WHERE an = ?
+            ORDER BY diag_start_datetime, ipd_nurse_diagnosis_id
+            LIMIT 20
+        ", [$an]);
+
+        $nurseForms = $this->safeSelect("
+            SELECT assessment_form_id, COUNT(*) AS c
+            FROM assessment_head
+            WHERE an = ? AND assessment_form_id IN (2, 3)
+            GROUP BY assessment_form_id
+        ", [$an]);
+        $nurseFormMap = [];
+        foreach ($nurseForms as $nf) {
+            $nurseFormMap[(int) $nf->assessment_form_id] = (int) $nf->c;
+        }
+        $nursePlanRows = $this->safeCount('SELECT COUNT(*) AS c FROM ipd_do_nurse_plan WHERE an = ?', [$an]);
 
         $drugs = $this->db()->select("
             SELECT DISTINCT d.name
@@ -348,9 +530,18 @@ class MraHosxpService
         // สรุปความต่อเนื่องเวรของ Nurses' note (ดึก 00-07, เช้า 08-15, บ่าย 16-23)
         $shiftsByDate = [];
         $nonEmptyNotes = [];
+        $nurseAllHaveDatetime = count($nurseNotes) > 0;
+        $nurseAllHaveStaff = count($nurseNotes) > 0;
         foreach ($nurseNotes as $n) {
             $d = (string) ($n->note_date ?? '');
-            $h = (int) substr((string) ($n->note_time ?? '00'), 0, 2);
+            $t = (string) ($n->note_time ?? '');
+            if ($d === '' || $t === '') {
+                $nurseAllHaveDatetime = false;
+            }
+            if (empty($n->has_staff)) {
+                $nurseAllHaveStaff = false;
+            }
+            $h = (int) substr($t ?: '00', 0, 2);
             $shift = $h < 8 ? 'ดึก' : ($h < 16 ? 'เช้า' : 'บ่าย');
             if ($d !== '') {
                 $shiftsByDate[$d][$shift] = true;
@@ -370,20 +561,57 @@ class MraHosxpService
             $shiftSummary[] = $d . ': ' . implode('/', array_keys($shifts));
         }
 
+        $nurseDiagSamples = [];
+        foreach (array_slice($nurseDiags, 0, 6) as $nd) {
+            $nurseDiagSamples[] = [
+                'diagnosis' => mb_substr(trim((string) ($nd->diagnosis_text ?? '')), 0, 120),
+                'target' => mb_substr(trim((string) ($nd->target_text ?? '')), 0, 100),
+                'plan' => mb_substr(trim((string) ($nd->plan_text ?? '')), 0, 120),
+                'evaluation' => mb_substr(trim((string) ($nd->evaluation_text ?? '')), 0, 120),
+            ];
+        }
+
         return [
             'demographics' => [
                 'sex' => (string) $base->sex === '1' ? 'ชาย' : ((string) $base->sex === '2' ? 'หญิง' : 'ไม่ระบุ'),
                 'age_y' => $base->age_y !== null ? (int) $base->age_y : null,
                 'los_days' => $base->los !== null ? (int) $base->los : null,
                 'regdate' => $base->regdate,
+                'regtime' => $base->regtime,
                 'dchdate' => $base->dchdate,
+                'dchtime' => $base->dchtime,
                 'dchtype' => $base->dchtype_name ?: $base->dchtype,
                 'dchstts' => $base->dchstts_name ?: $base->dchstts,
                 'is_dead' => in_array((string) $base->dchtype, ['08', '09', '8', '9'], true),
                 'has_dch_doctor' => (bool) $base->has_dch_doctor,
+                'has_admit_doctor' => (bool) $base->has_admdoctor,
                 'drg' => $base->drg,
                 'adjrw' => $base->adjrw !== null ? (float) $base->adjrw : null,
             ],
+            'profile_checks' => [
+                'has_name_sex_dob' => (bool) $base->prof_has_basic,
+                'has_cid' => (bool) $base->prof_has_cid,
+                'has_address' => (bool) $base->prof_has_addr,
+                'has_admit_datetime' => !empty($base->regdate) && !empty($base->regtime),
+                'has_discharge_datetime' => !empty($base->dchdate) && !empty($base->dchtime),
+                'has_los' => $base->los !== null,
+                'has_dx_coder' => collect($diags)->contains(fn ($d) => !empty($d->has_coder)),
+                'has_proc_coder' => count($procs) === 0 || collect($procs)->contains(fn ($p) => !empty($p->has_coder)),
+                'proc_count' => count($procs),
+            ],
+            'discharge_summary' => $dischargeInfo ? [
+                'order_status' => $dischargeInfo->discharge_order_status,
+                'discharge_note' => mb_substr(trim((string) ($dischargeInfo->discharge_note ?? '')), 0, 300),
+                'audit_summary_text' => mb_substr(trim((string) ($dischargeInfo->audit_summary_text ?? '')), 0, 300),
+                'confirm_final_summary' => $dischargeInfo->confirm_final_summary === 'Y',
+                'confirm_audit_summary' => $dischargeInfo->confirm_audit_summary === 'Y',
+            ] : null,
+            'or_procedures' => array_map(fn ($o) => [
+                'name' => mb_substr(trim((string) ($o->operation_name ?? '')), 0, 120),
+                'begin' => trim(($o->begin_date ?? '') . ' ' . ($o->begin_time ?? '')),
+                'end' => trim(($o->end_date ?? '') . ' ' . ($o->end_time ?? '')),
+                'type' => $o->type_procedure,
+            ], $orProcs),
             'doctor_diags' => array_map(fn ($r) => [
                 'diagtype' => $r->diagtype,
                 'diag_text' => $r->diag_text,
@@ -392,6 +620,37 @@ class MraHosxpService
                 'audit_ok' => $r->audit_ok,
                 'has_doctor_sign' => (bool) $r->has_doctor_sign,
             ], $doctorDiags),
+            'admission_screen' => [
+                'prediag' => mb_substr(trim((string) ($base->prediag ?? '')), 0, 220),
+                'has_allergy_record' => (bool) $base->prof_has_allergy_field || $allergyCount > 0,
+                'cc' => $screen ? mb_substr(trim((string) ($screen->cc ?? '')), 0, 300) : '',
+                'hpi' => $screen ? mb_substr(trim((string) ($screen->hpi ?? '')), 0, 350) : '',
+                'pmh' => $screen ? mb_substr(trim((string) ($screen->pmh ?? '')), 0, 220) : '',
+                'fh' => $screen ? mb_substr(trim((string) ($screen->fh ?? '')), 0, 160) : '',
+                'sh' => $screen ? mb_substr(trim((string) ($screen->sh ?? '')), 0, 160) : '',
+                'pe_summary' => implode(' | ', $peParts),
+                'vitals' => $screen ? [
+                    'bps' => $screen->bps,
+                    'bpd' => $screen->bpd,
+                    'pulse' => $screen->pulse,
+                    'rr' => $screen->rr,
+                    'temperature' => $screen->temperature,
+                    'bw' => $screen->bw,
+                    'height' => $screen->height,
+                ] : null,
+            ],
+            'progress_note_summary' => [
+                'total_order_rows' => count($progressOrders),
+                'days_with_orders' => count($pnDates),
+                'days_with_soap' => count($pnSoapByDate),
+                'all_have_datetime' => $pnAllHaveDatetime,
+                'all_have_doctor' => $pnAllHaveDoctor,
+                'first_3_days' => $first3Days,
+                'order_summary_days' => count($orderSummaries),
+                'days_with_oneday_order' => count(array_filter($orderSummaries, fn ($x) => !empty($x->has_oneday))),
+                'days_with_continue_order' => count(array_filter($orderSummaries, fn ($x) => !empty($x->has_continue))),
+                'sample_soap_notes' => $pnSamples,
+            ],
             'coded_diags' => array_map(fn ($d) => [
                 'code_type' => (string) $d->diagtype === '1' ? 'pdx' : 'sdx',
                 'diagtype' => $d->diagtype,
@@ -407,8 +666,22 @@ class MraHosxpService
                 'total_rows' => count($nurseNotes),
                 'non_empty_rows' => count($nonEmptyNotes),
                 'days_covered' => count($shiftsByDate),
+                'all_have_datetime' => $nurseAllHaveDatetime,
+                'all_have_staff' => $nurseAllHaveStaff,
                 'shifts_by_date' => array_slice($shiftSummary, 0, 15),
                 'sample_notes' => $nonEmptyNotes,
+            ],
+            'nurse_diagnoses' => [
+                'total_rows' => count($nurseDiags),
+                'has_target' => collect($nurseDiags)->contains(fn ($x) => trim((string) ($x->target_text ?? '')) !== ''),
+                'has_plan' => collect($nurseDiags)->contains(fn ($x) => trim((string) ($x->plan_text ?? '')) !== ''),
+                'has_evaluation' => collect($nurseDiags)->contains(fn ($x) => trim((string) ($x->evaluation_text ?? '')) !== ''),
+                'samples' => $nurseDiagSamples,
+            ],
+            'nursing_forms' => [
+                'has_nursing_assessment_form' => ($nurseFormMap[3] ?? 0) > 0,
+                'has_nursing_discharge_summary' => ($nurseFormMap[2] ?? 0) > 0,
+                'nurse_plan_rows' => $nursePlanRows,
             ],
             'drugs' => array_column($drugs, 'name'),
             'labs' => array_map(fn ($l) => [
@@ -417,6 +690,33 @@ class MraHosxpService
                 'abnormal' => $l->abnormal_result === 'Y',
             ], $labs),
         ];
+    }
+
+    private function safeCount(string $sql, array $params = []): int
+    {
+        try {
+            return (int) ($this->db()->selectOne($sql, $params)->c ?? 0);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function safeSelectOne(string $sql, array $params = []): ?object
+    {
+        try {
+            return $this->db()->selectOne($sql, $params);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private function safeSelect(string $sql, array $params = []): array
+    {
+        try {
+            return $this->db()->select($sql, $params);
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /**
@@ -662,8 +962,12 @@ class MraHosxpService
         [$where, $params] = $this->opdWhere($filters);
 
         $audited = MraAudit::opd()->pluck('vn')->filter()->unique()->values()->all();
-        if ($audited) {
-            foreach (array_chunk($audited, 1000) as $chunk) {
+        $queued = Schema::hasTable('mra_queue')
+            ? MraQueue::opd()->pending()->pluck('vn')->filter()->unique()->values()->all()
+            : [];
+        $excluded = array_values(array_unique(array_merge($audited, $queued)));
+        if ($excluded) {
+            foreach (array_chunk($excluded, 1000) as $chunk) {
                 $where .= ' AND o.vn NOT IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')';
                 array_push($params, ...$chunk);
             }
@@ -905,9 +1209,13 @@ class MraHosxpService
         $audited = $ans
             ? MraAudit::ipd()->whereIn('an', $ans)->pluck('id', 'an')->all()
             : [];
+        $queued = ($ans && Schema::hasTable('mra_queue'))
+            ? MraQueue::ipd()->whereIn('an', $ans)->pluck('id', 'an')->all()
+            : [];
 
         foreach ($rows as $r) {
             $r->audit_id = $audited[$r->an] ?? null;
+            $r->queue_id = $queued[$r->an] ?? null;
         }
 
         return $rows;
@@ -919,9 +1227,13 @@ class MraHosxpService
         $audited = $vns
             ? MraAudit::opd()->whereIn('vn', $vns)->pluck('id', 'vn')->all()
             : [];
+        $queued = ($vns && Schema::hasTable('mra_queue'))
+            ? MraQueue::opd()->whereIn('vn', $vns)->pluck('id', 'vn')->all()
+            : [];
 
         foreach ($rows as $r) {
             $r->audit_id = $audited[$r->vn] ?? null;
+            $r->queue_id = $queued[$r->vn] ?? null;
         }
 
         return $rows;

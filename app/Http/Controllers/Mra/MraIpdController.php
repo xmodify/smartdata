@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mra;
 use App\Http\Controllers\Controller;
 use App\Models\MraAudit;
 use App\Models\MraCriteria;
+use App\Models\MraQueue;
 use App\Models\MraSection;
 use App\Services\Mra\MraAiAssistService;
 use App\Services\Mra\MraHosxpService;
@@ -12,6 +13,7 @@ use App\Services\Mra\MraScoringService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Internal Audit เวชระเบียนผู้ป่วยใน (IPD)
@@ -120,9 +122,17 @@ class MraIpdController extends Controller
             }
         }
 
+        $queueItems = Schema::hasTable('mra_queue')
+            ? MraQueue::ipd()->with('audit')->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->orderByDesc('queued_at')->orderByDesc('id')->get()
+            : collect();
+        $queueBatches = $queueItems->pluck('batch_name')->filter()->unique()->values();
+        $queuePendingCount = $queueItems->where('status', 'pending')->count();
+        $queueAuditedCount = $queueItems->where('status', 'audited')->count();
+
         return view('smartdata.mra.ipd.index', compact(
             'audits', 'returned', 'summary', 'topFail', 'wards', 'start_date', 'end_date',
-            'budget_year', 'budget_year_select', 'hosxpAlerts', 'returnedUpdatedCount'
+            'budget_year', 'budget_year_select', 'hosxpAlerts', 'returnedUpdatedCount',
+            'queueItems', 'queueBatches', 'queuePendingCount', 'queueAuditedCount'
         ));
     }
 
@@ -520,10 +530,112 @@ class MraIpdController extends Controller
         return back()->with('success', "AN {$audit->an} แก้ไขแล้ว");
     }
 
+    public function storeQueue(Request $request)
+    {
+        $data = $request->validate([
+            'batch_name'           => 'nullable|string|max:120',
+            'cases'                => 'required|array|min:1|max:200',
+            'cases.*.an'           => 'required|string|max:20',
+            'cases.*.hn'           => 'required|string|max:20',
+            'cases.*.patient_name' => 'nullable|string|max:255',
+            'cases.*.regdate'      => 'nullable|date',
+            'cases.*.dchdate'      => 'nullable|date',
+            'cases.*.los'          => 'nullable|integer',
+            'cases.*.ward'         => 'nullable|string|max:10',
+            'cases.*.ward_name'    => 'nullable|string|max:255',
+            'cases.*.doctor_code'  => 'nullable|string|max:20',
+            'cases.*.doctor_name'  => 'nullable|string|max:255',
+            'cases.*.pttype'       => 'nullable|string|max:10',
+            'cases.*.pttype_name'  => 'nullable|string|max:255',
+            'cases.*.pdx'          => 'nullable|string|max:10',
+            'cases.*.adjrw'        => 'nullable|numeric',
+        ]);
+
+        $batchName = trim((string) ($data['batch_name'] ?? '')) ?: null;
+        $user = auth()->user();
+        $ans = collect($data['cases'])->pluck('an')->unique()->values()->all();
+        $existingAudits = MraAudit::ipd()->whereIn('an', $ans)->pluck('id', 'an')->all();
+        $existingQueued = MraQueue::ipd()->whereIn('an', $ans)->pluck('id', 'an')->all();
+
+        $added = 0;
+        $skipped = 0;
+        $queuedAns = [];
+        foreach ($data['cases'] as $c) {
+            $an = trim((string) $c['an']);
+            if ($an === '' || isset($existingAudits[$an]) || isset($existingQueued[$an])) {
+                $skipped++;
+                continue;
+            }
+            MraQueue::create([
+                'audit_type'     => 'ipd',
+                'batch_name'     => $batchName,
+                'an'             => $an,
+                'hn'             => trim((string) $c['hn']),
+                'patient_name'   => $c['patient_name'] ?? null,
+                'regdate'        => $c['regdate'] ?? null,
+                'dchdate'        => $c['dchdate'] ?? null,
+                'los'            => isset($c['los']) && $c['los'] !== '' ? (int) $c['los'] : null,
+                'ward'           => $c['ward'] ?? null,
+                'ward_name'      => $c['ward_name'] ?? null,
+                'doctor_code'    => $c['doctor_code'] ?? null,
+                'doctor_name'    => $c['doctor_name'] ?? null,
+                'pttype'         => $c['pttype'] ?? null,
+                'pttype_name'    => $c['pttype_name'] ?? null,
+                'pdx'            => $c['pdx'] ?? null,
+                'adjrw'          => isset($c['adjrw']) && $c['adjrw'] !== '' ? (float) $c['adjrw'] : null,
+                'status'         => 'pending',
+                'queued_by'      => $user?->id,
+                'queued_by_name' => $user?->name,
+                'queued_at'      => now(),
+            ]);
+            $existingQueued[$an] = true;
+            $queuedAns[] = $an;
+            $added++;
+        }
+
+        return response()->json([
+            'ok'            => true,
+            'added'         => $added,
+            'skipped'       => $skipped,
+            'queued_keys'   => $queuedAns,
+            'pending_count' => MraQueue::ipd()->pending()->count(),
+            'message'       => $added > 0
+                ? "เก็บเข้าคิวรอตรวจ {$added} เคสแล้ว" . ($skipped > 0 ? " (ข้ามซ้ำ/ตรวจแล้ว {$skipped} เคส)" : '')
+                : 'เคสที่เลือกอยู่ในคิวหรือตรวจแล้วทั้งหมด',
+        ]);
+    }
+
+    public function destroyQueue(Request $request, MraQueue $queue)
+    {
+        abort_if($queue->audit_type !== 'ipd', 404);
+        $an = $queue->an;
+        $queue->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => "นำ AN {$an} ออกจากคิวแล้ว"]);
+        }
+
+        return redirect(route('mra.ipd') . '#tab-queue')->with('success', "นำ AN {$an} ออกจากคิวรอตรวจแล้ว");
+    }
+
+    public function clearAuditedQueue(Request $request)
+    {
+        $deleted = MraQueue::ipd()->where('status', 'audited')->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'deleted' => $deleted]);
+        }
+
+        return redirect(route('mra.ipd') . '#tab-queue')->with('success', "ล้างเคสที่ตรวจแล้วออกจากคิว {$deleted} รายการ");
+    }
+
     public function destroy(MraAudit $audit)
     {
         abort_if($audit->audit_type !== 'ipd', 404);
 
+        if (Schema::hasTable('mra_queue')) {
+            MraQueue::syncAfterAuditDeleted($audit);
+        }
         $audit->delete();
 
         return back()->with('success', "ลบผล Audit AN {$audit->an} แล้ว");
@@ -605,6 +717,10 @@ class MraIpdController extends Controller
 
             $audit->codes()->delete();
             $audit->codes()->createMany($coding['codes']);
+
+            if (Schema::hasTable('mra_queue')) {
+                MraQueue::markAudited($audit);
+            }
         });
     }
 
