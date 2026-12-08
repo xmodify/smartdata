@@ -149,7 +149,7 @@
     $activeTab = session('active_tab', request('tab', 'engine'));
 @endphp
 
-<div class="container-fluid py-4 px-3 px-md-4" style="max-width: 1120px;">
+<div class="container-fluid py-4 px-3 px-md-4">
     <!-- Page Header -->
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
         <div>
@@ -287,16 +287,41 @@
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="viewGoLogs()">
                                         <i class="fas fa-terminal me-1"></i> Log
                                     </button>
+                                    @if(($goStatus['os'] ?? '') === 'Windows')
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#go-service-values" aria-expanded="false">
+                                            <i class="fas fa-copy me-1"></i> ค่าตั้งบริการเบื้องหลัง
+                                        </button>
+                                    @endif
                                     <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 ms-auto" data-bs-toggle="collapse" data-bs-target="#go-advanced-settings" aria-expanded="false">
                                         <i class="fas fa-sliders-h me-1"></i> ขั้นสูง
                                     </button>
                                 </div>
+                                @if(($goStatus['os'] ?? '') === 'Windows')
+                                    {{-- ค่าสำหรับกรอกใน HostLite (Services → Add Service) หรือโปรแกรมจัดการบริการอื่น --}}
+                                    <div class="collapse mt-2 pt-3 border-top" id="go-service-values">
+                                        <div class="small text-muted mb-2">
+                                            ใช้เมื่อต้องการให้ Go AI เปิดเองพร้อมเครื่อง เช่น HostLite → <b>Services</b> → <b>+ Add Service</b> แล้วคัดลอกไปวางทีละช่อง
+                                        </div>
+                                        @foreach([
+                                            'Service Name' => 'SmartData AI',
+                                            'Executable / Cmd' => 'bin/' . basename(str_replace('\\', '/', $goStatus['binary_path'] ?? '')),
+                                            'Arguments' => '-env .env',
+                                            'Working Dir' => str_replace('\\', '/', base_path()),
+                                        ] as $label => $value)
+                                            <label class="form-label small fw-bold text-muted mb-1">{{ $label }}</label>
+                                            <div class="input-group input-group-sm mb-2">
+                                                <input type="text" class="form-control font-monospace bg-light" value="{{ $value }}" readonly aria-label="{{ $label }}">
+                                                <button type="button" class="btn btn-outline-secondary" onclick="copyGoValue(this)" title="คัดลอก"><i class="fas fa-copy"></i></button>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
                                 <!-- Collapsible Go Advanced Settings -->
                                 <div class="collapse mt-2 pt-3 border-top" id="go-advanced-settings">
-                                    @if(empty($goStatus['ready']) && !empty($goStatus['install_command']))
+                                    @if(empty($goStatus['ready']) && !empty($goStatus['install_command']) && ($goStatus['os'] ?? '') !== 'Windows')
                                         <div class="mb-3">
                                             <label class="form-label small fw-bold text-muted mb-1">
-                                                {{ ($goStatus['os'] ?? '') === 'Windows' ? 'คำสั่งเปิดจาก Terminal:' : 'คำสั่งติดตั้ง systemd (กรณีติด SELinux):' }}
+                                                คำสั่งติดตั้ง systemd (กรณีติด SELinux):
                                             </label>
                                             <div class="input-group input-group-sm">
                                                 <input type="text" id="go_install_cmd" class="form-control font-monospace bg-light" value="{{ $goStatus['install_command'] }}" readonly>
@@ -1104,6 +1129,18 @@ function selectGb10Embed(modelName, btn) {
     if (input) input.value = modelName;
     document.querySelectorAll('#gb10-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
+}
+
+function copyGoValue(btn) {
+    const el = btn.previousElementSibling;
+    el.select();
+    // navigator.clipboard ใช้ได้เฉพาะ https/localhost — เปิดผ่าน IP ในวง LAN ต้องใช้ execCommand
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value);
+    } else {
+        document.execCommand('copy');
+    }
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'คัดลอกแล้ว', showConfirmButton: false, timer: 1200 });
 }
 
 function copyGoCmd() {

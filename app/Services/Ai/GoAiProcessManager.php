@@ -54,6 +54,21 @@ class GoAiProcessManager
         $wasRunning = (bool) $report['running'];
         $binPath = $report['binary_path'];
 
+        // Windows: ถ้ามีบริการเบื้องหลังอื่น (HostLite, Windows Service ฯลฯ) ถือพอร์ตอยู่ ห้ามเปิดซ้อน
+        // เพราะตัวใหม่จะจับพอร์ตไม่ได้ แต่ /health ของตัวเดิมยังตอบ ทำให้รายงานว่ารีสตาร์ตสำเร็จทั้งที่ไม่ใช่
+        if ($wasRunning && $this->goClient->isWindows() && !$this->isManagedProcess()) {
+            $matches = (bool) $report['ready'];
+
+            return [
+                'success' => $matches,
+                'action' => 'external_service',
+                'message' => "Go AI Service (v{$report['running_version']}) รันอยู่โดยบริการเบื้องหลังของ Windows (เช่น HostLite) "
+                    . ($matches ? 'ใช้งานได้ตามปกติ' : "แต่เป็นเวอร์ชันเก่า (ต้องเป็น {$report['expected_version']})")
+                    . ' — หากต้องการรีสตาร์ต ให้สั่งจากโปรแกรมนั้น',
+                'status' => $report,
+            ];
+        }
+
         // On Linux, try passwordless systemd restart first if systemd service is installed & allowed
         if (!$this->goClient->isWindows() && $this->trySystemdRestart()) {
             if ($this->waitForHealth(10)) {
@@ -216,14 +231,24 @@ class GoAiProcessManager
         File::ensureDirectoryExists(dirname($this->pidFile()));
 
         $envPath = base_path('.env');
-        $logOut = $this->logFile();
-        $logErr = storage_path('logs/smartdata-ai.err.log');
 
         // Use WMI Win32_Process.Create so the child inherits zero stdout/stderr pipe handles (never blocks PHP exec).
+        // ShowWindow=0 = ไม่มีหน้าต่าง Terminal · cmd /c ใช้เพื่อส่ง output ลงไฟล์ log แล้วคืน PID ของ smartdata-ai (ลูกของ cmd)
         $psEscape = fn (string $s): string => "'" . str_replace("'", "''", $s) . "'";
-        $cmdLine = sprintf('"%s" -env "%s"', $binPath, $envPath);
+        $winPath = fn (string $s): string => str_replace('/', '\\', $s);
+        $cmdLine = sprintf(
+            'cmd.exe /d /s /c ""%s" -env "%s" >> "%s" 2>&1"',
+            $winPath($binPath),
+            $winPath($envPath),
+            $winPath($this->logFile())
+        );
         $psScript = sprintf(
-            "\$ProgressPreference='SilentlyContinue'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = %s; CurrentDirectory = %s }; if (\$r.ReturnValue -eq 0) { Write-Output \$r.ProcessId } else { exit 1 }",
+            "\$ProgressPreference='SilentlyContinue'; "
+            . "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }; "
+            . "\$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = %s; CurrentDirectory = %s; ProcessStartupInformation = \$si }; "
+            . "if (\$r.ReturnValue -ne 0) { exit 1 }; "
+            . "foreach (\$i in 1..20) { \$c = Get-CimInstance Win32_Process -Filter \"ParentProcessId=\$(\$r.ProcessId) AND Name LIKE 'smartdata-ai%%'\"; "
+            . "if (\$c) { Write-Output \$c.ProcessId; exit 0 }; Start-Sleep -Milliseconds 150 }; exit 1",
             $psEscape($cmdLine),
             $psEscape(base_path())
         );
@@ -258,10 +283,7 @@ class GoAiProcessManager
         }
 
         if ($this->goClient->isWindows()) {
-            $out = [];
-            @exec('tasklist /FI "PID eq ' . $pid . '" /NH 2>NUL', $out);
-            $line = implode(' ', $out);
-            if (stripos($line, 'smartdata-ai') === false) {
+            if (!$this->isWindowsGoAiPid($pid)) {
                 return false;
             }
             @exec('taskkill /PID ' . $pid . ' /F 2>NUL');
@@ -286,6 +308,25 @@ class GoAiProcessManager
         @exec('kill -KILL ' . $pid . ' 2>/dev/null');
 
         return true;
+    }
+
+    /** โปรเซสตามไฟล์ PID ยังเป็น smartdata-ai ที่ SmartData เปิดเองอยู่หรือไม่ (Windows) */
+    protected function isManagedProcess(): bool
+    {
+        $pid = file_exists($this->pidFile()) ? (int) trim((string) @file_get_contents($this->pidFile())) : 0;
+
+        return $pid > 0 && $this->isWindowsGoAiPid($pid);
+    }
+
+    protected function isWindowsGoAiPid(int $pid): bool
+    {
+        if (!function_exists('exec')) {
+            return false;
+        }
+        $out = [];
+        @exec('tasklist /FI "PID eq ' . $pid . '" /NH 2>NUL', $out);
+
+        return stripos(implode(' ', $out), 'smartdata-ai') !== false;
     }
 
     protected function waitForHealth(int $attempts = 10): bool

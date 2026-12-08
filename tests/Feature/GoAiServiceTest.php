@@ -131,6 +131,26 @@ class GoAiServiceTest extends TestCase
         $this->assertStringContainsString('คำถามแนะนำ', $res['content']);
     }
 
+    public function test_settings_page_offers_copyable_background_service_values_on_windows(): void
+    {
+        $admin = User::factory()->create([
+            'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
+            'role' => 'admin',
+            'active' => 'Y',
+        ]);
+        Http::fake(['*/health' => Http::response(['ok' => false], 500)]);
+
+        $page = $this->actingAs($admin)->get(route('admin.ai.settings'))->assertOk();
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            $page->assertSee('ค่าตั้งบริการเบื้องหลัง')
+                ->assertSee('value="bin/smartdata-ai-windows-amd64.exe"', false)
+                ->assertSee('value="' . str_replace('\\', '/', base_path()) . '"', false);
+        } else {
+            $page->assertDontSee('ค่าตั้งบริการเบื้องหลัง');
+        }
+    }
+
     public function test_admin_can_save_three_models_and_upgrade_checks_go_status(): void
     {
         $admin = User::factory()->create([

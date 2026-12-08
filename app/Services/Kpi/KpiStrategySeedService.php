@@ -420,7 +420,7 @@ class KpiStrategySeedService
                                 ],
                             ],
                             [
-                                'code' => '3.3', 'tag' => 'ST3·SO', 'name' => 'Aging & Chronic Care ในชุมชน', 'desc' => 'รพ.สต. 11 แห่ง • อสม. • พชอ. • Telemedicine/Shared Care',
+                                'code' => '3.3', 'tag' => 'ST3·SO', 'name' => 'ดูแลสุขภาพทุกกลุ่มวัยในชุมชน (Child • Chronic • Aging)', 'desc' => 'รพ.สต. 11 แห่ง • อสม. • พชอ. • Telemedicine/Shared Care',
                                 'kpis' => [
                                     ['sp' => 'SP3.3.01', 'src' => 'เกณฑ์ กสธ.', 'name' => 'ผู้สูงอายุได้รับการคัดกรองสุขภาพ 9 ด้าน (และกลุ่มเสี่ยงได้รับการดูแล ≥ 70%)', 'mult' => 100, 'freq' => 3, 'op' => '>=', 'target' => 80],
                                     ['sp' => 'SP3.3.02', 'src' => 'เสนอ', 'name' => 'ผู้ป่วย DM/HT ที่ควบคุมได้ รับยาและติดตามต่อเนื่องที่ รพ.สต. (Shared Care/Telemedicine)', 'mult' => 100, 'freq' => 3, 'op' => '>=', 'target' => 50],

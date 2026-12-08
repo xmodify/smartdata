@@ -197,7 +197,9 @@ class GoAiClient
             $message = 'ไม่พบไฟล์ไบนารี Go AI Service (' . basename($binPath) . ') กรุณารัน ai-service/build.ps1 ก่อนอัปเดต';
         } elseif (!$running) {
             $status = 'stopped';
-            $message = "Go AI Service ยังไม่ทำงานที่ {$this->baseUrl()} กรุณารันคำสั่งติดตั้ง/เปิดบริการบนเซิร์ฟเวอร์";
+            $message = "Go AI Service ยังไม่ทำงานที่ {$this->baseUrl()} " . ($this->isWindows()
+                ? 'กดปุ่ม “เปิด / รีสตาร์ต Go AI” หรือเปิดจากบริการเบื้องหลังที่ใช้อยู่ (เช่น HostLite)'
+                : 'กรุณารันคำสั่งติดตั้ง/เปิดบริการบนเซิร์ฟเวอร์');
         } elseif (!$versionMatch) {
             $status = 'outdated';
             $message = "Go AI Service ทำงานอยู่แต่เป็นเวอร์ชันเก่า ({$runningVersion} ≠ {$expectedVersion}) กรุณารันสคริปต์อัปเดตบริการ";

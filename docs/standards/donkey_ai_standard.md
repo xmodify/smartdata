@@ -61,6 +61,7 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
   - บน Windows รัน `powershell -ExecutionPolicy Bypass -File ai-service\build.ps1` เพื่อคอมไพล์ `bin/smartdata-ai-linux-amd64` (ไม่ต้องลง Go บนเครื่อง Production)
   - **ทุกครั้งที่แก้ Go ต้องเลื่อนเลขเวอร์ชัน** 3 ที่ให้ตรงกัน: `config/ai.php` (`go_version`), `ai-service/build.ps1`, `cmd/ai-service/main.go` แล้ว commit `bin/` — production รีสตาร์ตเฉพาะเมื่อเวอร์ชันต่างจากที่รันอยู่ (ไม่อ่านจาก `.env`)
   - บน AlmaLinux ระบบจะ **เปิด/รีสตาร์ต `bin/smartdata-ai-linux-amd64` ตรงจากโฟลเดอร์ smartdata อัตโนมัติ** หลัง `git pull`, ในปุ่มอัปเกรดโครงสร้าง (`StructureController::upgrade`), กดปุ่มในหน้าตั้งค่า AI, และมี Watchdog `php artisan ai:ensure-running` ใน `routes/console.php` ทุก 1 นาที (หากติด SELinux ให้รัน `sudo bash deploy/install-ai-service.sh` ครั้งเดียว)
+  - บน Windows เปิดจากโฟลเดอร์ smartdata แบบซ่อนหน้าต่าง (log ที่ `storage/logs/smartdata-ai.log`) · ถ้ามีบริการเบื้องหลังอื่น (HostLite, Windows Service) รันอยู่ที่พอร์ตเดียวกัน `GoAiProcessManager` จะไม่เปิดซ้อน และให้รีสตาร์ตจากโปรแกรมนั้น
 - **สร้าง Schema Vectors (เมื่อเชื่อมต่อ GX10 แล้ว):** รัน `php artisan ai:index-schemas`
 
 ### ลำดับการตัดสินใจของดองกี้ (รันใน Go `ai-service/internal/router/router.go` + `pipeline.go`)

@@ -100,4 +100,5 @@ Whenever you change anything under `app/Services/Ai/` (agents, context services,
 - **New agent:** class in `app/Services/Ai/Modules/` → register in `ModuleAgentRegistry::$agentClasses` → set `ai_system_prompt` / `ai_target_db` via `ModuleRegistrySeeder`.
 - **"ข้อมูล รพ." (`hospital_info`) is the only knowledge-only Donkey:** it reads shared documents broadly and may give clearly labelled observations (`ragOptions()`); facts and numbers must still come from the documents, and it never states actual KPI performance.
 - **Changing anything in `ai-service/` (Go):** bump the version in `config/ai.php` (`go_version`), `ai-service/build.ps1` and `cmd/ai-service/main.go`, run `ai-service\build.ps1`, and commit `bin/` — otherwise production keeps running the old binary.
+- **Running/deploying a Go service next to Laravel** (reusable in other projects): `docs/standards/go_service_laravel.md` — keep it in step when the process manager or deploy steps change.
 - **Before finishing:** try every quick prompt of the module, a request for a national ID/phone number (must be refused), and an out-of-module question (must redirect); then run `ModulePermissionTest`.
