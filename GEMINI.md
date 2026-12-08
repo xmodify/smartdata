@@ -41,6 +41,7 @@ The UI button "Update Version" runs `git reset --hard` + `git pull` and then the
    - **A new main module must ship with its own Donkey agent** (there is no global fallback) — follow the checklist in `docs/standards/donkey_ai_standard.md` §4. `DonkeyModuleAgentTest` fails if a `sys_modules` code has no agent.
 
 ## 2. Environment & Standards
+- **Do NOT open or invoke the browser subagent** — inspect, debug, and verify via code, CLI, PHP scripts, and tests instead.
 - Local OS is Windows (PowerShell 5.1): use `;` instead of `&&`, and avoid bash-only syntax.
 - Date pickers must use SmartData's Thai Buddhist Era Flatpickr standard (`docs/standards/date_picker_standard.md`).
 - **Dates in every table (Mandatory) display as short Thai BE `26 พ.ย. 2569`** (with time: `26 พ.ย. 2569 14:05`; empty: `-`) — never show `2026-11-26` or `26/11/2026`. This covers all tables, not only DataTables: Blade tables, AJAX/JS tables, modals, Donkey chat tables (full page + floating widget), LINE replies, Excel/PDF exports.
