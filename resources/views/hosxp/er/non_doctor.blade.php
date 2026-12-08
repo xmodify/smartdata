@@ -397,7 +397,7 @@
         <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
         <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
-        <script src="{{ asset('vendor/datatables/jszip.min.js') }}"></script>
+        <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/buttons.print.min.js') }}"></script>
 

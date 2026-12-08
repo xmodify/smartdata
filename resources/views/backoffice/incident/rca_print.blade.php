@@ -7,7 +7,7 @@
     <link href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+        @import url('{{ asset('vendor/fonts/sarabun.css') }}');
 
         * { font-family: 'Sarabun', sans-serif; box-sizing: border-box; }
         body { background: #eef2f7; margin: 0; padding: 18px; color: #1e293b; }

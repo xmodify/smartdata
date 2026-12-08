@@ -51,6 +51,8 @@ The UI button "Update Version" runs `git reset --hard` + `git pull` and then the
   - The standard DataTables CSS is loaded globally from `resources/views/layouts/partials/_datatables_style.blade.php` (included by `layouts.module` and `layouts.hub`). **Never copy that CSS into individual pages** — edit the partial to change the look system-wide.
   - Module color themes may override only the properties that differ, inside the page's `@push('styles')`.
   - Excel button: `className: 'btn btn-success'` only (no `btn-sm`); use the standard `dom` / `language` config verbatim.
+- **No CDN (Mandatory):** every library and font is committed under `public/vendor/` and loaded with `asset('vendor/...')` — never link to an external site (fonts: `vendor/fonts/<family>.css`). The CSP in `app/Http/Middleware/SecurityHeaders.php` allows `'self'` only, and `LocalAssetsTest` enforces both.
+- **Bootstrap + Tailwind class clashes:** Tailwind's `.collapse` hides opened Bootstrap collapse/accordion content. The override lives in `layouts/partials/_bootstrap_fixes.blade.php` — any layout that loads both must include it. The upgrade button does not rebuild assets, so fix such clashes in Blade, not only in `resources/css`.
 - After route, view, config, or module changes, run `php artisan optimize:clear` and verify with `php artisan test tests/Feature/ModulePermissionTest.php`.
 
 - **Uploaded internal files** are stored on the private disk (`Storage::disk('local')` → `storage/app/private`) and served only through a route that checks permission — never on the `public` disk (it is reachable by URL without login). Database backups do not include these files.

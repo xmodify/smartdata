@@ -6,7 +6,7 @@
     <title>ใบยืมอุปกรณ์ #{{ $transaction->id }}</title>
     <link href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+        @import url('{{ asset('vendor/fonts/sarabun.css') }}');
 
         * { font-family: 'Sarabun', sans-serif; }
         body { background: #f5f5f5; margin: 0; padding: 20px; }

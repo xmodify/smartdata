@@ -11,7 +11,8 @@
     <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap');
+        @import url('{{ asset('vendor/fonts/sarabun.css') }}');
+        @import url('{{ asset('vendor/fonts/nunito.css') }}');
 
         body {
             font-family: 'Sarabun', 'Nunito', sans-serif;
