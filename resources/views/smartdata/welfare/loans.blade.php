@@ -1221,7 +1221,7 @@ function openApproveModal(loan, reapprove = false) {
     document.getElementById('approveBorrowerName').textContent = loan.borrower_name;
     document.getElementById('approveRequestedText').textContent = fmtBaht(loan.requested_amount);
     document.getElementById('approve_amount').value = reapprove ? loan.approved_amount : loan.requested_amount;
-    if (loan.account_id) document.getElementById('approve_account_id').value = loan.account_id;
+    (function (el) { if (!el) return; el.value = loan.account_id ? String(loan.account_id) : ''; if (el.selectedIndex < 0 || !el.value) el.selectedIndex = 0; })(document.getElementById('approve_account_id'));
 
     document.getElementById('approve_has_interest').checked = loan.has_interest;
     document.getElementById('approve_interest_type').value = loan.interest_type !== 'none' ? loan.interest_type : DEFAULT_INT.type;
@@ -1256,7 +1256,7 @@ function openDisburseModal(loan) {
     document.getElementById('disburseLoanNo').textContent = loan.loan_no;
     document.getElementById('disburseBorrowerName').textContent = loan.borrower_name;
     document.getElementById('disburseAmountText').textContent = fmtBaht(loan.approved_amount);
-    if (loan.account_id) document.getElementById('disburse_account_id').value = loan.account_id;
+    (function (el) { if (!el) return; el.value = loan.account_id ? String(loan.account_id) : ''; if (el.selectedIndex < 0 || !el.value) el.selectedIndex = 0; })(document.getElementById('disburse_account_id'));
     if (disburseDatePicker) disburseDatePicker.setDate(new Date(), true);
     if (disburseDuePicker) {
         if (loan.due_date) disburseDuePicker.setDate(loan.due_date, true);
@@ -1281,7 +1281,7 @@ function openRepayModal(loan) {
 
     document.getElementById('repay_paid_amount').value = nextAmt;
     document.getElementById('repay_paid_amount').max = loan.remaining;
-    if (loan.account_id) document.getElementById('repay_account_id').value = loan.account_id;
+    (function (el) { if (!el) return; el.value = loan.account_id ? String(loan.account_id) : ''; if (el.selectedIndex < 0 || !el.value) el.selectedIndex = 0; })(document.getElementById('repay_account_id'));
     document.querySelector('.repay-interest-box').style.display = loan.has_interest ? '' : 'none';
     document.getElementById('repayInterestHint').textContent = loan.interest_type === 'fixed_amount_last'
         ? `ดอกเบี้ย ${fmtBaht(loan.interest_amount)} บาท เก็บในงวดสุดท้าย ระบบแยกส่วนดอกเบี้ยลงบัญชีนี้ให้อัตโนมัติ`
@@ -1347,7 +1347,7 @@ function openCloseAccountModal(loan) {
     const discInput = document.getElementById('close_interest_discount');
     discInput.value = '0.00';
     discInput.max = loan.max_int_discount;
-    if (loan.account_id) document.getElementById('close_account_id').value = loan.account_id;
+    (function (el) { if (!el) return; el.value = loan.account_id ? String(loan.account_id) : ''; if (el.selectedIndex < 0 || !el.value) el.selectedIndex = 0; })(document.getElementById('close_account_id'));
     document.querySelector('.close-interest-box').style.display = loan.has_interest ? '' : 'none';
     if (closeTxDatePicker) closeTxDatePicker.setDate(new Date(), true);
 

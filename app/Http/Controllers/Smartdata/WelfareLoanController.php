@@ -14,6 +14,7 @@ use App\Models\WelfareTransaction;
 use App\Services\WelfareNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class WelfareLoanController extends Controller
 {
@@ -79,9 +80,9 @@ class WelfareLoanController extends Controller
             'rejected'          => $allInPeriod->where('status', WelfareLoan::STATUS_REJECTED)->count(),
         ];
 
+        // เงินยืมต้องลงสมุดบัญชีเงินยืมเท่านั้น (กันรายการไปลงสมุดเงินสดแล้วยอดสมุดไม่ตรงหน้าสัญญา)
         $accounts = WelfareAccount::active()
-            ->whereIn('account_scope', [WelfareAccount::SCOPE_LOAN, WelfareAccount::SCOPE_CASH])
-            ->orderByRaw("CASE WHEN account_scope = 'loan' THEN 0 ELSE 1 END")
+            ->ofScope(WelfareAccount::SCOPE_LOAN)
             ->orderByDesc('is_default')
             ->orderBy('id')
             ->get();
@@ -133,7 +134,7 @@ class WelfareLoanController extends Controller
         $maxInst = max(1, (int) ($settings['max_installments'] ?? 12));
 
         $validated = $request->validate([
-            'account_id'          => 'nullable|exists:welfare_accounts,id',
+            'account_id'          => ['nullable', Rule::exists('welfare_accounts', 'id')->where('account_scope', WelfareAccount::SCOPE_LOAN)],
             'borrower_user_id'    => 'nullable|exists:users,id',
             'borrower_cid'        => 'nullable|string|max:20',
             'borrower_name'       => 'required|string|max:200',
@@ -228,7 +229,7 @@ class WelfareLoanController extends Controller
         $plan = $this->applyLoanPlan($request, 'approved_amount');
 
         $validated = $request->validate([
-            'account_id'      => 'required|exists:welfare_accounts,id',
+            'account_id'      => ['required', Rule::exists('welfare_accounts', 'id')->where('account_scope', WelfareAccount::SCOPE_LOAN)],
             'approved_amount' => 'required|numeric|min:1',
             'has_interest'    => 'nullable|boolean',
             'interest_type'   => 'nullable|in:none,flat_per_month,flat_per_year,flat_fixed,' . WelfareLoan::INTEREST_FIXED_LAST,
@@ -385,7 +386,7 @@ class WelfareLoanController extends Controller
         }
 
         $validated = $request->validate([
-            'account_id'     => 'required|exists:welfare_accounts,id',
+            'account_id'     => ['required', Rule::exists('welfare_accounts', 'id')->where('account_scope', WelfareAccount::SCOPE_LOAN)],
             'disbursed_date' => 'required|date',
             'disbursed_time' => 'nullable|string|max:8',
             'due_date'       => 'nullable|date|after_or_equal:disbursed_date',
@@ -453,7 +454,7 @@ class WelfareLoanController extends Controller
         }
 
         $validated = $request->validate([
-            'account_id'  => 'required|exists:welfare_accounts,id',
+            'account_id'  => ['required', Rule::exists('welfare_accounts', 'id')->where('account_scope', WelfareAccount::SCOPE_LOAN)],
             'interest_account_id' => 'nullable|exists:welfare_accounts,id',
             'paid_amount' => 'required|numeric|min:0.01',
             'tx_date'     => 'required|date',
@@ -589,7 +590,7 @@ class WelfareLoanController extends Controller
         }
 
         $validated = $request->validate([
-            'account_id'        => 'required|exists:welfare_accounts,id',
+            'account_id'        => ['required', Rule::exists('welfare_accounts', 'id')->where('account_scope', WelfareAccount::SCOPE_LOAN)],
             'interest_account_id' => 'nullable|exists:welfare_accounts,id',
             'tx_date'           => 'required|date',
             'tx_time'           => 'nullable|string|max:8',
