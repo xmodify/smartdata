@@ -249,6 +249,12 @@ class WelfareLoan extends Model
         // ดอกเบี้ยแบบชำระงวดสุดท้าย: งวดอื่นไม่มีดอกเบี้ย ส่วนต่างทั้งหมดไปอยู่งวดสุดท้าย
         $baseInterest = $this->isFixedLastInterest() ? 0.0 : floor(($interest / $count) * 100) / 100;
 
+        // ดอกเบี้ยแบบเฉลี่ยทุกงวด: ยอดชำระเท่ากันทุกงวด (เช่น 10,200/6 = 1,700) งวดสุดท้ายรับเศษ
+        if ($this->isFixedEvenInterest()) {
+            $baseInterest = round($interest / $count, 2);
+            $basePrincipal = round((($principal + $interest) / $count) - $baseInterest, 2);
+        }
+
         $firstCarbon = \Carbon\Carbon::parse($firstDueDate);
         $lastDueDate = $firstDueDate;
 
@@ -335,9 +341,71 @@ class WelfareLoan extends Model
     /** ดอกเบี้ยเป็นจำนวนเงินตายตัว (ตามแผนเงินยืม) และเก็บทั้งหมดในงวดสุดท้าย */
     public const INTEREST_FIXED_LAST = 'fixed_amount_last';
 
+    /** transfer_group ของรายการโอนดอกเบี้ยตอนชำระครบ: LINT-{loan_id}-{เวลา} */
+    public const INTEREST_TRANSFER_PREFIX = 'LINT-';
+
+    /** ดอกเบี้ยที่รับมาแล้วและสะสมอยู่ในสมุดเงินยืม (ทั้งที่โอนแล้วและยังไม่โอน) */
+    public function interestAccrued(): float
+    {
+        $catId = WelfareCategory::getSystemCategory(WelfareCategory::CODE_LOAN_REPAYMENT)?->id;
+        $rows = $this->relationLoaded('transactions')
+            ? $this->transactions->where('tx_type', 'income')->where('category_id', $catId)
+            : $this->transactions()->where('tx_type', 'income')->where('category_id', $catId)->get();
+
+        return round((float) $rows->sum('interest_part'), 2);
+    }
+
+    /** ดอกเบี้ยที่โอนไปบัญชีรับดอกเบี้ยแล้ว */
+    public function interestTransferred(): float
+    {
+        return round((float) WelfareTransaction::where('tx_type', 'income')
+            ->where('transfer_group', 'like', self::INTEREST_TRANSFER_PREFIX . $this->id . '-%')
+            ->sum('amount'), 2);
+    }
+
+    public function interestPendingTransfer(): float
+    {
+        return max(0.0, round($this->interestAccrued() - $this->interestTransferred(), 2));
+    }
+
+    /**
+     * สถานะการโอนดอกเบี้ย: null = ไม่มีดอกเบี้ยให้โอน
+     * @return array{label:string,class:string}|null
+     */
+    public function interestTransferStatus(): ?array
+    {
+        if (!$this->has_interest || (float) $this->interest_amount <= 0) {
+            return null;
+        }
+        $accrued = $this->interestAccrued();
+        $transferred = $this->interestTransferred();
+        if ($transferred > 0.005) {
+            return ['label' => 'โอนดอกเบี้ยแล้ว ' . number_format($transferred, 2), 'class' => 'bg-success bg-opacity-10 text-success border-success'];
+        }
+        if (in_array($this->status, [self::STATUS_BORROWED, self::STATUS_PARTIAL], true)) {
+            return ['label' => 'ดอกเบี้ยยังไม่โอน ' . number_format($accrued, 2) . ' / ' . number_format((float) $this->interest_amount - (float) $this->interest_discount, 2),
+                    'class' => 'bg-warning bg-opacity-10 text-warning-emphasis border-warning'];
+        }
+
+        return null;
+    }
+
     public function isFixedLastInterest(): bool
     {
         return $this->interest_type === self::INTEREST_FIXED_LAST;
+    }
+
+    /** ดอกเบี้ยเป็นจำนวนเงินตายตัว เฉลี่ยเท่ากันทุกงวด (ยอดชำระเท่ากันทุกงวด) */
+    public const INTEREST_FIXED_EVEN = 'fixed_amount_even';
+
+    public function isFixedEvenInterest(): bool
+    {
+        return $this->interest_type === self::INTEREST_FIXED_EVEN;
+    }
+
+    public static function isFixedAmountType(?string $type): bool
+    {
+        return in_array($type, [self::INTEREST_FIXED_LAST, self::INTEREST_FIXED_EVEN], true);
     }
 
     /** ข้อความสรุปเงื่อนไขดอกเบี้ยสั้น ๆ สำหรับแสดงในตาราง/เอกสาร */
@@ -349,6 +417,9 @@ class WelfareLoan extends Model
         if ($this->isFixedLastInterest()) {
             return 'ดอก ' . number_format((float) $this->interest_amount, 2) . ' บ. (ชำระงวดสุดท้าย)';
         }
+        if ($this->isFixedEvenInterest()) {
+            return 'ดอก ' . number_format((float) $this->interest_amount, 2) . ' บ. (เฉลี่ยทุกงวด)';
+        }
 
         return 'ดอก ' . number_format((float) $this->interest_rate, 2) . '%';
     }
@@ -357,6 +428,7 @@ class WelfareLoan extends Model
     {
         return match ($type) {
             self::INTEREST_FIXED_LAST => 'ดอกเบี้ยคงที่ ชำระงวดสุดท้าย',
+            self::INTEREST_FIXED_EVEN => 'ดอกเบี้ยคงที่ เฉลี่ยทุกงวด',
             'flat_per_month' => 'ร้อยละต่อเดือน (Flat Rate)',
             'flat_per_year'  => 'ร้อยละต่อปี (Flat Rate)',
             'flat_fixed'     => 'ร้อยละคงที่ต่อสัญญา',
@@ -380,21 +452,22 @@ class WelfareLoan extends Model
         $rate = max(0.0, $rate);
 
         // ดอกเบี้ยจำนวนตายตัว ชำระงวดสุดท้าย: ยอดต่องวด = เงินต้น/งวด (งวดสุดท้ายบวกดอกเบี้ย)
-        if ($hasInterest && $interestType === self::INTEREST_FIXED_LAST && $fixedInterestAmount > 0) {
+        if ($hasInterest && self::isFixedAmountType($interestType) && $fixedInterestAmount > 0) {
             $interest = round($fixedInterestAmount, 2);
+            $even = $interestType === self::INTEREST_FIXED_EVEN;
 
             return [
                 'has_interest'       => true,
-                'interest_type'      => self::INTEREST_FIXED_LAST,
+                'interest_type'      => $interestType,
                 'interest_rate'      => 0.0,
                 'installments'       => $installments,
                 'interest_amount'    => $interest,
                 'total_payable'      => round($principal + $interest, 2),
-                'installment_amount' => round($principal / $installments, 2),
+                'installment_amount' => round(($even ? $principal + $interest : $principal) / $installments, 2),
             ];
         }
 
-        if (!$hasInterest || $interestType === 'none' || $interestType === self::INTEREST_FIXED_LAST || $rate <= 0) {
+        if (!$hasInterest || $interestType === 'none' || self::isFixedAmountType($interestType) || $rate <= 0) {
             $total = $principal;
             $perInstallment = round($total / $installments, 2);
 

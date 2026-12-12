@@ -318,6 +318,10 @@
                                     <span class="badge {{ $loan->statusBadgeClass() }} px-2.5 py-1.5" style="border-radius:8px; font-size:0.75rem;">
                                         {{ $loan->statusLabel() }}
                                     </span>
+                                    @php $intStatus = $loan->interestTransferStatus(); @endphp
+                                    @if($intStatus)
+                                        <div class="mt-1"><span class="badge border {{ $intStatus['class'] }}" style="font-size:0.68rem;"><i class="fas fa-right-left me-1"></i>{{ $intStatus['label'] }}</span></div>
+                                    @endif
                                     <div class="mt-1">
                                         @if($hasDisburseTx)
                                             <a href="{{ route('welfare.loan_book') }}" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 text-decoration-none" style="font-size:0.68rem;">
@@ -601,6 +605,7 @@
                                 <option value="flat_per_year">ร้อยละต่อปี (Flat Rate)</option>
                                 <option value="flat_fixed">ร้อยละคงที่ต่อสัญญา</option>
                                 <option value="fixed_amount_last">ดอกเบี้ยคงที่ (บาท) ชำระงวดสุดท้าย</option>
+                                <option value="fixed_amount_even">ดอกเบี้ยคงที่ (บาท) เฉลี่ยทุกงวด</option>
                             </select>
                         </div>
                         <div class="col-6 col-md-3 approve-interest-field approve-rate-field">
@@ -783,7 +788,7 @@
                             </select>
                         </div>
                         <div class="col-12 repay-interest-box">
-                            <label class="form-label small fw-semibold">บัญชีรับดอกเบี้ย <span class="text-muted fw-normal">(ส่วนดอกเบี้ยลงหมวด "ดอกเบี้ยเงินยืมสวัสดิการ")</span></label>
+                            <label class="form-label small fw-semibold">บัญชีรับดอกเบี้ย <span class="text-muted fw-normal">(ดอกเบี้ยสะสมในสมุดเงินยืม แล้วโอนมาบัญชีนี้ หมวด "ดอกเบี้ยเงินยืมสวัสดิการ" เมื่อชำระครบ)</span></label>
                             <select name="interest_account_id" id="repay_interest_account_id" class="form-select">
                                 @foreach($interestAccounts as $acc)
                                     <option value="{{ $acc->id }}">[{{ $acc->scopeLabel() }}] {{ $acc->account_name }}</option>
@@ -1065,7 +1070,7 @@
                             </select>
                         </div>
                         <div class="col-12 close-interest-box">
-                            <label class="form-label small fw-semibold">บัญชีรับดอกเบี้ย <span class="text-muted fw-normal">(ส่วนดอกเบี้ยลงหมวด "ดอกเบี้ยเงินยืมสวัสดิการ")</span></label>
+                            <label class="form-label small fw-semibold">บัญชีรับดอกเบี้ย <span class="text-muted fw-normal">(ดอกเบี้ยสะสมในสมุดเงินยืม แล้วโอนมาบัญชีนี้ หมวด "ดอกเบี้ยเงินยืมสวัสดิการ" เมื่อชำระครบ)</span></label>
                             <select name="interest_account_id" id="close_interest_account_id" class="form-select">
                                 @foreach($interestAccounts as $acc)
                                     <option value="{{ $acc->id }}">[{{ $acc->scopeLabel() }}] {{ $acc->account_name }}</option>
@@ -1113,6 +1118,8 @@
 <script>
 const LOAN_PLANS = @json($loanPlans);
 const findLoanPlan = (id) => LOAN_PLANS.find(p => p.id === id) || null;
+const planIntType = (plan) => plan && plan.interest_timing === 'even' ? 'fixed_amount_even' : 'fixed_amount_last';
+const isFixedIntType = (t) => t === 'fixed_amount_last' || t === 'fixed_amount_even';
 
 // เลือกแผนเงินยืม -> เติมยอด/งวด/ดอกเบี้ย และล็อกช่อง (server ใช้ค่าจากแผนอีกครั้ง)
 function applyLoanPlanToForm(prefix) {
@@ -1131,7 +1138,7 @@ function applyLoanPlanToForm(prefix) {
         amt.value = plan.amount;
         inst.value = plan.installments;
         document.getElementById('approve_has_interest').checked = plan.interest_amount > 0;
-        document.getElementById('approve_interest_type').value = 'fixed_amount_last';
+        document.getElementById('approve_interest_type').value = planIntType(plan);
         document.getElementById('approve_interest_fixed').value = plan.interest_amount;
     }
     [amt, inst, document.getElementById('approve_interest_fixed')].forEach(el => el.readOnly = !!plan);
@@ -1165,7 +1172,7 @@ function updateCreateLoanPreview() {
     const inst = document.getElementById('create_installments').value;
     const plan = findLoanPlan(document.getElementById('create_loan_plan')?.value || '');
     const res = plan
-        ? calcWelfareInterestJS(amount, plan.interest_amount > 0, 'fixed_amount_last', 0, inst, plan.interest_amount)
+        ? calcWelfareInterestJS(amount, plan.interest_amount > 0, planIntType(plan), 0, inst, plan.interest_amount)
         : calcWelfareInterestJS(amount, DEFAULT_INT.enabled, DEFAULT_INT.type, DEFAULT_INT.rate, inst);
     document.getElementById('createPreviewTotal').textContent = fmtBaht(res.total);
     document.getElementById('createPreviewInst').textContent = fmtBaht(res.perInst);
@@ -1183,7 +1190,7 @@ function openCreateLoanModal() {
 
 function toggleApproveInterestFields() {
     const on = document.getElementById('approve_has_interest').checked;
-    const isFixed = document.getElementById('approve_interest_type').value === 'fixed_amount_last';
+    const isFixed = isFixedIntType(document.getElementById('approve_interest_type').value);
     document.querySelectorAll('.approve-interest-field').forEach(el => {
         let show = on;
         if (el.classList.contains('approve-rate-field')) show = on && !isFixed;
@@ -1227,12 +1234,12 @@ function openApproveModal(loan, reapprove = false) {
     document.getElementById('approve_interest_type').value = loan.interest_type !== 'none' ? loan.interest_type : DEFAULT_INT.type;
     document.getElementById('approve_interest_rate').value = loan.has_interest ? loan.interest_rate : DEFAULT_INT.rate;
     document.getElementById('approve_installments').value = loan.installments || 1;
-    document.getElementById('approve_interest_fixed').value = loan.interest_type === 'fixed_amount_last' ? loan.interest_amount : '';
+    document.getElementById('approve_interest_fixed').value = isFixedIntType(loan.interest_type) ? loan.interest_amount : '';
     const planSel = document.getElementById('approve_loan_plan');
     if (planSel) {
         // ใบยืมที่สร้างจากแผน -> เลือกแผนเดิมให้อัตโนมัติ
         const baseAmt = reapprove ? loan.approved_amount : loan.requested_amount;
-        const match = LOAN_PLANS.find(p => loan.interest_type === 'fixed_amount_last'
+        const match = LOAN_PLANS.find(p => loan.interest_type === planIntType(p)
             && Number(p.amount) === Number(baseAmt) && Number(p.installments) === Number(loan.installments)
             && Number(p.interest_amount) === Number(loan.interest_amount));
         planSel.value = match ? match.id : '';
@@ -1284,8 +1291,10 @@ function openRepayModal(loan) {
     (function (el) { if (!el) return; el.value = loan.account_id ? String(loan.account_id) : ''; if (el.selectedIndex < 0 || !el.value) el.selectedIndex = 0; })(document.getElementById('repay_account_id'));
     document.querySelector('.repay-interest-box').style.display = loan.has_interest ? '' : 'none';
     document.getElementById('repayInterestHint').textContent = loan.interest_type === 'fixed_amount_last'
-        ? `ดอกเบี้ย ${fmtBaht(loan.interest_amount)} บาท เก็บในงวดสุดท้าย ระบบแยกส่วนดอกเบี้ยลงบัญชีนี้ให้อัตโนมัติ`
-        : 'ระบบแยกส่วนดอกเบี้ยของงวดที่รับ ลงบัญชีนี้ให้อัตโนมัติ';
+        ? `ดอกเบี้ย ${fmtBaht(loan.interest_amount)} บาท เก็บในงวดสุดท้าย สะสมในสมุดเงินยืมแล้วโอนเข้าบัญชีนี้อัตโนมัติเมื่อชำระครบ`
+        : loan.interest_type === 'fixed_amount_even'
+        ? `ดอกเบี้ย ${fmtBaht(loan.interest_amount)} บาท เฉลี่ยทุกงวด สะสมในสมุดเงินยืมแล้วโอนเข้าบัญชีนี้อัตโนมัติเมื่อชำระครบ`
+        : 'ดอกเบี้ยสะสมในสมุดเงินยืม แล้วโอนเข้าบัญชีนี้อัตโนมัติเมื่อชำระครบ';
     if (repayDatePicker) repayDatePicker.setDate(new Date(), true);
 
     document.getElementById('btnFillFullRepay').onclick = () => {
@@ -1406,7 +1415,7 @@ function openEditLoanModal(loan) {
     if (loan.due_date) editDueDatePicker.setDate(loan.due_date, true); else editDueDatePicker.clear();
     const elPlan = document.getElementById('el_loan_plan');
     if (elPlan) {
-        const match = LOAN_PLANS.find(p => loan.interest_type === 'fixed_amount_last'
+        const match = LOAN_PLANS.find(p => loan.interest_type === planIntType(p)
             && Number(p.amount) === Number(loan.requested_amount) && Number(p.installments) === Number(loan.installments)
             && Number(p.interest_amount) === Number(loan.interest_amount));
         elPlan.value = match ? match.id : '';

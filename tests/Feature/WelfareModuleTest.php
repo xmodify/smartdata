@@ -220,8 +220,10 @@ class WelfareModuleTest extends TestCase
         $this->assertEquals('partial', $loan->status);
         $this->assertEquals(1560.00, (float) $loan->returned_amount);
         $this->assertEquals(4680.00, $loan->remainingBalance());
-        // ดอกเบี้ยแยกไปลงสมุดบัญชีรับ-จ่าย: สมุดเงินยืมรับเฉพาะเงินต้น 1,500
-        $this->assertEquals(95500.00, $account->fresh()->current_balance);
+        // ดอกเบี้ย 60 สะสมในสมุดเงินยืมก่อน (ยังไม่โอน) จนกว่าจะชำระครบ: 94,000 + 1,560 = 95,560
+        $this->assertEquals(95560.00, $account->fresh()->current_balance);
+        $this->assertEquals(60.00, $loan->interestPendingTransfer());
+        $this->actingAs($officer)->get('/welfare/loans')->assertStatus(200)->assertSee('ดอกเบี้ยยังไม่โอน');
 
         // 5. Final repayment: 4,680 THB -> fully returned!
         $this->actingAs($officer)->post("/welfare/loans/{$loan->id}/repay", [
@@ -237,7 +239,7 @@ class WelfareModuleTest extends TestCase
         // สมุดเงินยืม = 100,000 - 6,000 จ่ายยืม + 6,000 เงินต้นคืน = 100,000 / ดอกเบี้ย 240 เข้าสมุดรับ-จ่าย หมวดดอกเบี้ยเงินยืม
         $this->assertEquals(100000.00, $account->fresh()->current_balance);
         $interestCatId = \App\Models\WelfareCategory::where('system_code', 'loan_interest')->value('id');
-        $interestTxs = WelfareTransaction::where('loan_id', $loan->id)->where('category_id', $interestCatId)->get();
+        $interestTxs = WelfareTransaction::where('transfer_group', 'like', WelfareLoan::INTEREST_TRANSFER_PREFIX . $loan->id . '-%')->where('category_id', $interestCatId)->get();
         $this->assertEquals(240.00, round((float) $interestTxs->sum('amount'), 2));
         $this->assertTrue($interestTxs->every(fn ($tx) => $tx->account->account_scope === WelfareAccount::SCOPE_GENERAL));
         $this->assertTrue(WelfareNotification::where('recipient_user_id', $borrower->id)->where('event_type', 'loan_returned')->exists());
@@ -491,7 +493,7 @@ class WelfareModuleTest extends TestCase
         $rows = $loan->installmentRows()->orderBy('installment_no')->get();
         $this->assertEquals(['paid', 'partial', 'pending', 'pending'], $rows->pluck('status')->all());
         $this->assertEquals(500.00, (float) $rows[1]->paid_amount);
-        $this->assertEquals(47480.77, $loanAcc->fresh()->current_balance);
+        $this->assertEquals(47540.00, $loanAcc->fresh()->current_balance); // ดอกเบี้ย 59.23 ยังสะสมในสมุดเงินยืม
 
         // ยกเลิกการรับคืนครั้งล่าสุด (1,540) -> กลับเป็นกำลังยืม ทุกงวดรอชำระ
         $repayTx = WelfareTransaction::where('loan_id', $loan->id)->where('tx_type', 'income')->firstOrFail();
@@ -789,6 +791,84 @@ class WelfareModuleTest extends TestCase
         $this->actingAs($officer)->get('/welfare/loans')->assertStatus(200)->assertSee('แก้ไขคำขอยืม');
     }
 
+    public function test_hospital_loan_plan_with_even_interest_charges_equal_installments_and_splits_each_payment(): void
+    {
+        $officer = $this->createUser('1100900900902', 'เหรัญญิกดอกเฉลี่ยทุกงวด');
+        $this->grantSubModules($officer, ['welfare.index', 'welfare.loan_book', 'welfare.cash_book', 'welfare.loans', 'welfare.settings'], true);
+
+        $loanAcc = WelfareAccount::create([
+            'bank_name' => 'ธนาคารกรุงไทย', 'account_name' => 'บัญชีเงินยืมสวัสดิการ',
+            'account_scope' => WelfareAccount::SCOPE_LOAN, 'opening_balance' => 50000, 'is_default' => true, 'active' => 'Y',
+        ]);
+        $cashAcc = WelfareAccount::create([
+            'bank_name' => 'เงินสดในมือ', 'account_name' => 'สมุดบัญชีเงินสด',
+            'account_scope' => WelfareAccount::SCOPE_CASH, 'opening_balance' => 0, 'is_default' => true, 'active' => 'Y',
+        ]);
+
+        // แผน 10,000 เฉลี่ยทุกงวด · แผน 4,000 ชำระงวดสุดท้าย
+        $this->actingAs($officer)->put('/welfare/settings/loan-plans', [
+            'interest_type' => 'flat_per_month', 'default_interest_rate' => '0', 'default_installments' => '1', 'max_installments' => '12', 'installment_due_day' => '25',
+            'plans' => [
+                ['id' => 'p4000', 'name' => 'วงเงิน 4,000 บาท ผ่อน 5 เดือน', 'amount' => 4000, 'installments' => 5, 'interest_amount' => 100, 'interest_timing' => 'last', 'active' => 1],
+                ['id' => 'p10000', 'name' => 'วงเงิน 10,000 บาท ผ่อน 6 เดือน', 'amount' => 10000, 'installments' => 6, 'interest_amount' => 200, 'interest_timing' => 'even', 'active' => 1],
+            ],
+        ])->assertSessionHas('success');
+        $this->assertEquals('even', WelfareSetting::findLoanPlan('p10000')['interest_timing']);
+        $this->assertEquals('last', WelfareSetting::findLoanPlan('p4000')['interest_timing']);
+
+        $this->actingAs($officer)->post('/welfare/loans', [
+            'loan_plan' => 'p10000', 'borrower_name' => 'ผู้ยืมดอกเฉลี่ย', 'requested_amount' => 1, 'installments' => 1,
+            'loan_date' => now()->toDateString(), 'purpose' => 'ค่าใช้จ่ายจำเป็น',
+        ])->assertRedirect();
+        $loan = WelfareLoan::firstOrFail();
+        $this->assertEquals(WelfareLoan::INTEREST_FIXED_EVEN, $loan->interest_type);
+
+        $this->actingAs($officer)->put("/welfare/loans/{$loan->id}/approve", [
+            'loan_plan' => 'p10000', 'account_id' => $loanAcc->id, 'approved_amount' => 1, 'installments' => 1,
+            'disburse_now' => '1', 'disbursed_date' => now()->toDateString(),
+        ])->assertRedirect();
+        $loan->refresh();
+        $this->assertEquals(10200.00, (float) $loan->total_payable);
+        $this->assertEquals(1700.00, (float) $loan->installment_amount);
+
+        // ทุกงวด 1,700.00 · ดอกเบี้ยรวม 200.00 · เงินต้นรวม 10,000.00
+        $rows = $loan->installmentRows()->orderBy('installment_no')->get();
+        $this->assertEquals([1700.0, 1700.0, 1700.0, 1700.0, 1700.0, 1700.0], $rows->map(fn ($r) => (float) $r->total_due)->all());
+        $this->assertEquals([33.33, 33.33, 33.33, 33.33, 33.33, 33.35], $rows->map(fn ($r) => (float) $r->interest_due)->all());
+        $this->assertEquals(10000.00, round((float) $rows->sum('principal_due'), 2));
+        $this->assertEquals(200.00, round((float) $rows->sum('interest_due'), 2));
+
+        // จ่ายงวดละ 1,700 -> ไม่มีรายการ "โปะ" และดอกเบี้ย 33.33 เข้าบัญชีเงินสดที่เลือกทุกครั้ง
+        $this->actingAs($officer)->post("/welfare/loans/{$loan->id}/repay", [
+            'account_id' => $loanAcc->id, 'interest_account_id' => $cashAcc->id,
+            'paid_amount' => 1700, 'tx_date' => now()->toDateString(),
+        ])->assertRedirect();
+        // ระหว่างผ่อน ดอกเบี้ยสะสมในสมุดเงินยืม ยังไม่โอน
+        $this->assertEquals(0.00, $cashAcc->fresh()->current_balance);
+        $this->assertEquals(41700.00, $loanAcc->fresh()->current_balance);
+        $this->assertEquals(33.33, $loan->fresh()->interestPendingTransfer());
+        $this->actingAs($officer)->get('/welfare/loans')->assertStatus(200)->assertSee('ดอกเบี้ยยังไม่โอน 33.33');
+        $this->assertSame('paid', $loan->installmentRows()->where('installment_no', 1)->value('status'));
+        $this->assertSame('pending', $loan->installmentRows()->where('installment_no', 2)->value('status'));
+        $this->assertSame(0, WelfareTransaction::where('loan_id', $loan->id)->where('title', 'like', '%โปะ%')->count());
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($officer)->post("/welfare/loans/{$loan->id}/repay", [
+                'account_id' => $loanAcc->id, 'interest_account_id' => $cashAcc->id,
+                'paid_amount' => 1700, 'tx_date' => now()->toDateString(),
+            ])->assertRedirect();
+        }
+        $this->assertEquals('returned', $loan->fresh()->status);
+        // ชำระครบ -> โอนดอกเบี้ยรวม 200 ไปบัญชีที่เลือกครั้งเดียว
+        $this->assertEquals(200.00, $cashAcc->fresh()->current_balance);
+        $this->assertEquals(50000.00, $loanAcc->fresh()->current_balance);
+        $this->assertEquals(0.00, $loan->fresh()->interestPendingTransfer());
+        $this->assertSame(1, WelfareTransaction::where('account_id', $cashAcc->id)->count());
+        $this->actingAs($officer)->get('/welfare/loans')->assertStatus(200)->assertSee('โอนดอกเบี้ยแล้ว 200.00');
+
+        $this->actingAs($officer)->get("/welfare/loans/{$loan->id}/print")->assertStatus(200)->assertSee('ดอกเบี้ยคงที่ เฉลี่ยทุกงวด');
+    }
+
     public function test_hospital_loan_plan_fixed_interest_on_last_installment_is_split_into_chosen_account(): void
     {
         $officer = $this->createUser('1100900900901', 'เหรัญญิกแผนเงินยืม');
@@ -858,8 +938,8 @@ class WelfareModuleTest extends TestCase
         $this->assertEquals(100.00, $cashAcc->fresh()->current_balance);
         $interestTx = WelfareTransaction::where('account_id', $cashAcc->id)->firstOrFail();
         $this->assertEquals('loan_interest', $interestTx->category->system_code);
-        $this->assertEquals($loan->id, $interestTx->loan_id);
-        $this->assertNotNull($interestTx->repayment_batch);
+        $this->assertStringStartsWith(WelfareLoan::INTEREST_TRANSFER_PREFIX . $loan->id . '-', $interestTx->transfer_group);
+        $this->assertEquals($loanAcc->id, $interestTx->counterpart_account_id);
 
         // ยกเลิกการรับคืนงวดสุดท้าย -> ลบทั้งเงินต้นและดอกเบี้ยในชุดเดียวกัน
         $this->actingAs($officer)->post("/welfare/loans/{$loan->id}/undo-repayment", ['undo_reason' => 'รับผิดงวด'])
@@ -877,7 +957,7 @@ class WelfareModuleTest extends TestCase
         $this->assertEquals('returned', $loan->fresh()->status);
         $this->assertEquals(50000.00, $loanAcc->fresh()->current_balance);
         $generalAcc = WelfareAccount::where('account_scope', WelfareAccount::SCOPE_GENERAL)->firstOrFail();
-        $this->assertEquals(50.00, (float) WelfareTransaction::where('account_id', $generalAcc->id)->where('loan_id', $loan->id)->sum('amount'));
+        $this->assertEquals(50.00, (float) WelfareTransaction::where('account_id', $generalAcc->id)->where('transfer_group', 'like', WelfareLoan::INTEREST_TRANSFER_PREFIX . $loan->id . '-%')->sum('amount'));
 
         // หน้าที่เกี่ยวข้อง render ได้
         $this->actingAs($officer)->get('/welfare/loans')->assertStatus(200)->assertSee('ชำระงวดสุดท้าย');

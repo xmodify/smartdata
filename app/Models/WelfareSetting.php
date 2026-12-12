@@ -35,7 +35,7 @@ class WelfareSetting extends Model
             // แผนเงินยืมตามระเบียบ รพ. (วงเงิน / จำนวนงวด / ดอกเบี้ยตายตัว ชำระงวดสุดท้าย)
             'loan_plans' => json_encode([
                 ['id' => 'p4000', 'name' => 'วงเงิน 4,000 บาท ผ่อน 5 เดือน', 'amount' => 4000, 'installments' => 5, 'interest_amount' => 100, 'active' => true],
-                ['id' => 'p10000', 'name' => 'วงเงิน 10,000 บาท ผ่อน 6 เดือน', 'amount' => 10000, 'installments' => 6, 'interest_amount' => 200, 'active' => true],
+                ['id' => 'p10000', 'name' => 'วงเงิน 10,000 บาท ผ่อน 6 เดือน', 'amount' => 10000, 'installments' => 6, 'interest_amount' => 200, 'interest_timing' => 'even', 'active' => true],
             ], JSON_UNESCAPED_UNICODE),
         ];
     }
@@ -57,6 +57,8 @@ class WelfareSetting extends Model
             'amount'          => round((float) ($p['amount'] ?? 0), 2),
             'installments'    => max(1, (int) ($p['installments'] ?? 1)),
             'interest_amount' => round((float) ($p['interest_amount'] ?? 0), 2),
+            // last = ดอกเบี้ยชำระงวดสุดท้าย · even = เฉลี่ยทุกงวด (ยอดชำระเท่ากันทุกงวด)
+            'interest_timing' => ($p['interest_timing'] ?? 'last') === 'even' ? 'even' : 'last',
             'active'          => (bool) ($p['active'] ?? true),
         ] : null, $plans)));
 

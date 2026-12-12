@@ -56,7 +56,7 @@
                 <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-radius:16px 16px 0 0;">
                     <div>
                         <h6 class="fw-bold mb-0" style="color:#0f766e;"><i class="fas fa-layer-group me-2"></i>ตั้งค่าเงินยืมและดอกเบี้ย</h6>
-                        <div class="text-muted small">ดอกเบี้ยเป็นจำนวนเงินตายตัว ชำระพร้อมงวดสุดท้าย และแยกลงบัญชีหมวด "ดอกเบี้ยเงินยืมสวัสดิการ" อัตโนมัติตอนรับเงิน</div>
+                        <div class="text-muted small">ดอกเบี้ยเป็นจำนวนเงินตายตัว เลือกชำระพร้อมงวดสุดท้ายหรือเฉลี่ยทุกงวด และแยกลงบัญชีหมวด "ดอกเบี้ยเงินยืมสวัสดิการ" อัตโนมัติตอนรับเงิน</div>
                     </div>
                     @if($canManage)
                         <button type="button" class="btn btn-sm btn-outline-primary" onclick="addLoanPlanRow()">
@@ -76,6 +76,7 @@
                                         <th style="min-width:120px;" class="text-end">วงเงิน (บาท)</th>
                                         <th style="min-width:90px;" class="text-center">จำนวนงวด</th>
                                         <th style="min-width:120px;" class="text-end">ดอกเบี้ย (บาท)</th>
+                                        <th style="min-width:150px;">การชำระดอกเบี้ย</th>
                                         <th style="min-width:140px;" class="text-end">ยอดต่องวด / งวดสุดท้าย</th>
                                         <th class="text-center">ใช้งาน</th>
                                     </tr>
@@ -90,6 +91,12 @@
                                             <td><input type="number" step="0.01" min="1" name="plans[{{ $i }}][amount]" class="form-control form-control-sm text-end lp-calc" value="{{ $plan['amount'] }}" required {{ $canManage ? '' : 'disabled' }}></td>
                                             <td><input type="number" min="1" max="60" name="plans[{{ $i }}][installments]" class="form-control form-control-sm text-center lp-calc" value="{{ $plan['installments'] }}" required {{ $canManage ? '' : 'disabled' }}></td>
                                             <td><input type="number" step="0.01" min="0" name="plans[{{ $i }}][interest_amount]" class="form-control form-control-sm text-end lp-calc" value="{{ $plan['interest_amount'] }}" required {{ $canManage ? '' : 'disabled' }}></td>
+                                            <td>
+                                                <select name="plans[{{ $i }}][interest_timing]" class="form-select form-select-sm lp-calc" {{ $canManage ? '' : 'disabled' }}>
+                                                    <option value="last" {{ ($plan['interest_timing'] ?? 'last') === 'last' ? 'selected' : '' }}>งวดสุดท้าย</option>
+                                                    <option value="even" {{ ($plan['interest_timing'] ?? 'last') === 'even' ? 'selected' : '' }}>เฉลี่ยทุกงวด</option>
+                                                </select>
+                                            </td>
                                             <td class="text-end small lp-preview"></td>
                                             <td class="text-center">
                                                 <input type="hidden" name="plans[{{ $i }}][active]" value="0">
@@ -687,8 +694,17 @@ function syncRequirePlanUI() {
 function refreshLoanPlanPreview(tr) {
     const v = (sel) => parseFloat(tr.querySelector(sel)?.value || 0);
     const amount = v('[name$="[amount]"]'), inst = Math.max(1, v('[name$="[installments]"]')), interest = v('[name$="[interest_amount]"]');
-    const per = Math.floor((amount / inst) * 100) / 100;
-    const last = Math.round((amount - per * (inst - 1) + interest) * 100) / 100;
+    const even = tr.querySelector('[name$="[interest_timing]"]')?.value === 'even';
+    let per, last;
+    if (even) {
+        const intPer = Math.round((interest / inst) * 100) / 100;
+        per = Math.round(((amount + interest) / inst) * 100) / 100;
+        const prinPer = Math.round((per - intPer) * 100) / 100;
+        last = Math.round((amount - prinPer * (inst - 1) + interest - intPer * (inst - 1)) * 100) / 100;
+    } else {
+        per = Math.floor((amount / inst) * 100) / 100;
+        last = Math.round((amount - per * (inst - 1) + interest) * 100) / 100;
+    }
     const f = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     tr.querySelector('.lp-preview').textContent = amount > 0 ? `${f(per)} / ${f(last)}` : '-';
 }
@@ -701,6 +717,7 @@ function addLoanPlanRow() {
         <td><input type="number" step="0.01" min="1" name="plans[${i}][amount]" class="form-control form-control-sm text-end lp-calc" required></td>
         <td><input type="number" min="1" max="60" name="plans[${i}][installments]" class="form-control form-control-sm text-center lp-calc" value="1" required></td>
         <td><input type="number" step="0.01" min="0" name="plans[${i}][interest_amount]" class="form-control form-control-sm text-end lp-calc" value="0" required></td>
+        <td><select name="plans[${i}][interest_timing]" class="form-select form-select-sm lp-calc"><option value="last">งวดสุดท้าย</option><option value="even">เฉลี่ยทุกงวด</option></select></td>
         <td class="text-end small lp-preview"></td>
         <td class="text-center"><input type="hidden" name="plans[${i}][active]" value="0"><input class="form-check-input" type="checkbox" name="plans[${i}][active]" value="1" checked></td>`;
     tbody.appendChild(tr);

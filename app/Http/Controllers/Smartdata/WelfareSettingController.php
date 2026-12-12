@@ -79,6 +79,7 @@ class WelfareSettingController extends Controller
             'plans.*.amount'          => 'required|numeric|min:1',
             'plans.*.installments'    => 'required|integer|min:1|max:60',
             'plans.*.interest_amount' => 'required|numeric|min:0',
+            'plans.*.interest_timing' => 'nullable|in:last,even',
             'plans.*.active'          => 'nullable|boolean',
             'interest_type'           => 'required|in:flat_per_month,flat_per_year,flat_fixed',
             'default_interest_rate'   => 'nullable|numeric|min:0|max:100',
@@ -100,6 +101,7 @@ class WelfareSettingController extends Controller
                 'amount'          => round((float) $row['amount'], 2),
                 'installments'    => (int) $row['installments'],
                 'interest_amount' => round((float) $row['interest_amount'], 2),
+                'interest_timing' => ($row['interest_timing'] ?? 'last') === 'even' ? 'even' : 'last',
                 'active'          => (bool) ($row['active'] ?? false),
             ];
         }

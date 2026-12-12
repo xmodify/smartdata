@@ -71,6 +71,12 @@ function calcWelfareInterestJS(principal, hasInterest, interestType, rate, insta
     rate = Math.max(0, parseFloat(rate) || 0);
 
     // ดอกเบี้ยจำนวนตายตัว ชำระงวดสุดท้าย (แผนเงินยืม รพ.)
+    if (hasInterest && interestType === 'fixed_amount_even') {
+        const fixedInt = Math.round(Math.max(0, parseFloat(fixedAmount) || 0) * 100) / 100;
+        const total = Math.round((principal + fixedInt) * 100) / 100;
+        const per = Math.round((total / installments) * 100) / 100;
+        return { principal, interest: fixedInt, total, perInst: per, installments };
+    }
     if (hasInterest && interestType === 'fixed_amount_last') {
         const fixedInt = Math.round(Math.max(0, parseFloat(fixedAmount) || 0) * 100) / 100;
         const per = Math.floor((principal / installments) * 100) / 100;
