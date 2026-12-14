@@ -202,10 +202,26 @@ return new class extends Migration
                 $table->foreign('queued_by')->references('id')->on('users')->nullOnDelete();
             });
         }
+
+        if (!Schema::hasTable('mra_card_logs')) {
+            Schema::create('mra_card_logs', function (Blueprint $table) {
+                $table->comment('ประวัติการเปิดใบ OPD Card เพื่อพิมพ์ (PDPA)');
+                $table->id();
+                $table->string('vn', 20)->comment('VN ที่เปิดใบ');
+                $table->string('hn', 20)->nullable()->comment('HN ของผู้ป่วย');
+                $table->unsignedBigInteger('user_id')->comment('ผู้เปิดใบ');
+                $table->string('user_name')->nullable()->comment('ชื่อผู้เปิดใบ ณ เวลานั้น');
+                $table->string('ip_address', 45)->nullable()->comment('IP เครื่องที่เปิด');
+                $table->dateTime('opened_at')->comment('วันเวลาที่เปิด');
+                $table->index('vn');
+                $table->index('opened_at');
+            });
+        }
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('mra_card_logs');
         Schema::dropIfExists('mra_queue');
         Schema::dropIfExists('mra_audit_codes');
         Schema::dropIfExists('mra_audit_sections');

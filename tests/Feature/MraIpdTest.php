@@ -297,6 +297,106 @@ class MraIpdTest extends TestCase
         $this->actingAs($admin)->getJson('/mra/ipd/search?chart_status=invalid')->assertStatus(422);
     }
 
+    public function test_random_by_percent_samples_from_all_cases_of_the_month(): void
+    {
+        $october = fn ($f) => ($f['start_date'] ?? null) === '2026-10-01' && ($f['end_date'] ?? null) === '2026-10-31';
+
+        $hosxp = Mockery::mock(MraHosxpService::class);
+        $hosxp->shouldReceive('countIpd')->once()->with(Mockery::on($october))->andReturn(245);
+        // 10% ของ 245 = 24.5 → ปัดขึ้นเป็น 25
+        $hosxp->shouldReceive('randomIpd')->once()->with(Mockery::on($october), 25)->andReturn([]);
+        $this->app->instance(MraHosxpService::class, $hosxp);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->getJson('/mra/ipd/random?month=2026-10&unit=percent&n=10')
+            ->assertOk()
+            ->assertJsonPath('sample.total', 245)
+            ->assertJsonPath('sample.target', 25)
+            ->assertJsonPath('sample.capped', false);
+
+        $this->actingAs($admin)->getJson('/mra/ipd/random?month=2026-10&unit=percent&n=101')->assertStatus(422);
+        $this->actingAs($admin)->getJson('/mra/ipd/random?month=2026-13')->assertStatus(422);
+    }
+
+    public function test_index_filters_by_audit_month_or_whole_budget_year(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/mra/ipd?budget_year=2570&month=11')
+            ->assertOk()
+            ->assertViewHas('start_date', '2026-11-01')
+            ->assertViewHas('end_date', '2026-11-30');
+
+        $this->actingAs($admin)->get('/mra/ipd?budget_year=2570&month=2')
+            ->assertViewHas('start_date', '2027-02-01')
+            ->assertViewHas('end_date', '2027-02-28');
+
+        $this->actingAs($admin)->get('/mra/opd?budget_year=2570')
+            ->assertOk()
+            ->assertViewHas('start_date', '2026-10-01')
+            ->assertViewHas('end_date', '2027-09-30');
+    }
+    public function test_search_month_defaults_to_current_month_of_current_budget_year(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-14 09:30:00');
+        $admin = $this->admin();
+
+        foreach (['/mra/ipd', '/mra/opd'] as $url) {
+            $this->actingAs($admin)->get($url)
+                ->assertOk()
+                ->assertSee('<option value="2026-12" data-month="12" selected', false);
+        }
+    }
+
+    public function test_index_defaults_to_current_month_until_whole_year_is_chosen(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-14 09:30:00');
+        $admin = $this->admin();
+        $month = (int) date('n');
+        $start = date('Y-m-01');
+
+        $this->actingAs($admin)->get('/mra/ipd')
+            ->assertViewHas('month', $month)
+            ->assertViewHas('start_date', $start);
+        $this->actingAs($admin)->get('/mra/opd?month=&budget_year=2570')
+            ->assertViewHas('month', null)
+            ->assertViewHas('start_date', '2026-10-01');
+    }
+
+    public function test_audit_date_can_be_backdated_within_allowed_range(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-14 09:30:00');
+        $admin = $this->admin();
+        $payload = [
+            'an' => '690000001', 'results' => $this->results(), 'sections' => $this->sectionInputs(),
+            'overall_finding' => 'no_issue',
+        ];
+
+        // จำหน่าย 5 พ.ย.: ก่อนวันจำหน่ายและวันอนาคตไม่ได้
+        foreach (['2026-11-04', '2026-12-15'] as $invalid) {
+            $this->actingAs($admin)->postJson('/mra/ipd', $payload + ['audit_date' => $invalid])
+                ->assertStatus(422)->assertJsonValidationErrors('audit_date');
+        }
+        $this->assertSame(0, MraAudit::count());
+
+        $this->actingAs($admin)->postJson('/mra/ipd', $payload + ['audit_date' => '2026-11-25'])->assertOk();
+        $audit = MraAudit::ipd()->firstOrFail();
+        $this->assertSame('2026-11-25 09:30', $audit->audit_date->format('Y-m-d H:i'));
+        $this->actingAs($admin)->get('/mra/ipd?budget_year=2570&month=11')
+            ->assertViewHas('audits', fn ($a) => $a->count() === 1);
+
+        // แก้ใบเดิมโดยไม่ส่งวันที่ → วันเดิมคงอยู่
+        $this->actingAs($admin)->putJson("/mra/ipd/{$audit->id}", $payload)->assertOk();
+        $this->assertSame('2026-11-25', $audit->refresh()->audit_date->toDateString());
+
+        // Post-Audit ห้ามก่อนวันที่ตรวจของใบ Pre
+        $this->actingAs($admin)->postJson("/mra/ipd/{$audit->id}/post", $payload + ['audit_date' => '2026-11-24'])
+            ->assertStatus(422)->assertJsonValidationErrors('audit_date');
+        $this->actingAs($admin)->postJson("/mra/ipd/{$audit->id}/post", $payload + ['audit_date' => '2026-12-01'])->assertOk();
+        $this->assertSame('2026-12-01', MraAudit::ipd()->post()->firstOrFail()->audit_date->toDateString());
+
+        \Illuminate\Support\Carbon::setTestNow();
+    }
     public function test_modal_form_and_json_store_work_for_ipd(): void
     {
         $admin = $this->admin();

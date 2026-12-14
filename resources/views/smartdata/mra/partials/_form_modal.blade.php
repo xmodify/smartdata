@@ -8,6 +8,9 @@
                     <span id="mraModalBadges" class="d-inline-flex flex-wrap gap-1"></span>
                 </div>
                 <div class="d-flex align-items-center gap-2 ms-auto">
+                    <a href="#" id="mraModalCardLink" target="_blank" class="btn btn-sm btn-outline-light d-none">
+                        <i class="fa-solid fa-print me-1"></i>พิมพ์ OPD Card
+                    </a>
                     <a href="#" id="mraModalFullLink" target="_blank" class="btn btn-sm btn-outline-light" title="เปิดในแท็บใหม่">
                         <i class="fa-solid fa-up-right-from-square"></i>
                     </a>
@@ -33,6 +36,7 @@ window.initMraAuditModal = function ({ type, searchTable, keyField }) {
     const badgesEl = document.getElementById('mraModalBadges');
     const fullLinkEl = document.getElementById('mraModalFullLink');
     const bodyEl = document.getElementById('mraModalBody');
+    const cardLinkEl = document.getElementById('mraModalCardLink');
     if (!modalEl || typeof bootstrap === 'undefined') return;
 
     const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -64,6 +68,7 @@ window.initMraAuditModal = function ({ type, searchTable, keyField }) {
         titleEl.textContent = 'กำลังโหลดแบบประเมิน...';
         badgesEl.innerHTML = '';
         fullLinkEl.href = url;
+        cardLinkEl.classList.add('d-none');
         bodyEl.innerHTML = '<div class="text-center py-5 text-muted"><div class="spinner-border text-primary mb-2"></div><div>กำลังดึงข้อมูลเคสจาก HOSxP...</div></div>';
         bsModal.show();
 
@@ -80,6 +85,13 @@ window.initMraAuditModal = function ({ type, searchTable, keyField }) {
 
             titleEl.textContent = data.title || 'แบบประเมินเวชระเบียน';
             fullLinkEl.href = data.full_url || url;
+            if (data.card_url) {
+                cardLinkEl.href = data.card_url;
+                cardLinkEl.classList.remove('d-none');
+                cardLinkEl.classList.toggle('opacity-50', Boolean(data.card_denied));
+                if (data.card_denied) cardLinkEl.dataset.mraDeny = 'พิมพ์ OPD Card';
+                else delete cardLinkEl.dataset.mraDeny;
+            }
             const badgeList = Array.isArray(data.badges)
                 ? data.badges
                 : (data.badge ? [{ text: data.badge, class: 'bg-info' }] : []);

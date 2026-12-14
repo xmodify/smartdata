@@ -582,6 +582,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/queue/clear-audited', [$c, 'clearAuditedQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.clear_audited');
         Route::delete('/queue/{queue}', [$c, 'destroyQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.destroy');
         Route::get('/form/{vn}', [$c, 'form'])->middleware('module.access:mra.opd,view')->name('mra.opd.form');
+        Route::get('/card/{vn}', [$c, 'card'])->middleware('module.access:mra.opd,create')->name('mra.opd.card');
         Route::get('/post-form/{audit}', [$c, 'postForm'])->middleware('module.access:mra.opd,create')->name('mra.opd.post_form');
         Route::post('/{audit}/post', [$c, 'storePost'])->middleware('module.access:mra.opd,create')->name('mra.opd.post_store');
         Route::post('/ai-assist/{vn}', [$c, 'aiAssist'])->middleware('module.access:mra.opd,view')->name('mra.opd.ai_assist');

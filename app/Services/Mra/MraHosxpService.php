@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class MraHosxpService
 {
+    /** จำนวนเคสสูงสุดต่อการสุ่ม/เก็บเข้าคิว 1 ครั้ง */
+    public const RANDOM_MAX = 2000;
+
     private function db()
     {
         return DB::connection('hosxp');
@@ -120,6 +123,14 @@ class MraHosxpService
         return $this->markAudited($rows);
     }
 
+    /** จำนวนเคสจำหน่ายทั้งหมดตามเงื่อนไข (ฐานคิด % การสุ่ม) */
+    public function countIpd(array $filters): int
+    {
+        [$where, $params] = $this->ipdWhere($filters);
+
+        return (int) $this->db()->selectOne("SELECT COUNT(*) AS c FROM ipt i LEFT JOIN an_stat a ON a.an = i.an WHERE {$where}", $params)->c;
+    }
+
     /**
      * สุ่มเคสที่ยังไม่เคยตรวจ
      */
@@ -141,7 +152,7 @@ class MraHosxpService
         }
 
         $rows = $this->db()->select(
-            $this->ipdBaseSql() . " WHERE {$where} ORDER BY RAND() LIMIT " . max(1, min($n, 200)),
+            $this->ipdBaseSql() . " WHERE {$where} ORDER BY RAND() LIMIT " . max(1, min($n, self::RANDOM_MAX)),
             $params
         );
 
@@ -954,6 +965,14 @@ class MraHosxpService
         return $this->markAuditedOpd($rows);
     }
 
+    /** จำนวน visit ทั้งหมดตามเงื่อนไข (ฐานคิด % การสุ่ม) */
+    public function countOpd(array $filters): int
+    {
+        [$where, $params] = $this->opdWhere($filters);
+
+        return (int) $this->db()->selectOne("SELECT COUNT(*) AS c FROM ovst o WHERE {$where}", $params)->c;
+    }
+
     /**
      * สุ่มเคสผู้ป่วยนอกที่ยังไม่เคยตรวจ (สุ่ม VN จาก ovst ก่อนแล้วค่อยดึงรายละเอียดเพื่อความเร็ว)
      */
@@ -973,7 +992,7 @@ class MraHosxpService
             }
         }
 
-        $limit = max(1, min($n, 200));
+        $limit = max(1, min($n, self::RANDOM_MAX));
         $vns = array_column(
             $this->db()->select("SELECT o.vn FROM ovst o WHERE {$where} ORDER BY RAND() LIMIT {$limit}", $params),
             'vn'

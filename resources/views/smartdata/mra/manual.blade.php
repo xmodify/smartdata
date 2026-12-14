@@ -78,8 +78,8 @@
                 <p>ระบบดึงข้อมูลเคสจาก HOSxP แบบ <strong>อ่านอย่างเดียว (Read-Only)</strong> เพื่อใช้ประกอบการตรวจและแจ้งเตือนการแก้ไข <strong>ระบบไม่เขียนหรือแก้ไขข้อมูลใน HOSxP</strong> ผลการตรวจทั้งหมดเก็บที่ SmartData</p>
                 <div class="step-flow">
                     <div class="step"><span class="num">1</span><strong>สุ่ม &amp; เก็บเข้าคิว</strong><br>สุ่มหรือค้นหาเคสในแท็บ "สุ่ม / ค้นหาเคส" ติ๊กเลือกเก็บเข้าแท็บ "รอตรวจ" ไว้ทยอยตรวจหรือส่งออก Excel เบิกชาร์ตได้</div>
-                    <div class="step"><span class="num">2</span><strong>Pre-Audit</strong><br>กด "ประเมิน" เปิด Modal ตรวจส่วน A (MRA), ส่วน B (Coding) และ Overall finding</div>
-                    <div class="step"><span class="num">3</span><strong>ส่งคืน (ถ้ามีข้อบกพร่อง)</strong><br>เปิดสวิตช์ส่งคืนหน้างานพร้อมข้อความแจ้งแก้ไข เคสไปรอที่แท็บ "รอแก้ไข"</div>
+                    <div class="step"><span class="num">2</span><strong>Pre-Audit</strong><br>กด "ประเมิน" เปิด Modal ตรวจส่วน A (MRA), ส่วน B (Coding) และ Overall finding · <strong>วันที่ตรวจ</strong> ลงย้อนหลังได้ (ไม่ก่อนวันรับบริการ/วันจำหน่าย)</div>
+                    <div class="step"><span class="num">3</span><strong>ส่งคืน (ถ้ามีข้อบกพร่อง)</strong><br>เปิดสวิตช์ "มีข้อบกพร่อง ให้หน้างานแก้ใน HOSxP" เคสไปรอที่แท็บ "รอแก้ไข" (ระบบไม่ส่งข้อความให้อัตโนมัติ)</div>
                     <div class="step"><span class="num">4</span><strong>แจ้งเตือน HOSxP</strong><br>เมื่อหน้างานไปแก้ใน HOSxP ระบบขึ้นป้าย <span class="badge bg-warning text-dark">HOSxP อัปเดตแล้ว</span> อัตโนมัติ</div>
                     <div class="step"><span class="num">5</span><strong>Post-Audit</strong><br>กด "ตรวจซ้ำ (Post)" ดึงคำตอบ Pre มาแก้เฉพาะข้อที่ปรับปรุง เพื่อเทียบคะแนน Pre → Post</div>
                 </div>
@@ -88,7 +88,7 @@
             <div class="manual-card">
                 <h5><i class="fa-solid fa-table-list me-2"></i>2. โครงสร้างหน้ารายการและการ์ดสรุป</h5>
                 <ul>
-                    <li><strong>ตัวกรองวันที่ตรวจ</strong> (มุมขวาบน) — เลือกปีงบประมาณหรือช่วงวันที่อิสระ การ์ดสรุป Top 5 และแท็บ "เคสที่ตรวจแล้ว" จะแสดงตามช่วงนี้</li>
+                    <li><strong>ตัวกรองเดือนที่ตรวจ</strong> (มุมขวาบน) — เลือกปีงบประมาณ แล้วเลือกเดือนหรือ "ทั้งปีงบ" (ค่าเริ่มต้นคือเดือนปัจจุบัน) การ์ดสรุป Top 5 และแท็บ "เคสที่ตรวจแล้ว" จะแสดงตามช่วงนี้</li>
                     <li><strong>การ์ดสรุป 4 ใบ</strong> — แสดงค่าเฉลี่ย <strong>Pre-Audit</strong> เป็นตัวชี้วัดหลัก (คุณภาพการบันทึกจริงของหน้างานก่อนแก้ไข) และแสดงค่าเฉลี่ย <strong>หลังแก้ (Post)</strong> คู่กันเมื่อมีการตรวจซ้ำ (IPD แสดงผลต่าง <strong>ΔAdjRW รวม</strong> ด้วย)</li>
                     <li><strong>เรื่องที่ไม่ผ่านบ่อย (Top 5)</strong> — คำนวณจากผล Pre-Audit เพื่อชี้จุดที่ควรพัฒนาหน้างานจริง</li>
                     <li><strong>แท็บ 4 แท็บ</strong>
@@ -121,7 +121,7 @@
 
                 <h6>3.2 การส่งคืนแก้ไข และตรวจซ้ำ Post-Audit</h6>
                 <ol>
-                    <li>ในแบบประเมิน เปิดสวิตช์ <strong class="text-danger">ส่งคืนหน้างานเพื่อแก้ไขใน HOSxP</strong> → ค้นหาชื่อเจ้าหน้าที่ รพ. หรือพิมพ์ชื่อวอร์ด/ทีมในช่อง "ส่งคืนให้" → กด <span class="ui-chip text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างข้อความจากข้อที่ไม่ผ่าน</span></li>
+                    <li>ในแบบประเมิน เปิดสวิตช์ <strong class="text-danger">มีข้อบกพร่อง ให้หน้างานแก้ใน HOSxP</strong> → ค้นหาชื่อเจ้าหน้าที่ รพ. หรือพิมพ์ชื่อวอร์ด/ทีมในช่อง "ผู้ที่ต้องแก้ไข" → กด <span class="ui-chip text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างข้อความจากข้อที่ไม่ผ่าน</span> แล้วแจ้งหน้างานเอง (ระบบไม่ส่งให้อัตโนมัติ)</li>
                     <li>เมื่อหน้างานแก้ใน HOSxP แล้ว ในแท็บ <strong>รอแก้ไข</strong> จะขึ้นป้าย <span class="ui-chip bg-warning text-dark"><i class="fa-solid fa-bell"></i> HOSxP อัปเดตแล้ว</span></li>
                     <li>กด <span class="ui-chip bg-primary text-white"><i class="fa-solid fa-arrows-rotate"></i> ตรวจซ้ำ (Post)</span> ระบบจะคัดลอกคำตอบจาก Pre มาเติมให้ พร้อมไฮไลต์สีเหลืองเฉพาะข้อที่เคยไม่ผ่าน/Missing/No ให้แก้เฉพาะข้อที่ปรับปรุงแล้ว เมื่อบันทึกจะสร้างใบ <strong>Post</strong> แยกไม่ทับคะแนน Pre เดิม และปิดสถานะรอแก้ไขของใบ Pre อัตโนมัติ</li>
                 </ol>
@@ -164,9 +164,11 @@
                 <h5><i class="fa-solid fa-hospital-user me-2"></i>1. การสุ่ม / ค้นหาเคสผู้ป่วยนอก (OPD / ER)</h5>
                 <ol>
                     <li>เปิดเมนู <strong>Audit ผู้ป่วยนอก (OPD)</strong> → แท็บ <strong>สุ่ม / ค้นหาเคส</strong></li>
-                    <li>กำหนด <strong>วันที่รับบริการ (ตั้งแต่ – ถึง)</strong> และเลือก <strong>แผนก/ห้องตรวจ</strong></li>
+                    <li>เลือก <strong>ปีงบประมาณ</strong> แล้วเลือก <strong>เดือนที่รับบริการ</strong> (ค่าเริ่มต้นคือเดือนปัจจุบัน) และเลือก <strong>แผนก/ห้องตรวจ</strong></li>
                     <li>เลือก <strong>กลุ่มผู้ป่วย</strong> (ถ้าต้องการ): ทั้งหมด / เฉพาะฉุกเฉิน (ER) / เฉพาะสมาชิกคลินิกเรื้อรัง / เฉพาะลง HOSxP Audit แล้ว (`opdscreen_audit`)</li>
                     <li>กด <span class="ui-chip bg-primary text-white">ค้นหา</span> (หรือพิมพ์ <strong>VN / HN</strong> เจาะจง) หรือกด <span class="ui-chip bg-warning text-dark">สุ่มเคส (ยังไม่ตรวจ)</span></li>
+                    <li>ขนาดตัวอย่างการสุ่มเลือกได้เป็น <strong>%</strong> ของเคสทั้งหมดในเดือนนั้นตามเงื่อนไขที่เลือก (ปัดขึ้น ค่าเริ่มต้น 10%) หรือระบุเป็น <strong>จำนวนเคส</strong> · สุ่มได้ครั้งละไม่เกิน 2,000 เคส</li>
+                    <li><strong>พิมพ์ OPD Card</strong> (ไอคอน <i class="fa-solid fa-print"></i> ในตาราง หรือปุ่มในแบบประเมิน) — ใช้ได้เฉพาะผู้มีสิทธิ์ "เพิ่ม" ของ Audit ผู้ป่วยนอก · ใบมีลายน้ำชื่อผู้พิมพ์ และระบบบันทึกประวัติการเปิดใบทุกครั้ง · กรอบสีแดงในพรีวิวบอกข้อที่ไม่พบข้อมูล (ไม่พิมพ์)</li>
                 </ol>
                 <div class="tip"><i class="fa-solid fa-lightbulb me-1"></i>ระบบดึงข้อมูล <code>opdscreen</code> (CC, BP, Pulse, RR, Temp, BW, Height), คลินิกเรื้อรัง, นัดตรวจ (<code>oapp</code>) และสถานะ <code>opdscreen_audit</code> มาแสดงใน Pre-check อัตโนมัติ</div>
             </div>
@@ -223,7 +225,7 @@
                 <h5><i class="fa-solid fa-bed-pulse me-2"></i>1. การสุ่ม / ค้นหาเคสผู้ป่วยใน (IPD)</h5>
                 <ol>
                     <li>เปิดเมนู <strong>Audit ผู้ป่วยใน (IPD)</strong> → แท็บ <strong>สุ่ม / ค้นหาเคส</strong></li>
-                    <li>กำหนด <strong>วันที่จำหน่าย (ตั้งแต่ – ถึง)</strong>, เลือก <strong>วอร์ด</strong> และ <strong>สถานะชาร์ต (HOSxP)</strong> ซึ่งแบ่ง 4 ขั้นตอนเรียงลำดับไม่ซ้อนทับกัน:
+                    <li>เลือก <strong>ปีงบประมาณ</strong> แล้วเลือก <strong>เดือนที่จำหน่าย</strong> (ค่าเริ่มต้นคือเดือนปัจจุบัน), เลือก <strong>วอร์ด</strong> และ <strong>สถานะชาร์ต (HOSxP)</strong> ซึ่งแบ่ง 4 ขั้นตอนเรียงลำดับไม่ซ้อนทับกัน:
                         <ul>
                             <li><strong>ลงรหัสโรค (PDX) แล้ว — พร้อมตรวจครบ</strong> *(ค่าเริ่มต้น)*: แพทย์สรุป + HOSxP Audit + ลงรหัส PDX ครบ พร้อมประเมินทั้ง MRA, Coding Audit และ AdjRW</li>
                             <li><strong>ผ่าน HOSxP Audit แล้ว — รอลงรหัสโรค</strong>: มีผล Audit ใน <code>ipt_doctor_diag</code> แต่ยังไม่มี PDX</li>
@@ -232,6 +234,7 @@
                         </ul>
                     </li>
                     <li>กด <span class="ui-chip bg-primary text-white">ค้นหา</span> (หรือพิมพ์ <strong>AN / HN</strong> เจาะจง — ค้นเจอทุกสถานะชาร์ต) หรือกด <span class="ui-chip bg-warning text-dark">สุ่มเคส (ยังไม่ตรวจ)</span></li>
+                    <li>ขนาดตัวอย่างการสุ่มเลือกได้เป็น <strong>%</strong> ของเคสทั้งหมดในเดือนนั้นตามเงื่อนไขที่เลือก (ปัดขึ้น ค่าเริ่มต้น 10%) หรือระบุเป็น <strong>จำนวนเคส</strong> · สุ่มได้ครั้งละไม่เกิน 2,000 เคส</li>
                 </ol>
                 <div class="tip"><i class="fa-solid fa-lightbulb me-1"></i>ในหน้าแบบประเมิน IPD มีตาราง <strong>เทียบคำวินิจฉัยแพทย์ (diag_text) ⇄ ผลแพทย์ Audit ใน HOSxP (audit_diag_text)</strong> พร้อมไฮไลต์แถวที่แพทย์ Audit ปรับข้อความ เพื่อใช้ตรวจ Coding Audit ได้ทันทีโดยไม่ต้องสลับเปิด HOSxP</div>
             </div>

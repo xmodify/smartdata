@@ -12,11 +12,8 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
 <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
-<link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
 <style>
     .header-form-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
-    .flatpickr-today-button { text-align:center; padding:8px; border-top:1px solid #e6e6e6; font-weight:bold; color:#198754; cursor:pointer; background:#f8f9fa; font-size:.9rem; }
-    .flatpickr-today-button:hover { background:#e2e6ea; }
     .mra-header { background:#fff; border-radius:16px; padding:.95rem 1.25rem; box-shadow:0 4px 16px rgba(15,23,42,.04); border:1px solid #edf2f7; margin-bottom:1rem; }
     .mra-icon { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:1.3rem; background:var(--module-gradient, #e11d48); }
     .stat-card { border-radius:16px; border:none; }
@@ -26,7 +23,7 @@
     .table-mra td { vertical-align:middle; font-size:.88rem; }
     .pct-badge { min-width:58px; display:inline-block; text-align:center; }
     @media (max-width: 575.98px) {
-        .input-group-date, .input-group-budget { width: 100% !important; }
+        .input-group-month, .input-group-budget { width: 100% !important; }
         .mra-tab { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
         .mra-tab::-webkit-scrollbar { display: none; }
         .mra-tab .nav-link { white-space: nowrap; }
@@ -51,31 +48,7 @@
                 <small class="text-muted">ความสมบูรณ์การบันทึก (MRA) + ความถูกต้องการให้รหัส (Coding Audit)</small>
             </div>
         </div>
-        <form action="" method="GET" class="m-0 header-form-controls">
-            <span class="me-1 fw-bold text-muted small">วันที่ตรวจ:</span>
-            <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden; width: 160px;">
-                <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-calendar-alt"></i></span>
-                <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0"
-                    value="{{ $start_date }}" placeholder="วันที่เริ่ม" style="font-size: 0.8rem;">
-            </div>
-            <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden; width: 160px;">
-                <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-calendar-alt"></i></span>
-                <input type="text" name="end_date" id="end_date" class="form-control border-start-0 ps-0"
-                    value="{{ $end_date }}" placeholder="วันที่สิ้นสุด" style="font-size: 0.8rem;">
-            </div>
-            <div class="input-group input-group-sm shadow-sm input-group-budget" style="border-radius: 8px; overflow: hidden; width: 250px;">
-                <select class="form-select border-end-0" name="budget_year" style="font-size: 0.8rem;">
-                    @foreach ($budget_year_select as $row)
-                        <option value="{{ $row->LEAVE_YEAR_ID }}" {{ (int) $budget_year === (int) $row->LEAVE_YEAR_ID ? 'selected' : '' }}>
-                            {{ $row->LEAVE_YEAR_NAME }}
-                        </option>
-                    @endforeach
-                </select>
-                <button type="submit" class="btn btn-primary px-3" style="font-size: 0.8rem;">
-                    <i class="fas fa-search"></i> ค้นหา
-                </button>
-            </div>
-        </form>
+        @include('smartdata.mra.partials._period_filter')
     </div>
 
     @if (session('success'))
@@ -324,22 +297,7 @@
         {{-- สุ่ม / ค้นหา --}}
         <div class="tab-pane fade" id="tab-search">
             <form id="searchForm" class="row g-2 align-items-end mb-3">
-                <div class="col-6 col-md-auto">
-                    <label class="form-label small mb-1">จำหน่ายตั้งแต่</label>
-                    <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden; width: 160px;">
-                        <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="start_date" id="search_start_date" class="form-control border-start-0 ps-0"
-                            value="{{ date('Y-m-01') }}" placeholder="วันที่เริ่ม" style="font-size: 0.8rem;">
-                    </div>
-                </div>
-                <div class="col-6 col-md-auto">
-                    <label class="form-label small mb-1">ถึง</label>
-                    <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden; width: 160px;">
-                        <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="end_date" id="search_end_date" class="form-control border-start-0 ps-0"
-                            value="{{ date('Y-m-d') }}" placeholder="วันที่สิ้นสุด" style="font-size: 0.8rem;">
-                    </div>
-                </div>
+                @include('smartdata.mra.partials._search_month', ['label' => 'เดือนที่จำหน่าย'])
                 <div class="col-auto">
                     <label class="form-label small mb-1">วอร์ด</label>
                     <select name="ward" class="form-select form-select-sm">
@@ -366,10 +324,7 @@
                 <div class="col-auto">
                     <button type="button" id="btnSearch" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>ค้นหา</button>
                 </div>
-                <div class="col-auto d-flex align-items-end gap-1">
-                    <input type="number" name="n" value="10" min="1" max="200" class="form-control form-control-sm" style="width:80px">
-                    <button type="button" id="btnRandom" @unless($canCreate) data-mra-deny="สุ่มเคสเพื่อประเมิน" @endunless class="btn btn-sm btn-warning text-nowrap {{ $canCreate ? '' : 'opacity-50' }}"><i class="fa-solid fa-shuffle me-1"></i>สุ่มเคส (ยังไม่ตรวจ)</button>
-                </div>
+                @include('smartdata.mra.partials._random_controls')
             </form>
             @if ($canCreate)
                 <div id="queueSelectBar" class="d-none align-items-center flex-wrap gap-2 bg-light border rounded-3 px-3 py-2 mb-3">
@@ -387,6 +342,7 @@
                     </button>
                 </div>
             @endif
+            <div id="randomInfo" class="alert alert-info py-2 small d-none"></div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle table-mra mb-0" style="width: 100%" id="tableSearch">
                     <thead><tr>
@@ -453,62 +409,10 @@
 <script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
 <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
-<script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
-<script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
 @include('layouts.partials._staff_search')
 @include('smartdata.mra.partials._form_js')
 @include('smartdata.mra.partials._form_modal')
 @include('smartdata.mra.partials._no_permission', ['label' => 'ผู้ป่วยใน (IPD)'])
-<script>
-// ── ปฏิทิน พ.ศ. ตามมาตรฐาน docs/standards/date_picker_standard.md ──
-$(document).ready(function () {
-    if (typeof flatpickr === 'undefined') return;
-    const yearOffset = 543;
-    const showBE = (instance, date) => {
-        if (!instance.altInput || !date || isNaN(date.getTime())) return;
-        instance.altInput.value = `${date.getDate()} ${instance.l10n.months.shorthand[date.getMonth()]} ${date.getFullYear() + yearOffset}`;
-    };
-    const commonConfig = {
-        locale: "th",
-        dateFormat: "Y-m-d",
-        altInput: true,
-        altFormat: "j M Y",
-        allowInput: false,
-        onReady: function (selectedDates, dateStr, instance) {
-            showBE(instance, instance.selectedDates[0] || new Date(instance.input.value));
-            const container = instance.calendarContainer;
-            if (container && !container.querySelector('.flatpickr-today-button')) {
-                const btn = document.createElement("div");
-                btn.className = "flatpickr-today-button";
-                btn.innerHTML = '<i class="fas fa-calendar-day me-1"></i> วันนี้';
-                btn.addEventListener("mousedown", function (e) {
-                    e.preventDefault();
-                    instance.setDate(new Date(), true);
-                    instance.close();
-                });
-                container.appendChild(btn);
-            }
-        },
-        onChange: function (selectedDates, dateStr, instance) {
-            if (selectedDates.length > 0) setTimeout(() => showBE(instance, selectedDates[0]), 10);
-        }
-    };
-
-    const startPicker = flatpickr("#start_date", commonConfig);
-    const endPicker = flatpickr("#end_date", commonConfig);
-    flatpickr("#search_start_date", commonConfig);
-    flatpickr("#search_end_date", commonConfig);
-
-    $('select[name="budget_year"]').on('change', function () {
-        const y = parseInt($(this).val());
-        if (isNaN(y)) return;
-        setTimeout(() => {
-            startPicker.setDate((y - 544) + "-10-01", true);
-            endPicker.setDate((y - 543) + "-09-30", true);
-        }, 50);
-    });
-});
-</script>
 <script>
 const dtLang = {
     search: "ค้นหา:", lengthMenu: "แสดง _MENU_ รายการ",
@@ -526,7 +430,7 @@ const csrfToken = `{{ csrf_token() }}`;
 
 $(function () {
     $('#tableAudited').DataTable({ dom: dtDom, order: [[0, 'desc']], language: dtLang,
-        buttons: excelBtn('ผล Audit เวชระเบียน IPD {{ $start_date }} ถึง {{ $end_date }}') });
+        buttons: excelBtn('ผล Audit เวชระเบียน IPD {{ $period_label }}') });
     const queueTable = $('#tableQueue').DataTable({ dom: dtDom, order: [[12, 'desc']], language: { ...dtLang, emptyTable: 'ยังไม่มีเคสในคิวรอตรวจ — ไปที่แท็บ "สุ่ม / ค้นหาเคส" เพื่อเลือกเก็บเข้าคิว' },
         buttons: excelBtn('รายการเวชระเบียน IPD รอตรวจ (คิวที่เลือกไว้)') });
     $('#tableReturned').DataTable({ dom: dtDom, order: [[0, 'asc']], language: dtLang,
@@ -610,6 +514,7 @@ $(function () {
         selectedAns.clear();
         $('#chkAllSearch').prop('checked', false);
         searchTable.clear();
+        $('#randomInfo').addClass('d-none');
         searchTable.settings()[0].oLanguage.sEmptyTable = '<span class="spinner-border spinner-border-sm"></span> กำลังดึงข้อมูลจาก HOSxP...';
         searchTable.draw();
         $.getJSON(url, $('#searchForm').serialize())
@@ -618,6 +523,12 @@ $(function () {
                 // ผลสุ่ม: คงลำดับที่สุ่มได้ / ผลค้นหา: เรียงตามวันจำหน่ายล่าสุด
                 searchTable.order(isRandom ? [] : [[5, 'desc']]);
                 searchTable.rows.add(res.data).draw();
+                if (res.sample) {
+                    const s = res.sample, num = v => Number(v).toLocaleString();
+                    $('#randomInfo').removeClass('d-none').text(
+                        `เคสทั้งหมดใน ${$('#searchMonth option:selected').text()} ตามเงื่อนไข ${num(s.total)} เคส · ${s.percent}% = ${num(s.target)} เคส · สุ่มได้ ${num(res.data.length)} เคส (เฉพาะที่ยังไม่ตรวจและไม่อยู่ในคิว)`
+                        + (s.capped ? ' — เกินจำนวนสูงสุดต่อครั้ง' : ''));
+                }
                 $('#queueSelectBar').toggleClass('d-none', !res.data || res.data.length === 0).toggleClass('d-flex', Boolean(res.data && res.data.length > 0));
                 syncQueueSelectionUi();
             })

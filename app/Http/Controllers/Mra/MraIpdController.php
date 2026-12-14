@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Mra;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Mra\Concerns\HandlesAuditPeriod;
 use App\Models\MraAudit;
 use App\Models\MraCriteria;
 use App\Models\MraQueue;
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class MraIpdController extends Controller
 {
+    use HandlesAuditPeriod;
+
     public function __construct(
         private MraHosxpService $hosxp,
         private MraScoringService $scoring,
@@ -36,7 +39,9 @@ class MraIpdController extends Controller
             'end_date' => $end_date,
             'budget_year' => $budget_year,
             'budget_year_select' => $budget_year_select,
-        ] = $this->resolveDateRange($request);
+            'month' => $month,
+            'period_label' => $period_label,
+        ] = $this->resolvePeriod($request);
 
         $audits = MraAudit::ipd()
             ->with(['parent', 'latestPost'])
@@ -131,64 +136,9 @@ class MraIpdController extends Controller
 
         return view('smartdata.mra.ipd.index', compact(
             'audits', 'returned', 'summary', 'topFail', 'wards', 'start_date', 'end_date',
-            'budget_year', 'budget_year_select', 'hosxpAlerts', 'returnedUpdatedCount',
+            'budget_year', 'budget_year_select', 'month', 'period_label', 'hosxpAlerts', 'returnedUpdatedCount',
             'queueItems', 'queueBatches', 'queuePendingCount', 'queueAuditedCount'
         ));
-    }
-
-    private function resolveDateRange(Request $request): array
-    {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('budget_year')) {
-            // สำรอง: คำนวณปีงบประมาณเอง (ต.ค. - ก.ย.)
-            $budget_year = (int) ($request->budget_year ?: (date('n') >= 10 ? date('Y') + 544 : date('Y') + 543));
-            $budget_year_select = collect(range(0, 6))->map(fn ($i) => (object) [
-                'LEAVE_YEAR_ID' => $budget_year - $i, 'LEAVE_YEAR_NAME' => 'ปีงบประมาณ ' . ($budget_year - $i),
-            ]);
-            $useCustom = $request->start_date && $request->end_date && !$request->has('budget_year_changed');
-            return [
-                'start_date' => $useCustom ? $request->start_date : ($budget_year - 544) . '-10-01',
-                'end_date' => $useCustom ? $request->end_date : ($budget_year - 543) . '-09-30',
-                'budget_year' => $budget_year,
-                'budget_year_select' => $budget_year_select,
-            ];
-        }
-
-        $budget_year_select = DB::table('budget_year')
-            ->select('LEAVE_YEAR_ID', 'LEAVE_YEAR_NAME')
-            ->orderByDesc('LEAVE_YEAR_ID')
-            ->limit(7)
-            ->get();
-
-        $budget_year_now = DB::table('budget_year')
-            ->whereDate('DATE_END', '>=', date('Y-m-d'))
-            ->whereDate('DATE_BEGIN', '<=', date('Y-m-d'))
-            ->value('LEAVE_YEAR_ID') ?: (date('n') >= 10 ? date('Y') + 544 : date('Y') + 543);
-
-        $budget_year = $request->budget_year ?: $budget_year_now;
-
-        if ($request->start_date && $request->end_date && !$request->has('budget_year_changed')) {
-            $start_date = $request->start_date;
-            $end_date = $request->end_date;
-
-            $matched_year = DB::table('budget_year')
-                ->where('DATE_BEGIN', '<=', $start_date)
-                ->where('DATE_END', '>=', $start_date)
-                ->value('LEAVE_YEAR_ID');
-            if ($matched_year) {
-                $budget_year = $matched_year;
-            }
-        } else {
-            $year_data = DB::table('budget_year')->where('LEAVE_YEAR_ID', $budget_year)->first();
-            if ($year_data) {
-                $start_date = $year_data->DATE_BEGIN;
-                $end_date = $year_data->DATE_END;
-            } else {
-                $start_date = ($budget_year - 544) . '-10-01';
-                $end_date = ($budget_year - 543) . '-09-30';
-            }
-        }
-
-        return compact('start_date', 'end_date', 'budget_year', 'budget_year_select');
     }
 
     public function search(Request $request)
@@ -206,10 +156,13 @@ class MraIpdController extends Controller
     public function random(Request $request)
     {
         $filters = $this->filters($request);
-        $n = (int) $request->input('n', 10);
 
         try {
-            return response()->json(['data' => $this->hosxp->randomIpd($filters, $n)]);
+            [$n, $sample] = $this->sampleSize($request, fn () => $this->hosxp->countIpd($filters));
+
+            return response()->json(['data' => $n > 0 ? $this->hosxp->randomIpd($filters, $n) : [], 'sample' => $sample]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::error('MRA random failed: ' . $e->getMessage());
             return response()->json(['message' => 'ไม่สามารถดึงข้อมูลจาก HOSxP ได้'], 500);
@@ -351,6 +304,7 @@ class MraIpdController extends Controller
             'preCodes'          => $preCodes,
             'formAction'        => $formAction,
             'formMethod'        => $formMethod,
+            'auditDateMin'      => $this->minAuditDate($data['case']->dchdate ?? null, $isPostCreate ? $postParent : $audit?->parent),
             'aiAvail'           => $this->aiAssist->availability(),
             'aiSections'        => MraAiAssistService::IPD_SECTIONS,
             'aiAssistUrl'       => route('mra.ipd.ai_assist', $data['case']->an),
@@ -534,7 +488,7 @@ class MraIpdController extends Controller
     {
         $data = $request->validate([
             'batch_name'           => 'nullable|string|max:120',
-            'cases'                => 'required|array|min:1|max:200',
+            'cases'                => 'required|array|min:1|max:' . MraHosxpService::RANDOM_MAX,
             'cases.*.an'           => 'required|string|max:20',
             'cases.*.hn'           => 'required|string|max:20',
             'cases.*.patient_name' => 'nullable|string|max:255',
@@ -657,8 +611,8 @@ class MraIpdController extends Controller
             'returned_to'   => 'nullable|required_if:return,1|string|max:255',
             'returned_note' => 'nullable|required_if:return,1|string|max:2000',
         ], [
-            'returned_to.required_if'   => 'กรุณาระบุผู้รับการส่งคืน',
-            'returned_note.required_if' => 'กรุณาระบุข้อความแจ้งแก้ไข',
+            'returned_to.required_if'   => 'กรุณาระบุผู้ที่ต้องแก้ไข',
+            'returned_note.required_if' => 'กรุณาระบุรายการที่ต้องแก้',
             'overall_finding.required'  => 'กรุณาเลือกผลการประเมินในภาพรวม (Overall finding)',
             'overall_note.required_if'  => 'กรุณาระบุปัญหาที่ต้องค้นต่อ',
         ]);
@@ -673,6 +627,8 @@ class MraIpdController extends Controller
         $coding = $this->scoring->scoreCoding(array_values($request->input('codes', [])));
 
         $isReturn = $request->boolean('return');
+
+        $this->applyAuditDate($request, $audit);
 
         DB::transaction(function () use ($audit, $request, $score, $coding, $isReturn) {
             $audit->fill([
@@ -756,7 +712,7 @@ class MraIpdController extends Controller
 
         $refTime = ($audit->correction_status === 'returned' && $audit->returned_at)
             ? $audit->returned_at
-            : $audit->audit_date;
+            : ($audit->created_at ?? $audit->audit_date); // เวลาที่เก็บ snapshot จริง (audit_date อาจลงย้อนหลัง)
         $auditNewer = !empty($live->hosxp_audit_datetime)
             && $refTime
             && strtotime($live->hosxp_audit_datetime) > $refTime->timestamp;
@@ -779,16 +735,12 @@ class MraIpdController extends Controller
     private function filters(Request $request): array
     {
         $request->validate([
-            'start_date'   => 'nullable|date',
-            'end_date'     => 'nullable|date',
             'chart_status' => 'nullable|in:coded,wait_coding,wait_hosxp_audit,wait_summary,all',
-            'n'            => 'nullable|integer|min:1|max:200',
         ]);
 
         return [
             'keyword'      => $request->input('keyword'),
-            'start_date'   => $request->input('start_date', date('Y-m-01')),
-            'end_date'     => $request->input('end_date', date('Y-m-d')),
+            ...$this->searchPeriod($request),
             'ward'         => $request->input('ward'),
             'chart_status' => $request->input('chart_status', 'coded'),
             'doctor'       => $request->input('doctor'),

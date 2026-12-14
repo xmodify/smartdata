@@ -8823,5 +8823,81 @@
                 "primary": false
             }
         }
+    },
+    "mra_card_logs": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "vn": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "hn": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "user_name": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ip_address": {
+                "type": "varchar",
+                "length": 45,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "opened_at": {
+                "type": "datetime",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "mra_card_logs_vn_index": {
+                "columns": [
+                    "vn"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "mra_card_logs_opened_at_index": {
+                "columns": [
+                    "opened_at"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
     }
 }

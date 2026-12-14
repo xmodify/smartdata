@@ -54,6 +54,10 @@
 
 ## 2. โครงสร้าง JavaScript (Flatpickr กับปี พ.ศ. ไทย)
 
+**ปีต้องเป็น พ.ศ. ทั้งในช่องแสดงผลและหัวปฏิทิน** — ตั้ง `instance.currentYearElement.value = instance.currentYear + 543` ซ้ำใน `onReady`, `onOpen`, `onMonthChange`, `onYearChange`, `onChange` (หน่วงด้วย `setTimeout`) และใส่ `disableMobile: true` · ตัวอย่างโค้ด: `resources/views/smartdata/kpi/partials/_date_picker.blade.php`
+
+**ปุ่ม "วันนี้" ในช่องที่ตั้ง `maxDate` เป็นวันนี้** ต้องใช้ `instance.setDate(instance.formatDate(new Date(), 'Y-m-d'), true)` — `setDate(new Date())` มีเวลาติดไปด้วย จึงเกิน `maxDate` แล้วช่องถูกล้าง
+
 การตั้งค่า Flatpickr ให้แสดงผลเป็น ปี พ.ศ. (บวกปี ค.ศ. เพิ่ม 543) และซิงก์ความสัมพันธ์เมื่อผู้ใช้เปลี่ยนปีงบประมาณ
 
 ```javascript

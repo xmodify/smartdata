@@ -24,6 +24,8 @@
                 <span class="badge bg-info">แก้ไข {{ $audit->audit_stage === 'post' ? 'Post-Audit' : 'Pre-Audit' }} (ตรวจเมื่อ {{ DateThai($audit->audit_date->format('Y-m-d')) }} โดย {{ $audit->auditor_name }})</span>
             @endif
         </div>
+        @php $canPrint = auth()->user()->canModule('mra.opd', 'create'); @endphp
+        <a @unless($canPrint) data-mra-deny="พิมพ์ OPD Card" @endunless href="{{ route('mra.opd.card', $case->vn) }}" target="_blank" class="btn btn-sm btn-outline-secondary {{ $canPrint ? '' : 'opacity-50' }}"><i class="fa-solid fa-print me-1"></i>พิมพ์ OPD Card</a>
     </div>
 
     @include('smartdata.mra.opd.partials._form_content')
@@ -33,6 +35,7 @@
 @push('scripts')
 @include('layouts.partials._staff_search')
 @include('smartdata.mra.partials._form_js')
+@include('smartdata.mra.partials._no_permission', ['label' => 'ผู้ป่วยนอก (OPD)'])
 <script>
     window.initMraAuditForm(document, { type: 'opd', ajax: false });
 </script>

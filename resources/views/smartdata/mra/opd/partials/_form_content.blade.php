@@ -167,21 +167,18 @@
                     maxlength="500" value="{{ old('overall_note', $prefill->overall_note ?? '') }}" placeholder="ระบุปัญหาที่ต้องค้นต่อ">
             </div>
 
-            {{-- สรุป / ส่งคืน --}}
+            {{-- ให้หน้างานแก้ไข --}}
             <div class="card mra-card p-3 mb-3">
-                <h6 class="fw-bold mb-2"><i class="fa-solid fa-flag-checkered text-success me-1"></i>สรุปผลและส่งคืนแก้ไข</h6>
-                <div class="mb-2">
-                    <label class="form-label small">หมายเหตุผู้ตรวจ</label>
-                    <textarea name="remark" rows="2" class="form-control">{{ old('remark', !empty($isPostCreate) ? '' : ($audit->remark ?? '')) }}</textarea>
-                </div>
+                <h6 class="fw-bold mb-2"><i class="fa-solid fa-screwdriver-wrench text-danger me-1"></i>ต้องให้หน้างานแก้ไขไหม</h6>
                 @php $isReturned = old('return', (!empty($isPostCreate) ? 0 : (($audit && $audit->correction_status === 'returned') ? 1 : 0))); @endphp
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" name="return" value="1" id="chkReturn" @checked($isReturned)>
-                    <label class="form-check-label fw-semibold text-danger" for="chkReturn">ส่งคืนหน้างานเพื่อแก้ไขใน HOSxP</label>
+                    <label class="form-check-label fw-semibold text-danger" for="chkReturn">มีข้อบกพร่อง ให้หน้างานแก้ใน HOSxP</label>
+                    <div class="small text-muted">ปิด = ตรวจจบ · เปิด = เคสไปรอที่แท็บ <strong>รอแก้ไข</strong> แล้วกลับมาตรวจซ้ำ (Post) · ระบบไม่ส่งข้อความให้อัตโนมัติ กรุณาแจ้งหน้างานเอง</div>
                 </div>
                 <div id="returnBox" class="row g-2 {{ $isReturned ? '' : 'd-none' }}">
                     <div class="col-md-4 position-relative">
-                        <label class="form-label small">ส่งคืนให้</label>
+                        <label class="form-label small">ผู้ที่ต้องแก้ไข</label>
                         <div class="input-group">
                             <span class="input-group-text bg-white"><i class="fas fa-user-doctor text-primary"></i></span>
                             <input type="text" name="returned_to" id="returned_to" class="form-control" autocomplete="off"
@@ -191,7 +188,7 @@
                         <div id="returned_to_results" class="sd-staff-search-results list-group" style="display:none"></div>
                     </div>
                     <div class="col-md-8">
-                        <label class="form-label small">ข้อความแจ้งแก้ไข</label>
+                        <label class="form-label small">รายการที่ต้องแก้</label>
                         <textarea name="returned_note" id="returnedNote" rows="3" class="form-control">{{ old('returned_note', $audit->returned_note ?? '') }}</textarea>
                         <button type="button" class="btn btn-link btn-sm p-0" id="btnAutoNote"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>สร้างข้อความจากข้อที่ไม่ผ่าน</button>
                     </div>
@@ -209,6 +206,11 @@
                 <div class="text-muted small">รหัสถูกต้อง (Coding)</div>
                 <div class="big-score text-info"><span id="liveCodePct">-</span>%</div>
                 <div class="small text-muted mb-3"><span id="liveCodeOk">0</span> / <span id="liveCodeTotal">0</span> รหัส</div>
+                <div class="border-top pt-2 mb-2">
+                    @include('smartdata.mra.partials._audit_date')
+                    <label class="form-label small">หมายเหตุผู้ตรวจ</label>
+                    <textarea name="remark" rows="3" class="form-control form-control-sm">{{ old('remark', !empty($isPostCreate) ? '' : ($audit->remark ?? '')) }}</textarea>
+                </div>
                 <div class="small text-danger mb-2" id="liveMissing"></div>
                 @if ($canSave)
                 <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-floppy-disk me-1"></i>{{ !empty($isPostCreate) ? 'บันทึกผล Post-Audit' : 'บันทึกผล Audit' }}</button>

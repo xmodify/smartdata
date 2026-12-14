@@ -1,3 +1,6 @@
+<link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
+<script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
+<script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
 <script>
 /**
  * ตัวจัดการแบบประเมิน MRA (ใช้ร่วมกันได้ทั้งหน้าเต็มและ Modal สำหรับทั้ง IPD และ OPD)
@@ -29,6 +32,54 @@ window.initMraAuditForm = function (root, opts = {}) {
                 }
             });
         }
+    }
+
+    // วันที่ตรวจ: ปฏิทิน พ.ศ. (static เพื่อให้กดได้ภายใน Modal)
+    const auditDate = q('.mra-audit-date');
+    if (auditDate && typeof flatpickr !== 'undefined') {
+        const showBE = (fp) => {
+            const d = fp.selectedDates[0];
+            if (d) fp.altInput.value = `${d.getDate()} ${fp.l10n.months.shorthand[d.getMonth()]} ${d.getFullYear() + 543}`;
+            if (fp.currentYearElement) fp.currentYearElement.value = fp.currentYear + 543;
+        };
+        // flatpickr เขียนปี ค.ศ. ทับหลัง event จึงต้องแปลงซ้ำในรอบถัดไป
+        const refreshBE = (dates, str, fp) => setTimeout(() => showBE(fp), 0);
+        // ใบเดิมที่วันตรวจเก่ากว่าวันต่ำสุด (เช่น วันจำหน่ายใน HOSxP ถูกแก้) ต้องไม่ถูกล้างค่า
+        const min = auditDate.dataset.min;
+        flatpickr(auditDate, {
+            locale: 'th', dateFormat: 'Y-m-d', altInput: true, altFormat: 'j M Y', allowInput: false, static: true,
+            minDate: min ? (auditDate.value < min ? auditDate.value : min) : null,
+            maxDate: auditDate.dataset.max || null,
+            disableMobile: true, // ปฏิทินของเครื่องแสดง พ.ศ. ไม่ได้
+            onReady: (dates, str, fp) => {
+                showBE(fp);
+                // ช่องปีเป็นป้ายแสดงอย่างเดียว (flatpickr รับค่าที่พิมพ์เป็น ค.ศ.) — เปลี่ยนปีด้วยลูกศรเลื่อนเดือน
+                const year = fp.currentYearElement;
+                if (year) {
+                    year.readOnly = true;
+                    year.tabIndex = -1;
+                    year.parentElement.style.pointerEvents = 'none';
+                    year.parentElement.querySelectorAll('span').forEach(arrow => arrow.style.display = 'none');
+                }
+
+                const today = document.createElement('div');
+                today.className = 'flatpickr-today-button';
+                today.innerHTML = '<i class="fas fa-calendar-day me-1"></i> วันนี้';
+                today.style.cssText = 'text-align:center;padding:8px;cursor:pointer;border-top:1px solid #e6e6e6;font-weight:bold;color:#0d6efd;';
+                today.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // ต้องส่งเป็นวันที่ล้วน: ถ้าส่งเวลาปัจจุบันไปจะเกิน maxDate (00:00 ของวันนี้) แล้วช่องถูกล้าง
+                    fp.setDate(fp.formatDate(new Date(), 'Y-m-d'), true);
+                    fp.close();
+                });
+                fp.calendarContainer.appendChild(today);
+            },
+            onOpen: refreshBE,
+            onMonthChange: refreshBE,
+            onYearChange: refreshBE,
+            onValueUpdate: refreshBE,
+        });
     }
 
     const statusLabel = isOpd
@@ -209,8 +260,8 @@ window.initMraAuditForm = function (root, opts = {}) {
             return fail('กรุณาระบุปัญหาที่ต้องค้นต่อ', '');
         }
         if (chk?.checked) {
-            if (!q('#returned_to')?.value.trim()) return fail('กรุณาระบุผู้รับการส่งคืน', '');
-            if (!q('#returnedNote')?.value.trim()) return fail('กรุณาระบุข้อความแจ้งแก้ไข', '');
+            if (!q('#returned_to')?.value.trim()) return fail('กรุณาระบุผู้ที่ต้องแก้ไข', '');
+            if (!q('#returnedNote')?.value.trim()) return fail('กรุณาระบุรายการที่ต้องแก้', '');
         }
 
         if (!ajax) return;
