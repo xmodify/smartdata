@@ -383,6 +383,63 @@ class WelfareModuleTest extends TestCase
         $this->assertEquals('สองพันห้าร้อยยี่สิบเอ็ดบาทห้าสิบสตางค์', WelfareLoan::bahtText(2521.50));
     }
 
+    public function test_monthly_deduction_list_groups_unpaid_installments_per_borrower(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-14 09:00:00'));
+
+        $officer = $this->createUser('1100500500501', 'เหรัญญิกสวัสดิการ');
+        $blocked = $this->createUser('1100500500502', 'เจ้าหน้าที่ทั่วไป');
+        $this->grantSubModules($officer, ['welfare.loans']);
+        $this->grantSubModules($blocked, ['welfare.my_loans']);
+
+        $make = function (string $loanNo, string $cid, string $name, string $status, string $firstDue): WelfareLoan {
+            $loan = WelfareLoan::create([
+                'loan_no'             => $loanNo,
+                'borrower_cid'        => $cid,
+                'borrower_name'       => $name,
+                'borrower_department' => 'งานการเงิน',
+                'borrower_phone'      => '0899999999',
+                'requested_amount'    => 2000,
+                'approved_amount'     => 2000,
+                'total_payable'       => 2000,
+                'installments'        => 2,
+                'loan_date'           => '2026-08-01', // ปีงบประมาณก่อนหน้า ต้องยังติดมาในรายชื่อ
+                'purpose'             => 'ทดสอบ',
+                'status'              => $status,
+            ]);
+            $loan->generateInstallmentSchedule($firstDue, 31);
+
+            return $loan;
+        };
+
+        $make('WLF-T-001', '1111111111111', 'นางสมหญิง ใจดี', WelfareLoan::STATUS_BORROWED, '2026-11-30');
+        $make('WLF-T-002', '1111111111111', 'นางสมหญิง ใจดี', WelfareLoan::STATUS_BORROWED, '2026-12-31');
+        $make('WLF-T-003', '2222222222222', 'นายยกเลิก แล้ว', WelfareLoan::STATUS_CANCELLED, '2026-12-31');
+        $paid = $make('WLF-T-004', '3333333333333', 'นายจ่าย ครบแล้ว', WelfareLoan::STATUS_PARTIAL, '2026-12-31');
+        $paid->installmentRows()->where('installment_no', 1)->update(['paid_amount' => 1000, 'status' => 'paid']);
+
+        $response = $this->actingAs($officer)->get('/welfare/loans/due-print');
+        $response->assertStatus(200)
+            ->assertSee('ประจำเดือน ธ.ค. 2569')
+            ->assertSee('WLF-T-001')
+            ->assertSee('1,2/2')
+            ->assertSee('WLF-T-002')
+            ->assertSee('ค้างเก่า')
+            ->assertDontSee('WLF-T-003')
+            ->assertDontSee('WLF-T-004')
+            ->assertDontSee('1111111111111')
+            ->assertDontSee('0899999999');
+
+        // คนเดียว 2 สัญญารวมเป็นแถวเดียว: ธ.ค. = 1,000 + 1,000 และค้างเก่า พ.ย. = 1,000
+        $people = $response->viewData('people');
+        $this->assertCount(1, $people);
+        $this->assertEquals(2000.0, $people[0]['current']);
+        $this->assertEquals(1000.0, $people[0]['arrears']);
+
+        $this->actingAs($officer)->get('/welfare/loans')->assertSee(route('welfare.loans.due_print'));
+        $this->actingAs($blocked)->get('/welfare/loans/due-print')->assertStatus(403);
+    }
+
     public function test_installment_schedule_overpayment_rollover_early_closure_and_installment_reminders(): void
     {
         $officer  = $this->createUser('1100500500501', 'เจ้าหน้าที่การเงินสวัสดิการ');

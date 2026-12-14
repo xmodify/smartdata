@@ -462,6 +462,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'index'])
             ->middleware('module.access:welfare.loans,view')
             ->name('welfare.loans');
+        Route::get('/loans/due-print', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'printDue'])
+            ->middleware('module.access:welfare.loans,view')
+            ->name('welfare.loans.due_print');
         Route::get('/loans/search-staff', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'searchStaff'])
             ->middleware('module.access:welfare,view')
             ->name('welfare.loans.search_staff');

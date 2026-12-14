@@ -54,6 +54,10 @@
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 @include('smartdata.welfare.partials._notification_bell')
+                <a href="{{ route('welfare.loans.due_print') }}" target="_blank" rel="noopener"
+                   class="btn btn-sm btn-outline-secondary fw-semibold px-3" style="border-radius:9px;">
+                    <i class="fas fa-print me-1"></i> พิมพ์รายชื่อหักเงิน
+                </a>
                 @if($canCreate)
                     <button type="button" class="btn btn-sm text-white fw-semibold px-3 shadow-sm"
                             style="background:#0f766e; border-radius:9px;"

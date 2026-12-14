@@ -1143,6 +1143,102 @@ class WelfareLoanController extends Controller
         ));
     }
 
+    /**
+     * พิมพ์รายชื่อหักเงินยืมประจำเดือน (ส่งการเงิน)
+     * นับทุกสัญญาที่ยังค้างโดยไม่จำกัดปีงบประมาณ: งวดที่ครบกำหนดในเดือนที่เลือก + งวดค้างจากเดือนก่อน
+     */
+    public function printDue(Request $request)
+    {
+        $month = (string) $request->query('month');
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            $month = now()->format('Y-m');
+        }
+        $monthStart = $month . '-01';
+        $monthEnd = \Carbon\Carbon::parse($monthStart)->endOfMonth()->toDateString();
+
+        $loans = WelfareLoan::with('installmentRows')
+            ->whereIn('status', [WelfareLoan::STATUS_BORROWED, WelfareLoan::STATUS_PARTIAL])
+            ->orderBy('loan_date')
+            ->orderBy('id')
+            ->get();
+
+        $people = [];
+        foreach ($loans as $loan) {
+            $current = 0.0;
+            $arrears = 0.0;
+            $installmentNos = [];
+
+            // [วันครบกำหนด, ยอดค้าง, งวดที่] — สัญญาที่ไม่มีตารางงวดใช้กำหนดคืนของสัญญา
+            $dues = $loan->installmentRows->isNotEmpty()
+                ? $loan->installmentRows->map(fn (WelfareLoanInstallment $r) => [$r->due_date?->toDateString(), $r->remainingAmount(), $r->installment_no])->all()
+                : [[$loan->due_date?->toDateString(), $loan->remainingBalance(), null]];
+
+            foreach ($dues as [$dueDate, $amount, $no]) {
+                if (!$dueDate || $dueDate > $monthEnd || $amount <= 0) {
+                    continue;
+                }
+                if ($dueDate < $monthStart) {
+                    $arrears += $amount;
+                } else {
+                    $current += $amount;
+                }
+                if ($no !== null) {
+                    $installmentNos[] = $no;
+                }
+            }
+
+            if (round($current + $arrears, 2) <= 0) {
+                continue;
+            }
+
+            // cid ใช้จัดกลุ่มคนเดียวกันเท่านั้น ห้ามส่งออกไปหน้าพิมพ์
+            $key = $loan->borrower_cid ?: ($loan->borrower_user_id ? 'u' . $loan->borrower_user_id : 'n' . $loan->borrower_name);
+            $people[$key] ??= [
+                'name'       => $loan->borrower_name,
+                'department' => $loan->borrower_department ?: '-',
+                'contracts'  => [],
+                'current'    => 0.0,
+                'arrears'    => 0.0,
+            ];
+            $people[$key]['contracts'][] = [
+                'loan_no'     => $loan->loan_no,
+                'installment' => $installmentNos ? implode(',', $installmentNos) . '/' . $loan->installmentRows->count() : '-',
+                'current'     => round($current, 2),
+                'arrears'     => round($arrears, 2),
+            ];
+            $people[$key]['current'] = round($people[$key]['current'] + $current, 2);
+            $people[$key]['arrears'] = round($people[$key]['arrears'] + $arrears, 2);
+        }
+
+        // Collator เรียงภาษาไทยถูกต้อง (สระหน้า) ถ้าเครื่องไม่มี intl ใช้การเรียงปกติ
+        $collator = class_exists(\Collator::class) ? new \Collator('th_TH') : null;
+        $compare = fn (string $a, string $b) => $collator ? $collator->compare($a, $b) : strcmp($a, $b);
+        $people = collect($people)
+            ->sort(fn (array $a, array $b) => $compare($a['department'], $b['department']) ?: $compare($a['name'], $b['name']))
+            ->values();
+
+        // ตัวเลือกเดือน: ย้อนหลัง 3 เดือน ถึงล่วงหน้า 12 เดือน
+        $monthLabel = fn (string $ym) => preg_replace('/^1 /', '', DateThai($ym . '-01'));
+        $monthOptions = collect(range(-3, 12))
+            ->map(fn (int $i) => now()->startOfMonth()->addMonths($i)->format('Y-m'))
+            ->push($month)
+            ->unique()
+            ->sort()
+            ->mapWithKeys(fn (string $ym) => [$ym => $monthLabel($ym)]);
+
+        return view('smartdata.welfare.print_due', [
+            'people'         => $people,
+            'departments'    => $people->groupBy('department'),
+            'month'          => $month,
+            'monthLabel'     => $monthLabel($month),
+            'monthOptions'   => $monthOptions,
+            'totalCurrent'   => round($people->sum('current'), 2),
+            'totalArrears'   => round($people->sum('arrears'), 2),
+            'settings'       => WelfareSetting::allMap(),
+            'primaryOfficer' => WelfareOfficer::getPrimaryOfficer(),
+        ]);
+    }
+
     private function createDisburseTransaction(WelfareLoan $loan, string $txDate, ?string $refNo = null, ?string $txTime = null): void
     {
         $category = WelfareCategory::getSystemCategory(WelfareCategory::CODE_LOAN_DISBURSE);
