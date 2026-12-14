@@ -39,13 +39,15 @@ class MraOpdCardTest extends TestCase
             'religion_name' => 'พุทธ', 'pttype_name' => 'UC', 'hospmain_name' => null, 'hospsub_name' => null,
             'informname' => '', 'informrelation' => '', 'fathername' => '', 'mathername' => '', 'spsname' => '',
             'has_cid' => 1, 'has_address' => 0, 'has_contact_address' => 0,
+            'id_number' => '1-2345-67890-12-3', 'address' => '', 'contact_address' => '',
         ];
 
         return [
             'visit' => $visit, 'age' => '4 ปี 7 เดือน', 'screen' => null, 'hpi' => '', 'doctorPe' => [],
             'diagTexts' => [], 'diags' => [], 'procs' => [], 'procCodes' => [], 'labs' => [], 'xrays' => [],
             'items' => [], 'total' => 0, 'allergies' => [], 'clinics' => [], 'hospital' => 'รพ.ทดสอบ',
-            'advices' => [], 'appointments' => [], 'recorder' => null, 'allergyText' => '',
+            'histories' => array_fill_keys(['pmh', 'fh', 'sh'], ['text' => '', 'cumulative' => false]), 'doctorNotes' => [],
+            'barcode' => '', 'advices' => [], 'appointments' => [], 'recorder' => null, 'allergyText' => '',
             'missing' => ['History' => ['ข้อ 1 อาการสำคัญ (CC)']],
         ];
     }
@@ -61,6 +63,7 @@ class MraOpdCardTest extends TestCase
         $this->actingAs($admin)->get('/mra/opd/card/691204000001')
             ->assertOk()
             ->assertSee('ใบตรวจรักษาผู้ป่วยนอก รพ.ทดสอบ')
+            ->assertSee('1-2345-67890-12-3')
             ->assertSee('4 ธ.ค. 2569')
             ->assertSee('ไม่พบข้อมูลใน HOSxP ตามเกณฑ์ MRA')
             ->assertSee('.toolbar, .warn { display: none; }', false)
@@ -82,6 +85,21 @@ class MraOpdCardTest extends TestCase
         $this->assertSame(1, \DB::table('mra_card_logs')->count());
     }
 
+    /** กันการไล่เปลี่ยน VN ดูดข้อมูลผู้ป่วยทีละมาก ๆ */
+    public function test_opd_card_is_rate_limited(): void
+    {
+        $service = Mockery::mock(MraOpdCardService::class);
+        $service->shouldReceive('get')->andReturn($this->card());
+        $this->app->instance(MraOpdCardService::class, $service);
+        $admin = $this->user('card_bulk', 'admin');
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->actingAs($admin)->get('/mra/opd/card/691204000001')->assertOk();
+        }
+        $this->actingAs($admin)->get('/mra/opd/card/691204000001')->assertStatus(429);
+        $this->assertSame(20, \DB::table('mra_card_logs')->count());
+    }
+
     public function test_missing_items_follow_opd_criteria(): void
     {
         $service = new MraOpdCardService();
@@ -97,6 +115,28 @@ class MraOpdCardTest extends TestCase
         // เด็ก 4 ปี ไม่บังคับความดัน แต่ต้องมีส่วนสูง
         $this->assertNotContains('ข้อ 5 ความดันโลหิต', $missing['Physical exam / Diagnosis']);
         $this->assertContains('ข้อ 6 ส่วนสูง (เด็ก)', $missing['Physical exam / Diagnosis']);
+    }
+
+    public function test_profile_values_and_vn_barcode(): void
+    {
+        $service = new MraOpdCardService();
+
+        $this->assertSame('1-2345-67890-12-3', $service->idNumber('1234567890123', null));
+        $this->assertSame('AB12345', $service->idNumber('', 'AB12345'));
+        $this->assertSame('93 ม.10 ต.ทดสอบ', $service->address('93', '10', '', 'ต.ทดสอบ'));
+
+        // Code 39: ตัวเลข 2 ตัว + ตัวเริ่ม/จบ = 4 ตัวอักษร × 5 แท่งดำ
+        $this->assertSame(20, substr_count($service->barcodeSvg('12'), '<rect'));
+        $this->assertSame('', $service->barcodeSvg('<x>'));
+    }
+
+    public function test_visit_history_falls_back_to_cumulative_history(): void
+    {
+        $service = new MraOpdCardService();
+
+        $this->assertSame(['text' => 'DM', 'cumulative' => false], $service->history('DM', 'HT'));
+        $this->assertSame(['text' => 'HT', 'cumulative' => true], $service->history('', 'HT'));
+        $this->assertSame(['text' => '', 'cumulative' => false], $service->history(null, null));
     }
 
     public function test_repeated_diag_texts_are_shown_once(): void

@@ -1,7 +1,7 @@
 # โครงสร้างตาราง HOSxP ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=hosxp` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 14 ธ.ค. 2569 15:14 · 147 จาก 7405 ตาราง
+> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 14 ธ.ค. 2569 15:50 · 151 จาก 7405 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `hosxp_relations.md`
@@ -119,8 +119,12 @@
 | [`ovstist`](#ovstist) | 💻 | 13 | - |  |
 | [`ovstost`](#ovstost) | 💻 | 27 | - |  |
 | [`patient`](#patient) | 💻🫏 | 76,091 | 13 ธ.ค. 2569 |  |
+| [`patient_history`](#patient_history) | 💻 | 60,262 | - |  |
 | [`patient_history_hpi`](#patient_history_hpi) | 💻 | 1,038,463 | - |  |
 | [`patient_log`](#patient_log) | 💻 | 192,239 | - |  |
+| [`patient_relation_address`](#patient_relation_address) | 💻 | 142,554 | - |  |
+| [`patient_relation_type`](#patient_relation_type) | 💻 | 4 | - |  |
+| [`patient_visit_doctor_note`](#patient_visit_doctor_note) | 💻 | 44,890 | - |  |
 | [`person`](#person) | 💻🫏 | 73,036 | 13 ธ.ค. 2569 |  |
 | [`person_anc_service`](#person_anc_service) | 💻🫏 | 13,583 | - |  |
 | [`person_chronic`](#person_chronic) | 🫏 | 6,106 | - |  |
@@ -4361,6 +4365,64 @@
 
 ---
 
+### patient_history
+
+* แถว ~60,262
+* ใช้ใน: `Services/Mra/MraOpdCardService.php`
+* Index: (hos_guid) · (hos_guid_ext)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `hn` | varchar(9) NOT NULL | PRI |  |
+| `hpi` | text |  |  |
+| `phm` | text |  |  |
+| `fh` | text |  |  |
+| `sh` | text |  |  |
+| `ros` | text |  |  |
+| `pmh` | text |  |  |
+| `active_problem` | text |  |  |
+| `genetic_disease` | varchar(200) |  |  |
+| `family_disease` | varchar(200) |  |  |
+| `smoking` | char(1) |  |  |
+| `smoking_roll_perday` | int(11) |  |  |
+| `smoking_stop_year` | int(11) |  |  |
+| `drink` | char(1) |  |  |
+| `drink_glass_perday` | int(11) |  |  |
+| `smoking_remark` | varchar(250) |  |  |
+| `drink_remark` | varchar(250) |  |  |
+| `meal_perday` | int(11) |  |  |
+| `meal_precise` | char(1) |  |  |
+| `meal_remark` | varchar(250) |  |  |
+| `exercise_count_perweek` | int(11) |  |  |
+| `exercise_duration_minute` | int(11) |  |  |
+| `exercise_remark` | varchar(250) |  |  |
+| `father_chronic_disease` | char(1) |  |  |
+| `mother_chronic_disease` | char(1) |  |  |
+| `relative_chronic_disease` | char(1) |  |  |
+| `father_dm_disease` | char(1) |  |  |
+| `mother_dm_disease` | char(1) |  |  |
+| `relative_dm_disease` | char(1) |  |  |
+| `father_ht_disease` | char(1) |  |  |
+| `mother_ht_disease` | char(1) |  |  |
+| `relative_ht_disease` | char(1) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |
+| `doctor_note_text` | text |  |  |
+| `drink_stop` | char(1) |  |  |
+| `smoking_stop` | char(1) |  |  |
+| `drink_stop_year` | int(11) |  |  |
+| `operation_text` | text |  |  |
+| `operation_premed_text` | text |  |  |
+| `medication_history_text` | text |  |  |
+| `anes_history_text` | text |  |  |
+| `chronic_disease_text` | text |  |  |
+| `note_text` | text |  |  |
+| `doctor_note_code` | varchar(15) |  |  |
+| `father_other_disease` | varchar(200) |  |  |
+| `mother_other_disease` | varchar(200) |  |  |
+
+---
+
 ### patient_history_hpi
 
 * แถว ~1,038,463
@@ -4399,6 +4461,68 @@
 | `new_delta` | longtext |  |  |
 | `begin_time` | datetime |  |  |
 | `end_time` | datetime |  |  |
+
+---
+
+### patient_relation_address
+
+* แถว ~142,554
+* ใช้ใน: `Services/Mra/MraOpdCardService.php`
+* Index: (hn) · (hos_guid)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| 🔒 `patient_relation_address_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `patient_relation_type_id` | int(11) |  |  |
+| 🔒 `addrpart` | varchar(250) |  |  |
+| 🔒 `road` | varchar(200) |  |  |
+| 🔒 `moopart` | varchar(50) |  |  |
+| `tmbpart` | char(2) |  |  |
+| `chwpart` | char(2) |  |  |
+| `po_code` | char(5) |  |  |
+| 🔒 `email` | varchar(100) |  |  |
+| `amppart` | char(2) |  |  |
+| 🔒 `phone` | varchar(50) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `staff` | varchar(50) |  |  |
+| `entry_datetime` | datetime |  |  |
+| `update_datetime` | datetime |  |  |
+| 🔒 `mobile` | varchar(50) |  |  |
+| 🔒 `soi` | varchar(100) |  |  |
+| 🔒 `address_note` | text |  |  |
+
+---
+
+### patient_relation_type
+
+* แถว ~4
+* ใช้ใน: `Services/Mra/MraOpdCardService.php`
+* Index: (hos_guid) · UNIQUE (patient_relation_type_name)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `patient_relation_type_id` | int(11) NOT NULL | PRI |  |
+| `patient_relation_type_name` | varchar(150) | UNI |  |
+| `hos_guid` | char(38) | MUL |  |
+
+---
+
+### patient_visit_doctor_note
+
+* แถว ~44,890
+* ใช้ใน: `Services/Mra/MraOpdCardService.php`
+* Index: (hn) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `patient_visit_doctor_note_id` | int(11) NOT NULL | PRI |  |
+| `vn` | varchar(12) | MUL |  |
+| `hn` | varchar(9) | MUL |  |
+| `doctor_code` | varchar(25) |  |  |
+| `note_datetime` | datetime |  |  |
+| `doctor_note_text` | text |  |  |
+| `update_datetime` | datetime |  |  |
 
 ---
 
@@ -5386,7 +5510,7 @@
 ### thaiaddress
 
 * แถว ~10,542
-* ใช้ใน: `Http/Controllers/Smartdata/LendController.php`
+* ใช้ใน: `Http/Controllers/Smartdata/LendController.php`, `Services/Mra/MraOpdCardService.php`
 * Index: (amppart) · (chwpart) · (codetype) · (chwpart, amppart, codetype) · (chwpart, amppart, tmbpart, codetype) · (tmbpart, codetype, chwpart, amppart) · (chwpart, codetype) · (chwpart, codetype) · (hos_guid) · (hos_guid_ext) · (name) · (tmbpart)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |

@@ -1,9 +1,8 @@
-{{-- ใบตรวจรักษาผู้ป่วยนอก (OPD Card) สำหรับพิมพ์ A4 — ไม่มีเลขบัตร ที่อยู่ เบอร์โทร เลขที่สิทธิ (PDPA) --}}
+{{-- ใบตรวจรักษาผู้ป่วยนอก (OPD Card) สำหรับพิมพ์ A4 — มีเลขบัตร/ที่อยู่ตามข้อยกเว้น PDPA ใน GEMINI.md ข้อ 5 --}}
 @php
     $dash = fn ($v) => trim((string) $v) === '' ? '-' : $v;
     $num = fn ($v, $d = 0) => (float) $v > 0 ? number_format((float) $v, $d, '.', '') : '-';
     $peSystems = ['ga' => 'GA', 'heent' => 'HEENT', 'heart' => 'Heart', 'chest' => 'Chest', 'lung' => 'Lung', 'ab' => 'Abdomen', 'ext' => 'Ext', 'neuro' => 'Neuro'];
-    $has = fn ($v) => $v ? 'มีบันทึก' : 'ไม่มีบันทึก';
     // ข้อความในช่องหัว/ท้ายกระดาษเป็น CSS string: เข้ารหัสอักขระที่ปิด string หรือ <style> ได้
     $css = fn ($s) => preg_replace_callback('/["\\\\<>\r\n]/', fn ($m) => '\\' . dechex(ord($m[0])) . ' ', (string) $s);
     $pageId = $css("HN {$visit->hn}  {$visit->patient_name}  VN {$visit->vn}  รับบริการ " . DateThai($visit->vstdate));
@@ -22,7 +21,7 @@
             size: A4; margin: 12mm 9mm 13mm;
             @top-left { content: "{!! $pageId !!}"; font: 9px 'Sarabun', sans-serif; }
             @top-right { content: "{!! $css('ใบตรวจรักษาผู้ป่วยนอก ' . $hospital) !!}"; font: 9px 'Sarabun', sans-serif; }
-            @bottom-left { content: "{!! $pageId !!}\A {!! $pageBy !!}"; white-space: pre; font: 8px 'Sarabun', sans-serif; }
+            @bottom-left { content: "{!! $pageBy !!}"; font: 8px 'Sarabun', sans-serif; }
             @bottom-right { content: "หน้า " counter(page) "/" counter(pages); font: 10px 'Sarabun', sans-serif; }
         }
         @page :first { @top-left { content: none; } @top-right { content: none; } }
@@ -36,7 +35,8 @@
         .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
         .hn { font-size: 20px; font-weight: 700; }
         h1 { font-size: 17px; margin: 0; text-align: center; flex: 1; }
-        .printed { font-size: 9px; text-align: right; }
+        .barcode { width: 52mm; text-align: center; font-size: 10px; letter-spacing: 2px; }
+        .barcode svg { display: block; width: 100%; height: 10mm; }
         .info { display: flex; flex-wrap: wrap; column-gap: 14px; border-bottom: 1px solid #000; padding: 4px 0; }
         .info b, .body b { font-weight: 700; }
         .body { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -75,7 +75,7 @@
     <div class="head">
         <div class="hn">HN : {{ $visit->hn }}</div>
         <h1>ใบตรวจรักษาผู้ป่วยนอก {{ $hospital }}</h1>
-        <div class="printed">VN {{ $visit->vn }}<br>ผู้พิมพ์: {{ auth()->user()->name }}<br>{{ DateThai(date('Y-m-d')) }} {{ date('H:i') }}</div>
+        <div class="barcode">{!! $barcode !!}<div>{{ $visit->vn }}</div></div>
     </div>
 
     <div class="info">
@@ -94,9 +94,10 @@
         <span><b>สถานพยาบาลรอง :</b> {{ $dash($visit->hospsub_name) }}</span>
         <span><b>โรคประจำตัว :</b> {{ $dash(implode(', ', $clinics)) }}</span>
         <span><b>ประวัติแพ้ :</b> {{ $allergyText ?: 'ไม่มีบันทึก' }}</span>
-        <span><b>เลขประชาชน :</b> {{ $has($visit->has_cid) }}</span>
-        <span><b>ที่อยู่ :</b> {{ $has($visit->has_address) }}</span>
-        <span><b>ผู้ติดต่อ :</b> {{ $dash(trim($visit->informrelation . ' ' . $visit->informname)) }} (ที่อยู่/เบอร์ติดต่อ {{ $has($visit->has_contact_address) }})</span>
+        <span><b>เลขประจำตัวประชาชน :</b> {{ $dash($visit->id_number) }}</span>
+        <span><b>ที่อยู่ :</b> {{ $dash($visit->address) }}</span>
+        <span><b>ผู้ติดต่อ :</b> {{ $dash(trim($visit->informrelation . ' ' . $visit->informname)) }} </span>
+        <span><b>ที่อยู่/เบอร์ผู้ติดต่อ :</b> {{ $dash($visit->contact_address) }}</span>
         <span><b>บิดา :</b> {{ $dash($visit->fathername) }} <b>มารดา :</b> {{ $dash($visit->mathername) }} <b>คู่สมรส :</b> {{ $dash($visit->spsname) }}</span>
         <span><b>ผู้บันทึกข้อมูล :</b> {{ $dash($recorder->name ?? '') }}
             @if (!empty($recorder->log_datetime)) ({{ DateThai(substr($recorder->log_datetime, 0, 10)) }} {{ substr($recorder->log_datetime, 11, 5) }}) @endif</span>
@@ -121,11 +122,15 @@
                     <div><b>เป็นมา :</b> {{ $screen->cc_duration }}</div>
                 @endif
                 <div><b>HPI :</b></div><p class="text">{{ $dash($hpi) }}</p>
-                @foreach (['pmh' => 'PMH', 'fh' => 'FH', 'sh' => 'SH', 'ros' => 'ROS'] as $field => $label)
-                    <div><b>{{ $label }} :</b></div><p class="text">{{ $dash($screen->{$field}) }}</p>
-                @endforeach
             @else
                 <div>ไม่มีบันทึกซักประวัติ</div>
+            @endif
+            @foreach (['pmh' => 'PMH', 'fh' => 'FH', 'sh' => 'SH'] as $field => $label)
+                <div><b>{{ $label }} :</b> @if ($histories[$field]['cumulative']) <small>(ประวัติสะสม)</small> @endif</div>
+                <p class="text">{{ $dash($histories[$field]['text']) }}</p>
+            @endforeach
+            @if ($screen)
+                <div><b>ROS :</b></div><p class="text">{{ $dash($screen->ros) }}</p>
             @endif
 
             <h2>การตรวจร่างกาย</h2>
@@ -151,6 +156,13 @@
             @empty
                 <div>-</div>
             @endforelse
+
+            @if ($doctorNotes)
+                <h2>บันทึกของแพทย์</h2>
+                @foreach ($doctorNotes as $note)
+                    <p class="text">{{ $note }}</p>
+                @endforeach
+            @endif
 
             <h2>รายการหัตถการ</h2>
             @forelse ($procs as $p)

@@ -82,6 +82,7 @@ Whenever any module or modal needs to search or select hospital staff (เจ้
   - **LINE (1:1 and groups):** always mask names of patients **and staff** (e.g. `ศ*** ค***`).
   - **SmartData web:** show full names to users who have the module permission (Donkey on a cloud AI engine still must not return individual patient data — see `docs/standards/donkey_ai_standard.md` §2).
   - National ID, phone, address, passport and email are **never** shown on any channel.
+  - **Only exception — MRA OPD Card print page** (`mra.opd.card` / `MraOpdCardService`, approved by the owner 14 ธ.ค. 2569, because MRA criteria require them): national ID / passport, patient address, contact-person address and phone. Guarded by `mra.opd` create permission, watermark, and `mra_card_logs`. Never reuse these values elsewhere (AI, LINE, exports, other pages).
   - SQL that outputs a person's name must alias it `ชื่อ-สกุล` (or `ชื่อผู้ป่วย`) — LINE masking matches on the column name.
 - **Before writing a query or JOIN, read the docs in `database/docs/`:**
   - Relations: `smartdata_relations.md`, `hosxp_relations.md`, `backoffice_relations.md` (the AUTO appendix in `hosxp_relations.md` comes from scanning real code — update it when adding new JOINs).

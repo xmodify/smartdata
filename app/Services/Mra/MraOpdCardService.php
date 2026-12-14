@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * ข้อมูลใบตรวจรักษาผู้ป่วยนอก (OPD Card) จาก HOSxP แบบอ่านอย่างเดียว สำหรับพิมพ์ให้หน้างาน Audit
- * PDPA: ห้าม SELECT เลขบัตร ที่อยู่ เบอร์โทร อีเมล หนังสือเดินทาง และเลขที่สิทธิ (มักเป็นเลขบัตร)
+ * PDPA (ข้อยกเว้นเฉพาะใบนี้ — GEMINI.md ข้อ 5): แสดงเลขบัตร/หนังสือเดินทาง ที่อยู่ผู้ป่วย และที่อยู่/เบอร์ผู้ติดต่อ
+ * เพราะเกณฑ์ MRA ข้อ 2–3 ต้องตรวจ · ใช้กับหน้าพิมพ์นี้เท่านั้น ห้ามนำไปใช้กับ AI, LINE หรือไฟล์ส่งออก
+ * ยังคงไม่ SELECT เบอร์ของผู้ป่วย อีเมล และเลขที่สิทธิ
  */
 class MraOpdCardService
 {
@@ -25,10 +27,9 @@ class MraOpdCardService
                    CONCAT(p.pname, p.fname, SPACE(1), p.lname) AS patient_name,
                    p.sex, p.birthday, p.bloodgrp, p.informname, p.informrelation,
                    p.fathername, p.mathername, p.spsname, p.drugallergy,
-                   -- เลขบัตร ที่อยู่ เบอร์โทร ส่งออกเฉพาะว่ามีบันทึกหรือไม่ ไม่ SELECT ค่า
-                   (COALESCE(p.cid, '') <> '' OR COALESCE(p.passport_no, '') <> '') AS has_cid,
-                   (COALESCE(p.addrpart, '') <> '' OR COALESCE(p.tmbpart, '') <> '') AS has_address,
-                   (COALESCE(p.informaddr, '') <> '' OR COALESCE(p.informtel, '') <> '') AS has_contact_address,
+                   p.cid, p.passport_no, p.addrpart, p.moopart, p.road, p.informaddr, p.informtel,
+                   (SELECT ta.full_name FROM thaiaddress ta WHERE ta.chwpart = p.chwpart AND ta.amppart = p.amppart
+                       AND ta.tmbpart = p.tmbpart LIMIT 1) AS area_name,
                    mr.name AS marry_name, oc.name AS occupation_name,
                    n1.name AS nationality_name, n2.name AS citizenship_name, rl.name AS religion_name,
                    pt.name AS pttype_name, hm.name AS hospmain_name, hs.name AS hospsub_name,
@@ -54,9 +55,30 @@ class MraOpdCardService
             return null;
         }
 
-        foreach (['informname', 'informrelation', 'fathername', 'mathername', 'spsname', 'drugallergy', 'diag_text', 'doctor_name'] as $field) {
+        foreach (['fathername', 'mathername', 'spsname', 'drugallergy', 'diag_text', 'doctor_name'] as $field) {
             $visit->{$field} = $this->scrub($visit->{$field});
         }
+
+        // ที่อยู่/เบอร์ผู้ติดต่อ: ทะเบียนผู้ป่วยก่อน ไม่มีจึงดูที่อยู่ของบิดา มารดา คู่สมรส ผู้แจ้ง
+        $relations = [];
+        if (trim((string) $visit->informaddr) === '' && trim((string) $visit->informtel) === '') {
+            $relations = $db->select("
+                SELECT rt.patient_relation_type_name AS relation, ra.addrpart, ra.moopart, ra.road, ra.phone,
+                       (SELECT ta.full_name FROM thaiaddress ta WHERE ta.chwpart = ra.chwpart AND ta.amppart = ra.amppart
+                           AND ta.tmbpart = ra.tmbpart LIMIT 1) AS area_name
+                FROM patient_relation_address ra
+                LEFT JOIN patient_relation_type rt ON rt.patient_relation_type_id = ra.patient_relation_type_id
+                WHERE ra.hn = ?
+                ORDER BY ra.patient_relation_type_id
+            ", [$visit->hn]);
+        }
+
+        $visit->id_number = $this->idNumber($visit->cid, $visit->passport_no);
+        $visit->address = $this->address($visit->addrpart, $visit->moopart, $visit->road, $visit->area_name);
+        $visit->contact_address = $this->contactAddress($visit->informaddr, $visit->informtel, $relations);
+        $visit->has_cid = $visit->id_number !== '';
+        $visit->has_address = $visit->address !== '';
+        $visit->has_contact_address = $visit->contact_address !== '';
 
         $screen = $db->selectOne("
             SELECT s.temperature, s.pulse, s.rr, s.bps, s.bpd, s.spo2, s.o2sat, s.bw, s.height, s.bmi, s.waist,
@@ -78,6 +100,18 @@ class MraOpdCardService
                 $screen->{$field} = $this->scrub($screen->{$field});
             }
         }
+
+        // PMH/FH/SH ที่ไม่ได้บันทึกใน visit ใช้ประวัติสะสมของผู้ป่วย (patient_history)
+        $history = $db->selectOne('SELECT pmh, fh, sh FROM patient_history WHERE hn = ?', [$visit->hn]);
+        $histories = [];
+        foreach (['pmh', 'fh', 'sh'] as $field) {
+            $histories[$field] = $this->history($screen->{$field} ?? null, $history->{$field} ?? null);
+        }
+
+        $doctorNotes = array_map(fn ($r) => $this->scrub($r->doctor_note_text), $db->select(
+            "SELECT doctor_note_text FROM patient_visit_doctor_note WHERE vn = ? AND COALESCE(doctor_note_text, '') <> '' ORDER BY note_datetime",
+            [$vn]
+        ));
 
         $doctorPe = array_map(fn ($r) => $this->scrub($r->pe), $db->select(
             "SELECT pe FROM opdscreen_doctor_pe WHERE vn = ? AND pe IS NOT NULL AND pe <> ''", [$vn]
@@ -218,6 +252,8 @@ class MraOpdCardService
             'visit'     => $visit,
             'age'       => $this->age($visit->birthday, $visit->vstdate),
             'screen'    => $screen,
+            'histories'   => $histories,
+            'doctorNotes' => $this->uniqueTexts($doctorNotes),
             'hpi'       => $hpiTexts ? implode("\n", $hpiTexts) : ($screen->hpi ?? ''),
             // PE ของแพทย์มักถูกคัดลอกลง opdscreen ด้วย จึงไม่แสดงซ้ำ
             'doctorPe'  => array_values(array_diff(array_unique($doctorPe), [$screen->pe ?? ''])),
@@ -237,6 +273,7 @@ class MraOpdCardService
             'hospital'  => $db->selectOne('SELECT hospitalname FROM opdconfig LIMIT 1')->hospitalname ?? '',
         ];
         $data['allergyText'] = $this->allergyText($data);
+        $data['barcode'] = $this->barcodeSvg((string) $visit->vn);
         $data['missing'] = $this->missing($data);
 
         return $data;
@@ -282,11 +319,13 @@ class MraOpdCardService
             'ข้อ 6 ผู้บันทึกข้อมูลผู้ป่วย' => $blank($d['recorder']->name ?? ''),
         ];
 
+        [$pmh, $fh] = [$d['histories']['pmh']['text'], $d['histories']['fh']['text']];
+
         $history = [
             'ข้อ 1 อาการสำคัญ (CC)' => $blank($s->cc ?? ''),
             'ข้อ 2 ประวัติปัจจุบัน (HPI)' => $blank($d['hpi']),
-            'ข้อ 3 โรคประจำตัว' => !$d['clinics'] && $blank($s->pmh ?? ''),
-            'ข้อ 4 ประวัติเจ็บป่วยในอดีต/ครอบครัว (PMH, FH)' => $blank($s->pmh ?? '') && $blank($s->fh ?? ''),
+            'ข้อ 3 โรคประจำตัว' => !$d['clinics'] && $blank($pmh),
+            'ข้อ 4 ประวัติเจ็บป่วยในอดีต/ครอบครัว (PMH, FH)' => $blank($pmh) && $blank($fh),
             'ข้อ 5 ประวัติการแพ้' => $d['allergyText'] === '',
             'ข้อ 6 ประวัติประจำเดือน (หญิง 11–60 ปี)' => (string) $v->sex === '2' && $years !== null && $years >= 11 && $years <= 60 && empty($s->lmp_date),
             'ข้อ 6 วัคซีนและพัฒนาการ (เด็ก 0–14 ปี)' => $years !== null && $years <= 14
@@ -325,6 +364,91 @@ class MraOpdCardService
             'Physical exam / Diagnosis' => $pe,
             'Treatment / Investigation' => $treatment,
         ]));
+    }
+
+    public function idNumber(?string $cid, ?string $passport): string
+    {
+        $cid = trim((string) $cid);
+        if (preg_match('/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/', $cid, $m)) {
+            return "{$m[1]}-{$m[2]}-{$m[3]}-{$m[4]}-{$m[5]}";
+        }
+
+        return $cid !== '' ? $cid : trim((string) $passport);
+    }
+
+    public function address(?string $house, ?string $moo, ?string $road, ?string $area): string
+    {
+        $house = trim((string) $house);
+        $moo = trim((string) $moo);
+        $road = trim((string) $road);
+
+        return implode(' ', array_filter([
+            $house, $moo !== '' ? "ม.{$moo}" : '', $road !== '' ? "ถ.{$road}" : '', trim((string) $area),
+        ], fn ($part) => $part !== ''));
+    }
+
+    private function contactAddress(?string $address, ?string $tel, array $relations): string
+    {
+        $text = function (?string $address, ?string $tel) {
+            $tel = trim((string) $tel);
+
+            return trim(trim((string) $address) . ($tel !== '' ? " โทร. {$tel}" : ''));
+        };
+        if (($own = $text($address, $tel)) !== '') {
+            return $own;
+        }
+
+        $lines = [];
+        foreach ($relations as $r) {
+            $line = $text($this->address($r->addrpart, $r->moopart, $r->road, $r->area_name), $r->phone);
+            if ($line !== '') {
+                $lines[] = trim($r->relation . ' : ' . $line, ' :');
+            }
+        }
+
+        return implode(' | ', array_unique($lines));
+    }
+
+    /** บาร์โค้ด Code 39 เป็น SVG (เฉพาะตัวเลข ใช้กับ VN) */
+    public function barcodeSvg(string $digits): string
+    {
+        // 9 ช่องต่อตัวอักษร สลับแท่งดำ/ช่องว่าง: w = กว้าง 3 หน่วย, n = แคบ 1 หน่วย
+        $patterns = [
+            '0' => 'nnnwwnwnn', '1' => 'wnnwnnnnw', '2' => 'nnwwnnnnw', '3' => 'wnwwnnnnn', '4' => 'nnnwwnnnw',
+            '5' => 'wnnwwnnnn', '6' => 'nnwwwnnnn', '7' => 'nnnwnnwnw', '8' => 'wnnwnnwnn', '9' => 'nnwwnnwnn',
+            '*' => 'nwnnwnwnn',
+        ];
+        if (!ctype_digit($digits)) {
+            return '';
+        }
+
+        $x = 10; // เว้นขอบว่างให้เครื่องสแกน
+        $bars = '';
+        foreach (str_split("*{$digits}*") as $char) {
+            foreach (str_split($patterns[$char]) as $i => $width) {
+                $w = $width === 'w' ? 3 : 1;
+                if ($i % 2 === 0) {
+                    $bars .= "<rect x=\"{$x}\" width=\"{$w}\" height=\"40\"/>";
+                }
+                $x += $w;
+            }
+            $x += 1; // ช่องว่างระหว่างตัวอักษร
+        }
+        $total = $x + 9;
+
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {$total} 40\" preserveAspectRatio=\"none\" shape-rendering=\"crispEdges\">{$bars}</svg>";
+    }
+
+    /** ค่าของ visit มาก่อน · ไม่มีจึงใช้ประวัติสะสมและระบุที่มา */
+    public function history(?string $visitText, ?string $cumulativeText): array
+    {
+        $visit = $this->scrub($visitText);
+        if ($visit !== '') {
+            return ['text' => $visit, 'cumulative' => false];
+        }
+        $text = $this->scrub($cumulativeText);
+
+        return ['text' => $text, 'cumulative' => $text !== ''];
     }
 
     /** ตัดข้อความว่างและข้อความซ้ำ (ไม่สนตัวพิมพ์เล็กใหญ่และช่องว่างเกิน) โดยคงลำดับเดิม */
