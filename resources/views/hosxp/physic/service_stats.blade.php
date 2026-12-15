@@ -9,32 +9,12 @@
     </a>
 @endsection
 
+@include('hosxp.physic.partials._theme_styles')
+
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
     <style>
-        .page-header-container {
-            background: #fff;
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-            margin-bottom: 1.5rem;
-            border: 1px solid #f0f0f0;
-        }
-
-        .header-form-controls {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .input-group-date {
-            width: 160px !important;
-        }
-
-        .input-group-budget {
-            width: 250px !important;
-        }
-
         .table-stats thead th {
             vertical-align: middle;
             text-align: center;
@@ -47,9 +27,6 @@
             font-size: 0.85rem;
             vertical-align: middle;
         }
-
-        .text-orange { color: #f97316; }
-        .bg-pastel-orange { background-color: #fff7ed; }
 
         .nav-pills .nav-link {
             border-radius: 12px;
@@ -78,70 +55,16 @@
             background-color: #f8fafc !important;
             z-index: 1;
         }
-
-        /* Flatpickr Today Button Style */
-        .flatpickr-today-button {
-            padding: 10px;
-            text-align: center;
-            border-top: 1px solid #e6e6e6;
-            cursor: pointer;
-            font-weight: bold;
-            color: #f97316;
-            background: #f8f9fa;
-        }
-        .flatpickr-today-button:hover {
-            background: #fff7ed;
-        }
     </style>
 @endpush
 
 @section('content')
     <div class="container-fluid px-2 px-md-3">
-        <div class="page-header-container d-flex justify-content-between align-items-center mt-3">
-            <div class="d-flex align-items-center report-title-box">
-                <div class="ps-3 py-1">
-                    <h5 class="text-dark mb-0 fw-bold"><i class="fas fa-chart-line text-orange me-2"></i> {{ $title }}
-                    </h5>
-                    <div class="text-muted small mt-1">ข้อมูลปีงบประมาณ {{ $budget_year }}</div>
-                    <div class="text-primary small fw-bold mt-1">
-                        <i class="fas fa-calendar-alt me-1"></i> ข้อมูลระหว่างวันที่ {{ DateThai($start_date) }} ถึง
-                        {{ DateThai($end_date) }}
-                    </div>
-                </div>
-            </div>
-            <div class="d-flex align-items-center">
-                <form action="" method="GET" id="filter-form" class="m-0 header-form-controls">
-                    <input type="hidden" name="budget_year_changed" id="budget_year_changed" value="0">
-                    <span class="me-1 fw-bold text-muted small">ช่วงวันที่:</span>
-                    <div class="input-group input-group-sm shadow-sm input-group-date"
-                        style="border-radius: 8px; overflow: hidden;">
-                        <span class="input-group-text bg-white border-end-0 text-orange"><i
-                                class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0"
-                            value="{{ $start_date }}" placeholder="วันที่เริ่ม" style="font-size: 0.8rem;">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-date"
-                        style="border-radius: 8px; overflow: hidden;">
-                        <span class="input-group-text bg-white border-end-0 text-orange"><i
-                                class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="end_date" id="end_date" class="form-control border-start-0 ps-0"
-                            value="{{ $end_date }}" placeholder="วันที่สิ้นสุด" style="font-size: 0.8rem;">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-budget"
-                        style="border-radius: 8px; overflow: hidden;">
-                        <select class="form-select border-end-0" name="budget_year" id="budget_year" style="font-size: 0.8rem;">
-                            @foreach ($budget_year_select as $row)
-                                <option value="{{ $row->LEAVE_YEAR_ID }}"
-                                    {{ (int) $budget_year === (int) $row->LEAVE_YEAR_ID ? 'selected' : '' }}>
-                                    {{ $row->LEAVE_YEAR_NAME }}</option>
-                            @endforeach
-                        </select>
-                        <button type="submit" class="btn btn-orange text-white px-3" style="font-size: 0.8rem; background-color: #f97316; border-color: #f97316;"><i
-                                class="fas fa-search"></i> ค้นหา</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        @include('hosxp.physic.partials._filter_bar', [
+            'icon' => 'fas fa-chart-line',
+            'showShift' => true,
+            'subtitle' => 'ตัวกรองเวรใช้กับข้อมูลผู้ป่วยนอก (OPD) โดยอ้างอิงเวลาเปิด Visit และตารางวันหยุด HOSxP',
+        ])
 
         <!-- Tabs -->
         <ul class="nav nav-pills mb-4 bg-white p-1 shadow-sm d-inline-flex" style="border-radius: 15px; border: 1px solid #f1f5f9;">
@@ -440,87 +363,17 @@
         </div>
     </div>
 
+    @include('hosxp.physic.partials._date_picker_js')
+
     @push('scripts')
         <script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
-        <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
         <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
         <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
         <script src="{{ asset('vendor/apexcharts/apexcharts.min.js') }}"></script>
         <script>
             $(document).ready(function() {
-                // Flatpickr Setup
-                let startPicker, endPicker;
-                if (typeof flatpickr !== 'undefined') {
-                    const yearOffset = 543;
-                    const commonConfig = {
-                        locale: "th",
-                        dateFormat: "Y-m-d",
-                        altInput: true,
-                        altFormat: "j M Y",
-                        allowInput: false,
-                        onReady: function(selectedDates, dateStr, instance) {
-                            // Add Today Button
-                            const container = instance.calendarContainer;
-                            if (container && !container.querySelector('.flatpickr-today-button')) {
-                                const btn = document.createElement("div");
-                                btn.className = "flatpickr-today-button";
-                                btn.innerHTML = '<i class="fas fa-calendar-day me-1"></i> วันนี้';
-                                btn.addEventListener("mousedown", function(e) {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    instance.setDate(new Date());
-                                    instance.close();
-                                });
-                                container.appendChild(btn);
-                            }
-
-                            if (instance.altInput) {
-                                const date = instance.selectedDates[0] || new Date(instance.input.value);
-                                if (date && !isNaN(date.getTime())) {
-                                    const day = date.getDate();
-                                    const month = instance.l10n.months.shorthand[date.getMonth()];
-                                    const year = date.getFullYear() + yearOffset;
-                                    instance.altInput.value = `${day} ${month} ${year}`;
-                                }
-                            }
-                        },
-                        onChange: function(selectedDates, dateStr, instance) {
-                            if (instance.altInput && selectedDates.length > 0) {
-                                const date = selectedDates[0];
-                                setTimeout(() => {
-                                    const day = date.getDate();
-                                    const month = instance.l10n.months.shorthand[date.getMonth()];
-                                    const year = date.getFullYear() + yearOffset;
-                                    instance.altInput.value = `${day} ${month} ${year}`;
-                                }, 10);
-                            }
-                        }
-                    };
-                    startPicker = flatpickr("#start_date", commonConfig);
-                    endPicker = flatpickr("#end_date", commonConfig);
-                }
-
-                // Update start_date and end_date based on budget_year change (without immediate submit)
-                $('#budget_year').on('change', function() {
-                    var selectedYear = parseInt($(this).val());
-                    if(!isNaN(selectedYear)) {
-                        // Calculate budget year ranges
-                        var startYear = selectedYear - 544;
-                        var endYear = selectedYear - 543;
-                        var startDateStr = startYear + "-10-01";
-                        var endDateStr = endYear + "-09-30";
-                        
-                        setTimeout(() => {
-                            if (typeof startPicker !== 'undefined' && startPicker) startPicker.setDate(startDateStr, true);
-                            if (typeof endPicker !== 'undefined' && endPicker) endPicker.setDate(endDateStr, true);
-                        }, 50);
-                    }
-                });
 
                 // Charts
                 const categories_opd = {!! json_encode(array_column($stats_opd, 'month_name')) !!};

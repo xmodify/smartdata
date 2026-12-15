@@ -9,44 +9,12 @@
     </a>
 @endsection
 
+@include('hosxp.physic.partials._theme_styles')
+
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
     <style>
-        .page-header-container {
-            background: #fff;
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-            margin-bottom: 1.5rem;
-            border: 1px solid #f0f0f0;
-        }
-
-        .header-form-controls {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .input-group-date { width: 160px !important; }
-        .input-group-budget { width: 250px !important; }
-
-        .text-orange { color: #f97316; }
-        .bg-orange { background-color: #f97316 !important; }
-
-        .btn-orange {
-            background-color: #f97316 !important;
-            border-color: #f97316 !important;
-            color: #fff !important;
-            transition: all 0.3s;
-        }
-        .btn-orange:hover {
-            background-color: #ea580c !important;
-            border-color: #ea580c !important;
-            transform: translateY(-1px);
-        }
-
         .nav-tabs-custom {
             background: #fff;
             border-radius: 12px;
@@ -58,9 +26,10 @@
         .nav-tabs-custom .nav-link {
             border: none;
             color: #6e707e;
-            padding: 0.75rem 1.5rem;
+            padding: 0.75rem 1.25rem;
             border-radius: 8px 8px 0 0;
             transition: all 0.2s;
+            white-space: nowrap;
         }
         .nav-tabs-custom .nav-link:hover { color: #f97316; background: #fff7ed; }
         .nav-tabs-custom .nav-link.active {
@@ -86,27 +55,9 @@
         table.dataTable thead th {
             background-color: #fff7ed !important;
             color: #f97316 !important;
-            font-weight: 700 !important;
             border-bottom: 2px solid #fed7aa !important;
-            font-size: 0.85rem !important;
         }
 
-        @media (max-width: 768px) {
-            .page-header-container { flex-direction: column; align-items: flex-start !important; gap: 1rem; }
-            .header-form-controls { width: 100%; flex-wrap: wrap; }
-            .input-group-date, .input-group-budget { width: 100% !important; }
-        }
-
-        /* Flatpickr Today Button Style */
-        .flatpickr-today-button {
-            padding: 10px;
-            text-align: center;
-            border-top: 1px solid #e6e6e6;
-            cursor: pointer;
-            font-weight: bold;
-            color: #f97316;
-            background: #f8f9fa;
-        }
         /* Pastel Colors for Right Groups */
         table.dataTable thead th.th-total { background-color: #e0f2fe !important; color: #0369a1 !important; }
         table.dataTable thead th.th-ucs { background-color: #ecfdf5 !important; color: #047857 !important; }
@@ -126,46 +77,13 @@
 
 @section('content')
     <div class="container-fluid px-2 px-md-3">
-        <!-- Header -->
-        <div class="page-header-container d-flex justify-content-between align-items-center mt-3">
-            <div class="d-flex align-items-center">
-                <div class="ps-3 py-1">
-                    <h5 class="text-dark mb-0 fw-bold">
-                        <i class="fas fa-hand-holding-usd text-orange me-2"></i>
-                        {{ $title }}
-                    </h5>
-                    <div class="text-muted small mt-1">
-                        ข้อมูลระหว่างวันที่ {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }}
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex align-items-center">
-                <form action="" method="GET" class="m-0 header-form-controls">
-                    <div class="input-group input-group-sm shadow-sm input-group-date">
-                        <span class="input-group-text bg-white border-end-0 text-orange"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0" value="{{ $start_date }}">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-date">
-                        <span class="input-group-text bg-white border-end-0 text-orange"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="end_date" id="end_date" class="form-control border-start-0 ps-0" value="{{ $end_date }}">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-budget">
-                        <select class="form-select border-end-0" name="budget_year">
-                            @foreach ($budget_year_select as $row)
-                                <option value="{{ $row->LEAVE_YEAR_ID }}" {{ (int)$budget_year === (int)$row->LEAVE_YEAR_ID ? 'selected' : '' }}>
-                                    {{ $row->LEAVE_YEAR_NAME }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <button type="submit" class="btn btn-orange text-white px-3"><i class="fas fa-search"></i></button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        @include('hosxp.physic.partials._filter_bar', [
+            'icon' => 'fas fa-hand-holding-usd',
+            'showShift' => true,
+        ])
 
         <!-- Tabs Navigation -->
-        <div class="nav-tabs-custom">
+        <div class="nav-tabs-custom physic-tabs-wrap">
             <ul class="nav nav-tabs border-0" id="valueTabs" role="tablist">
                 <li class="nav-item">
                     <button class="nav-link active" id="pt-tab" data-bs-toggle="tab" data-bs-target="#pt" type="button" role="tab">
@@ -455,8 +373,6 @@
         <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
         <script src="{{ asset('vendor/chartjs/chart.umd.js') }}"></script>
         <script src="{{ asset('vendor/chartjs/chartjs-plugin-datalabels.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
 
         <script>
             $(document).ready(function() {
@@ -507,111 +423,56 @@
                     }
                 });
 
-                // Initialize Tables
+                // Initialize Tables (Standard DataTables config per datatables_standard.md)
+                const dtStandardDom = '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-3"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>';
+                const dtStandardLang = {
+                    search: "ค้นหา:",
+                    lengthMenu: "แสดง _MENU_ รายการ",
+                    info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
+                    infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
+                    zeroRecords: "ไม่พบข้อมูลที่ตรงกับการค้นหา",
+                    emptyTable: "ไม่มีข้อมูล",
+                    paginate: { previous: "ก่อนหน้า", next: "ถัดไป" }
+                };
+
                 $('.datatable-original').each(function() {
                     $(this).DataTable({
-                        dom: '<"d-flex justify-content-between align-items-center mb-3"<"d-flex align-items-center"l><"d-flex align-items-center gap-2"fB>>rt<"d-flex justify-content-between align-items-center mt-3"ip>',
+                        dom: dtStandardDom,
                         buttons: [{
                             extend: 'excelHtml5',
-                            text: '<i class="fas fa-file-excel me-1"></i> Excel',
+                            text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
                             className: 'btn btn-success',
-                            title: 'รายการบริการทั้งหมด'
+                            title: 'รายการบริการทั้งหมด',
+                            messageTop: 'ช่วงวันที่: {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }} ({{ $shift_options[$shift] ?? "ทั้งหมด" }})'
                         }],
                         pageLength: 10,
                         order: [[7, 'desc']],
-                        language: {
-                            search: "ค้นหา:",
-                            lengthMenu: "แสดง _MENU_ รายการ",
-                            info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
-                            paginate: { previous: "ก่อนหน้า", next: "ถัดไป" }
-                        }
+                        language: dtStandardLang
                     });
                 });
 
                 $('.datatable-value').each(function() {
                     $(this).DataTable({
-                        dom: '<"d-flex justify-content-between align-items-center mb-3"<"d-flex align-items-center"l><"d-flex align-items-center gap-2"fB>>rt<"d-flex justify-content-between align-items-center mt-3"ip>',
+                        dom: dtStandardDom,
                         buttons: [{
                             extend: 'excelHtml5',
-                            text: '<i class="fas fa-file-excel me-1"></i> Excel',
+                            text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
                             className: 'btn btn-success',
-                            title: 'รายการบริการทั้งหมดแยกตามสิทธิ'
+                            title: 'รายการบริการทั้งหมดแยกตามสิทธิ',
+                            messageTop: 'ช่วงวันที่: {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }} ({{ $shift_options[$shift] ?? "ทั้งหมด" }})'
                         }],
                         pageLength: 10,
                         order: [[4, 'desc']],
-                        language: {
-                            search: "ค้นหา:",
-                            lengthMenu: "แสดง _MENU_ รายการ",
-                            info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
-                            paginate: { previous: "ก่อนหน้า", next: "ถัดไป" }
-                        }
+                        language: dtStandardLang
                     });
                 });
 
                 // Adjust charts on tab change
-                $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+                $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
                     $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
                 });
-
-                // Date Picker and Budget Year Sync (Thai Year Support)
-                if (typeof flatpickr !== 'undefined') {
-                    const yearOffset = 543;
-                    const commonConfig = {
-                        locale: "th",
-                        dateFormat: "Y-m-d",
-                        altInput: true,
-                        altFormat: "j M Y",
-                        onReady: function(selectedDates, dateStr, instance) {
-                            // Add Today Button
-                            const container = instance.calendarContainer;
-                            if (container && !container.querySelector('.flatpickr-today-button')) {
-                                const btn = document.createElement("div");
-                                btn.className = "flatpickr-today-button";
-                                btn.innerHTML = '<i class="fas fa-calendar-day me-1"></i> วันนี้';
-                                btn.addEventListener("mousedown", function(e) {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    instance.setDate(new Date());
-                                    instance.close();
-                                });
-                                container.appendChild(btn);
-                            }
-
-                            if (instance.altInput && instance.input.value) {
-                                const date = new Date(instance.input.value);
-                                const day = date.getDate();
-                                const month = instance.l10n.months.shorthand[date.getMonth()];
-                                const year = date.getFullYear() + yearOffset;
-                                instance.altInput.value = `${day} ${month} ${year}`;
-                            }
-                        },
-                        onChange: function(selectedDates, dateStr, instance) {
-                            if (instance.altInput && selectedDates.length > 0) {
-                                const date = selectedDates[0];
-                                setTimeout(() => {
-                                    const day = date.getDate();
-                                    const month = instance.l10n.months.shorthand[date.getMonth()];
-                                    const year = date.getFullYear() + yearOffset;
-                                    instance.altInput.value = `${day} ${month} ${year}`;
-                                }, 10);
-                            }
-                        }
-                    };
-
-                    const startPicker = flatpickr("#start_date", commonConfig);
-                    const endPicker = flatpickr("#end_date", commonConfig);
-
-                    $('select[name="budget_year"]').on('change', function() {
-                        var selectedYear = parseInt($(this).val());
-                        if(!isNaN(selectedYear)) {
-                            var startYear = selectedYear - 544;
-                            var endYear = selectedYear - 543;
-                            startPicker.setDate(startYear + "-10-01", true);
-                            endPicker.setDate(endYear + "-09-30", true);
-                        }
-                    });
-                }
             });
         </script>
     @endpush
+    @include('hosxp.physic.partials._date_picker_js')
 @endsection

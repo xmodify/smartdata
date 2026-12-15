@@ -141,6 +141,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/service-stats', [App\Http\Controllers\Hosxp\PhysicController::class, 'service_stats'])->name('hosxp.physic.service_stats');
         Route::get('/top20-diag', [App\Http\Controllers\Hosxp\PhysicController::class, 'top20_diag'])->name('hosxp.physic.top20_diag');
         Route::get('/service-value', [App\Http\Controllers\Hosxp\PhysicController::class, 'service_value'])->name('hosxp.physic.service_value');
+        Route::get('/shift-compare', [App\Http\Controllers\Hosxp\PhysicController::class, 'shift_compare'])->name('hosxp.physic.shift_compare');
+        Route::get('/service-roi', [App\Http\Controllers\Hosxp\PhysicController::class, 'service_roi'])->name('hosxp.physic.service_roi');
+        Route::get('/therapist-workload', [App\Http\Controllers\Hosxp\PhysicController::class, 'therapist_workload'])->name('hosxp.physic.therapist_workload');
+        Route::get('/patient-retention', [App\Http\Controllers\Hosxp\PhysicController::class, 'patient_retention'])->name('hosxp.physic.patient_retention');
+        Route::get('/ipd-imc', [App\Http\Controllers\Hosxp\PhysicController::class, 'ipd_imc'])->name('hosxp.physic.ipd_imc');
     });
 
     Route::prefix('hosxp/hmed')->middleware('module.access:hosxp.hmed,view')->group(function () {
