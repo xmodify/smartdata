@@ -153,6 +153,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/service-stats', [App\Http\Controllers\Hosxp\HmedController::class, 'service_stats'])->name('hosxp.hmed.service_stats');
         Route::get('/top20-diag', [App\Http\Controllers\Hosxp\HmedController::class, 'top20_diag'])->name('hosxp.hmed.top20_diag');
         Route::get('/service-value', [App\Http\Controllers\Hosxp\HmedController::class, 'service_value'])->name('hosxp.hmed.service_value');
+        Route::get('/shift-compare', [App\Http\Controllers\Hosxp\HmedController::class, 'shift_compare'])->name('hosxp.hmed.shift_compare');
+        Route::get('/service-roi', [App\Http\Controllers\Hosxp\HmedController::class, 'service_roi'])->name('hosxp.hmed.service_roi');
+        Route::get('/provider-workload', [App\Http\Controllers\Hosxp\HmedController::class, 'provider_workload'])->name('hosxp.hmed.provider_workload');
+        Route::get('/patient-retention', [App\Http\Controllers\Hosxp\HmedController::class, 'patient_retention'])->name('hosxp.hmed.patient_retention');
     });
 
     Route::prefix('hosxp/dent')->middleware('module.access:hosxp.dent,view')->group(function () {
@@ -160,6 +164,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/service-stats', [App\Http\Controllers\Hosxp\DentController::class, 'service_stats'])->name('hosxp.dent.service_stats');
         Route::get('/top20-diag', [App\Http\Controllers\Hosxp\DentController::class, 'top20_diag'])->name('hosxp.dent.top20_diag');
         Route::get('/service-value', [App\Http\Controllers\Hosxp\DentController::class, 'service_value'])->name('hosxp.dent.service_value');
+        Route::get('/shift-compare', [App\Http\Controllers\Hosxp\DentController::class, 'shift_compare'])->name('hosxp.dent.shift_compare');
+        Route::get('/service-roi', [App\Http\Controllers\Hosxp\DentController::class, 'service_roi'])->name('hosxp.dent.service_roi');
+        Route::get('/provider-workload', [App\Http\Controllers\Hosxp\DentController::class, 'provider_workload'])->name('hosxp.dent.provider_workload');
+        Route::get('/patient-retention', [App\Http\Controllers\Hosxp\DentController::class, 'patient_retention'])->name('hosxp.dent.patient_retention');
     });
 
     Route::prefix('hosxp/phar')->middleware('module.access:hosxp.phar,view')->group(function () {

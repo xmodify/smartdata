@@ -9,72 +9,20 @@
     </a>
 @endsection
 
+@include('hosxp.partials._clinic_theme', [
+    'accent' => '#10b981',
+    'accentDark' => '#059669',
+    'accentLight' => '#ecfdf5',
+    'accentBorder' => '#a7f3d0',
+])
+
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
     <style>
-        :root {
-            --primary-green: #10b981;
-            --secondary-green: #059669;
-            --light-green: #f0fdf4;
-        }
-
-        .page-header-container {
-            background: #fff;
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-            margin-bottom: 1.5rem;
-            border: 1px solid #f0f0f0;
-        }
-
-        .header-form-controls {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .input-group-date { width: 160px !important; }
-        .input-group-budget { width: 250px !important; }
-
-        .text-green { color: var(--primary-green); }
-        .bg-green { background-color: var(--primary-green) !important; }
-        .bg-pastel-green { background-color: var(--light-green); }
-
-        .btn-green {
-            background-color: var(--primary-green) !important;
-            border-color: var(--primary-green) !important;
-            color: #fff !important;
-            transition: all 0.3s;
-        }
-        .btn-green:hover {
-            background-color: var(--secondary-green) !important;
-            border-color: var(--secondary-green) !important;
-            transform: translateY(-1px);
-        }
-
-        .nav-tabs-custom {
-            background: #fff;
-            border-radius: 12px;
-            padding: 0.5rem 0.5rem 0 0.5rem;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-            border: 1px solid #f0f0f0;
-            margin-bottom: 1.5rem;
-        }
-        .nav-tabs-custom .nav-link {
-            border: none;
-            color: #6e707e;
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px 8px 0 0;
-            transition: all 0.2s;
-        }
-        .nav-tabs-custom .nav-link:hover { color: var(--primary-green); background: #fff; }
-        .nav-tabs-custom .nav-link.active {
-            color: var(--primary-green);
-            background: #fff;
-            border-bottom: 3px solid var(--primary-green);
-            font-weight: bold;
-        }
-
+        .text-green { color: #10b981; }
+        .bg-green { background-color: #10b981 !important; }
+        .bg-pastel-green { background-color: #f0fdf4; }
         .table-stats thead th {
             vertical-align: middle;
             text-align: center;
@@ -84,80 +32,33 @@
             font-size: 0.8rem !important;
             color: #333 !important;
         }
-
         .table-stats tbody td {
             padding: 10px 8px !important;
             font-size: 0.8rem !important;
             vertical-align: middle;
         }
-
         .sticky-col {
             position: sticky;
             left: 0;
             background-color: #f8fafc !important;
             z-index: 1;
         }
-
         .table-responsive {
             border-radius: 12px;
             overflow-x: auto;
             -webkit-overflow-scrolling: touch;
             border: 1px solid #e2e8f0;
         }
-
-        /* Flatpickr Today Button Style */
-        .flatpickr-today-button {
-            padding: 10px;
-            text-align: center;
-            border-top: 1px solid #e6e6e6;
-            cursor: pointer;
-            font-weight: bold;
-            color: var(--primary-green);
-            background: #f8f9fa;
-        }
-        .flatpickr-today-button:hover {
-            background: var(--light-green);
-        }
     </style>
 @endpush
 
 @section('content')
     <div class="container-fluid px-2 px-md-3">
-        <div class="page-header-container d-flex justify-content-between align-items-center mt-3">
-            <div class="d-flex align-items-center report-title-box">
-                <div class="ps-3 py-1">
-                    <h5 class="text-dark mb-0 fw-bold"><i class="fas fa-leaf text-green me-2"></i> {{ $title }}</h5>
-                    <div class="text-muted small mt-1">ข้อมูลปีงบประมาณ {{ $budget_year }}</div>
-                    <div class="text-green small fw-bold mt-1">
-                        <i class="fas fa-calendar-alt me-1"></i> ข้อมูลระหว่างวันที่ {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }}
-                    </div>
-                </div>
-            </div>
-            <div class="d-flex align-items-center">
-                <form action="" method="GET" id="filter-form" class="m-0 header-form-controls d-flex align-items-center gap-2">
-                    <input type="hidden" name="budget_year_changed" id="budget_year_changed" value="0">
-                    <span class="me-1 fw-bold text-muted small">ช่วงวันที่:</span>
-                    <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden;">
-                        <span class="input-group-text bg-white border-end-0 text-green"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0" value="{{ $start_date }}">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden;">
-                        <span class="input-group-text bg-white border-end-0 text-green"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="end_date" id="end_date" class="form-control border-start-0 ps-0" value="{{ $end_date }}">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-budget" style="border-radius: 8px; overflow: hidden;">
-                        <select class="form-select border-end-0" name="budget_year" id="budget_year">
-                            @foreach ($budget_year_select as $row)
-                                <option value="{{ $row->LEAVE_YEAR_ID }}" {{ (int)$budget_year === (int)$row->LEAVE_YEAR_ID ? 'selected' : '' }}>
-                                    {{ $row->LEAVE_YEAR_NAME }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <button type="submit" class="btn btn-green text-white px-3"><i class="fas fa-search"></i> ค้นหา</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        @include('hosxp.partials._clinic_filter_bar', [
+            'icon' => 'fas fa-leaf',
+            'showShift' => true,
+            'subtitle' => 'รองรับการกรองเวรเช้า (วันทำการ/วันหยุด) และเวร BD (16.00–20.00 น.) อ้างอิงตารางวันหยุด HOSxP',
+        ])
 
 
         <div class="tab-content" id="reportTabsContent">
@@ -295,70 +196,17 @@
         </div>
     </div>
 
+    @include('hosxp.partials._clinic_date_picker_js')
+
     @push('scripts')
         <script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
-        <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
         <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/dataTables.buttons.min.js') }}"></script>
         <script src="{{ asset('vendor/jszip/jszip.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
         <script src="{{ asset('vendor/apexcharts/apexcharts.min.js') }}"></script>
         <script>
             $(document).ready(function() {
-                if (typeof flatpickr !== 'undefined') {
-                    const yearOffset = 543;
-                    const commonConfig = {
-                        locale: "th", dateFormat: "Y-m-d", altInput: true, altFormat: "j M Y",
-                        onReady: function(selectedDates, dateStr, instance) {
-                            // Add Today Button
-                            const container = instance.calendarContainer;
-                            if (container && !container.querySelector('.flatpickr-today-button')) {
-                                const btn = document.createElement("div");
-                                btn.className = "flatpickr-today-button";
-                                btn.innerHTML = '<i class="fas fa-calendar-day me-1"></i> วันนี้';
-                                btn.addEventListener("mousedown", function(e) {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    instance.setDate(new Date());
-                                    instance.close();
-                                });
-                                container.appendChild(btn);
-                            }
-
-                            if (instance.altInput && instance.input.value) {
-                                const date = new Date(instance.input.value);
-                                const day = date.getDate();
-                                const month = instance.l10n.months.shorthand[date.getMonth()];
-                                const year = date.getFullYear() + yearOffset;
-                                instance.altInput.value = `${day} ${month} ${year}`;
-                            }
-                        },
-                        onChange: function(selectedDates, dateStr, instance) {
-                            if (instance.altInput && selectedDates.length > 0) {
-                                const date = selectedDates[0];
-                                setTimeout(() => {
-                                    const day = date.getDate();
-                                    const month = instance.l10n.months.shorthand[date.getMonth()];
-                                    const year = date.getFullYear() + yearOffset;
-                                    instance.altInput.value = `${day} ${month} ${year}`;
-                                }, 10);
-                            }
-                        }
-                    };
-                    const startPicker = flatpickr("#start_date", commonConfig);
-                    const endPicker = flatpickr("#end_date", commonConfig);
-                    $('#budget_year').on('change', function() {
-                        $('#budget_year_changed').val('1');
-                        var selectedYear = parseInt($(this).val());
-                        if(!isNaN(selectedYear)) {
-                            startPicker.setDate((selectedYear - 544) + "-10-01", true);
-                            endPicker.setDate((selectedYear - 543) + "-09-30", true);
-                        }
-                    });
-                }
 
                 // Shared chart options
                 const chartOptions = {

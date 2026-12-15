@@ -9,334 +9,114 @@
     </a>
 @endsection
 
+@include('hosxp.partials._clinic_theme', [
+    'accent' => '#a855f7',
+    'accentDark' => '#9333ea',
+    'accentLight' => '#f3e8ff',
+    'accentBorder' => '#e9d5ff',
+])
+
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.dataTables.min.css') }}">
     <style>
-        .page-header-container {
-            background: #fff;
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-            margin-bottom: 1.5rem;
-            border: 1px solid #f0f0f0;
-        }
-
-        .header-form-controls {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .input-group-date { width: 160px !important; }
-        .input-group-budget { width: 250px !important; }
-
-        .text-purple { color: #a855f7; }
-        .bg-purple { background-color: #a855f7 !important; }
-
-        .btn-purple {
-            background-color: #a855f7 !important;
-            border-color: #a855f7 !important;
-            color: #fff !important;
-            transition: all 0.3s;
-        }
-        .btn-purple:hover {
-            background-color: #9333ea !important;
-            border-color: #9333ea !important;
-            transform: translateY(-1px);
-        }
-
-        .nav-tabs-custom {
-            background: #fff;
-            border-radius: 12px;
-            padding: 0.5rem 0.5rem 0 0.5rem;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-            border: 1px solid #f0f0f0;
-            margin-bottom: 1.5rem;
-        }
-        .nav-tabs-custom .nav-link {
-            border: none;
-            color: #6e707e;
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px 8px 0 0;
-            transition: all 0.2s;
-        }
-        .nav-tabs-custom .nav-link:hover { color: #a855f7; background: #f5f3ff; }
-        .nav-tabs-custom .nav-link.active {
-            color: #a855f7;
-            background: #f5f3ff;
-            border-bottom: 3px solid #a855f7;
-            font-weight: bold;
-        }
-
-        .chart-container {
-            position: relative;
-            height: 400px;
-            width: 100%;
-        }
-
-        .summary-card {
-            border-radius: 15px;
-            border: none;
-            transition: transform 0.3s;
-        }
-        .summary-card:hover { transform: translateY(-5px); }
-
-        .dataTables_wrapper .dataTables_length select {
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.4rem !important;
-            padding: 0.2rem 1.2rem 0.2rem 0.5rem !important;
-            margin: 0 0.3rem !important;
-            outline: none !important;
-            font-size: 0.75rem !important;
-        }
-        .dataTables_wrapper .dataTables_filter input {
-            border: 1px solid #dee2e6 !important;
-            border-radius: 0.4rem !important;
-            padding: 0.2rem 0.6rem !important;
-            outline: none !important;
-            width: 180px !important;
-            font-size: 0.75rem !important;
-        }
-        .dt-buttons .btn-success {
-            background-color: #198754 !important;
-            border-color: #198754 !important;
-            color: #ffffff !important;
-            border-radius: 0.4rem !important;
-            padding: 0.2rem 0.6rem !important;
-            font-size: 0.75rem !important;
-            font-weight: 500 !important;
-            box-shadow: none !important;
-        }
-        .dt-buttons .btn-success i { color: #ffffff !important; }
-
-        .table.dataTable thead th {
-            background-color: #f8f9fa !important;
-            color: #495057 !important;
-            font-weight: 600 !important;
-            border-bottom: 2px solid #dee2e6 !important;
-            padding: 8px 6px !important;
-            font-size: 0.75rem !important;
-        }
-        .table.dataTable tbody td {
-            padding: 8px 6px !important;
-            font-size: 0.75rem !important;
-        }
-        .dataTables_info, .dataTables_paginate {
-            font-size: 0.75rem !important;
-            margin-top: 10px !important;
-        }
-        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-            background: #a855f7 !important;
-            color: white !important;
-            border: 1px solid #a855f7 !important;
-            border-radius: 0.5rem !important;
-        }
-
-        @media (max-width: 768px) {
-            .page-header-container { flex-direction: column; align-items: flex-start !important; gap: 1rem; }
-            .header-form-controls { width: 100%; flex-wrap: wrap; }
-            .input-group-date, .input-group-budget { width: 100% !important; }
-        }
-
-        /* Flatpickr Today Button Style */
-        .flatpickr-today-button {
-            padding: 10px;
-            text-align: center;
-            border-top: 1px solid #e6e6e6;
-            cursor: pointer;
-            font-weight: bold;
-            color: #a855f7;
-            background: #f8f9fa;
-        }
-        .flatpickr-today-button:hover {
-            background: #f5f3ff;
-        }
+        .nav-tabs-custom { background: #fff; border-radius: 12px; padding: 0.5rem 0.5rem 0 0.5rem; border: 1px solid #f0f0f0; margin-bottom: 1.5rem; }
+        .nav-tabs-custom .nav-link { border: none; color: #6e707e; padding: 0.75rem 1.25rem; border-radius: 8px 8px 0 0; }
+        .nav-tabs-custom .nav-link.active { color: #9333ea; background: #f3e8ff; border-bottom: 3px solid #a855f7; font-weight: 700; }
+        .chart-container { position: relative; height: 380px; width: 100%; }
     </style>
 @endpush
 
 @section('content')
     <div class="container-fluid px-2 px-md-3">
-        <div class="page-header-container d-flex justify-content-between align-items-center mt-3">
-            <div class="d-flex align-items-center">
-                <div class="ps-3 py-1">
-                    <h5 class="text-dark mb-0 fw-bold">
-                        <i class="fas fa-hand-holding-usd text-purple me-2"></i>
-                        {{ $title }}
-                    </h5>
-                    <div class="text-muted small mt-1">
-                        ข้อมูลระหว่างวันที่ {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }}
-                    </div>
-                </div>
-            </div>
+        @include('hosxp.partials._clinic_filter_bar', [
+            'icon' => 'fas fa-hand-holding-usd',
+            'showShift' => true,
+        ])
 
-            <div class="d-flex align-items-center">
-                <form action="" method="GET" id="filter-form" class="m-0 header-form-controls d-flex align-items-center gap-2">
-                    <span class="me-1 fw-bold text-muted small">ช่วงวันที่:</span>
-                    <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden;">
-                        <span class="input-group-text bg-white border-end-0 text-purple"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="start_date" id="start_date" class="form-control border-start-0 ps-0" value="{{ $start_date }}">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-date" style="border-radius: 8px; overflow: hidden;">
-                        <span class="input-group-text bg-white border-end-0 text-purple"><i class="fas fa-calendar-alt"></i></span>
-                        <input type="text" name="end_date" id="end_date" class="form-control border-start-0 ps-0" value="{{ $end_date }}">
-                    </div>
-                    <div class="input-group input-group-sm shadow-sm input-group-budget" style="border-radius: 8px; overflow: hidden;">
-                        <select class="form-select border-end-0" name="budget_year" id="budget_year">
-                            @foreach ($budget_year_select as $row)
-                                <option value="{{ $row->LEAVE_YEAR_ID }}" {{ (int)$budget_year === (int)$row->LEAVE_YEAR_ID ? 'selected' : '' }}>
-                                    {{ $row->LEAVE_YEAR_NAME }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <button type="submit" class="btn btn-purple text-white px-3"><i class="fas fa-search"></i> ค้นหา</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <div class="nav-tabs-custom">
+        <div class="nav-tabs-custom clinic-tabs-wrap">
             <ul class="nav nav-tabs border-0" id="valueTabs" role="tablist">
-                <li class="nav-item">
-                    <button class="nav-link active" id="dent-tab" data-bs-toggle="tab" data-bs-target="#dent" type="button" role="tab">
-                        <i class="fas fa-tooth me-1"></i> รายการทันตกรรม
-                    </button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link" id="inst-tab" data-bs-toggle="tab" data-bs-target="#inst" type="button" role="tab">
-                        <i class="fas fa-tools me-1"></i> ค่า Instrument
-                    </button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link" id="other-tab" data-bs-toggle="tab" data-bs-target="#other" type="button" role="tab">
-                        <i class="fas fa-box-open me-1"></i> รายการอื่น ๆ
-                    </button>
-                </li>
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#dent" type="button" role="tab"><i class="fas fa-tooth me-1"></i> รายการทันตกรรม (หมวด 13)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#inst" type="button" role="tab"><i class="fas fa-tools me-1"></i> ฟันเทียม / อุปกรณ์ (หมวด 02)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#other" type="button" role="tab"><i class="fas fa-box-open me-1"></i> รายการอื่น ๆ</button></li>
             </ul>
         </div>
 
-        <div class="tab-content" id="valueTabsContent">
-            @php
-                $tabs = [
-                    ['id' => 'dent', 'data' => $data_dent, 'color' => '#a855f7', 'icon' => 'fa-tooth', 'title' => 'ทันตกรรม'],
-                    ['id' => 'inst', 'data' => $data_inst, 'color' => '#7c3aed', 'icon' => 'fa-tools', 'title' => 'Instrument'],
-                    ['id' => 'other', 'data' => $data_other, 'color' => '#6366f1', 'icon' => 'fa-box-open', 'title' => 'อื่น ๆ']
-                ];
-            @endphp
+        @php
+            $tabs = [
+                ['id' => 'dent', 'data' => $data_dent, 'color' => '#a855f7', 'title' => 'บริการทันตกรรม'],
+                ['id' => 'inst', 'data' => $data_inst, 'color' => '#7c3aed', 'title' => 'ฟันเทียม / อุปกรณ์ (หมวด 02)'],
+                ['id' => 'other', 'data' => $data_other, 'color' => '#6366f1', 'title' => 'รายการอื่น ๆ'],
+            ];
+        @endphp
 
+        <div class="tab-content">
             @foreach ($tabs as $index => $tab)
                 <div class="tab-pane fade {{ $index === 0 ? 'show active' : '' }}" id="{{ $tab['id'] }}" role="tabpanel">
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <div class="card summary-card shadow-sm text-white" style="background: linear-gradient(135deg, {{ $tab['color'] }} 0%, #000 150%);">
-                                <div class="card-body p-3">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <div class="small opacity-75">มูลค่ารวม (บาท)</div>
-                                            <div class="h3 mb-0 fw-bold">฿{{ number_format(collect($tab['data'])->sum('sum_price'), 2) }}</div>
-                                        </div>
-                                        <div class="bg-white bg-opacity-25 p-3 rounded-circle">
-                                            <i class="fas fa-coins fa-2x"></i>
-                                        </div>
+                            <div class="card border-0 shadow-sm text-white" style="border-radius: 14px; background: linear-gradient(135deg, {{ $tab['color'] }} 0%, #1e1b4b 160%);">
+                                <div class="card-body p-3 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="small opacity-75">มูลค่ารวม ({{ $tab['title'] }})</div>
+                                        <div class="h3 mb-0 fw-bold">฿{{ number_format(collect($tab['data'])->sum('sum_price'), 2) }}</div>
                                     </div>
+                                    <i class="fas fa-coins fa-2x opacity-50"></i>
                                 </div>
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="card summary-card shadow-sm text-white" style="background: linear-gradient(135deg, #64748b 0%, #334155 100%);">
-                                <div class="card-body p-3">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <div class="small opacity-75">จำนวนหน่วยบริการทั้งหมด</div>
-                                            <div class="h3 mb-0 fw-bold">{{ number_format(collect($tab['data'])->sum('qty')) }}</div>
-                                        </div>
-                                        <div class="bg-white bg-opacity-25 p-3 rounded-circle">
-                                            <i class="fas fa-layer-group fa-2x"></i>
-                                        </div>
+                            <div class="card border-0 shadow-sm text-white" style="border-radius: 14px; background: linear-gradient(135deg, #64748b 0%, #334155 100%);">
+                                <div class="card-body p-3 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="small opacity-75">จำนวนหน่วยบริการทั้งหมด</div>
+                                        <div class="h3 mb-0 fw-bold">{{ number_format(collect($tab['data'])->sum('qty')) }}</div>
                                     </div>
+                                    <i class="fas fa-layer-group fa-2x opacity-50"></i>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="row g-4">
-                        <div class="col-xl-6">
+                    <div class="row g-4 mb-4">
+                        <div class="col-xl-5">
                             <div class="card border-0 shadow-sm h-100" style="border-radius: 15px;">
-                                <div class="card-header bg-white py-3 border-0">
-                                    <h6 class="fw-bold mb-0" style="color: {{ $tab['color'] }}"><i class="fas fa-chart-pie me-2"></i>Top 10 มูลค่าสูงสุด</h6>
-                                </div>
-                                <div class="card-body">
-                                    <div class="chart-container" style="height: 500px;">
-                                        <canvas id="chart-{{ $tab['id'] }}"></canvas>
-                                    </div>
-                                </div>
+                                <div class="card-header bg-white py-3 border-0"><h6 class="fw-bold mb-0 text-clinic"><i class="fas fa-chart-bar me-2"></i>10 อันดับมูลค่าสูงสุด</h6></div>
+                                <div class="card-body"><div class="chart-container"><canvas id="chart-{{ $tab['id'] }}"></canvas></div></div>
                             </div>
                         </div>
-                        <div class="col-xl-6">
+                        <div class="col-xl-7">
                             <div class="card border-0 shadow-sm h-100" style="border-radius: 15px;">
-                                <div class="card-header bg-white py-3 border-0">
-                                    <h6 class="fw-bold mb-0" style="color: {{ $tab['color'] }}"><i class="fas fa-list me-2"></i>รายการบริการทั้งหมด</h6>
-                                </div>
-                                <div class="card-body p-0">
-                                    <div class="table-responsive p-3">
-                                        <table class="table table-hover align-middle datatable-value" id="table-{{ $tab['id'] }}" style="width:100%">
+                                <div class="card-header bg-white py-3 border-0"><h6 class="fw-bold mb-0 text-clinic"><i class="fas fa-table me-2"></i>รายการบริการ ({{ $tab['title'] }})</h6></div>
+                                <div class="card-body p-4">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle datatable-value mb-0" style="width:100%">
                                             <thead>
                                                 <tr>
                                                     <th class="text-center">อันดับ</th>
-                                                    <th class="text-center">รหัส</th>
+                                                    <th>รหัส</th>
                                                     <th>ชื่อรายการ</th>
-                                                    <th class="text-center">จำนวน</th>
-                                                    <th class="text-center">ชาย</th>
-                                                    <th class="text-center">หญิง</th>
+                                                    <th class="text-end">จำนวน</th>
+                                                    <th class="text-end">ชาย</th>
+                                                    <th class="text-end">หญิง</th>
                                                     <th class="text-end">ราคา/หน่วย</th>
-                                                    <th class="text-end">รวมมูลค่า (บาท)</th>
+                                                    <th class="text-end">มูลค่ารวม</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach ($tab['data'] as $index => $row)
+                                                @foreach ($tab['data'] as $idx => $item)
                                                     <tr>
-                                                        <td class="text-center">
-                                                            @if ($index === 0)
-                                                                <span class="badge rounded-pill bg-warning text-dark py-1 px-2" style="background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%) !important;">
-                                                                    <i class="fas fa-crown"></i> 1
-                                                                </span>
-                                                            @elseif($index === 1)
-                                                                <span class="badge rounded-pill bg-light text-dark py-1 px-2" style="background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%) !important;">
-                                                                    <i class="fas fa-crown"></i> 2
-                                                                </span>
-                                                            @elseif($index === 2)
-                                                                <span class="badge rounded-pill text-dark py-1 px-2" style="background: linear-gradient(135deg, #fed7aa 0%, {{ $tab['color'] }} 100%) !important;">
-                                                                    <i class="fas fa-crown"></i> 3
-                                                                </span>
-                                                            @else
-                                                                <span class="text-muted fw-bold small">{{ $index + 1 }}</span>
-                                                            @endif
-                                                        </td>
-                                                        <td class="text-center">
-                                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1" style="font-size: 0.75rem;">
-                                                                {{ $row->icode }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="fw-bold small text-dark">{{ $row->name }}</td>
-                                                        <td class="text-center fw-bold text-dark">{{ number_format($row->qty) }}</td>
-                                                        <td class="text-center text-primary small" style="opacity: 0.8;">{{ number_format($row->male) }}</td>
-                                                        <td class="text-center text-danger small" style="opacity: 0.8;">{{ number_format($row->female) }}</td>
-                                                        <td class="text-end small">฿{{ number_format($row->unitprice, 2) }}</td>
-                                                        <td class="text-end fw-bold" data-order="{{ $row->sum_price }}" style="color: {{ $tab['color'] }}">฿{{ number_format($row->sum_price, 2) }}</td>
+                                                        <td class="text-center text-muted">{{ $idx + 1 }}</td>
+                                                        <td><span class="badge bg-light text-dark border">{{ $item->icode }}</span></td>
+                                                        <td class="fw-semibold">{{ $item->name }}</td>
+                                                        <td class="text-end fw-bold">{{ number_format($item->qty) }}</td>
+                                                        <td class="text-end text-primary">{{ number_format($item->male) }}</td>
+                                                        <td class="text-end text-danger">{{ number_format($item->female) }}</td>
+                                                        <td class="text-end">{{ number_format($item->unitprice, 2) }}</td>
+                                                        <td class="text-end fw-bold text-clinic">{{ number_format($item->sum_price, 2) }}</td>
                                                     </tr>
                                                 @endforeach
                                             </tbody>
-                                            <tfoot class="bg-light fw-bold">
-                                                <tr>
-                                                    <td colspan="3" class="text-end">รวมทั้งหมด</td>
-                                                    <td class="text-center">{{ number_format(collect($tab['data'])->sum('qty')) }}</td>
-                                                    <td class="text-center">{{ number_format(collect($tab['data'])->sum('male')) }}</td>
-                                                    <td class="text-center">{{ number_format(collect($tab['data'])->sum('female')) }}</td>
-                                                    <td></td>
-                                                    <td class="text-end text-danger">฿{{ number_format(collect($tab['data'])->sum('sum_price'), 2) }}</td>
-                                                </tr>
-                                            </tfoot>
                                         </table>
                                     </div>
                                 </div>
@@ -348,6 +128,8 @@
         </div>
     </div>
 
+    @include('hosxp.partials._clinic_date_picker_js')
+
     @push('scripts')
         <script src="{{ asset('vendor/jquery/jquery-3.7.1.min.js') }}"></script>
         <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
@@ -356,9 +138,6 @@
         <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
         <script src="{{ asset('vendor/chartjs/chart.umd.js') }}"></script>
         <script src="{{ asset('vendor/chartjs/chartjs-plugin-datalabels.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/flatpickr.min.js') }}"></script>
-        <script src="{{ asset('vendor/flatpickr/th.js') }}"></script>
-
         <script>
             $(document).ready(function() {
                 Chart.register(ChartDataLabels);
@@ -371,14 +150,14 @@
                         new Chart(document.getElementById('chart-' + key), {
                             type: 'bar',
                             data: {
-                                labels: data.map(d => d.name.length > 20 ? d.name.substring(0, 20) + '...' : d.name),
+                                labels: data.map(d => d.name.length > 22 ? d.name.substring(0, 22) + '...' : d.name),
                                 datasets: [{ data: data.map(d => d.sum_price), backgroundColor: colors[key], borderRadius: 5 }]
                             },
                             options: {
                                 indexAxis: 'y', responsive: true, maintainAspectRatio: false,
                                 plugins: {
                                     legend: { display: false },
-                                    datalabels: { anchor: 'end', align: 'right', formatter: (val) => '฿' + val.toLocaleString(), font: { size: 10, weight: 'bold' } }
+                                    datalabels: { anchor: 'end', align: 'right', formatter: val => '฿' + Math.round(val).toLocaleString(), font: { size: 10, weight: 'bold' } }
                                 },
                                 scales: { x: { display: false }, y: { ticks: { font: { size: 11 } } } },
                                 layout: { padding: { right: 70 } }
@@ -388,68 +167,30 @@
                 });
 
                 $('.datatable-value').DataTable({
-                    dom: '<"d-flex justify-content-between align-items-center mb-3"<"d-flex align-items-center"l><"d-flex align-items-center gap-2"fB>>rt<"d-flex justify-content-between align-items-center mt-3"ip>',
-                    buttons: [{ extend: 'excelHtml5', text: '<i class="fa-solid fa-file-excel me-1"></i> Excel', className: 'btn btn-success', title: 'มูลค่าการให้บริการทันตกรรม' }],
-                    pageLength: 10, order: [[7, 'desc']],
-                    language: { search: "ค้นหา:", lengthMenu: "แสดง _MENU_ รายการ", info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ", paginate: { previous: "ก่อนหน้า", next: "ถัดไป" } }
+                    dom: '<"d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"<"d-flex align-items-center"l><"d-flex flex-wrap align-items-center gap-3"fB>>rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ip>',
+                    buttons: [{
+                        extend: 'excelHtml5',
+                        text: '<i class="fa-solid fa-file-excel me-1"></i> Excel',
+                        className: 'btn btn-success',
+                        title: '{{ $title }}',
+                        messageTop: 'ช่วงวันที่: {{ DateThai($start_date) }} ถึง {{ DateThai($end_date) }} ({{ $shift_options[$shift] ?? "ทั้งหมด" }})'
+                    }],
+                    pageLength: 10,
+                    order: [[7, 'desc']],
+                    language: {
+                        search: "ค้นหา:",
+                        lengthMenu: "แสดง _MENU_ รายการ",
+                        info: "แสดง _START_ ถึง _END_ จากทั้งหมด _TOTAL_ รายการ",
+                        infoEmpty: "แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ",
+                        zeroRecords: "ไม่พบข้อมูลที่ตรงกับการค้นหา",
+                        emptyTable: "ไม่มีข้อมูล",
+                        paginate: { previous: "ก่อนหน้า", next: "ถัดไป" }
+                    }
                 });
 
-                if (typeof flatpickr !== 'undefined') {
-                    const yearOffset = 543;
-                    const commonConfig = {
-                        locale: "th",
-                        dateFormat: "Y-m-d",
-                        altInput: true,
-                        altFormat: "j M Y",
-                        onReady: function(selectedDates, dateStr, instance) {
-                            // Add Today Button
-                            const container = instance.calendarContainer;
-                            if (container && !container.querySelector('.flatpickr-today-button')) {
-                                const btn = document.createElement("div");
-                                btn.className = "flatpickr-today-button";
-                                btn.innerHTML = '<i class="fas fa-calendar-day me-1"></i> วันนี้';
-                                btn.addEventListener("mousedown", function(e) {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    instance.setDate(new Date());
-                                    instance.close();
-                                });
-                                container.appendChild(btn);
-                            }
-
-                            if (instance.altInput && instance.input.value) {
-                                const date = new Date(instance.input.value);
-                                const day = date.getDate();
-                                const month = instance.l10n.months.shorthand[date.getMonth()];
-                                const year = date.getFullYear() + yearOffset;
-                                instance.altInput.value = `${day} ${month} ${year}`;
-                            }
-                        },
-                        onChange: function(selectedDates, dateStr, instance) {
-                            if (instance.altInput && selectedDates.length > 0) {
-                                const date = selectedDates[0];
-                                setTimeout(() => {
-                                    const day = date.getDate();
-                                    const month = instance.l10n.months.shorthand[date.getMonth()];
-                                    const year = date.getFullYear() + yearOffset;
-                                    instance.altInput.value = `${day} ${month} ${year}`;
-                                }, 10);
-                            }
-                        }
-                    };
-                    const startPicker = flatpickr("#start_date", commonConfig);
-                    const endPicker = flatpickr("#end_date", commonConfig);
-
-                    $('#budget_year').on('change', function() {
-                        var selectedYear = parseInt($(this).val());
-                        if(!isNaN(selectedYear)) {
-                            var startYear = selectedYear - 544;
-                            var endYear = selectedYear - 543;
-                            startPicker.setDate(startYear + "-10-01", true);
-                            endPicker.setDate(endYear + "-09-30", true);
-                        }
-                    });
-                }
+                $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
+                    $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+                });
             });
         </script>
     @endpush
