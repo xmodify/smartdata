@@ -191,6 +191,5 @@ CREATE TABLE `users`  (
 -- ----------------------------
 -- Records of users
 -- ----------------------------
-INSERT INTO `users` VALUES (1, 'นายศิริฤกษ์ คณาดี', 'modifya@gmail.com', '2026-02-08 23:16:33', '$2y$12$J9QXDbwBbfmUq0i.yw3JMOTdPTD6HplM.3K4wnRsmFzmhDu.M5rte', '1341800003078', 'admin', 'Y', 'P8kx7B7TKTjinaESQM9qri7lAnJ3627If4OT1hN2kFg5Q24yBnaCnVlj50Xv', '2026-02-08 23:16:34', '2026-02-08 23:16:34');
-
+-- (Removed real user record for security/PDPA — create admin via seeder or artisan)\r\n
 SET FOREIGN_KEY_CHECKS = 1;

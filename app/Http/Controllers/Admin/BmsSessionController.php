@@ -88,7 +88,7 @@ class BmsSessionController extends Controller
             return null;
         }
 
-        return User::where('active', 'Y')->get()
+        return User::where('active', 'Y')->cursor()
             ->first(fn ($u) => in_array(hash('sha256', (string) $u->username), $hashes, true));
     }
 

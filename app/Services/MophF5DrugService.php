@@ -112,13 +112,63 @@ class MophF5DrugService
             ];
         }
 
-        $tempDir = storage_path('app/temp_moph_f5_' . uniqid());
+        $tempDir = storage_path('app/temp_moph_f5_' . uniqid('', true));
         if (!file_exists($tempDir)) {
-            mkdir($tempDir, 0777, true);
+            mkdir($tempDir, 0750, true);
         }
 
         try {
-            $zip->extractTo($tempDir);
+            // Zip Slip & Zip Bomb protection before extraction
+            $maxEntries = 100;
+            $maxTotalBytes = 200 * 1024 * 1024; // 200 MB uncompressed cap
+            $totalBytes = 0;
+            $safeNames = [];
+
+            if ($zip->numFiles > $maxEntries) {
+                $zip->close();
+                return [
+                    'files_processed' => 0,
+                    'total_rows_imported' => 0,
+                    'details' => [],
+                    'errors' => ["ไฟล์ Zip มีจำนวนรายการมากเกินกำหนด (เกิน {$maxEntries} ไฟล์)"],
+                    'hosp_code' => '',
+                    'period_rpt' => ''
+                ];
+            }
+
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stat = $zip->statIndex($i);
+                if (!$stat) {
+                    continue;
+                }
+                $entryName = str_replace('\\', '/', $stat['name']);
+                if (str_contains($entryName, '../') || str_starts_with($entryName, '/') || preg_match('/^[A-Za-z]:/', $entryName)) {
+                    $zip->close();
+                    return [
+                        'files_processed' => 0,
+                        'total_rows_imported' => 0,
+                        'details' => [],
+                        'errors' => ['ตรวจพบ path ไม่ปลอดภัยภายในไฟล์ Zip'],
+                        'hosp_code' => '',
+                        'period_rpt' => ''
+                    ];
+                }
+                $totalBytes += (int) ($stat['size'] ?? 0);
+                if ($totalBytes > $maxTotalBytes) {
+                    $zip->close();
+                    return [
+                        'files_processed' => 0,
+                        'total_rows_imported' => 0,
+                        'details' => [],
+                        'errors' => ['ขนาดไฟล์หลังแตก Zip เกินกำหนด (200MB)'],
+                        'hosp_code' => '',
+                        'period_rpt' => ''
+                    ];
+                }
+                $safeNames[] = $stat['name'];
+            }
+
+            $zip->extractTo($tempDir, $safeNames);
             $zip->close();
 
             $extractedFiles = array_merge(

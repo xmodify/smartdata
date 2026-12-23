@@ -23,7 +23,7 @@ class BmsSessionService
             return null;
         }
 
-        $response = Http::withoutVerifying()->timeout(10)->get(self::PASTE_JSON_URL, [
+        $response = Http::timeout(10)->get(self::PASTE_JSON_URL, [
             'Action' => 'GET',
             'code' => $sessionId,
         ]);
@@ -63,7 +63,7 @@ class BmsSessionService
     {
         return \Illuminate\Support\Facades\Cache::remember('bms_usage_' . md5($sessionId), 60, function () use ($sessionId) {
             try {
-                $r = Http::withoutVerifying()->timeout(8)->withToken($sessionId)->get(self::AI_GATEWAY_URL . '/usage');
+                $r = Http::timeout(8)->withToken($sessionId)->get(self::AI_GATEWAY_URL . '/usage');
                 if (!$r->successful()) {
                     return null;
                 }

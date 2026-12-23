@@ -803,7 +803,7 @@ function runSemanticSearch() {
         if (data.success) {
             let html = `<div class="alert alert-success border-0 rounded-3 mb-3">
                 <h6 class="fw-bold mb-1"><i class="fas fa-robot me-1"></i> คำตอบที่ AI สรุปได้:</h6>
-                <p class="mb-0" style="white-space: pre-wrap;">${data.answer}</p>
+                <p class="mb-0" style="white-space: pre-wrap;">${escapeHtml(data.answer)}</p>
             </div>`;
 
             if (data.sources && data.sources.length > 0) {
@@ -811,24 +811,27 @@ function runSemanticSearch() {
                 data.sources.forEach((src, idx) => {
                     html += `<div class="card border-0 bg-light rounded-3 mb-2 p-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-bold text-primary small">#${idx+1} [${src.title}] (Chunk #${src.chunk_index})</span>
-                            <span class="badge bg-success-subtle text-success">Cosine Score: ${src.score}</span>
+                            <span class="fw-bold text-primary small">#${idx+1} [${escapeHtml(src.title)}] (Chunk #${escapeHtml(src.chunk_index)})</span>
+                            <span class="badge bg-success-subtle text-success">Cosine Score: ${escapeHtml(src.score)}</span>
                         </div>
-                        <p class="small text-muted mb-0">${src.snippet}</p>
+                        <p class="small text-muted mb-0">${escapeHtml(src.snippet)}</p>
                     </div>`;
                 });
             }
 
             resultBox.innerHTML = html;
         } else {
-            resultBox.innerHTML = `<div class="alert alert-warning border-0 rounded-3">${data.answer || data.message}</div>`;
+            resultBox.innerHTML = `<div class="alert alert-warning border-0 rounded-3">${escapeHtml(data.answer || data.message)}</div>`;
         }
     })
     .catch(err => {
         loading.style.display = 'none';
         resultBox.style.display = 'block';
-        resultBox.innerHTML = `<div class="alert alert-danger border-0 rounded-3">เกิดข้อผิดพลาด: ${err.message}</div>`;
+        resultBox.innerHTML = `<div class="alert alert-danger border-0 rounded-3">เกิดข้อผิดพลาด: ${escapeHtml(err.message)}</div>`;
     });
+}
+function escapeHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 </script>
 @endpush

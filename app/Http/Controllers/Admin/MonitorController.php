@@ -122,9 +122,10 @@ class MonitorController extends Controller
                 'data' => $result
             ]);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Manual DB backup failed: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'การสำรองฐานข้อมูลล้มเหลว: ' . $e->getMessage()
+                'message' => 'การสำรองฐานข้อมูลล้มเหลว กรุณาตรวจสอบบันทึกใน Log'
             ], 500);
         }
     }
@@ -168,9 +169,10 @@ class MonitorController extends Controller
                 'data' => $result
             ]);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('DB restore failed: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'การกู้คืนฐานข้อมูลล้มเหลว: ' . $e->getMessage()
+                'message' => 'การกู้คืนฐานข้อมูลล้มเหลว กรุณาตรวจสอบบันทึกใน Log'
             ], 500);
         }
     }
@@ -303,9 +305,10 @@ class MonitorController extends Controller
                 'output' => $output
             ]);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Monitor runTask [{$task}] failed: " . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการรันงาน: ' . $e->getMessage()
+                'message' => 'เกิดข้อผิดพลาดในการรันงาน กรุณาตรวจสอบบันทึกใน Log'
             ], 500);
         }
     }

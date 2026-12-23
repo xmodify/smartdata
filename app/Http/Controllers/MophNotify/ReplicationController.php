@@ -84,7 +84,8 @@ class ReplicationController extends Controller
                 $itemCount2Days[$conn] = 0;
                 $lastVisitTime[$conn] = 'Offline';
                 
-                $errors[] = "❌ [{$label}] เชื่อมต่อฐานข้อมูลไม่ได้: " . $e->getMessage();
+                \Illuminate\Support\Facades\Log::error("Replication check [{$label}] error: " . $e->getMessage());
+                $errors[] = "❌ [{$label}] เชื่อมต่อฐานข้อมูลไม่ได้";
             }
         }
 
@@ -202,7 +203,8 @@ class ReplicationController extends Controller
                     $notifyResult = '⚠️ ไม่พบข้อมูลการตั้งค่า MOPH Notify (ID: 1 หรือ active != "Y")';
                 }
             } catch (\Exception $notifyEx) {
-                $notifyResult = '⚠️ เกิดข้อผิดพลาดขณะส่งแจ้งเตือน: ' . $notifyEx->getMessage();
+                \Illuminate\Support\Facades\Log::error('Replication notify error: ' . $notifyEx->getMessage());
+                $notifyResult = '⚠️ เกิดข้อผิดพลาดขณะส่งแจ้งเตือน';
             }
         }
 

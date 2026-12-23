@@ -22,7 +22,7 @@ class BmsSession extends Model
     ];
 
     /** ไม่ส่งรหัส session ออกใน JSON / array */
-    protected $hidden = ['bms_session_code'];
+    protected $hidden = ['bms_session_code', 'session_id'];
 
     public function scopeActive($query)
     {

@@ -21,7 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'super_admin' => \App\Http\Middleware\EnsureUserIsSuperAdmin::class,
             'module.access' => CheckModuleAccess::class,
         ]);
-        $middleware->trustProxies(at: '*');
+        $trustedProxies = trim((string) ($_ENV['TRUSTED_PROXIES'] ?? getenv('TRUSTED_PROXIES') ?: '*'));
+        $middleware->trustProxies(
+            at: $trustedProxies === '*'
+                ? '*'
+                : array_values(array_filter(array_map('trim', explode(',', $trustedProxies))))
+        );
         $middleware->validateCsrfTokens(except: [
             '/ai-internal/*',
             '/moph-notify/*',

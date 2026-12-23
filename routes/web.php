@@ -32,31 +32,31 @@ Route::get('/', function () {
 });
 
 // ─── Public Routes (Task Scheduler / Citizen QR / License API) ────────
-Route::post('/moph-notify/night', [App\Http\Controllers\MophNotify\ServiceController::class, 'service_night']);
-Route::post('/moph-notify/morning', [App\Http\Controllers\MophNotify\ServiceController::class, 'service_morning']);
-Route::post('/moph-notify/afternoon', [App\Http\Controllers\MophNotify\ServiceController::class, 'service_afternoon']);
-Route::match(['get', 'post'], '/moph-notify/replication', [App\Http\Controllers\MophNotify\ReplicationController::class, 'check']);
-Route::match(['get', 'post'], '/moph-notify/backup_hosxp', [App\Http\Controllers\MophNotify\BackupController::class, 'check']);
-Route::match(['get', 'post'], '/moph-notify/audit_emr', [App\Http\Controllers\MophNotify\AuditEmrController::class, 'check']);
-Route::get('/mophnotify/backup_hosxp', [App\Http\Controllers\MophNotify\BackupController::class, 'index'])->name('mophnotify.backup_hosxp');
-Route::get('/dashboard/oapp', [App\Http\Controllers\Dashboard\OappController::class, 'index'])->name('dashboard.oapp');
+Route::post('/moph-notify/night', [App\Http\Controllers\MophNotify\ServiceController::class, 'service_night'])->middleware('throttle:15,1');
+Route::post('/moph-notify/morning', [App\Http\Controllers\MophNotify\ServiceController::class, 'service_morning'])->middleware('throttle:15,1');
+Route::post('/moph-notify/afternoon', [App\Http\Controllers\MophNotify\ServiceController::class, 'service_afternoon'])->middleware('throttle:15,1');
+Route::match(['get', 'post'], '/moph-notify/replication', [App\Http\Controllers\MophNotify\ReplicationController::class, 'check'])->middleware('throttle:15,1');
+Route::match(['get', 'post'], '/moph-notify/backup_hosxp', [App\Http\Controllers\MophNotify\BackupController::class, 'check'])->middleware('throttle:15,1');
+Route::match(['get', 'post'], '/moph-notify/audit_emr', [App\Http\Controllers\MophNotify\AuditEmrController::class, 'check'])->middleware('throttle:15,1');
+Route::get('/mophnotify/backup_hosxp', [App\Http\Controllers\MophNotify\BackupController::class, 'index'])->middleware('throttle:30,1')->name('mophnotify.backup_hosxp');
+Route::get('/dashboard/oapp', [App\Http\Controllers\Dashboard\OappController::class, 'index'])->middleware('throttle:60,1')->name('dashboard.oapp');
 // สรุปยอดผู้ป่วยในรอสรุป Chart (สาธารณะ — ตัวเลขรวม/รายแพทย์เท่านั้น ไม่มี HN/AN/รหัสโรค)
 Route::get('/dashboard/ipd_wait_dchsummary/summary', [App\Http\Controllers\Dashboard\IpdWaitDchSummaryController::class, 'summary'])
     ->middleware('throttle:60,1')
     ->name('ipd.wait_dchsummary.summary');
 
 // Queue Routes (สาธารณะ คนไข้สแกน QR Code ดูได้เลย ไม่ต้อง Login)
-Route::get('/hosxp/queue/status/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'showStatus'])->name('hosxp.queue.status');
-Route::get('/api/hosxp/queue/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'getStatusApi'])->name('hosxp.queue.api');
+Route::get('/hosxp/queue/status/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'showStatus'])->middleware('throttle:60,1')->name('hosxp.queue.status');
+Route::get('/api/hosxp/queue/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'getStatusApi'])->middleware('throttle:60,1')->name('hosxp.queue.api');
 
 // Customer Complain Routes (สาธารณะ ประชาชนใช้งานโดยไม่ต้อง Login)
 Route::get('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'create'])->name('customer_complain.create');
-Route::post('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'store'])->name('customer_complain.store');
-Route::get('/customer-complain/qrcode', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'qrcode'])->name('customer_complain.qrcode');
+Route::post('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'store'])->middleware('throttle:15,1')->name('customer_complain.store');
+Route::get('/customer-complain/qrcode', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'qrcode'])->middleware('throttle:30,1')->name('customer_complain.qrcode');
 
-// License Verification API (Public endpoint)
-Route::match(['get', 'post'], '/license/verify', [App\Http\Controllers\Admin\LicenseController::class, 'verify'])->name('license.verify');
-Route::post('/license/request', [App\Http\Controllers\Admin\LicenseController::class, 'requestActivation'])->name('license.request');
+// License Verification API (Public endpoint — keep compatible with RiMS/Go/Python/Laravel clients)
+Route::match(['get', 'post'], '/license/verify', [App\Http\Controllers\Admin\LicenseController::class, 'verify'])->middleware('throttle:30,1')->name('license.verify');
+Route::post('/license/request', [App\Http\Controllers\Admin\LicenseController::class, 'requestActivation'])->middleware('throttle:10,1')->name('license.request');
 
 // ─── Authenticated Routes (Protected by RBAC Module Middleware) ───────
 Route::middleware(['auth'])->group(function () {
@@ -362,7 +362,7 @@ Route::middleware(['auth'])->group(function () {
     // ─── Module 5: ระบบศูนย์ยืม-คืนอุปกรณ์ (Lend Center) ───────────────
     Route::prefix('lend')->group(function () {
         Route::get('/', [App\Http\Controllers\Smartdata\LendController::class, 'index'])->middleware('module.access:lend.index,view')->name('lend.index');
-        Route::get('/search-patient', [App\Http\Controllers\Smartdata\LendController::class, 'searchPatient'])->middleware('module.access:lend.index,view')->name('lend.search_patient');
+        Route::get('/search-patient', [App\Http\Controllers\Smartdata\LendController::class, 'searchPatient'])->middleware(['module.access:lend.index,view', 'throttle:60,1'])->name('lend.search_patient');
         Route::get('/create', [App\Http\Controllers\Smartdata\LendController::class, 'create'])->middleware('module.access:lend.index,create')->name('lend.create');
         Route::post('/', [App\Http\Controllers\Smartdata\LendController::class, 'store'])->middleware('module.access:lend.index,create')->name('lend.store');
 

@@ -362,10 +362,12 @@ class LendController extends Controller
      */
     public function searchPatient(Request $request)
     {
-        $q = $request->q;
-        if (!$q) {
-            return response()->json(['success' => false, 'message' => 'โปรดระบุคำค้นหา']);
+        $q = trim((string) $request->q);
+        if (mb_strlen($q) < 2) {
+            return response()->json(['success' => true, 'data' => [], 'message' => 'กรุณาระบุคำค้นหาอย่างน้อย 2 ตัวอักษร']);
         }
+
+        \Illuminate\Support\Facades\Log::info('Lend patient search executed', ['user_id' => auth()->id()]);
 
         $searchParam = '%' . $q . '%';
         

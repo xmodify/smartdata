@@ -129,7 +129,7 @@ class HosxpSettingController extends Controller
                 foreach ($payload['export_keys'] ?? array_keys($payload['rows'][0] ?? []) as $k) {
                     $line[] = $row[$k] ?? '';
                 }
-                fputcsv($out, $line);
+                fputcsv($out, csv_safe_row($line));
             }
             fclose($out);
         }, $filename, $headers);

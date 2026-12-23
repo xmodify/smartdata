@@ -46,12 +46,14 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok := strings.TrimSpace(s.InternalToken)
-		if tok != "" {
-			got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-			if subtle.ConstantTimeCompare([]byte(got), []byte(tok)) != 1 {
-				writeJSON(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "Unauthorized"})
-				return
-			}
+		if tok == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "Internal token not configured"})
+			return
+		}
+		got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		if subtle.ConstantTimeCompare([]byte(got), []byte(tok)) != 1 {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "Unauthorized"})
+			return
 		}
 		next(w, r)
 	}
@@ -73,7 +75,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if s.Pools != nil {
 		for name, err := range s.Pools.Ping(r.Context()) {
 			if err != nil {
-				dbStatus[name] = "error: " + err.Error()
+				dbStatus[name] = "error"
 			} else {
 				dbStatus[name] = "ok"
 			}

@@ -172,7 +172,8 @@ class ChatController extends Controller
         $targetDb = (string) $request->input('target_db', 'auto');
         $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
         $requestedModuleCode = trim((string) $request->input('module_code', ''));
-        $predefinedSql = $request->filled('predefined_sql') ? (string) $request->input('predefined_sql') : null;
+        // ห้ามรับ raw predefined_sql จาก client โดยตรง (ป้องกัน bypass LLM guard / SQL Oracle)
+        $predefinedSql = null;
         $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
         $warehouse = $request->filled('warehouse') ? (string) $request->input('warehouse') : null;
 
@@ -212,9 +213,10 @@ class ChatController extends Controller
 
             return response()->json($result);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('AI Chat sendMessage error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'content' => 'ขออภัยครับ ระบบเกิดข้อขัดข้องชั่วคราวในการประมวลผล: ' . $e->getMessage(),
+                'content' => 'ขออภัยครับ ระบบเกิดข้อขัดข้องชั่วคราวในการประมวลผล กรุณาลองใหม่อีกครั้ง',
             ], 500);
         } finally {
             $slotLock?->release();
@@ -245,7 +247,8 @@ class ChatController extends Controller
         $mode = (string) $request->input('mode', 'smart');
         $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
         $requestedModuleCode = trim((string) $request->input('module_code', ''));
-        $predefinedSql = $request->filled('predefined_sql') ? (string) $request->input('predefined_sql') : null;
+        // ห้ามรับ raw predefined_sql จาก client โดยตรง (ป้องกัน bypass LLM guard / SQL Oracle)
+        $predefinedSql = null;
         $forceTier = $request->filled('force_tier') ? (string) $request->input('force_tier') : null;
         $warehouse = $request->filled('warehouse') ? (string) $request->input('warehouse') : null;
 

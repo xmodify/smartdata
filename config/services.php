@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'moph_f5' => [
+        'api_token' => env('MOPH_F5_API_TOKEN'),
+        'dmsic_token' => env('MOPH_F5_DMSIC_TOKEN'),
+        'allowed_ips' => env('MOPH_F5_ALLOWED_IPS'),
+    ],
+
 ];

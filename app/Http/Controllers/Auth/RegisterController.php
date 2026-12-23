@@ -38,12 +38,12 @@ class RegisterController extends Controller
 
             if ($token && $chatIdsString && $token !== 'xxx' && $chatIdsString !== 'xxx') {
                 $message = "🔔 <b>มีการลงทะเบียนใหม่</b>\n\n"
-                    . "ชื่อ: {$user->name}\n"
-                    . "Username: {$user->username}\n"
-                    . "Email: {$user->email}\n"
+                    . "ชื่อ: " . e($user->name) . "\n"
+                    . "Username: " . e($user->username) . "\n"
+                    . "Email: " . e($user->email) . "\n"
                     . "เวลา: " . now()->format('Y-m-d H:i:s') . "\n\n"
                     . "กรุณาเข้าตรวจสอบและอนุมัติการใช้งานในระบบ\n"
-                    . "👉 <a href='" . route('admin.dashboard') . "'>คลิกเพื่อจัดการผู้ใช้งาน</a>";
+                    . "👉 <a href='" . e(route('admin.dashboard')) . "'>คลิกเพื่อจัดการผู้ใช้งาน</a>";
 
                 $chatIds = array_map('trim', explode(',', $chatIdsString));
                 foreach ($chatIds as $chatId) {
@@ -89,7 +89,7 @@ class RegisterController extends Controller
                 }
             ],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::defaults()],
         ], [
             'username.regex' => 'Username ต้องเป็นเลขบัตรประชาชน 13 หลักเท่านั้น',
             'username.unique' => 'Username นี้ถูกใช้งานแล้ว',

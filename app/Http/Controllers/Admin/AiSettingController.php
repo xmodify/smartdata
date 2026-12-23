@@ -224,8 +224,7 @@ class AiSettingController extends Controller
                 $this->goProcessManager->ensureRunning();
             }
 
-            $res = $this->goClient->testConnection(
-                $request->only([
+            $overrides = $request->only([
                     'provider',
                     'gb10_base_url',
                     'gb10_api_key',
@@ -239,7 +238,18 @@ class AiSettingController extends Controller
                     'gemini_embed_model',
                     'bms_model_fast',
                     'bms_model_deep',
-                ]),
+                ]);
+            if (!empty($overrides['gb10_base_url']) && !$this->isSafeLlmUrl((string) $overrides['gb10_base_url'])) {
+                return response()->json(['success' => false, 'message' => 'Endpoint URL ไม่ได้รับอนุญาต กรุณาใช้ http:// หรือ https:// เท่านั้น']);
+            }
+            if (!empty($overrides['gb10_base_url']) && empty($overrides['gb10_api_key'])) {
+                $savedBase = (string) AiSetting::get('gb10_base_url', '');
+                if ($savedBase === '' || strtolower((string) parse_url($overrides['gb10_base_url'], PHP_URL_HOST)) !== strtolower((string) parse_url($savedBase, PHP_URL_HOST))) {
+                    $overrides['gb10_api_key'] = '';
+                }
+            }
+            $res = $this->goClient->testConnection(
+                $overrides,
                 true,
                 $provider !== 'bms' // BMS ไม่มี Embed
             );
@@ -287,12 +297,19 @@ class AiSettingController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        $baseUrl = $request->input('gb10_base_url') ?: AiSetting::get('gb10_base_url', '');
+        $savedBaseUrl = (string) AiSetting::get('gb10_base_url', '');
+        $inputBaseUrl = trim((string) $request->input('gb10_base_url', ''));
+        $baseUrl = $inputBaseUrl ?: $savedBaseUrl;
         if (empty($baseUrl)) {
             return response()->json(['success' => false, 'message' => 'กรุณาระบุ Endpoint URL ของเครื่อง On-Premise AI (Local Server) ก่อนดึงรายชื่อโมเดล']);
         }
+        if (!$this->isSafeLlmUrl($baseUrl)) {
+            return response()->json(['success' => false, 'message' => 'Endpoint URL ไม่ได้รับอนุญาต กรุณาใช้ http:// หรือ https:// เท่านั้น']);
+        }
 
-        $apiKey = (string) ($request->input('gb10_api_key') ?? AiSetting::get('gb10_api_key', ''));
+        $sameHost = $savedBaseUrl !== '' && strtolower((string) parse_url($baseUrl, PHP_URL_HOST)) === strtolower((string) parse_url($savedBaseUrl, PHP_URL_HOST));
+        $inputKey = (string) $request->input('gb10_api_key', '');
+        $apiKey = $inputKey !== '' ? $inputKey : ($sameHost ? (string) AiSetting::get('gb10_api_key', '') : '');
 
         try {
             if (!($this->goClient->health(2)['ok'] ?? false)) {
@@ -321,6 +338,23 @@ class AiSettingController extends Controller
         $token = (string) $request->input('line_channel_access_token', '');
 
         return response()->json($this->lineService->testBotInfo($token));
+    }
+
+    private function isSafeLlmUrl(string $url): bool
+    {
+        $parsed = parse_url(trim($url));
+        if ($parsed === false) {
+            return false;
+        }
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return false;
+        }
+        if (in_array($host, ['169.254.169.254', 'metadata.google.internal', 'metadata.goog'], true)) {
+            return false;
+        }
+        return true;
     }
 
     public function storeLineGroup(Request $request)

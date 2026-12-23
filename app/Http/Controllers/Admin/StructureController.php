@@ -166,11 +166,25 @@ class StructureController extends Controller
         }
 
         $hasTable = Schema::hasTable('sys_var');
-        $url = trim((string) $request->input('url')) ?: ($hasTable ? \App\Models\SysVar::find('aopod_death_api_url')?->sys_value : null);
-        $token = trim((string) $request->input('token')) ?: ($hasTable ? \App\Models\SysVar::find('aopod_api_token')?->sys_value : null);
+        $savedUrl = $hasTable ? \App\Models\SysVar::find('aopod_death_api_url')?->sys_value : null;
+        $savedToken = $hasTable ? \App\Models\SysVar::find('aopod_api_token')?->sys_value : null;
+        $inputUrl = trim((string) $request->input('url'));
+        $inputToken = trim((string) $request->input('token'));
+
+        $url = $inputUrl ?: $savedUrl;
+        // ป้องกันการส่ง saved token ไปยัง host อื่นที่ผู้ใช้กรอกใหม่ (SSRF token leak)
+        $sameSavedHost = $savedUrl && $url && (strtolower((string) parse_url($url, PHP_URL_HOST)) === strtolower((string) parse_url($savedUrl, PHP_URL_HOST)));
+        $token = $inputToken ?: ($sameSavedHost ? $savedToken : null);
 
         if (!$url || !$token) {
             return response()->json(['success' => false, 'message' => 'กรุณากรอก Token และ URL ก่อนทดสอบ']);
+        }
+
+        $parsed = parse_url($url);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '' || in_array($host, ['169.254.169.254', 'metadata.google.internal', 'localhost', '127.0.0.1', '::1'], true)) {
+            return response()->json(['success' => false, 'message' => 'URL ไม่ได้รับอนุญาต กรุณาใช้ http:// หรือ https:// ของปลายทางภายนอกเท่านั้น']);
         }
 
         try {

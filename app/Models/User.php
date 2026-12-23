@@ -108,7 +108,7 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
-        return $this->username === PermissionService::SUPER_ADMIN_USERNAME;
+        return PermissionService::isSuperAdminUser($this);
     }
 
     // ─── Backward-Compatible Access Helpers ──────────────────────────

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
@@ -18,9 +20,22 @@ class ProfileController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $user->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        // ยกเลิก session อื่นของบัญชีนี้ (คง session ปัจจุบันไว้ไม่ให้ผู้ใช้หลุดออกจากระบบ)
+        try {
+            if (config('session.driver') === 'database' && Schema::hasTable(config('session.table', 'sessions'))) {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+        } catch (\Throwable $e) {
+            // ignore session cleanup error
+        }
 
         return response()->json(['message' => 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว']);
     }

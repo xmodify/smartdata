@@ -93,9 +93,10 @@ class BackupController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('MophNotify Backup check error: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage()
+                'message' => 'Internal error while checking backup status.'
             ], 500);
         }
     }
@@ -112,7 +113,8 @@ class BackupController extends Controller
             return view('mophnotify.backup', compact('logs'));
 
         } catch (\Exception $e) {
-            return response()->view('errors.500', ['exception' => $e], 500);
+            \Illuminate\Support\Facades\Log::error('MophNotify Backup index error: ' . $e->getMessage());
+            abort(500, 'ไม่สามารถโหลดข้อมูลสำรองฐานข้อมูลได้ในขณะนี้');
         }
     }
 }

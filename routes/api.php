@@ -27,4 +27,4 @@ Route::prefix('moph-f5')->group(function () {
 });
 
 // LINE OA Webhook for Donkey AI Group Bot (verified via HMAC-SHA256 X-Line-Signature)
-Route::post('/line/webhook', [App\Http\Controllers\Ai\LineWebhookController::class, 'handle'])->name('api.line.webhook');
+Route::post('/line/webhook', [App\Http\Controllers\Ai\LineWebhookController::class, 'handle'])->middleware('throttle:120,1')->name('api.line.webhook');

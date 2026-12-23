@@ -68,16 +68,9 @@ class LoginController extends Controller
             }
         }
 
-        // Check if user exists but is inactive
-        $user = User::where('username', $request->username)->first();
-        if ($user && $user->active !== 'Y') {
-            return back()->withErrors([
-                'username' => 'บัญชีของคุณยังไม่ได้รับการอนุมัติการใช้งาน กรุณารอผู้ดูแลระบบอนุมัติ',
-            ])->onlyInput('username');
-        }
-
+        // Generic error message to avoid username/status enumeration
         return back()->withErrors([
-            'username' => 'Username หรือ รหัสผ่าน ไม่ถูกต้อง',
+            'username' => 'Username หรือ รหัสผ่าน ไม่ถูกต้อง หรือบัญชียังไม่ได้รับการอนุมัติ',
         ])->onlyInput('username');
     }
 
@@ -91,8 +84,8 @@ class LoginController extends Controller
         if (!$user) {
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่พบรายชื่อผู้ใช้งานนี้ในระบบ หรือบัญชียังไม่ได้รับการอนุมัติ'
-            ], 404);
+                'message' => 'ไม่สามารถส่งรหัส OTP ได้ กรุณาตรวจสอบ Username หรือติดต่อผู้ดูแลระบบ'
+            ], 400);
         }
 
         // Check 2FA for SmartData
@@ -388,7 +381,6 @@ class LoginController extends Controller
 
             // 1. Get Health ID Access Token
             $responseHealthToken = \Illuminate\Support\Facades\Http::timeout(15)
-                ->withoutVerifying()
                 ->asForm()
                 ->post("{$healthIdUrl}/api/v1/token", [
                     'grant_type' => 'authorization_code',
@@ -410,7 +402,6 @@ class LoginController extends Controller
 
             // 2. Get Provider ID Access Token using Health ID token
             $responseProviderToken = \Illuminate\Support\Facades\Http::timeout(15)
-                ->withoutVerifying()
                 ->post("{$providerIdUrl}/api/v1/services/token", [
                     'client_id' => $config->provider_id_client_id,
                     'secret_key' => $config->provider_id_secret,
@@ -431,7 +422,6 @@ class LoginController extends Controller
 
             // 3. Get Provider Profile
             $responseProfile = \Illuminate\Support\Facades\Http::timeout(15)
-                ->withoutVerifying()
                 ->withHeaders([
                     'Authorization' => "Bearer {$providerToken}",
                     'client-id' => $config->provider_id_client_id,
@@ -450,9 +440,9 @@ class LoginController extends Controller
                 return redirect()->route('login')->withErrors(['provider_id' => 'ไม่พบข้อมูลเลขประจำตัวประชาชนที่เข้าใช้งาน']);
             }
 
-            // 4. Match user in database by hashed username
-            $user = User::all()->first(function ($u) use ($hashCid) {
-                return hash('sha256', $u->username) === $hashCid;
+            // 4. Match active user via streaming cursor + constant-time hash comparison (avoids loading all users into memory)
+            $user = User::where('active', 'Y')->cursor()->first(function ($u) use ($hashCid) {
+                return hash_equals(hash('sha256', (string) $u->username), (string) $hashCid);
             });
 
             if (!$user) {
@@ -470,7 +460,7 @@ class LoginController extends Controller
             return $this->redirectIntendedSafe(route('dashboard'))->with('success', 'ยินดีต้อนรับ! เข้าสู่ระบบด้วย Provider ID สำเร็จ');
         } catch (\Throwable $e) {
             Log::error('Provider ID login exception: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-            return redirect()->route('login')->withErrors(['provider_id' => 'เกิดข้อผิดพลาดในการล็อกอินด้วย Provider ID: ' . $e->getMessage()]);
+            return redirect()->route('login')->withErrors(['provider_id' => 'เกิดข้อผิดพลาดในการล็อกอินด้วย Provider ID กรุณาลองใหม่อีกครั้งหรือติดต่อผู้ดูแลระบบ']);
         }
     }
 

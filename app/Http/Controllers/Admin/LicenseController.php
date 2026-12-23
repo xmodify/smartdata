@@ -9,6 +9,7 @@ use App\Models\LicenseModule;
 use App\Models\LicenseModuleActivation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Carbon;
 
 class LicenseController extends Controller
@@ -19,7 +20,7 @@ class LicenseController extends Controller
     public function index(Request $request)
     {
         // Enforce user limitation
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403, 'Unauthorized.');
         }
 
@@ -66,7 +67,7 @@ class LicenseController extends Controller
      */
     public function storeProgram(Request $request)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -88,7 +89,7 @@ class LicenseController extends Controller
      */
     public function updateProgram(Request $request, $id)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -112,7 +113,7 @@ class LicenseController extends Controller
      */
     public function destroyProgram($id)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -131,7 +132,7 @@ class LicenseController extends Controller
      */
     public function storeLicense(Request $request)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -201,7 +202,7 @@ class LicenseController extends Controller
      */
     public function updateLicense(Request $request, $id)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -266,7 +267,7 @@ class LicenseController extends Controller
      */
     public function storeModule(Request $request, $program_id)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -301,7 +302,7 @@ class LicenseController extends Controller
      */
     public function destroyModule($id)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -320,7 +321,7 @@ class LicenseController extends Controller
      */
     public function destroyLicense($id)
     {
-        if (auth()->user()->username !== '1341800003078') {
+        if (!auth()->user()?->isSuperAdmin()) {
             abort(403);
         }
 
@@ -336,15 +337,22 @@ class LicenseController extends Controller
      */
     public function verify(Request $request)
     {
-        $licenseKey = $request->input('license_key');
-        $programCode = $request->input('program_code');
-        $hardwareId = $request->input('hardware_id');
-        $hcode = $request->input('hcode');
+        $licenseKey = trim((string) $request->input('license_key', ''));
+        $programCode = trim((string) $request->input('program_code', ''));
+        $hardwareId = trim((string) $request->input('hardware_id', ''));
+        $hcode = trim((string) $request->input('hcode', ''));
 
         if (!$programCode) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Missing program_code parameter.'
+            ], 400);
+        }
+
+        if (strlen($licenseKey) > 191 || strlen($programCode) > 191 || strlen($hardwareId) > 191 || strlen($hcode) > 50) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid parameter length.'
             ], 400);
         }
 
@@ -385,8 +393,9 @@ class LicenseController extends Controller
                 ], 404);
             }
 
-            // Validate Hospital Code (hcode)
-            if ($license->hcode !== $hcode) {
+            // Validate Hospital Code (hcode) using constant-time compare
+            if (!hash_equals((string) $license->hcode, $hcode)) {
+                Log::warning('License verify failed (invalid_hcode) for rims_license', ['ip' => $request->ip(), 'hcode' => $hcode]);
                 return response()->json([
                     'status' => 'invalid_hcode',
                     'message' => 'This license key is registered to another organization code.',
@@ -544,18 +553,24 @@ class LicenseController extends Controller
             ], 403);
         }
 
-        // Validate Hospital Code (hcode) if bound in DB
-        if (!empty($license->hcode) && !empty($hcode) && $license->hcode !== $hcode) {
-            return response()->json([
-                'status' => 'invalid_hcode',
-                'message' => 'This license is registered to another organization code.',
-                'expired_at' => $license->expired_at ? $license->expired_at->toDateString() : null,
-            ], 403);
+        // Validate Hospital Code (hcode) if bound in DB (strict for Laravel clients or whenever provided)
+        if (!empty($license->hcode)) {
+            $requireHcode = ($program->language ?? '') === 'laravel' || $hcode !== '';
+            if ($requireHcode && ($hcode === '' || !hash_equals((string) $license->hcode, $hcode))) {
+                Log::warning('License verify failed (invalid_hcode)', ['ip' => $request->ip(), 'program' => $programCode]);
+                return response()->json([
+                    'status' => 'invalid_hcode',
+                    'message' => 'This license is registered to another organization code.',
+                    'expired_at' => $license->expired_at ? $license->expired_at->toDateString() : null,
+                ], 403);
+            }
         }
 
-        // Validate Hardware ID if bound in DB
+        // Validate Hardware ID if bound in DB (strict for non-Laravel clients or whenever provided)
         if (!empty($license->hardware_id)) {
-            if (!empty($hardwareId) && $license->hardware_id !== $hardwareId) {
+            $requireHw = ($program->language ?? '') !== 'laravel' || $hardwareId !== '';
+            if ($requireHw && ($hardwareId === '' || !hash_equals((string) $license->hardware_id, $hardwareId))) {
+                Log::warning('License verify failed (invalid_hardware)', ['ip' => $request->ip(), 'program' => $programCode]);
                 return response()->json([
                     'status' => 'invalid_hardware',
                     'message' => 'This license is bound to a different machine.',
@@ -627,7 +642,16 @@ class LicenseController extends Controller
             $modulesStr
         ]);
 
-        $signature = hash_hmac('sha256', $signaturePayload, config('app.key') ?: 'smartdata-secret-key-fallback');
+        $appKey = (string) config('app.key');
+        if ($appKey === '') {
+            Log::critical('License signing aborted: APP_KEY is not configured.');
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Server signing key is not configured.'
+            ], 500);
+        }
+
+        $signature = hash_hmac('sha256', $signaturePayload, $appKey);
 
         return response()->json([
             'status' => $license->status,
@@ -654,16 +678,23 @@ class LicenseController extends Controller
      */
     public function requestActivation(Request $request)
     {
-        $programCode = $request->input('program_code');
-        $hardwareId = $request->input('hardware_id');
-        $customerName = $request->input('customer_name');
-        $customerEmail = $request->input('customer_email');
-        $notes = $request->input('notes');
+        $programCode = trim((string) $request->input('program_code', ''));
+        $hardwareId = trim((string) $request->input('hardware_id', ''));
+        $customerName = trim((string) $request->input('customer_name', ''));
+        $customerEmail = trim((string) $request->input('customer_email', ''));
+        $notes = trim((string) $request->input('notes', ''));
 
         if (!$programCode || !$hardwareId || !$customerName) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Missing program_code, hardware_id, or customer_name parameter.'
+            ], 400);
+        }
+
+        if (strlen($programCode) > 191 || strlen($hardwareId) > 191 || strlen($customerName) > 191 || strlen($customerEmail) > 191 || strlen($notes) > 1000) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid parameter length.'
             ], 400);
         }
 

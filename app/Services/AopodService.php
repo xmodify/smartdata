@@ -43,8 +43,7 @@ class AopodService
                 throw new \RuntimeException('ยังไม่ได้ตั้งค่า Token หรือ URL');
             }
 
-            $response = Http::withoutVerifying()
-                ->timeout(90)
+            $response = Http::timeout(90)
                 ->acceptJson()
                 ->withToken($token)
                 ->post($url);

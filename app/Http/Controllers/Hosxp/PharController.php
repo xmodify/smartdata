@@ -3263,24 +3263,25 @@ class PharController extends Controller
 
                 $sp_name = ($pt->service_point_code ?? '') . ' (' . ($pt->service_point_name ?? '') . ')';
 
+                $safeHn = preg_replace('/[^A-Za-z0-9\-]/', '', (string) ($pt->hn ?? ''));
                 fputcsv($file, [
                     $i++,
                     $pt->rxdate ? DateThai($pt->rxdate) : '-',
                     $pt->rxtime ?: '-',
-                    '="' . ($pt->hn ?? '') . '"',
-                    '="' . ($pt->cid ?? '') . '"',
-                    $pt->ptname ?? '-',
+                    '="' . $safeHn . '"',
+                    '-', // PDPA: ห้ามส่งออกเลขบัตรประชาชน (CID)
+                    csv_safe($pt->ptname ?? '-'),
                     $pt->age_y ?? '-',
-                    $sp_name,
-                    $pt->icode ?? '-',
-                    $pt->drug_name ?? '-',
-                    str_replace(["\r\n", "\r", "\n"], ' ', $pt->drugusage_text ?? '-'),
+                    csv_safe($sp_name),
+                    csv_safe($pt->icode ?? '-'),
+                    csv_safe($pt->drug_name ?? '-'),
+                    csv_safe(str_replace(["\r\n", "\r", "\n"], ' ', $pt->drugusage_text ?? '-')),
                     $qty,
-                    $pt->units ?: '-',
+                    csv_safe($pt->units ?: '-'),
                     number_format($price, 2, '.', ''),
-                    $pt->doctor_name ?? '-',
-                    $pt->pttype_name ?? '-',
-                    $pt->pcu ?? '-'
+                    csv_safe($pt->doctor_name ?? '-'),
+                    csv_safe($pt->pttype_name ?? '-'),
+                    csv_safe($pt->pcu ?? '-')
                 ]);
             }
 

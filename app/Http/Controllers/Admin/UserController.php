@@ -10,8 +10,10 @@ use App\Services\PermissionService;
 use App\Services\StaffProfileSyncService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -196,6 +198,9 @@ class UserController extends Controller
         $updateData = $this->filterExistingUserColumns($updateData);
 
         $user->update($updateData);
+        if (($updateData['active'] ?? 'Y') !== 'Y' || $request->filled('password')) {
+            $this->invalidateUserSessions($user->id);
+        }
         $user->sysModules()->sync($request->role === 'admin' ? [] : $selectedIds);
         if (PermissionService::subModuleTableExists()) {
             $user->sysSubModules()->sync($request->role === 'admin' ? [] : $subPivotData);
@@ -227,11 +232,24 @@ class UserController extends Controller
     {
         $this->ensureAdmin();
         $this->ensureCanManage($user);
+        $tempPassword = Str::password(12, true, true, false);
         $user->update([
-            'password' => Hash::make('12345678'),
+            'password' => Hash::make($tempPassword),
         ]);
+        $this->invalidateUserSessions($user->id);
 
-        return redirect()->route('admin.users.index')->with('success', 'เปลี่ยนรหัสผ่านผู้ใช้เรียบร้อยแล้ว (รหัสผ่านใหม่คือ 12345678)');
+        return redirect()->route('admin.users.index')->with('success', "รีเซ็ตรหัสผ่านผู้ใช้เรียบร้อยแล้ว (รหัสผ่านชั่วคราว: {$tempPassword} — กรุณาแจ้งผู้ใช้ให้เปลี่ยนทันที)");
+    }
+
+    private function invalidateUserSessions(int $userId): void
+    {
+        try {
+            if (config('session.driver') === 'database' && Schema::hasTable(config('session.table', 'sessions'))) {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $userId)->delete();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to invalidate user sessions: ' . $e->getMessage());
+        }
     }
 
     /**

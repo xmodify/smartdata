@@ -1380,8 +1380,9 @@ class IncidentController extends Controller
                 // Check if a new file is uploaded for this timeline row index
                 if ($request->hasFile("timeline.{$index}.file")) {
                     $file = $request->file("timeline.{$index}.file");
-                    $originalName = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $file->getClientOriginalName());
-                    $filename = time() . '_' . $index . '_' . $originalName;
+                    $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension());
+                    $safeExt = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'bin';
+                    $filename = time() . '_' . $index . '_' . \Illuminate\Support\Str::uuid()->toString() . '.' . $safeExt;
                     $file->storeAs('rca', $filename);
                     $filePath = $filename;
                 }
@@ -1404,8 +1405,9 @@ class IncidentController extends Controller
 
                 if ($request->hasFile("creative_solutions.{$index}.file")) {
                     $file = $request->file("creative_solutions.{$index}.file");
-                    $originalName = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $file->getClientOriginalName());
-                    $filename = time() . '_sol_' . $index . '_' . $originalName;
+                    $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension());
+                    $safeExt = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'bin';
+                    $filename = time() . '_sol_' . $index . '_' . \Illuminate\Support\Str::uuid()->toString() . '.' . $safeExt;
                     $file->storeAs('rca', $filename);
                     $filePath = $filename;
                 }
@@ -1487,8 +1489,6 @@ class IncidentController extends Controller
             $path = Storage::disk('local')->path('rca/' . $filename);
         } elseif (file_exists(storage_path('app/rca/' . $filename))) {
             $path = storage_path('app/rca/' . $filename);
-        } elseif (file_exists(public_path('uploads/rca/' . $filename))) {
-            $path = public_path('uploads/rca/' . $filename);
         }
 
         if (!$path || !file_exists($path)) {

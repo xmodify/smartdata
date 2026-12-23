@@ -64,7 +64,7 @@ class QueueController extends Controller
                 'main_k.department as main_dep_name',
                 'ovst.oqueue as ovst_queue',
                 'opd_qs_slot.queue_slot_number',
-                DB::raw("CONCAT(patient.pname, patient.fname, ' ', IF(LENGTH(patient.lname) > 2, CONCAT(SUBSTRING(patient.lname, 1, 2), '***'), patient.lname)) as patient_name_masked")
+                DB::raw("CONCAT(patient.pname, patient.fname, ' ', IF(CHAR_LENGTH(patient.lname) > 2, CONCAT(SUBSTRING(patient.lname, 1, 2), '***'), patient.lname)) as patient_name_masked")
             )
             ->where('ovst.vn', $vn)
             ->first();
@@ -121,7 +121,6 @@ class QueueController extends Controller
 
         return [
             'vn' => $patient->vn,
-            'hn' => $patient->hn,
             'vstdate' => $patient->vstdate,
             'vsttime' => $patient->vsttime,
             'patient_name' => $patient->patient_name_masked,

@@ -189,7 +189,7 @@ class CustomerComplainController extends Controller
         $request->validate([
             'type'      => 'required|in:คำชมเชย,ข้อเสนอแนะ,ข้อร้องเรียน,อื่น ๆ',
             'name'      => 'nullable|string|max:255',
-            'detail'    => 'nullable|string',
+            'detail'    => 'nullable|string|max:5000',
             'call_back' => 'required|in:ต้องการ,ไม่ต้องการ',
             'phone'     => 'nullable|string|max:20',
             'email'     => 'nullable|email|max:191',

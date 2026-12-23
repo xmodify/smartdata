@@ -224,8 +224,7 @@ class DatabaseBackupService
      */
     protected function dumpWithMysqldump(string $bin, string $host, string $port, string $user, string $pass, string $db, string $targetGz): bool
     {
-        $passArg = !empty($pass) ? ("-p" . escapeshellarg($pass)) : "";
-        $cmd = escapeshellarg($bin) . " --default-character-set=utf8mb4 -h " . escapeshellarg($host) . " -P " . escapeshellarg($port) . " -u " . escapeshellarg($user) . " " . $passArg . " --single-transaction --quick " . escapeshellarg($db);
+        $cmd = escapeshellarg($bin) . " --default-character-set=utf8mb4 -h " . escapeshellarg($host) . " -P " . escapeshellarg($port) . " -u " . escapeshellarg($user) . " --single-transaction --quick " . escapeshellarg($db);
 
         $descriptors = [
             0 => ["pipe", "r"], // stdin
@@ -233,7 +232,11 @@ class DatabaseBackupService
             2 => ["pipe", "w"], // stderr
         ];
 
-        $process = proc_open($cmd, $descriptors, $pipes);
+        $env = $_ENV;
+        if (!empty($pass)) {
+            $env['MYSQL_PWD'] = $pass;
+        }
+        $process = proc_open($cmd, $descriptors, $pipes, null, $env);
         if (!is_resource($process)) {
             return false;
         }
@@ -529,8 +532,7 @@ class DatabaseBackupService
      */
     protected function restoreWithMysqlCli(string $bin, string $host, string $port, string $user, string $pass, string $db, string $gzPath): bool
     {
-        $passArg = !empty($pass) ? ("-p" . escapeshellarg($pass)) : "";
-        $cmd = escapeshellarg($bin) . " --default-character-set=utf8mb4 -h " . escapeshellarg($host) . " -P " . escapeshellarg($port) . " -u " . escapeshellarg($user) . " " . $passArg . " " . escapeshellarg($db);
+        $cmd = escapeshellarg($bin) . " --default-character-set=utf8mb4 -h " . escapeshellarg($host) . " -P " . escapeshellarg($port) . " -u " . escapeshellarg($user) . " " . escapeshellarg($db);
 
         $descriptors = [
             0 => ["pipe", "r"], // stdin
@@ -538,7 +540,11 @@ class DatabaseBackupService
             2 => ["pipe", "w"], // stderr
         ];
 
-        $process = proc_open($cmd, $descriptors, $pipes);
+        $env = $_ENV;
+        if (!empty($pass)) {
+            $env['MYSQL_PWD'] = $pass;
+        }
+        $process = proc_open($cmd, $descriptors, $pipes, null, $env);
         if (!is_resource($process)) {
             return false;
         }

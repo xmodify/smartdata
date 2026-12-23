@@ -43,3 +43,26 @@ if (!function_exists('dateThaifromFull')) {
         return "$strDay $strMonthThai พ.ศ. $strYear";
     }
 }
+
+if (!function_exists('csv_safe')) {
+    /**
+     * Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on non-numeric string cells.
+     */
+    function csv_safe($value)
+    {
+        if (!is_string($value) || $value === '' || is_numeric($value)) {
+            return $value;
+        }
+        if (preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'" . $value;
+        }
+        return $value;
+    }
+}
+
+if (!function_exists('csv_safe_row')) {
+    function csv_safe_row(array $row): array
+    {
+        return array_map('csv_safe', $row);
+    }
+}

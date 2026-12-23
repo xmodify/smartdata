@@ -3216,7 +3216,7 @@ class WarehouseController extends Controller
 
             foreach ($reorderItems as $idx => $item) {
                 $statusText = $item->status === 'critical' ? '🔴 วิกฤต/ต้องซื้อด่วน' : '🟡 สั่งซื้อรอบปกติ';
-                fputcsv($output, [
+                fputcsv($output, csv_safe_row([
                     $idx + 1,
                     $statusText,
                     $item->code,
@@ -3231,7 +3231,7 @@ class WarehouseController extends Controller
                     $item->suggested_qty,
                     number_format($item->price, 2),
                     number_format($item->estimated_budget, 2),
-                ]);
+                ]));
             }
             fclose($output);
         };

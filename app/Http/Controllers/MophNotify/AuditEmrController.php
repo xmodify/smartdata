@@ -84,7 +84,8 @@ class AuditEmrController extends Controller
                         $notifyResult = '❌ ส่งการแจ้งเตือนล้มเหลว HTTP Code ' . $response->status();
                     }
                 } catch (\Exception $ex) {
-                    $notifyResult = '⚠️ ไม่สามารถเชื่อมต่อกับ MOPH Notify API ได้: ' . $ex->getMessage();
+                    \Illuminate\Support\Facades\Log::error('AuditEmr notify error: ' . $ex->getMessage());
+                    $notifyResult = '⚠️ ไม่สามารถเชื่อมต่อกับ MOPH Notify API ได้';
                 }
             }
 
@@ -95,9 +96,10 @@ class AuditEmrController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('AuditEmr check error: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage()
+                'message' => 'Internal error while checking EMR audit status.'
             ], 500);
         }
     }

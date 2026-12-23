@@ -125,4 +125,6 @@ return [
 
     'version' => env('APP_VERSION', 'V.26-10-04'),
 
+    'super_admin_username' => env('SUPER_ADMIN_USERNAME', '1341800003078'),
+
 ];

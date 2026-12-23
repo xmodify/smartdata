@@ -298,6 +298,16 @@ class PermissionService
         return null;
     }
 
+    public static function superAdminUsername(): string
+    {
+        return (string) (config('app.super_admin_username') ?: self::SUPER_ADMIN_USERNAME);
+    }
+
+    public static function isSuperAdminUser(?User $user): bool
+    {
+        return $user !== null && $user->username === self::superAdminUsername();
+    }
+
     /**
      * Check whether a user can perform an action (view/export/create/edit/delete/manage)
      * on a main module or sub-module.
@@ -310,7 +320,7 @@ class PermissionService
 
         // หน้าโครงสร้างระบบ / License เฉพาะผู้ดูแลโปรแกรม
         if (in_array($code, self::SUPER_ADMIN_SUB_MODULES, true)) {
-            return $user->role === 'admin' && $user->username === self::SUPER_ADMIN_USERNAME;
+            return $user->role === 'admin' && self::isSuperAdminUser($user);
         }
 
         $mainCode = self::resolveMainModuleCode($code);
@@ -398,7 +408,7 @@ class PermissionService
             $restrictedSubs = $subRestrictions[$mod->code] ?? null;
 
             $visibleSubs = $mod->activeSubModules->filter(function (SysSubModule $sub) use ($user, $restrictedSubs) {
-                if (in_array($sub->code, self::SUPER_ADMIN_SUB_MODULES, true) && $user->username !== self::SUPER_ADMIN_USERNAME) {
+                if (in_array($sub->code, self::SUPER_ADMIN_SUB_MODULES, true) && !self::isSuperAdminUser($user)) {
                     return false;
                 }
                 if (!empty($restrictedSubs) && !in_array($sub->code, $restrictedSubs, true)) {

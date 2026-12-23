@@ -180,10 +180,11 @@ class ServiceController extends Controller
                     'response' => $response->json()
                 ];
             } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("MophNotify Service [{$client->name}] error: " . $e->getMessage());
                 $results[] = [
                     'hospital' => $client->name,
                     'status' => '⚠️ error',
-                    'error' => $e->getMessage()
+                    'error' => 'Unable to deliver notification.'
                 ];
             }
             sleep(1); // ป้องกัน spam API
@@ -369,10 +370,11 @@ class ServiceController extends Controller
                     'response' => $response->json()
                 ];
             } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("MophNotify Service [{$client->name}] error: " . $e->getMessage());
                 $results[] = [
                     'hospital' => $client->name,
                     'status' => '⚠️ error',
-                    'error' => $e->getMessage()
+                    'error' => 'Unable to deliver notification.'
                 ];
             }
             sleep(1); // ป้องกัน spam API
@@ -557,10 +559,11 @@ class ServiceController extends Controller
                     'response' => $response->json()
                 ];
             } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("MophNotify Service [{$client->name}] error: " . $e->getMessage());
                 $results[] = [
                     'hospital' => $client->name,
                     'status' => '⚠️ error',
-                    'error' => $e->getMessage()
+                    'error' => 'Unable to deliver notification.'
                 ];
             }
             sleep(1); // ป้องกัน spam API

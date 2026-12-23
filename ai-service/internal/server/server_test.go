@@ -51,6 +51,15 @@ func TestAuthRejectsMissingOrWrongToken(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", rec.Code)
 	}
+
+	// Fail-closed when InternalToken is empty
+	s := testServer()
+	s.InternalToken = ""
+	rec2 := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, "/v1/embed", strings.NewReader(`{"input":"hi"}`)))
+	if rec2.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on empty InternalToken, got %d", rec2.Code)
+	}
 }
 
 func TestChatSSEAndEmbed(t *testing.T) {

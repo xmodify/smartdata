@@ -159,10 +159,10 @@ class MophF5ApiController extends Controller
         $allowedExtensions = ['xlsx', 'zip', 'txt', 'csv'];
         $maxSizeBytes = 50 * 1024 * 1024; // Max 50 MB
         $savedFilePaths = [];
-        $tempDir = storage_path('app/temp_api_f5_' . uniqid());
+        $tempDir = storage_path('app/temp_api_f5_' . uniqid('', true));
 
         if (!file_exists($tempDir)) {
-            mkdir($tempDir, 0777, true);
+            mkdir($tempDir, 0750, true);
         }
 
         try {
@@ -331,15 +331,15 @@ class MophF5ApiController extends Controller
             return false;
         }
 
-        // 1. Primary Token Check (from .env or config)
-        $configuredToken = env('MOPH_F5_API_TOKEN');
-        if (!empty($configuredToken) && hash_equals($configuredToken, (string)$providedToken)) {
+        // 1. Primary Token Check (config first for config:cache compatibility, fallback to env)
+        $configuredToken = config('services.moph_f5.api_token') ?? env('MOPH_F5_API_TOKEN');
+        if (!empty($configuredToken) && hash_equals((string) $configuredToken, (string) $providedToken)) {
             return true;
         }
 
-        // 2. DMSIC Specific Token Check (from .env)
-        $dmsicConfigToken = env('MOPH_F5_DMSIC_TOKEN');
-        if (!empty($dmsicConfigToken) && hash_equals($dmsicConfigToken, (string)$providedToken)) {
+        // 2. DMSIC Specific Token Check (config first, fallback to env)
+        $dmsicConfigToken = config('services.moph_f5.dmsic_token') ?? env('MOPH_F5_DMSIC_TOKEN');
+        if (!empty($dmsicConfigToken) && hash_equals((string) $dmsicConfigToken, (string) $providedToken)) {
             return true;
         }
 
@@ -351,7 +351,7 @@ class MophF5ApiController extends Controller
      */
     protected function isIpAllowed(string $ip): bool
     {
-        $allowedIps = env('MOPH_F5_ALLOWED_IPS');
+        $allowedIps = config('services.moph_f5.allowed_ips') ?? env('MOPH_F5_ALLOWED_IPS');
         if (empty($allowedIps) || $allowedIps === '*') {
             return true;
         }
