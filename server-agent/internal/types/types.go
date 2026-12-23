@@ -2,12 +2,22 @@ package types
 
 type Payload struct {
 	CollectedAt    string          `json:"collected_at"`
+	Live           bool            `json:"live,omitempty"`
 	System         SystemInfo      `json:"system"`
 	Metrics        Metrics         `json:"metrics"`
 	Disks          []DiskInfo      `json:"disks"`
 	Services       []ServiceInfo   `json:"services"`
 	SSLChecks      []SSLCheck      `json:"ssl_checks"`
 	SecurityEvents []SecurityEvent `json:"security_events"`
+	TopProcesses   []ProcessInfo   `json:"top_processes,omitempty"`
+}
+
+type ProcessInfo struct {
+	PID     uint64  `json:"pid"`
+	Name    string  `json:"name"`
+	CPUPct  float64 `json:"cpu_percent"`
+	MemPct  float64 `json:"mem_percent"`
+	MemMB   float64 `json:"mem_mb"`
 }
 
 type SystemInfo struct {
@@ -89,6 +99,7 @@ type IngestResponse struct {
 	OK         bool   `json:"ok"`
 	ServerTime string `json:"server_time"`
 	Config     *struct {
+		LiveMode         bool     `json:"live_mode"`
 		IntervalSec      int      `json:"interval_sec"`
 		ExpectedServices []string `json:"expected_services"`
 		SSLDomains       []string `json:"ssl_domains"`

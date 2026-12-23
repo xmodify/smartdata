@@ -35,6 +35,11 @@ if [[ "$SKIP_TLS" == "true" ]]; then
   CURL_OPTS+=(-k)
 fi
 
+# หยุด service เก่าก่อนเขียนทับ (กรณีอัปเดตเวอร์ชัน ไม่ติด Text file busy)
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet smartdata-agent; then
+  systemctl stop smartdata-agent || true
+fi
+
 if [[ -f "$BIN_SRC" ]]; then
   install -m 0755 "$BIN_SRC" /usr/local/bin/smartdata-agent
 else

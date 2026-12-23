@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,7 +20,7 @@ import (
 	"smartdata-agent/internal/types"
 )
 
-var Version = "1.1.0"
+var Version = "1.2.3"
 
 func main() {
 	defaultCfg := "/etc/smartdata-agent/config.json"
@@ -48,19 +49,32 @@ func main() {
 	secWatcher := security.NewWatcher()
 	client := sender.New(cfg.ServerURL, cfg.Token, cfg.SkipTLSVerify)
 
+	liveMode := false
+	nextInterval := cfg.IntervalSec
+	lastFullScan := time.Time{}
+
 	runCycle := func() {
-		sys, metrics, disks, services := col.Collect(cfg.ExpectedServices)
-		sslResults := sslcheck.CheckAll(cfg.SSLDomains)
-		secEvents := secWatcher.Scan()
+		doFull := !liveMode || lastFullScan.IsZero() || time.Since(lastFullScan) >= time.Duration(cfg.IntervalSec)*time.Second
+		sys, metrics, disks, services, procs := col.Collect(cfg.ExpectedServices, doFull)
+
+		var sslResults []types.SSLCheck
+		var secEvents []types.SecurityEvent
+		if doFull {
+			sslResults = sslcheck.CheckAll(cfg.SSLDomains)
+			secEvents = secWatcher.Scan()
+			lastFullScan = time.Now()
+		}
 
 		payload := types.Payload{
 			CollectedAt:    time.Now().Format(time.RFC3339),
+			Live:           liveMode && !doFull,
 			System:         sys,
 			Metrics:        metrics,
 			Disks:          disks,
 			Services:       services,
 			SSLChecks:      sslResults,
 			SecurityEvents: secEvents,
+			TopProcesses:   procs,
 		}
 
 		resp, err := client.Send(payload)
@@ -69,15 +83,29 @@ func main() {
 			return
 		}
 		if resp != nil && resp.Config != nil {
-			if resp.Config.IntervalSec >= 15 {
-				cfg.IntervalSec = resp.Config.IntervalSec
+			liveMode = resp.Config.LiveMode
+			if liveMode {
+				nextInterval = 3
+				if resp.Config.IntervalSec >= 2 && resp.Config.IntervalSec <= 10 {
+					nextInterval = resp.Config.IntervalSec
+				}
+			} else {
+				if resp.Config.IntervalSec >= 15 {
+					cfg.IntervalSec = resp.Config.IntervalSec
+				}
+				nextInterval = cfg.IntervalSec
 			}
 			// อัปเดต expected_services จากเซิร์ฟเวอร์ (ว่าง = โหมด Auto-Detect)
 			cfg.ExpectedServices = resp.Config.ExpectedServices
 			cfg.SSLDomains = resp.Config.SSLDomains
 		}
-		log.Printf("reported ok (cpu=%.1f%% mem=%.1f%% disk=%.1f%% services=%d sec=%d)",
-			metrics.CPUPercent, metrics.MemPercent, metrics.DiskPercent, len(services), len(secEvents))
+		if payload.Live {
+			log.Printf("live ok (cpu=%.1f%% mem=%.1f%% disk=%.1f%% procs=%d)",
+				metrics.CPUPercent, metrics.MemPercent, metrics.DiskPercent, len(procs))
+		} else {
+			log.Printf("reported ok (cpu=%.1f%% mem=%.1f%% disk=%.1f%% services=%d sec=%d live=%v)",
+				metrics.CPUPercent, metrics.MemPercent, metrics.DiskPercent, len(services), len(secEvents), liveMode)
+		}
 	}
 
 	log.Printf("smartdata-agent %s starting (target=%s interval=%ds)", Version, cfg.ServerURL, cfg.IntervalSec)
@@ -90,7 +118,7 @@ func main() {
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
 	for {
-		timer := time.NewTimer(time.Duration(cfg.IntervalSec) * time.Second)
+		timer := time.NewTimer(time.Duration(nextInterval) * time.Second)
 		select {
 		case <-stop:
 			timer.Stop()
@@ -105,7 +133,11 @@ func main() {
 func loadConfig(path string) types.Config {
 	var cfg types.Config
 	if b, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(b, &cfg)
+		// ตัด UTF-8 BOM (PowerShell 5.1 ชอบเติม BOM หน้าไฟล์ JSON)
+		b = bytes.TrimPrefix(b, []byte{0xef, 0xbb, 0xbf})
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			log.Printf("config parse warning (%s): %v", path, err)
+		}
 	}
 	if v := strings.TrimSpace(os.Getenv("SD_AGENT_URL")); v != "" {
 		cfg.ServerURL = v

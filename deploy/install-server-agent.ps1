@@ -14,6 +14,12 @@ $CfgPath = Join-Path $InstallDir "config.json"
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
+# หยุด Agent ตัวเก่าก่อนเขียนทับ (กรณีอัปเดตเวอร์ชัน ไม่ติด error ไฟล์ถูกใช้อยู่)
+$TaskName = "SmartDataServerAgent"
+Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+Stop-Process -Name "smartdata-agent" -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
+
 # ถ้ามีไฟล์อยู่ในโฟลเดอร์เดียวกันหรือ ..\bin\ ให้คัดลอกมา ไม่งั้นดาวน์โหลดจาก SmartData ด้วย Token
 $LocalCandidates = @(
     (Join-Path $PSScriptRoot "smartdata-agent-windows-amd64.exe"),
@@ -43,13 +49,13 @@ $cfgObj = @{
     ssl_domains       = $sslArr
     skip_tls_verify   = [bool]$SkipTlsVerify
 }
-$cfgObj | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -Path $CfgPath
+$jsonContent = $cfgObj | ConvertTo-Json -Depth 4
+[System.IO.File]::WriteAllText($CfgPath, $jsonContent, (New-Object System.Text.UTF8Encoding $false))
 
 # จำกัดสิทธิ์ให้เฉพาะ Administrators และ SYSTEM
 icacls $CfgPath /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" | Out-Null
 
 # สร้าง Scheduled Task ให้รันอัตโนมัติทุกครั้งที่เปิดเครื่อง (RunLevel Highest)
-$TaskName = "SmartDataServerAgent"
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
 $Action = New-ScheduledTaskAction -Execute $ExePath -Argument "-config `"$CfgPath`""
 $Trigger = New-ScheduledTaskTrigger -AtStartup

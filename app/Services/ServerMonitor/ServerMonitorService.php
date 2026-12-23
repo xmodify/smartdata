@@ -64,9 +64,9 @@ class ServerMonitorService
         if ($host->os_type === 'windows') {
             $svcPart = $services !== '' ? " -Services '{$services}'" : '';
             $sslPart = $ssl !== '' ? " -SslDomains '{$ssl}'" : '';
-            return "\$url='{$baseUrl}'; \$tok='{$plainToken}'; "
-                . "Invoke-WebRequest -Uri \"\$url/api/server-monitor/agent/install-ps1\" -Headers @{Authorization=\"Bearer \$tok\"} -OutFile \"\$env:TEMP\\install-sd-agent.ps1\"; "
-                . "powershell -ExecutionPolicy Bypass -File \"\$env:TEMP\\install-sd-agent.ps1\" -Url \$url -Token \$tok{$svcPart}{$sslPart}";
+            return "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location ([IO.Path]::GetTempPath()); "
+                . "Invoke-WebRequest -Uri '{$baseUrl}/api/server-monitor/agent/install-ps1' -Headers @{Authorization='Bearer {$plainToken}'} -OutFile 'install-sd-agent.ps1'; "
+                . ".\\install-sd-agent.ps1 -Url '{$baseUrl}' -Token '{$plainToken}'{$svcPart}{$sslPart}\"";
         }
 
         $svcPart = $services !== '' ? " \\\n  --services " . escapeshellarg($services) : '';
@@ -77,8 +77,60 @@ class ServerMonitorService
             . "  --token " . escapeshellarg($plainToken) . $svcPart . $sslPart;
     }
 
+    public function touchLiveWatch(ServerHost $host): void
+    {
+        Cache::put("srv_mon_live_watch_{$host->id}", 1, now()->addSeconds(30));
+    }
+
+    public function isLiveWatched(ServerHost $host): bool
+    {
+        return Cache::has("srv_mon_live_watch_{$host->id}");
+    }
+
+    public function getLiveState(ServerHost $host): array
+    {
+        return [
+            'live_mode' => $this->isLiveWatched($host),
+            'live_points' => Cache::get("srv_mon_live_buf_{$host->id}", []),
+            'top_processes' => Cache::get("srv_mon_live_procs_{$host->id}", []),
+        ];
+    }
+
+    protected function pushLiveCache(ServerHost $host, array $point, array $topProcesses): void
+    {
+        $bufKey = "srv_mon_live_buf_{$host->id}";
+        $buf = Cache::get($bufKey, []);
+        if (!is_array($buf)) {
+            $buf = [];
+        }
+        $buf[] = $point;
+        if (count($buf) > 60) {
+            $buf = array_slice($buf, -60);
+        }
+        Cache::put($bufKey, $buf, now()->addMinutes(5));
+
+        if (!empty($topProcesses)) {
+            $cleanProcs = [];
+            foreach (array_slice($topProcesses, 0, 10) as $p) {
+                if (!is_array($p)) {
+                    continue;
+                }
+                $cleanProcs[] = [
+                    'pid' => (int) ($p['pid'] ?? 0),
+                    'name' => Str::limit(trim((string) ($p['name'] ?? '')), 80, ''),
+                    'cpu_percent' => round(max(0, (float) ($p['cpu_percent'] ?? 0)), 2),
+                    'mem_percent' => round(max(0, min(100, (float) ($p['mem_percent'] ?? 0))), 2),
+                    'mem_mb' => round(max(0, (float) ($p['mem_mb'] ?? 0)), 1),
+                ];
+            }
+            Cache::put("srv_mon_live_procs_{$host->id}", $cleanProcs, now()->addMinutes(5));
+        }
+    }
+
     /**
      * รับ payload จาก Go Agent แล้วบันทึกข้อมูล + ตรวจเงื่อนไข Alert
+     * - โหมด Live (Task Manager / htop): เก็บลง Cache เท่านั้น ไม่เพิ่มแถวใน DB
+     * - โหมดปกติ (แบบ B): อัปเดต latest_metrics เสมอ และ insert snapshot ลง DB เฉพาะตอนผิดปกติ / เปลี่ยนสถานะ / สรุปชั่วโมงละ 1 จุด
      */
     public function ingest(ServerHost $host, array $payload): array
     {
@@ -95,12 +147,14 @@ class ServerMonitorService
             }
         }
 
+        $isLiveFrame = (bool) ($payload['live'] ?? false);
         $sys = is_array($payload['system'] ?? null) ? $payload['system'] : [];
         $metrics = is_array($payload['metrics'] ?? null) ? $payload['metrics'] : [];
         $disks = is_array($payload['disks'] ?? null) ? array_slice($payload['disks'], 0, 30) : [];
         $services = is_array($payload['services'] ?? null) ? array_slice($payload['services'], 0, 60) : [];
         $sslChecks = is_array($payload['ssl_checks'] ?? null) ? array_slice($payload['ssl_checks'], 0, 30) : [];
         $securityEvents = is_array($payload['security_events'] ?? null) ? array_slice($payload['security_events'], 0, 100) : [];
+        $topProcesses = is_array($payload['top_processes'] ?? null) ? $payload['top_processes'] : [];
 
         // หา % disk สูงสุดของแต่ละ mount สำคัญ เพื่อให้เห็นทันทีเมื่อ /var หรือ / เต็ม
         $maxDiskPercent = (float) ($metrics['disk_percent'] ?? 0);
@@ -125,29 +179,97 @@ class ServerMonitorService
         $cpuPercent = $this->clampPercent($metrics['cpu_percent'] ?? 0);
         $memPercent = $this->clampPercent($metrics['mem_percent'] ?? 0);
         $diskPercent = $this->clampPercent($maxDiskPercent);
+        $memUsedMb = max(0, (int) ($metrics['mem_used_mb'] ?? 0));
+        $memTotalMb = max(0, (int) ($metrics['mem_total_mb'] ?? 0));
+        $swapPercent = isset($metrics['swap_percent']) ? $this->clampPercent($metrics['swap_percent']) : null;
+        $load1m = $this->nullableFloat($metrics['load_1m'] ?? null);
+        $load5m = $this->nullableFloat($metrics['load_5m'] ?? null);
+        $load15m = $this->nullableFloat($metrics['load_15m'] ?? null);
+        $netRx = $this->nullableFloat($metrics['net_rx_kbps'] ?? null);
+        $netTx = $this->nullableFloat($metrics['net_tx_kbps'] ?? null);
+        $tempC = $this->nullableFloat($metrics['temp_c'] ?? null);
 
-        $snapshot = ServerMetricSnapshot::create([
+        // เก็บ Live ring buffer + Top Processes ลง Cache เสมอ (ไม่ลง DB!)
+        $this->pushLiveCache($host, [
+            't' => $collectedAt->toIso8601String(),
+            'label' => $collectedAt->format('H:i:s'),
+            'cpu' => $cpuPercent,
+            'mem' => $memPercent,
+            'disk' => $diskPercent,
+            'load' => $load1m,
+            'rx' => $netRx,
+            'tx' => $netTx,
+        ], $topProcesses);
+
+        // อัปเดต latest_metrics แถวเดิมบน server_hosts (UPDATE ทับ ไม่เพิ่มแถว)
+        $prevStatus = (string) $host->status;
+        $host->fill([
+            'os_name' => !empty($sys['os_name']) ? Str::limit((string) $sys['os_name'], 120, '') : $host->os_name,
+            'hostname' => !empty($sys['hostname']) ? Str::limit((string) $sys['hostname'], 150, '') : $host->hostname,
+            'ip_address' => !empty($sys['ip_address']) ? Str::limit((string) $sys['ip_address'], 64, '') : $host->ip_address,
+            'agent_version' => !empty($sys['agent_version']) ? Str::limit((string) $sys['agent_version'], 40, '') : $host->agent_version,
+            'uptime_seconds' => isset($sys['uptime_seconds']) ? max(0, (int) $sys['uptime_seconds']) : $host->uptime_seconds,
+            'last_seen_at' => $now,
+            'latest_metrics' => [
+                'cpu_percent' => $cpuPercent,
+                'mem_percent' => $memPercent,
+                'mem_used_mb' => $memUsedMb,
+                'mem_total_mb' => $memTotalMb,
+                'swap_percent' => $swapPercent,
+                'disk_percent' => $diskPercent,
+                'disk_mount' => $worstMount,
+                'disk_used_gb' => max(0, $primaryDiskUsedGb),
+                'disk_total_gb' => max(0, $primaryDiskTotalGb),
+                'load_1m' => $load1m,
+                'load_5m' => $load5m,
+                'load_15m' => $load15m,
+                'net_rx_kbps' => $netRx,
+                'net_tx_kbps' => $netTx,
+                'temp_c' => $tempC,
+                'disks' => $disks,
+            ],
+        ])->save();
+
+        // ถ้าเป็น Live frame (ส่งทุก 3 วินาทีตอนแอดมินเปิดดู Task Manager) → จบแค่นี้ ไม่เขียน snapshot ลง DB!
+        if ($isLiveFrame) {
+            $liveWatched = $this->isLiveWatched($host);
+            return [
+                'ok' => true,
+                'server_time' => $now->toIso8601String(),
+                'config' => [
+                    'live_mode' => $liveWatched,
+                    'interval_sec' => $liveWatched ? 3 : 60,
+                    'expected_services' => $host->expected_services ?: [],
+                    'ssl_domains' => $host->ssl_domains ?: [],
+                ],
+            ];
+        }
+
+        // สร้าง snapshot object ชั่วคราวไว้ประเมิน Alert (จะ insert ลง DB เฉพาะเมื่อผิดปกติ / เปลี่ยนสถานะ / ครบ 1 ชม.)
+        $snapshotAttrs = [
             'host_id' => $host->id,
             'collected_at' => $collectedAt,
             'cpu_percent' => $cpuPercent,
-            'load_1m' => $this->nullableFloat($metrics['load_1m'] ?? null),
-            'load_5m' => $this->nullableFloat($metrics['load_5m'] ?? null),
-            'load_15m' => $this->nullableFloat($metrics['load_15m'] ?? null),
+            'load_1m' => $load1m,
+            'load_5m' => $load5m,
+            'load_15m' => $load15m,
             'mem_percent' => $memPercent,
-            'mem_used_mb' => max(0, (int) ($metrics['mem_used_mb'] ?? 0)),
-            'mem_total_mb' => max(0, (int) ($metrics['mem_total_mb'] ?? 0)),
-            'swap_percent' => isset($metrics['swap_percent']) ? $this->clampPercent($metrics['swap_percent']) : null,
+            'mem_used_mb' => $memUsedMb,
+            'mem_total_mb' => $memTotalMb,
+            'swap_percent' => $swapPercent,
             'disk_percent' => $diskPercent,
             'disk_used_gb' => max(0, $primaryDiskUsedGb),
             'disk_total_gb' => max(0, $primaryDiskTotalGb),
-            'net_rx_kbps' => $this->nullableFloat($metrics['net_rx_kbps'] ?? null),
-            'net_tx_kbps' => $this->nullableFloat($metrics['net_tx_kbps'] ?? null),
-            'temp_c' => $this->nullableFloat($metrics['temp_c'] ?? null),
+            'net_rx_kbps' => $netRx,
+            'net_tx_kbps' => $netTx,
+            'temp_c' => $tempC,
             'disks_json' => $disks ?: null,
             'raw_extra' => is_array($payload['extra'] ?? null) ? $payload['extra'] : null,
-        ]);
+        ];
+        $snapshot = new ServerMetricSnapshot($snapshotAttrs);
 
         // อัปเดต Services (systemd / windows / process / port)
+        $hasAbnormalService = false;
         $expectedSet = array_map('strtolower', $host->expected_services ?: []);
         foreach ($services as $svc) {
             if (!is_array($svc) || empty($svc['name'])) {
@@ -160,6 +282,10 @@ class ServerMonitorService
             $status = in_array($svc['status'] ?? 'unknown', ['running', 'stopped', 'degraded', 'unknown'], true)
                 ? $svc['status']
                 : 'unknown';
+
+            if (in_array($status, ['stopped', 'degraded'], true)) {
+                $hasAbnormalService = true;
+            }
 
             $existing = ServerService::where('host_id', $host->id)
                 ->where('service_name', $name)
@@ -206,8 +332,10 @@ class ServerMonitorService
             $status = 'running';
             if (!$ok || ($days !== null && $days <= 0)) {
                 $status = 'expired';
+                $hasAbnormalService = true;
             } elseif ($days !== null && $days <= $sslWarn) {
                 $status = 'expiring';
+                $hasAbnormalService = true;
             }
             $detail = isset($ssl['error']) && $ssl['error'] !== ''
                 ? Str::limit((string) $ssl['error'], 255, '')
@@ -302,45 +430,35 @@ class ServerMonitorService
             }
         }
 
-        // อัปเดตสถานะล่าสุดบน server_hosts
-        $host->fill([
-            'os_name' => !empty($sys['os_name']) ? Str::limit((string) $sys['os_name'], 120, '') : $host->os_name,
-            'hostname' => !empty($sys['hostname']) ? Str::limit((string) $sys['hostname'], 150, '') : $host->hostname,
-            'ip_address' => !empty($sys['ip_address']) ? Str::limit((string) $sys['ip_address'], 64, '') : $host->ip_address,
-            'agent_version' => !empty($sys['agent_version']) ? Str::limit((string) $sys['agent_version'], 40, '') : $host->agent_version,
-            'uptime_seconds' => isset($sys['uptime_seconds']) ? max(0, (int) $sys['uptime_seconds']) : $host->uptime_seconds,
-            'last_seen_at' => $now,
-            'latest_metrics' => [
-                'cpu_percent' => $cpuPercent,
-                'mem_percent' => $memPercent,
-                'mem_used_mb' => $snapshot->mem_used_mb,
-                'mem_total_mb' => $snapshot->mem_total_mb,
-                'swap_percent' => $snapshot->swap_percent,
-                'disk_percent' => $diskPercent,
-                'disk_mount' => $worstMount,
-                'disk_used_gb' => $snapshot->disk_used_gb,
-                'disk_total_gb' => $snapshot->disk_total_gb,
-                'load_1m' => $snapshot->load_1m,
-                'load_5m' => $snapshot->load_5m,
-                'load_15m' => $snapshot->load_15m,
-                'net_rx_kbps' => $snapshot->net_rx_kbps,
-                'net_tx_kbps' => $snapshot->net_tx_kbps,
-                'temp_c' => $snapshot->temp_c,
-                'disks' => $disks,
-            ],
-        ])->save();
-
         // ปิด Alert offline ถ้าเครื่องกลับมาส่งข้อมูลได้แล้ว
         $this->resolveAlert($host, "host_offline:{$host->id}");
 
         // ตรวจกฎ Alert ทั้งหมด
         $this->evaluateHost($host, $snapshot, $newAlertableSecurity, $settings, $sslCrit, $sslWarn);
 
+        // แบบ B: บันทึก server_metric_snapshots เฉพาะเมื่อ (1) ผิดปกติ (2) เปลี่ยนสถานะ (3) ครบ 1 ชม. หรือ (4) จุดแรกสุดของเครื่อง
+        $isAbnormalMetric = $cpuPercent >= (float) ($settings['cpu_warn'] ?? 80)
+            || $memPercent >= (float) ($settings['mem_warn'] ?? 85)
+            || $diskPercent >= (float) ($settings['disk_warn'] ?? 85);
+        $isAbnormal = $isAbnormalMetric || $hasAbnormalService || !empty($newAlertableSecurity);
+        $statusChanged = $prevStatus !== $host->status;
+        $hourlyKey = "srv_mon_hourly_{$host->id}";
+        $isHourlyDue = Cache::add($hourlyKey, $now->timestamp, now()->addHour());
+
+        if ($isAbnormal || $statusChanged || $isHourlyDue) {
+            ServerMetricSnapshot::create($snapshotAttrs);
+            if ($isAbnormal || $statusChanged) {
+                Cache::put($hourlyKey, $now->timestamp, now()->addHour());
+            }
+        }
+
+        $liveWatched = $this->isLiveWatched($host);
         return [
             'ok' => true,
             'server_time' => $now->toIso8601String(),
             'config' => [
-                'interval_sec' => 60,
+                'live_mode' => $liveWatched,
+                'interval_sec' => $liveWatched ? 3 : 60,
                 'expected_services' => $host->expected_services ?: [],
                 'ssl_domains' => $host->ssl_domains ?: [],
             ],

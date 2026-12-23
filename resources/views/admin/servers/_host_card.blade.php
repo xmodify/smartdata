@@ -29,7 +29,7 @@
 
     @if($h->isInMaintenance())
         <div class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-2">
-            <i class="fas fa-wrench me-1"></i>Maintenance ถึง {{ DateThai($h->maintenance_until->format('Y-m-d H:i:s')) }}
+            <i class="fas fa-bell-slash me-1"></i>ปิดเสียงแจ้งเตือนถึง {{ DateThai($h->maintenance_until->format('Y-m-d H:i:s')) }}
         </div>
     @endif
 
@@ -100,9 +100,49 @@
                 ยังไม่เคยส่งข้อมูล
             @endif
         </span>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-1">
             @if(($h->sec_24h_count ?? 0) > 0)
-                <span class="text-danger fw-semibold"><i class="fas fa-shield-halved me-1"></i>{{ $h->sec_24h_count }}</span>
+                <span class="text-danger fw-semibold me-1"><i class="fas fa-shield-halved me-1"></i>{{ $h->sec_24h_count }}</span>
+            @endif
+            @if(!empty($isSuperAdmin))
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary btn-sm py-0 px-2" type="button" data-bs-toggle="dropdown" title="จัดการเครื่อง (เฉพาะผู้ดูแลโปรแกรม)">
+                        <i class="fas fa-ellipsis-vertical"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                        <li>
+                            <button type="button" class="dropdown-item btn-card-maint" data-url="{{ route('admin.servers.maintenance', $h) }}" data-hours="1">
+                                <i class="fas fa-bell-slash text-info me-2"></i>หยุดแจ้งเตือน 1 ชม.
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item btn-card-maint" data-url="{{ route('admin.servers.maintenance', $h) }}" data-hours="4">
+                                <i class="fas fa-bell-slash text-info me-2"></i>หยุดแจ้งเตือน 4 ชม.
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item btn-card-maint" data-url="{{ route('admin.servers.maintenance', $h) }}" data-hours="0">
+                                <i class="fas fa-bell text-success me-2"></i>เปิดแจ้งเตือนตามปกติ
+                            </button>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item" href="{{ route('admin.servers.show', $h) }}#edit">
+                                <i class="fas fa-pen text-dark me-2"></i>แก้ไขเครื่อง
+                            </a>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item btn-card-rotate" data-url="{{ route('admin.servers.rotate_token', $h) }}">
+                                <i class="fas fa-key text-warning me-2"></i>สร้าง Token ใหม่
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item text-danger btn-card-delete" data-url="{{ route('admin.servers.destroy', $h) }}" data-name="{{ $h->name }}">
+                                <i class="fas fa-trash me-2"></i>ลบเครื่อง
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             @endif
             <a href="{{ route('admin.servers.show', $h) }}" class="btn btn-outline-dark btn-sm py-0 px-2">รายละเอียด →</a>
         </div>

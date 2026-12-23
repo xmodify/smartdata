@@ -68,7 +68,7 @@ class ServerMonitorTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/servers')
             ->assertStatus(200)
             ->assertSee('Server Monitor')
-            ->assertDontSee('ดาวน์โหลด Agent / วิธีติดตั้ง')
+            ->assertDontSee('จัดการ / อัปเดต Agent')
             ->assertDontSee('ทดสอบ MOPH Alert')
             ->assertDontSee('id="agentDownloadModal"', false)
             ->assertDontSee('id="testAlertModal"', false)
@@ -116,8 +116,27 @@ class ServerMonitorTest extends TestCase
         $this->assertEquals(hash('sha256', $token), $host->token_hash);
         $this->assertNotEquals($token, $host->token_hash);
 
-        // Admin can view host detail
-        $this->actingAs($this->admin)->get("/admin/servers/{$host->id}")->assertStatus(200)->assertSee('VM SmartData Prod');
+        // Admin can view host detail but does NOT see edit button/modal
+        $this->actingAs($this->admin)->get("/admin/servers/{$host->id}")
+            ->assertStatus(200)
+            ->assertSee('VM SmartData Prod')
+            ->assertDontSee('id="editHostModal"', false);
+
+        // Super Admin can edit host details
+        $this->actingAs($this->superAdmin)->get("/admin/servers/{$host->id}")
+            ->assertStatus(200)
+            ->assertSee('id="editHostModal"', false);
+
+        $this->actingAs($this->superAdmin)->putJson("/admin/servers/{$host->id}", [
+            'name' => 'VM Web-App Edited',
+            'host_kind' => 'vmware',
+            'os_type' => 'linux',
+            'role_tags' => ['web', 'proxy'],
+            'ip_address' => '10.10.1.99',
+        ])->assertStatus(200)->assertJson(['ok' => true]);
+
+        $this->assertEquals('VM Web-App Edited', $host->fresh()->name);
+        $this->assertEquals('web,proxy', $host->fresh()->role_tag);
     }
 
     public function test_ingest_validates_hmac_and_triggers_moph_alert_on_service_down(): void
@@ -300,5 +319,59 @@ class ServerMonitorTest extends TestCase
 
         $cmd = app(ServerMonitorService::class)->buildInstallCommand($host, $token);
         $this->assertStringContainsString('install-ps1', $cmd);
+    }
+
+    public function test_mode_b_skips_normal_db_snapshots_and_live_uses_cache_only(): void
+    {
+        $host = ServerHost::create([
+            'code' => 'vm-mode-b',
+            'name' => 'VM Mode B Test',
+            'host_kind' => 'vmware',
+            'role_tag' => 'web',
+            'os_type' => 'linux',
+            'status' => 'pending',
+            'is_active' => true,
+        ]);
+
+        $svc = app(ServerMonitorService::class);
+
+        // 1. First normal healthy report -> inserts 1 hourly baseline snapshot
+        $basePayload = [
+            'collected_at' => now()->toIso8601String(),
+            'system' => ['os_name' => 'AlmaLinux 9.4', 'hostname' => 'vm-b', 'agent_version' => '1.2.0'],
+            'metrics' => ['cpu_percent' => 15.0, 'mem_percent' => 40.0, 'mem_used_mb' => 2048, 'mem_total_mb' => 8192, 'disk_percent' => 30.0, 'disk_mount' => '/'],
+            'services' => [['name' => 'httpd', 'type' => 'systemd', 'status' => 'running']],
+        ];
+        $svc->ingest($host, $basePayload);
+        $this->assertEquals(1, $host->snapshots()->count());
+
+        // 2. Second normal healthy report within same hour -> does NOT insert another row
+        $svc->ingest($host->fresh(), $basePayload);
+        $this->assertEquals(1, $host->snapshots()->count());
+
+        // 3. Live frame with top_processes -> updates Cache only, ZERO new DB rows
+        $svc->touchLiveWatch($host);
+        $liveRes = $svc->ingest($host->fresh(), [
+            'live' => true,
+            'collected_at' => now()->toIso8601String(),
+            'system' => ['os_name' => 'AlmaLinux 9.4', 'hostname' => 'vm-b', 'agent_version' => '1.2.0'],
+            'metrics' => ['cpu_percent' => 22.0, 'mem_percent' => 41.0, 'mem_used_mb' => 2100, 'mem_total_mb' => 8192, 'disk_percent' => 30.0, 'disk_mount' => '/'],
+            'top_processes' => [
+                ['pid' => 1234, 'name' => 'mariadbd', 'cpu_percent' => 12.5, 'mem_percent' => 18.0, 'mem_mb' => 1440.0],
+            ],
+        ]);
+        $this->assertTrue($liveRes['config']['live_mode']);
+        $this->assertEquals(3, $liveRes['config']['interval_sec']);
+        $this->assertEquals(1, $host->snapshots()->count());
+
+        $state = $svc->getLiveState($host);
+        $this->assertCount(1, $state['top_processes']);
+        $this->assertEquals('mariadbd', $state['top_processes'][0]['name']);
+
+        // 4. Abnormal spike (disk >= 85%) -> inserts snapshot immediately
+        $abnormal = $basePayload;
+        $abnormal['metrics']['disk_percent'] = 90.0;
+        $svc->ingest($host->fresh(), $abnormal);
+        $this->assertEquals(2, $host->snapshots()->count());
     }
 }

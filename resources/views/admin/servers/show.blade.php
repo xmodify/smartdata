@@ -50,7 +50,7 @@
                     @endforeach
                     @if($host->isInMaintenance())
                         <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
-                            <i class="fas fa-wrench me-1"></i>Maintenance ถึง {{ DateThai($host->maintenance_until->format('Y-m-d H:i:s')) }}
+                            <i class="fas fa-bell-slash me-1"></i>ปิดเสียงแจ้งเตือนถึง {{ DateThai($host->maintenance_until->format('Y-m-d H:i:s')) }}
                         </span>
                     @endif
                 </div>
@@ -63,28 +63,14 @@
                     @if($host->parent) · เครื่องแม่: <a href="{{ route('admin.servers.show', $host->parent) }}">{{ $host->parent->name }}</a>@endif
                 </div>
             </div>
-            @if($isSuperAdmin)
-                <div class="d-flex flex-wrap gap-2">
-                    <div class="dropdown">
-                        <button class="btn btn-outline-info btn-sm dropdown-toggle" data-bs-toggle="dropdown">
-                            <i class="fas fa-wrench me-1"></i>Maintenance
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><button class="dropdown-item btn-maint" data-hours="1">เปิด 1 ชั่วโมง</button></li>
-                            <li><button class="dropdown-item btn-maint" data-hours="4">เปิด 4 ชั่วโมง</button></li>
-                            <li><button class="dropdown-item btn-maint" data-hours="24">เปิด 24 ชั่วโมง</button></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><button class="dropdown-item text-danger btn-maint" data-hours="0">ปิด Maintenance</button></li>
-                        </ul>
-                    </div>
-                    <button type="button" class="btn btn-outline-warning btn-sm" id="btnRotateToken">
-                        <i class="fas fa-key me-1"></i>หมุน Token
-                    </button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" id="btnDeleteHost">
-                        <i class="fas fa-trash me-1"></i>ลบเครื่อง
-                    </button>
-                </div>
-            @endif
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <button type="button" class="btn btn-sm btn-outline-success active" id="btnToggleLive" title="ขอให้ Agent ส่งค่าสดทุก 3 วินาทีเข้า Cache (ไม่เขียนลง DB)">
+                    <i class="fas fa-circle fa-2xs me-1" id="liveDot"></i><span id="liveLabel">Live (3s)</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnRefreshNow" title="รีเฟรชตอนนี้">
+                    <i class="fas fa-rotate"></i>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -93,29 +79,29 @@
         <div class="col-6 col-md-3">
             <div class="srv-detail-card">
                 <div class="small text-muted">CPU ล่าสุด</div>
-                <div class="fs-3 fw-bold">{{ number_format((float)($m['cpu_percent'] ?? 0), 1) }}%</div>
-                <div class="small text-muted">Load: {{ $m['load_1m'] ?? '-' }} / {{ $m['load_5m'] ?? '-' }} / {{ $m['load_15m'] ?? '-' }}</div>
+                <div class="fs-3 fw-bold" id="kpiCpu">{{ number_format((float)($m['cpu_percent'] ?? 0), 1) }}%</div>
+                <div class="small text-muted" id="kpiLoad">Load: {{ $m['load_1m'] ?? '-' }} / {{ $m['load_5m'] ?? '-' }} / {{ $m['load_15m'] ?? '-' }}</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="srv-detail-card">
                 <div class="small text-muted">RAM ล่าสุด</div>
-                <div class="fs-3 fw-bold">{{ number_format((float)($m['mem_percent'] ?? 0), 1) }}%</div>
-                <div class="small text-muted">{{ number_format(($m['mem_used_mb'] ?? 0)/1024, 1) }} / {{ number_format(($m['mem_total_mb'] ?? 0)/1024, 1) }} GB</div>
+                <div class="fs-3 fw-bold" id="kpiMem">{{ number_format((float)($m['mem_percent'] ?? 0), 1) }}%</div>
+                <div class="small text-muted" id="kpiMemSub">{{ number_format(($m['mem_used_mb'] ?? 0)/1024, 1) }} / {{ number_format(($m['mem_total_mb'] ?? 0)/1024, 1) }} GB</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="srv-detail-card">
-                <div class="small text-muted">Disk สูงสุด ({{ $m['disk_mount'] ?? '/' }})</div>
-                <div class="fs-3 fw-bold">{{ number_format((float)($m['disk_percent'] ?? 0), 1) }}%</div>
-                <div class="small text-muted">Swap: {{ isset($m['swap_percent']) ? number_format((float)$m['swap_percent'], 1).'%' : '-' }}</div>
+                <div class="small text-muted" id="kpiDiskTitle">Disk สูงสุด ({{ $m['disk_mount'] ?? '/' }})</div>
+                <div class="fs-3 fw-bold" id="kpiDisk">{{ number_format((float)($m['disk_percent'] ?? 0), 1) }}%</div>
+                <div class="small text-muted" id="kpiSwap">Swap: {{ isset($m['swap_percent']) ? number_format((float)$m['swap_percent'], 1).'%' : '-' }}</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="srv-detail-card">
                 <div class="small text-muted">Network RX / TX</div>
-                <div class="fs-5 fw-bold mt-1">{{ isset($m['net_rx_kbps']) ? number_format((float)$m['net_rx_kbps'], 0) : '-' }} / {{ isset($m['net_tx_kbps']) ? number_format((float)$m['net_tx_kbps'], 0) : '-' }} kbps</div>
-                <div class="small text-muted">ล่าสุด: {{ $host->last_seen_at ? DateThai($host->last_seen_at->format('Y-m-d H:i:s')) : '-' }}</div>
+                <div class="fs-5 fw-bold mt-1" id="kpiNet">{{ isset($m['net_rx_kbps']) ? number_format((float)$m['net_rx_kbps'], 0) : '-' }} / {{ isset($m['net_tx_kbps']) ? number_format((float)$m['net_tx_kbps'], 0) : '-' }} kbps</div>
+                <div class="small text-muted" id="kpiLastSeen">ล่าสุด: {{ $host->last_seen_at ? DateThai($host->last_seen_at->format('Y-m-d H:i:s')) : '-' }}</div>
             </div>
         </div>
     </div>
@@ -123,15 +109,43 @@
     {{-- Chart --}}
     <div class="srv-detail-card mb-3">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h6 class="fw-bold mb-0"><i class="fas fa-chart-line text-primary me-1"></i>กราฟประสิทธิภาพย้อนหลัง</h6>
+            <div>
+                <h6 class="fw-bold mb-0"><i class="fas fa-chart-line text-primary me-1"></i>กราฟประสิทธิภาพ</h6>
+                <div class="small text-muted" id="chartHint">โหมด <strong>Live</strong> อ่านจาก Cache (ไม่เขียน DB) · โหมดชั่วโมง/วัน อ่านจาก DB (เก็บเฉพาะผิดปกติ + สรุป ชม.ละ 1 จุด)</div>
+            </div>
             <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-success btn-range active" data-range="live"><i class="fas fa-bolt me-1"></i>Live</button>
                 @foreach(['1h' => '1 ชม.', '6h' => '6 ชม.', '24h' => '24 ชม.', '7d' => '7 วัน', '14d' => '14 วัน'] as $rk => $rl)
-                    <button type="button" class="btn btn-outline-dark btn-range {{ $rk === '24h' ? 'active' : '' }}" data-range="{{ $rk }}">{{ $rl }}</button>
+                    <button type="button" class="btn btn-outline-dark btn-range" data-range="{{ $rk }}">{{ $rl }}</button>
                 @endforeach
             </div>
         </div>
         <div style="position:relative;height:280px;">
             <canvas id="hostMetricsChart"></canvas>
+        </div>
+    </div>
+
+    {{-- Top 10 Processes (Task Manager / htop Read-only) --}}
+    <div class="srv-detail-card mb-3" id="topProcessesCard">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h6 class="fw-bold mb-0"><i class="fas fa-microchip text-info me-1"></i>Top 10 Processes (Task Manager / htop · Read-only)</h6>
+            <span class="small text-muted">อัปเดตเฉพาะตอนเปิดโหมด Live (พักใน Cache ไม่ลง DB)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:90px;cursor:pointer;" class="user-select-none proc-sort" data-sort="pid">PID <span class="sort-ind text-muted"></span></th>
+                        <th style="cursor:pointer;" class="user-select-none proc-sort" data-sort="name">Process <span class="sort-ind text-muted"></span></th>
+                        <th class="text-end user-select-none proc-sort" style="width:110px;cursor:pointer;" data-sort="cpu_percent">CPU <span class="sort-ind text-muted"></span></th>
+                        <th class="text-end user-select-none proc-sort" style="width:130px;cursor:pointer;" data-sort="mem_mb">RAM (MB) <span class="sort-ind text-primary">▼</span></th>
+                        <th class="text-end user-select-none proc-sort" style="width:100px;cursor:pointer;" data-sort="mem_percent">RAM % <span class="sort-ind text-muted"></span></th>
+                    </tr>
+                </thead>
+                <tbody id="topProcessesBody">
+                    <tr><td colspan="5" class="text-center text-muted small py-3">รอข้อมูลจาก Agent ในโหมด Live (ส่งทุก 3 วินาทีเมื่อเปิดหน้านี้)</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -238,6 +252,88 @@
         </div>
     </div>
 </div>
+
+@if($isSuperAdmin)
+<div class="modal fade" id="editHostModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fas fa-pen me-2"></i>แก้ไขเครื่อง {{ $host->name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="frmEditHost">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Server Name (กำหนดเอง) <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="name" value="{{ $host->name }}" required>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Server IP</label>
+                            <input type="text" class="form-control" name="ip_address" value="{{ $host->ip_address }}">
+                        </div>
+                        <div class="col-6 col-md-6">
+                            <label class="form-label small fw-semibold">ประเภทเครื่อง</label>
+                            <select name="host_kind" class="form-select">
+                                @foreach(\App\Models\ServerHost::hostKindLabels() as $k => $lbl)
+                                    <option value="{{ $k }}" @selected($host->host_kind === $k)>{{ $lbl }}</option>
+                                @endforeach
+                                @if(!array_key_exists($host->host_kind, \App\Models\ServerHost::hostKindLabels()))
+                                    <option value="{{ $host->host_kind }}" selected>{{ $host->host_kind }}</option>
+                                @endif
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-6">
+                            <label class="form-label small fw-semibold">ระบบปฏิบัติการ</label>
+                            <select name="os_type" class="form-select">
+                                <option value="linux" @selected($host->os_type === 'linux')>Linux (AlmaLinux / RHEL / Ubuntu / Debian)</option>
+                                <option value="windows" @selected($host->os_type === 'windows')>Windows Server</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">บทบาทของเครื่อง (เลือกได้หลายบทบาท)</label>
+                            @php $curRoles = $host->roleTags(); @endphp
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach(\App\Models\ServerHost::roleTagLabels() as $k => $lbl)
+                                    <input type="checkbox" class="btn-check" name="role_tags[]" value="{{ $k }}" id="editRole_{{ $k }}" autocomplete="off" @checked(in_array($k, $curRoles, true))>
+                                    <label class="btn btn-outline-dark btn-sm rounded-pill" for="editRole_{{ $k }}">{{ $lbl }}</label>
+                                @endforeach
+                            </div>
+                        </div>
+                        @if($parentCandidates->isNotEmpty())
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-semibold">เครื่องแม่ (Parent Host)</label>
+                                <select name="parent_host_id" class="form-select">
+                                    <option value="">- ไม่มี / ยังไม่ผูก -</option>
+                                    @foreach($parentCandidates as $pc)
+                                        <option value="{{ $pc->id }}" @selected((int)$host->parent_host_id === (int)$pc->id)>{{ $pc->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                        <div class="col-12 {{ $parentCandidates->isNotEmpty() ? 'col-md-6' : '' }}">
+                            <label class="form-label small fw-semibold">โดเมนตรวจ SSL Expiry (คั่นด้วยจุลภาค)</label>
+                            <input type="text" class="form-control" name="ssl_domains" value="{{ implode(',', $host->ssl_domains ?? []) }}" placeholder="เช่น smartdata.hospital.go.th">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Services ที่ระบุเอง (ว่างไว้ = ให้ Agent Auto-Detect)</label>
+                            <input type="text" class="form-control" name="expected_services" value="{{ implode(',', $host->expected_services ?? []) }}" placeholder="ว่างไว้เพื่อให้ Detect เอง">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">หมายเหตุ</label>
+                            <input type="text" class="form-control" name="description" value="{{ $host->description }}">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-dark"><i class="fas fa-save me-1"></i>บันทึกการแก้ไข</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 @endsection
 
 @push('scripts')
@@ -268,81 +364,149 @@
         }
     });
 
-    document.querySelectorAll('.btn-range').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            document.querySelectorAll('.btn-range').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            const r = await fetch("{{ route('admin.servers.metrics', $host) }}?range=" + btn.dataset.range);
+    let currentRange = 'live';
+    let liveEnabled = true;
+
+    function escHtml(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    let lastProcs = [];
+    let procSortKey = 'mem_mb';
+    let procSortDir = 'desc';
+
+    function renderProcesses(procs) {
+        const tbody = document.getElementById('topProcessesBody');
+        if (!tbody) return;
+        lastProcs = Array.isArray(procs) ? procs.slice() : [];
+        if (lastProcs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted small py-3">รอข้อมูลจาก Agent ในโหมด Live (ส่งทุก 3 วินาทีเมื่อเปิดหน้านี้)</td></tr>';
+            return;
+        }
+        const sorted = lastProcs.slice().sort((a, b) => {
+            const va = a[procSortKey] ?? (procSortKey === 'name' ? '' : 0);
+            const vb = b[procSortKey] ?? (procSortKey === 'name' ? '' : 0);
+            const cmp = procSortKey === 'name'
+                ? String(va).localeCompare(String(vb))
+                : Number(va) - Number(vb);
+            return procSortDir === 'asc' ? cmp : -cmp;
+        });
+        tbody.innerHTML = sorted.map(p => `
+            <tr>
+                <td class="font-monospace small text-muted">${escHtml(p.pid)}</td>
+                <td class="small fw-semibold">${escHtml(p.name)}</td>
+                <td class="text-end small ${p.cpu_percent >= 50 ? 'text-danger fw-bold' : ''}">${Number(p.cpu_percent || 0).toFixed(1)}%</td>
+                <td class="text-end small">${Number(p.mem_mb || 0).toFixed(1)}</td>
+                <td class="text-end small ${p.mem_percent >= 25 ? 'text-warning fw-bold' : ''}">${Number(p.mem_percent || 0).toFixed(1)}%</td>
+            </tr>
+        `).join('');
+    }
+
+    document.querySelectorAll('.proc-sort').forEach(th => {
+        th.addEventListener('click', () => {
+            const key = th.dataset.sort;
+            if (procSortKey === key) {
+                procSortDir = procSortDir === 'desc' ? 'asc' : 'desc';
+            } else {
+                procSortKey = key;
+                procSortDir = key === 'name' ? 'asc' : 'desc';
+            }
+            document.querySelectorAll('.proc-sort .sort-ind').forEach(el => {
+                el.textContent = '';
+                el.className = 'sort-ind text-muted';
+            });
+            const ind = th.querySelector('.sort-ind');
+            if (ind) {
+                ind.textContent = procSortDir === 'asc' ? '▲' : '▼';
+                ind.className = 'sort-ind text-primary';
+            }
+            renderProcesses(lastProcs);
+        });
+    });
+
+    async function fetchMetrics() {
+        try {
+            const liveParam = liveEnabled ? '&live=1' : '';
+            const r = await fetch("{{ route('admin.servers.metrics', $host) }}?range=" + currentRange + liveParam, { headers: { 'Accept': 'application/json' } });
+            if (!r.ok) return;
             const data = await r.json();
             if (!data.ok) return;
             chart.data.labels = data.points.map(p => p.label);
             chart.data.datasets[0].data = data.points.map(p => p.cpu);
             chart.data.datasets[1].data = data.points.map(p => p.mem);
             chart.data.datasets[2].data = data.points.map(p => p.disk);
-            chart.update();
+            chart.update('none');
+
+            renderProcesses(data.top_processes);
+
+            if (data.host) {
+                const h = data.host;
+                const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+                set('kpiCpu', h.cpu.toFixed(1) + '%');
+                set('kpiLoad', `Load: ${h.load_1m} / ${h.load_5m} / ${h.load_15m}`);
+                set('kpiMem', h.mem.toFixed(1) + '%');
+                set('kpiMemSub', `${h.mem_used_gb.toFixed(1)} / ${h.mem_total_gb.toFixed(1)} GB`);
+                set('kpiDiskTitle', `Disk สูงสุด (${h.disk_mount})`);
+                set('kpiDisk', h.disk.toFixed(1) + '%');
+                set('kpiSwap', `Swap: ${h.swap_percent}`);
+                const rx = h.net_rx_kbps !== null ? Math.round(h.net_rx_kbps) : '-';
+                const tx = h.net_tx_kbps !== null ? Math.round(h.net_tx_kbps) : '-';
+                set('kpiNet', `${rx} / ${tx} kbps`);
+                set('kpiLastSeen', `ล่าสุด: ${h.last_seen_thai}`);
+            }
+        } catch (e) { /* ignore transient polling error */ }
+    }
+
+    document.querySelectorAll('.btn-range').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.btn-range').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentRange = btn.dataset.range;
+            fetchMetrics();
         });
     });
 
-    document.querySelectorAll('.btn-maint').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const r = await fetch("{{ route('admin.servers.maintenance', $host) }}", {
+    const btnLive = document.getElementById('btnToggleLive');
+    const liveLabel = document.getElementById('liveLabel');
+    btnLive?.addEventListener('click', () => {
+        liveEnabled = !liveEnabled;
+        btnLive.classList.toggle('active', liveEnabled);
+        btnLive.classList.toggle('btn-outline-success', liveEnabled);
+        btnLive.classList.toggle('btn-outline-secondary', !liveEnabled);
+        if (liveLabel) liveLabel.textContent = liveEnabled ? 'Live (3s)' : 'Live ปิด';
+        if (liveEnabled) fetchMetrics();
+    });
+    document.getElementById('btnRefreshNow')?.addEventListener('click', fetchMetrics);
+    fetchMetrics(); // แจ้ง server ทันทีว่ามีคนเปิดดูอยู่ (เปิด Live Watch)
+    setInterval(() => { if (liveEnabled && !document.hidden) fetchMetrics(); }, 3000);
+
+    // Auto-open Edit modal when navigating from card quick menu (#edit)
+    if (window.location.hash === '#edit' && document.getElementById('editHostModal')) {
+        new bootstrap.Modal(document.getElementById('editHostModal')).show();
+    }
+
+    // Edit Host (Super Admin)
+    const frmEditHost = document.getElementById('frmEditHost');
+    if (frmEditHost) {
+        frmEditHost.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(frmEditHost);
+            fd.append('_method', 'PUT');
+            const r = await fetch("{{ route('admin.servers.update', $host) }}", {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-                body: JSON.stringify({ hours: parseInt(btn.dataset.hours, 10) })
+                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                body: fd
             });
             const data = await r.json();
             if (r.ok && data.ok) {
-                await Swal.fire({ icon: 'success', title: data.message, timer: 1400, showConfirmButton: false });
+                await Swal.fire({ icon: 'success', title: data.message, timer: 1200, showConfirmButton: false });
                 window.location.reload();
+            } else {
+                const msg = data.message || Object.values(data.errors || {})[0]?.[0] || 'บันทึกไม่สำเร็จ';
+                Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: msg });
             }
         });
-    });
-
-    document.getElementById('btnRotateToken')?.addEventListener('click', async () => {
-        const confirm = await Swal.fire({
-            icon: 'warning',
-            title: 'หมุน Agent Token ใหม่?',
-            text: 'Token เดิมจะใช้งานไม่ได้ทันที ต้องนำ Token ใหม่ไปอัปเดตบน VM',
-            showCancelButton: true,
-            confirmButtonText: 'ออก Token ใหม่',
-            cancelButtonText: 'ยกเลิก'
-        });
-        if (!confirm.isConfirmed) return;
-        const r = await fetch("{{ route('admin.servers.rotate_token', $host) }}", {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' }
-        });
-        const data = await r.json();
-        if (r.ok && data.ok) {
-            const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            await Swal.fire({
-                title: 'Token ใหม่ (แสดงครั้งเดียว)',
-                html: `<div class="text-start small mb-1 fw-semibold">Token:</div><input class="form-control font-monospace mb-2" value="${esc(data.token)}" readonly><div class="text-start small mb-1 fw-semibold">คำสั่งติดตั้ง:</div><pre class="srv-code text-start">${esc(data.install_command)}</pre>`,
-                width: 680,
-                confirmButtonText: 'คัดลอกเรียบร้อย'
-            });
-        }
-    });
-
-    document.getElementById('btnDeleteHost')?.addEventListener('click', async () => {
-        const confirm = await Swal.fire({
-            icon: 'warning',
-            title: 'ลบเครื่อง {{ $host->name }}?',
-            text: 'ข้อมูลกราฟ Services และประวัติ Alert ของเครื่องนี้จะถูกลบทั้งหมด',
-            showCancelButton: true,
-            confirmButtonColor: '#dc2626',
-            confirmButtonText: 'ลบเลย',
-            cancelButtonText: 'ยกเลิก'
-        });
-        if (!confirm.isConfirmed) return;
-        const r = await fetch("{{ route('admin.servers.destroy', $host) }}", {
-            method: 'DELETE',
-            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' }
-        });
-        if (r.ok) {
-            window.location.href = "{{ route('admin.servers.index') }}";
-        }
-    });
+    }
 })();
 </script>
 @endpush

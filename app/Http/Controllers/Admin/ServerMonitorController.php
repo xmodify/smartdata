@@ -105,6 +105,10 @@ class ServerMonitorController extends Controller
         $alerts = $host->alerts()->with('acknowledger:id,name')->orderByDesc('last_triggered_at')->limit(100)->get();
         $snapshots = $this->loadSnapshots($host, '24h');
         $isSuperAdmin = auth()->user()?->isSuperAdmin() ?? false;
+        $parentCandidates = ServerHost::where('id', '!=', $host->id)
+            ->whereIn('host_kind', ['hypervisor', 'physical', 'vmware', 'proxmox'])
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         return view('admin.servers.show', compact(
             'host',
@@ -113,19 +117,50 @@ class ServerMonitorController extends Controller
             'securityEvents',
             'alerts',
             'snapshots',
-            'isSuperAdmin'
+            'isSuperAdmin',
+            'parentCandidates'
         ));
     }
 
-    public function metrics(Request $request, ServerHost $host): JsonResponse
+    public function metrics(Request $request, ServerHost $host, ServerMonitorService $service): JsonResponse
     {
         $range = (string) $request->query('range', '24h');
-        $data = $this->loadSnapshots($host, $range);
+        $liveReq = $request->boolean('live', false);
+        if ($liveReq) {
+            $service->touchLiveWatch($host);
+        }
+        $liveState = $service->getLiveState($host);
+        $data = $range === 'live' ? $liveState['live_points'] : $this->loadSnapshots($host, $range);
+        $m = $host->latest_metrics ?? [];
+
+        $services = $host->services()->get(['service_name', 'service_type', 'status', 'detail', 'memory_mb', 'days_remaining']);
 
         return response()->json([
             'ok' => true,
             'range' => $range,
+            'live_mode' => $liveState['live_mode'],
             'points' => $data,
+            'top_processes' => $liveState['top_processes'],
+            'host' => [
+                'status' => $host->status,
+                'uptime' => $host->uptimeLabel(),
+                'last_seen_thai' => $host->last_seen_at
+                    ? (function_exists('DateThai') ? DateThai($host->last_seen_at->format('Y-m-d H:i:s')) : $host->last_seen_at->format('Y-m-d H:i:s'))
+                    : '-',
+                'cpu' => (float) ($m['cpu_percent'] ?? 0),
+                'mem' => (float) ($m['mem_percent'] ?? 0),
+                'mem_used_gb' => round(((int) ($m['mem_used_mb'] ?? 0)) / 1024, 1),
+                'mem_total_gb' => round(((int) ($m['mem_total_mb'] ?? 0)) / 1024, 1),
+                'disk' => (float) ($m['disk_percent'] ?? 0),
+                'disk_mount' => (string) ($m['disk_mount'] ?? '/'),
+                'load_1m' => $m['load_1m'] ?? '-',
+                'load_5m' => $m['load_5m'] ?? '-',
+                'load_15m' => $m['load_15m'] ?? '-',
+                'swap_percent' => isset($m['swap_percent']) ? number_format((float) $m['swap_percent'], 1) . '%' : '-',
+                'net_rx_kbps' => $m['net_rx_kbps'] ?? null,
+                'net_tx_kbps' => $m['net_tx_kbps'] ?? null,
+            ],
+            'services' => $services,
         ]);
     }
 
@@ -236,13 +271,13 @@ class ServerMonitorController extends Controller
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'host_kind' => $validated['host_kind'],
-            'parent_host_id' => $validated['parent_host_id'] ?? null,
+            'parent_host_id' => $request->has('parent_host_id') ? ($validated['parent_host_id'] ?? null) : $host->parent_host_id,
             'role_tag' => $this->normalizeRoleTags($request, $allowedRoles),
             'os_type' => $validated['os_type'],
             'ip_address' => $validated['ip_address'] ?? null,
-            'allowed_ips' => $validated['allowed_ips'] ?? null,
-            'expected_services' => $this->parseCsv($validated['expected_services'] ?? ''),
-            'ssl_domains' => $this->parseCsv($validated['ssl_domains'] ?? ''),
+            'allowed_ips' => $request->has('allowed_ips') ? ($validated['allowed_ips'] ?? null) : $host->allowed_ips,
+            'expected_services' => $request->has('expected_services') ? $this->parseCsv($validated['expected_services'] ?? '') : $host->expected_services,
+            'ssl_domains' => $request->has('ssl_domains') ? $this->parseCsv($validated['ssl_domains'] ?? '') : $host->ssl_domains,
             'is_active' => $request->has('is_active') ? (bool) $request->input('is_active') : $host->is_active,
         ]);
 
@@ -270,7 +305,7 @@ class ServerMonitorController extends Controller
         $hours = (int) $request->input('hours', 0);
         if ($hours <= 0) {
             $host->forceFill(['maintenance_until' => null])->save();
-            return response()->json(['ok' => true, 'message' => 'ปิดโหมด Maintenance แล้ว']);
+            return response()->json(['ok' => true, 'message' => 'เปิดแจ้งเตือน MOPH Alert ตามปกติแล้ว']);
         }
         $hours = min(168, $hours);
         $until = now()->addHours($hours);
@@ -279,7 +314,7 @@ class ServerMonitorController extends Controller
         $thai = function_exists('DateThai') ? DateThai($until->format('Y-m-d H:i:s')) : $until->format('Y-m-d H:i:s');
         return response()->json([
             'ok' => true,
-            'message' => "เปิดโหมด Maintenance ถึง {$thai} (ปิดเสียง MOPH Alert ชั่วคราว)",
+            'message' => "ปิดเสียงแจ้งเตือน MOPH Alert ชั่วคราวถึง {$thai}",
         ]);
     }
 

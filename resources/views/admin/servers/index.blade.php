@@ -131,7 +131,7 @@
                 </a>
                 @if($isSuperAdmin)
                     <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#agentDownloadModal">
-                        <i class="fas fa-download me-1"></i>ดาวน์โหลด Agent / วิธีติดตั้ง
+                        <i class="fas fa-tools me-1"></i>จัดการ / อัปเดต Agent
                     </button>
                     <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#testAlertModal">
                         <i class="fas fa-paper-plane me-1"></i>ทดสอบ MOPH Alert
@@ -566,19 +566,19 @@
 {{-- Modal: ดาวน์โหลด Agent & วิธีติดตั้ง (เฉพาะผู้ดูแลโปรแกรม) --}}
 @if($isSuperAdmin)
 <div class="modal fade" id="agentDownloadModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title fw-bold"><i class="fas fa-download me-2"></i>วิธีติดตั้ง & ดาวน์โหลด Agent</h5>
+                <h5 class="modal-title fw-bold"><i class="fas fa-tools me-2"></i>จัดการ & ดาวน์โหลด Agent</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-primary-subtle border border-primary-subtle py-2 px-3 small mb-3">
+                <div class="small text-muted mb-3">
                     <i class="fas fa-circle-info text-primary me-1"></i>
-                    <strong>ใช้งานจริงไม่ต้องโหลดไฟล์เอง:</strong> กด <strong>+ เพิ่มเครื่อง Server</strong> แล้วคัดลอกคำสั่งเดียวไปวางบนเครื่องปลายทาง ระบบจะดาวน์โหลดและติดตั้งให้อัตโนมัติ
+                    ติดตั้งเครื่องใหม่: กด <strong>+ เพิ่มเครื่อง Server</strong> ระบบจะแสดงคำสั่งพร้อม Token จริงให้ทันที (หรือกด <strong>⋮ → สร้าง Token ใหม่</strong> บนการ์ดเครื่อง)
                 </div>
 
-                <ul class="nav nav-pills mb-2 gap-1" role="tablist">
+                <ul class="nav nav-pills mb-3 gap-1" role="tablist">
                     <li class="nav-item">
                         <button class="nav-link active py-1 px-3 small" data-bs-toggle="pill" data-bs-target="#modal-guide-linux" type="button">
                             <i class="fab fa-linux me-1"></i>Linux / AlmaLinux / Proxmox
@@ -591,85 +591,83 @@
                     </li>
                 </ul>
 
-                <div class="tab-content small border rounded-3 p-3 bg-white mb-3">
-                    @php
-                        $appBaseUrl = rtrim((string) config('app.url'), '/');
-                        $sampleLinuxCmd = "curl -fsSL -H 'Authorization: Bearer <TOKEN>' '{$appBaseUrl}/api/server-monitor/agent/install-sh' -o /tmp/install-sd-agent.sh && sudo bash /tmp/install-sd-agent.sh --url '{$appBaseUrl}' --token '<TOKEN>'";
-                        $sampleWinPsCmd = "\$url='{$appBaseUrl}'; \$tok='<TOKEN>'; Invoke-WebRequest -Uri \"\$url/api/server-monitor/agent/install-ps1\" -Headers @{Authorization=\"Bearer \$tok\"} -OutFile \"\$env:TEMP\\install-sd-agent.ps1\"; powershell -ExecutionPolicy Bypass -File \"\$env:TEMP\\install-sd-agent.ps1\" -Url \$url -Token \$tok";
-                        $sampleWinCmd = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"& { \$url='{$appBaseUrl}'; \$tok='<TOKEN>'; Invoke-WebRequest -Uri (\$url + '/api/server-monitor/agent/install-ps1') -Headers @{Authorization=('Bearer ' + \$tok)} -OutFile (\$env:TEMP + '\\install-sd-agent.ps1'); & (\$env:TEMP + '\\install-sd-agent.ps1') -Url \$url -Token \$tok }\"";
-                    @endphp
+                <div class="tab-content small">
+                    {{-- LINUX --}}
                     <div class="tab-pane fade show active" id="modal-guide-linux">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold"><i class="fas fa-terminal me-1"></i>คำสั่งติดตั้ง Linux (รันผ่าน sudo)</span>
-                            <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2 btn-copy-target" data-target="#cmdSampleLinux">
-                                <i class="fas fa-copy me-1"></i>Copy
-                            </button>
-                        </div>
-                        <pre class="srv-code mb-2" id="cmdSampleLinux">{{ $sampleLinuxCmd }}</pre>
-                        <div class="d-flex flex-column gap-1 text-muted">
-                            <div>• แทนที่ <code>&lt;TOKEN&gt;</code> ด้วย Token ที่ได้จากปุ่ม <strong>+ เพิ่มเครื่อง Server</strong> (หรือคัดลอกคำสั่งพร้อม Token จากหน้าต่างนั้นเลย)</div>
-                            <div>• ถ้าใช้ SSL แบบ self-signed ให้เติม <code>-k</code> หลัง <code>curl</code> และ <code>--skip-tls-verify</code> ท้ายคำสั่ง</div>
-                            <div>• เช็กสถานะ: <code>sudo systemctl status smartdata-agent</code> · ดู log: <code>sudo journalctl -u smartdata-agent -f</code></div>
+                        <ul class="nav nav-tabs mb-3" role="tablist">
+                            <li class="nav-item"><button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#lnx-update" type="button"><i class="fas fa-rotate me-1"></i>อัปเดต</button></li>
+                            <li class="nav-item"><button class="nav-link py-1 px-3 text-danger" data-bs-toggle="tab" data-bs-target="#lnx-uninstall" type="button"><i class="fas fa-trash me-1"></i>ถอนการติดตั้ง</button></li>
+                            <li class="nav-item"><button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#lnx-zip" type="button"><i class="fas fa-file-zipper me-1"></i>โหลด .zip</button></li>
+                        </ul>
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="lnx-update">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold">อัปเดตเวอร์ชันล่าสุด (อ่าน Token เดิมจากเครื่องอัตโนมัติ)</span>
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-copy-target" data-target="#cmdUpdateLinux"><i class="fas fa-copy me-1"></i>Copy</button>
+                                </div>
+                                <pre class="srv-code mb-2" id="cmdUpdateLinux">sudo sh -c 'CFG=/etc/smartdata-agent/config.json; URL=$(sed -n "s/.*\"server_url\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$CFG"); TOK=$(sed -n "s/.*\"token\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$CFG"); systemctl stop smartdata-agent; curl -fsSL -H "Authorization: Bearer $TOK" "$URL/api/server-monitor/agent/linux" -o /usr/local/bin/smartdata-agent && chmod 0755 /usr/local/bin/smartdata-agent; systemctl start smartdata-agent && /usr/local/bin/smartdata-agent -version'</pre>
+                                <div class="text-muted">• เช็กสถานะ: <code>sudo systemctl status smartdata-agent</code> · ดู log: <code>sudo journalctl -u smartdata-agent -f</code></div>
+                            </div>
+                            <div class="tab-pane fade" id="lnx-uninstall">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold text-danger">ถอน Agent และไฟล์ตั้งค่าออกจากเครื่อง</span>
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-copy-target" data-target="#cmdUninstallLinux"><i class="fas fa-copy me-1"></i>Copy</button>
+                                </div>
+                                <pre class="srv-code mb-0" id="cmdUninstallLinux">sudo systemctl disable --now smartdata-agent && sudo rm -rf /usr/local/bin/smartdata-agent /etc/smartdata-agent /etc/systemd/system/smartdata-agent.service && sudo systemctl daemon-reload</pre>
+                            </div>
+                            <div class="tab-pane fade" id="lnx-zip">
+                                <div class="border rounded-3 p-3 bg-light">
+                                    <div class="fw-semibold mb-1">แพ็กเกจติดตั้งแบบออฟไลน์ (Linux)</div>
+                                    <div class="text-muted mb-2">รวมตัว Agent + <code>install.sh</code> + <code>.service</code> + <code>README.txt</code> ไว้ในไฟล์เดียว</div>
+                                    @if($agentBinaryExists)
+                                        <a href="{{ route('admin.servers.agent.download', 'linux-zip') }}" class="btn btn-dark btn-sm"><i class="fas fa-file-zipper me-1"></i>ดาวน์โหลด smartdata-agent-linux.zip</a>
+                                    @else
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border">ไม่พบไฟล์ Linux binary</span>
+                                    @endif
+                                </div>
+                            </div>
                         </div>
                     </div>
+
+                    {{-- WINDOWS --}}
                     <div class="tab-pane fade" id="modal-guide-windows">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold"><i class="fab fa-microsoft me-1"></i>PowerShell (Run as Administrator)</span>
-                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-copy-target" data-target="#cmdSampleWinPs">
-                                <i class="fas fa-copy me-1"></i>Copy
-                            </button>
-                        </div>
-                        <pre class="srv-code mb-3" id="cmdSampleWinPs">{{ $sampleWinPsCmd }}</pre>
-
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-semibold"><i class="fas fa-terminal me-1"></i>CMD (Run as Administrator)</span>
-                            <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2 btn-copy-target" data-target="#cmdSampleWinCmd">
-                                <i class="fas fa-copy me-1"></i>Copy
-                            </button>
-                        </div>
-                        <pre class="srv-code mb-2" id="cmdSampleWinCmd">{{ $sampleWinCmd }}</pre>
-
-                        <div class="text-muted">
-                            • แทนที่ <code>&lt;TOKEN&gt;</code> ด้วย Token จากปุ่ม <strong>+ เพิ่มเครื่อง Server</strong> · ติดตั้งไว้ที่ <code>C:\ProgramData\SmartDataAgent\</code> และรันอัตโนมัติทุกครั้งที่เปิดเครื่อง
-                        </div>
-                    </div>
-                </div>
-
-                <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#agentOfflineDownloads">
-                    <i class="fas fa-file-zipper me-1"></i>ดาวน์โหลดแพ็กเกจติดตั้งเอง (.zip — ไฟล์เดียวครบ)
-                </button>
-                <div class="collapse mt-2" id="agentOfflineDownloads">
-                    <div class="row g-2">
-                        <div class="col-12 col-md-6">
-                            <div class="border rounded-3 p-3 h-100 bg-light">
-                                <div class="fw-bold small mb-1"><i class="fab fa-linux me-1"></i>Linux / AlmaLinux / Proxmox</div>
-                                <div class="text-muted small mb-2">รวมตัว Agent + install.sh + .service + README</div>
-                                @if($agentBinaryExists)
-                                    <a href="{{ route('admin.servers.agent.download', 'linux-zip') }}" class="btn btn-dark btn-sm w-100">
-                                        <i class="fas fa-file-zipper me-1"></i>ดาวน์โหลด Linux (.zip)
-                                    </a>
-                                @else
-                                    <span class="badge bg-warning-subtle text-warning-emphasis border">ไม่พบไฟล์ Linux binary</span>
-                                @endif
+                        <ul class="nav nav-tabs mb-3" role="tablist">
+                            <li class="nav-item"><button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#win-update" type="button"><i class="fas fa-rotate me-1"></i>อัปเดต</button></li>
+                            <li class="nav-item"><button class="nav-link py-1 px-3 text-danger" data-bs-toggle="tab" data-bs-target="#win-uninstall" type="button"><i class="fas fa-trash me-1"></i>ถอนการติดตั้ง</button></li>
+                            <li class="nav-item"><button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#win-zip" type="button"><i class="fas fa-file-zipper me-1"></i>โหลด .zip</button></li>
+                        </ul>
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="win-update">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold">อัปเดตเวอร์ชันล่าสุดใน PowerShell (Admin) — อ่าน Token เดิมอัตโนมัติ</span>
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-copy-target" data-target="#cmdUpdateWin"><i class="fas fa-copy me-1"></i>Copy</button>
+                                </div>
+                                <pre class="srv-code mb-2" id="cmdUpdateWin">$c=Get-Content 'C:\ProgramData\SmartDataAgent\config.json' -Raw | ConvertFrom-Json; Stop-ScheduledTask SmartDataServerAgent -ErrorAction SilentlyContinue; Stop-Process -Name smartdata-agent -Force -ErrorAction SilentlyContinue; Start-Sleep 2; Invoke-WebRequest -Uri ($c.server_url.TrimEnd('/')+'/api/server-monitor/agent/windows') -Headers @{Authorization='Bearer '+$c.token} -OutFile 'C:\ProgramData\SmartDataAgent\smartdata-agent.exe'; & 'C:\ProgramData\SmartDataAgent\smartdata-agent.exe' -version; Start-ScheduledTask SmartDataServerAgent</pre>
+                                <div class="text-muted">• ใช้ได้เมื่อไม่เคยเปลี่ยน Token · หากกด <strong>สร้าง Token ใหม่</strong> แล้ว ให้ใช้คำสั่งติดตั้งจากหน้าต่างนั้นแทน</div>
                             </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="border rounded-3 p-3 h-100 bg-light">
-                                <div class="fw-bold small mb-1"><i class="fab fa-windows text-primary me-1"></i>Windows Server</div>
-                                <div class="text-muted small mb-2">รวมตัว Agent (.exe) + install.ps1 + README</div>
-                                @if($agentWindowsExists)
-                                    <a href="{{ route('admin.servers.agent.download', 'windows-zip') }}" class="btn btn-primary btn-sm w-100">
-                                        <i class="fas fa-file-zipper me-1"></i>ดาวน์โหลด Windows (.zip)
-                                    </a>
-                                @else
-                                    <span class="badge bg-warning-subtle text-warning-emphasis border">ไม่พบไฟล์ Windows binary</span>
-                                @endif
+                            <div class="tab-pane fade" id="win-uninstall">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold text-danger">ถอน Scheduled Task และไฟล์ทั้งหมด (PowerShell Admin)</span>
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-copy-target" data-target="#cmdUninstallWin"><i class="fas fa-copy me-1"></i>Copy</button>
+                                </div>
+                                <pre class="srv-code mb-0" id="cmdUninstallWin">Stop-ScheduledTask SmartDataServerAgent -ErrorAction SilentlyContinue; Stop-Process -Name smartdata-agent -Force -ErrorAction SilentlyContinue; Unregister-ScheduledTask SmartDataServerAgent -Confirm:$false -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force 'C:\ProgramData\SmartDataAgent'</pre>
+                            </div>
+                            <div class="tab-pane fade" id="win-zip">
+                                <div class="border rounded-3 p-3 bg-light">
+                                    <div class="fw-semibold mb-1">แพ็กเกจติดตั้งแบบออฟไลน์ (Windows)</div>
+                                    <div class="text-muted mb-2">รวมตัว Agent (<code>.exe</code>) + <code>install.ps1</code> + <code>README.txt</code> ไว้ในไฟล์เดียว</div>
+                                    @if($agentWindowsExists)
+                                        <a href="{{ route('admin.servers.agent.download', 'windows-zip') }}" class="btn btn-primary btn-sm"><i class="fas fa-file-zipper me-1"></i>ดาวน์โหลด smartdata-agent-windows.zip</a>
+                                    @else
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border">ไม่พบไฟล์ Windows binary</span>
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="small text-muted mt-3">
+                <div class="small text-muted mt-3 pt-2 border-top">
                     <i class="fas fa-shield-halved text-success me-1"></i>Agent ทำงานแบบ <strong>Read-only</strong> ไม่เปิดพอร์ตขาเข้า และ Auto-Detect บริการสำคัญให้อัตโนมัติ
                 </div>
             </div>
@@ -975,6 +973,66 @@
             const orig = btn.innerHTML;
             btn.innerHTML = '<i class="fas fa-check me-1"></i>Copied';
             setTimeout(() => { btn.innerHTML = orig; }, 1200);
+        });
+    });
+
+    // Card quick actions (Super Admin only)
+    document.querySelectorAll('.btn-card-maint').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const r = await fetch(btn.dataset.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                body: JSON.stringify({ hours: parseInt(btn.dataset.hours, 10) })
+            });
+            const data = await r.json();
+            if (r.ok && data.ok) {
+                await Swal.fire({ icon: 'success', title: data.message, timer: 1400, showConfirmButton: false });
+                window.location.reload();
+            }
+        });
+    });
+
+    document.querySelectorAll('.btn-card-rotate').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const confirm = await Swal.fire({
+                icon: 'warning',
+                title: 'สร้าง Token ใหม่?',
+                text: 'Token เดิมจะใช้งานไม่ได้ทันที ต้องนำ Token ใหม่ไปอัปเดตบนเครื่องปลายทาง',
+                showCancelButton: true,
+                confirmButtonText: 'สร้าง Token ใหม่',
+                cancelButtonText: 'ยกเลิก'
+            });
+            if (!confirm.isConfirmed) return;
+            const r = await fetch(btn.dataset.url, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' }
+            });
+            const data = await r.json();
+            if (r.ok && data.ok) {
+                document.getElementById('issuedToken').value = data.token;
+                document.getElementById('issuedInstallCmd').textContent = data.install_command;
+                new bootstrap.Modal(document.getElementById('tokenModal')).show();
+            }
+        });
+    });
+
+    document.querySelectorAll('.btn-card-delete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const confirm = await Swal.fire({
+                icon: 'warning',
+                title: 'ลบเครื่อง ' + (btn.dataset.name || '') + '?',
+                text: 'ข้อมูลกราฟ Services และประวัติ Alert ของเครื่องนี้จะถูกลบทั้งหมด',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'ลบเลย',
+                cancelButtonText: 'ยกเลิก'
+            });
+            if (!confirm.isConfirmed) return;
+            const r = await fetch(btn.dataset.url, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' }
+            });
+            if (r.ok) window.location.reload();
         });
     });
 

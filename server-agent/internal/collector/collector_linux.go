@@ -44,7 +44,7 @@ func New(agentVersion string) *Collector {
 	return &Collector{agentVersion: agentVersion}
 }
 
-func (c *Collector) Collect(expectedServices []string) (types.SystemInfo, types.Metrics, []types.DiskInfo, []types.ServiceInfo) {
+func (c *Collector) Collect(expectedServices []string, includeServices bool) (types.SystemInfo, types.Metrics, []types.DiskInfo, []types.ServiceInfo, []types.ProcessInfo) {
 	host, _ := os.Hostname()
 	sys := types.SystemInfo{
 		OSName:        readOSName(),
@@ -96,28 +96,36 @@ func (c *Collector) Collect(expectedServices []string) (types.SystemInfo, types.
 	metrics.DiskPercent = round2(maxPct)
 	metrics.DiskMount = worstMount
 
-	targetServices := expectedServices
-	if len(targetServices) == 0 {
-		if !c.hasDetectedSvcs {
-			c.detectedSvcs = autoDetectLinuxServices()
-			c.hasDetectedSvcs = true
-		} else {
-			// รวมบริการที่เปิดเพิ่มใหม่เข้ามาด้วย (ไม่ลบตัวเก่าที่เคยรัน เพื่อจับกรณีหยุดทำงานได้)
-			known := map[string]bool{}
-			for _, s := range c.detectedSvcs {
-				known[s] = true
-			}
-			for _, s := range autoDetectLinuxServices() {
-				if !known[s] {
-					c.detectedSvcs = append(c.detectedSvcs, s)
+	var services []types.ServiceInfo
+	if includeServices {
+		targetServices := expectedServices
+		if len(targetServices) == 0 {
+			if !c.hasDetectedSvcs {
+				c.detectedSvcs = autoDetectLinuxServices()
+				c.hasDetectedSvcs = true
+			} else {
+				// รวมบริการที่เปิดเพิ่มใหม่เข้ามาด้วย (ไม่ลบตัวเก่าที่เคยรัน เพื่อจับกรณีหยุดทำงานได้)
+				known := map[string]bool{}
+				for _, s := range c.detectedSvcs {
+					known[s] = true
+				}
+				for _, s := range autoDetectLinuxServices() {
+					if !known[s] {
+						c.detectedSvcs = append(c.detectedSvcs, s)
+					}
 				}
 			}
+			targetServices = c.detectedSvcs
 		}
-		targetServices = c.detectedSvcs
+		services = collectSystemdServices(targetServices)
 	}
 
-	services := collectSystemdServices(targetServices)
-	return sys, metrics, disks, services
+	var procs []types.ProcessInfo
+	if !includeServices {
+		procs = collectTopProcesses(10)
+	}
+
+	return sys, metrics, disks, services, procs
 }
 
 func (c *Collector) readCPUPercent() float64 {
@@ -441,6 +449,38 @@ func primaryIPv4() string {
 		}
 	}
 	return ""
+}
+
+func collectTopProcesses(limit int) []types.ProcessInfo {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ps", "-eo", "pid,comm,pcpu,pmem,rss", "--sort=-pcpu", "--no-headers")
+	rawOut, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	var out []types.ProcessInfo
+	for _, line := range strings.Split(string(rawOut), "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) < 5 {
+			continue
+		}
+		pid, _ := strconv.ParseUint(fields[0], 10, 64)
+		cpu, _ := strconv.ParseFloat(fields[2], 64)
+		memPct, _ := strconv.ParseFloat(fields[3], 64)
+		rssKB, _ := strconv.ParseFloat(fields[4], 64)
+		out = append(out, types.ProcessInfo{
+			PID:    pid,
+			Name:   fields[1],
+			CPUPct: round2(cpu),
+			MemPct: round2(memPct),
+			MemMB:  round2(rssKB / 1024.0),
+		})
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
 }
 
 func autoDetectLinuxServices() []string {

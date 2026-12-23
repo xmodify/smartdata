@@ -17,12 +17,12 @@ func New(agentVersion string) *Collector {
 	return &Collector{agentVersion: agentVersion}
 }
 
-func (c *Collector) Collect(expectedServices []string) (types.SystemInfo, types.Metrics, []types.DiskInfo, []types.ServiceInfo) {
+func (c *Collector) Collect(expectedServices []string, includeServices bool) (types.SystemInfo, types.Metrics, []types.DiskInfo, []types.ServiceInfo, []types.ProcessInfo) {
 	host, _ := os.Hostname()
 	sys := types.SystemInfo{
 		OSName:       runtime.GOOS + " (" + runtime.GOARCH + ")",
 		Hostname:     host,
 		AgentVersion: c.agentVersion,
 	}
-	return sys, types.Metrics{DiskMount: "/"}, nil, nil
+	return sys, types.Metrics{DiskMount: "/"}, nil, nil, nil
 }
