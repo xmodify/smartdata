@@ -721,6 +721,27 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
                 : redirect()->route('admin.users.index');
         })->name('admin.dashboard');
 
+        // Server Monitor (ดูสถานะ + Acknowledge ได้ทั้งผู้ดูแลระบบและผู้ดูแลโปรแกรม; แก้ตั้งค่า/Token เฉพาะผู้ดูแลโปรแกรม)
+        Route::prefix('admin/servers')->group(function () {
+            Route::get('/', [App\Http\Controllers\Admin\ServerMonitorController::class, 'index'])->name('admin.servers.index');
+            Route::get('/{host}', [App\Http\Controllers\Admin\ServerMonitorController::class, 'show'])->whereNumber('host')->name('admin.servers.show');
+            Route::get('/{host}/metrics', [App\Http\Controllers\Admin\ServerMonitorController::class, 'metrics'])->whereNumber('host')->name('admin.servers.metrics');
+            Route::post('/alerts/{alert}/ack', [App\Http\Controllers\Admin\ServerMonitorController::class, 'acknowledgeAlert'])->whereNumber('alert')->name('admin.servers.alerts.ack');
+
+            Route::middleware('super_admin')->group(function () {
+                Route::post('/', [App\Http\Controllers\Admin\ServerMonitorController::class, 'store'])->name('admin.servers.store');
+                Route::put('/{host}', [App\Http\Controllers\Admin\ServerMonitorController::class, 'update'])->whereNumber('host')->name('admin.servers.update');
+                Route::post('/{host}/rotate-token', [App\Http\Controllers\Admin\ServerMonitorController::class, 'rotateToken'])->whereNumber('host')->name('admin.servers.rotate_token');
+                Route::post('/{host}/maintenance', [App\Http\Controllers\Admin\ServerMonitorController::class, 'setMaintenance'])->whereNumber('host')->name('admin.servers.maintenance');
+                Route::delete('/{host}', [App\Http\Controllers\Admin\ServerMonitorController::class, 'destroy'])->whereNumber('host')->name('admin.servers.destroy');
+                Route::put('/settings', [App\Http\Controllers\Admin\ServerMonitorController::class, 'updateSettings'])->name('admin.servers.settings.update');
+                Route::post('/test-alert', [App\Http\Controllers\Admin\ServerMonitorController::class, 'testAlert'])->name('admin.servers.test_alert');
+                Route::get('/agent/download/{target}', [App\Http\Controllers\Admin\ServerMonitorController::class, 'downloadAgent'])
+                    ->whereIn('target', ['linux-zip', 'windows-zip', 'linux', 'windows', 'install-sh', 'install-ps1', 'service'])
+                    ->name('admin.servers.agent.download');
+            });
+        });
+
         // Users & Module Access
         Route::post('/admin/users/hr-sync', [App\Http\Controllers\Admin\UserController::class, 'hrSyncAll'])->name('admin.users.hr_sync_all');
         Route::post('/admin/users/{user}/hr-sync', [App\Http\Controllers\Admin\UserController::class, 'hrSync'])->name('admin.users.hr_sync');

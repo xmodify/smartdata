@@ -54,8 +54,21 @@ class MraOpdCardTest extends TestCase
 
     public function test_opd_card_is_printable_for_permitted_users(): void
     {
+        $card = $this->card();
+        $card['visit']->ovstist_name = 'นัดมา';
+        $card['screen'] = (object) [
+            'temperature' => 36.9, 'pulse' => 56, 'rr' => 20, 'bps' => 119, 'bpd' => 58,
+            'o2sat' => 98, 'spo2' => null, 'bw' => 50, 'height' => 160, 'bmi' => 19.5, 'waist' => 83,
+            'pefr' => null, 'fbs' => null, 'lmp_date' => null,
+            'found_allergy' => 'N', 'found_allergy_type_name' => 'ปฏิเสธการแพ้',
+            'smoking_type_name' => 'ไม่เคยสูบ', 'drinking_type_name' => 'ไม่ดื่ม',
+            'vaccine_screen_type_name' => null, 'development_screen_type_name' => null,
+            'cc' => '', 'cc_duration' => '', 'ros' => '', 'pe' => '',
+            'pe_ga_text' => '', 'pe_heent_text' => '', 'pe_heart_text' => '', 'pe_chest_text' => '',
+            'pe_lung_text' => '', 'pe_ab_text' => '', 'pe_ext_text' => '', 'pe_neuro_text' => '',
+        ];
         $service = Mockery::mock(MraOpdCardService::class);
-        $service->shouldReceive('get')->with('691204000001')->andReturn($this->card());
+        $service->shouldReceive('get')->with('691204000001')->andReturn($card);
         $service->shouldReceive('get')->with('000')->andReturn(null);
         $this->app->instance(MraOpdCardService::class, $service);
 
@@ -65,6 +78,7 @@ class MraOpdCardTest extends TestCase
             ->assertSee('ใบตรวจรักษาผู้ป่วยนอก รพ.ทดสอบ')
             ->assertSee('1-2345-67890-12-3')
             ->assertSee('4 ธ.ค. 2569')
+            ->assertSee('การแพ้ยา :</b> ปฏิเสธการแพ้', false)
             ->assertSee('ไม่พบข้อมูลใน HOSxP ตามเกณฑ์ MRA')
             ->assertSee('.toolbar, .warn { display: none; }', false)
             ->assertSee('counter(pages)', false)

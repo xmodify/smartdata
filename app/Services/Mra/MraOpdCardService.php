@@ -82,12 +82,13 @@ class MraOpdCardService
 
         $screen = $db->selectOne("
             SELECT s.temperature, s.pulse, s.rr, s.bps, s.bpd, s.spo2, s.o2sat, s.bw, s.height, s.bmi, s.waist,
-                   s.pefr, s.fbs, s.lmp_date, s.found_allergy,
+                   s.pefr, s.fbs, s.lmp_date, s.found_allergy, fa.found_allergy_type_name,
                    vc.vaccine_screen_type_name, dv.development_screen_type_name, s.cc, s.cc_duration, s.hpi, s.pmh, s.fh, s.sh, s.ros, s.pe,
                    s.pe_ga_text, s.pe_heent_text, s.pe_heart_text, s.pe_chest_text, s.pe_lung_text,
                    s.pe_ab_text, s.pe_ext_text, s.pe_neuro_text,
                    sm.smoking_type_name, dr.drinking_type_name
             FROM opdscreen s
+            LEFT JOIN found_allergy_type fa ON fa.found_allergy = s.found_allergy
             LEFT JOIN smoking_type sm ON sm.smoking_type_id = s.smoking_type_id
             LEFT JOIN drinking_type dr ON dr.drinking_type_id = s.drinking_type_id
             LEFT JOIN vaccine_screen_type vc ON vc.vaccine_screen_type_id = s.vaccine_screen_type_id

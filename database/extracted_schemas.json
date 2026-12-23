@@ -8899,5 +8899,935 @@
                 "primary": false
             }
         }
+    },
+    "server_hosts": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "code": {
+                "type": "varchar",
+                "length": 60,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "name": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "description": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "host_kind": {
+                "type": "varchar",
+                "length": 30,
+                "nullable": false,
+                "default": "vm",
+                "extra": ""
+            },
+            "parent_host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "role_tag": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": false,
+                "default": "app",
+                "extra": ""
+            },
+            "os_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "linux",
+                "extra": ""
+            },
+            "os_name": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "hostname": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ip_address": {
+                "type": "varchar",
+                "length": 64,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "agent_version": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "token_hash": {
+                "type": "char",
+                "length": 64,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "token_prefix": {
+                "type": "varchar",
+                "length": 16,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "allowed_ips": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "expected_services": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ssl_domains": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "pending",
+                "extra": ""
+            },
+            "last_seen_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "uptime_seconds": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "latest_metrics": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "maintenance_until": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "is_active": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "server_hosts_code_unique": {
+                "columns": [
+                    "code"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "server_hosts_token_hash_unique": {
+                "columns": [
+                    "token_hash"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "server_hosts_parent_host_id_foreign": {
+                "columns": [
+                    "parent_host_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_hosts_host_kind_index": {
+                "columns": [
+                    "host_kind"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_hosts_role_tag_index": {
+                "columns": [
+                    "role_tag"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_hosts_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_hosts_last_seen_at_index": {
+                "columns": [
+                    "last_seen_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_hosts_is_active_index": {
+                "columns": [
+                    "is_active"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_metric_snapshots": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "collected_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "cpu_percent": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "load_1m": {
+                "type": "decimal",
+                "length": "6,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "load_5m": {
+                "type": "decimal",
+                "length": "6,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "load_15m": {
+                "type": "decimal",
+                "length": "6,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "mem_percent": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "mem_used_mb": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "mem_total_mb": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "swap_percent": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "disk_percent": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "disk_used_gb": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "disk_total_gb": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "net_rx_kbps": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "net_tx_kbps": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "temp_c": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "disks_json": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "raw_extra": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "server_metric_snapshots_host_id_collected_at_index": {
+                "columns": [
+                    "host_id",
+                    "collected_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_metric_snapshots_collected_at_index": {
+                "columns": [
+                    "collected_at"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_services": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "service_name": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "display_name": {
+                "type": "varchar",
+                "length": 150,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "service_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "systemd",
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "unknown",
+                "extra": ""
+            },
+            "is_expected": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "detail": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "days_remaining": {
+                "type": "int",
+                "length": 11,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "memory_mb": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "pid": {
+                "type": "int",
+                "length": 10,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "last_changed_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "checked_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "server_services_host_id_service_name_service_type_unique": {
+                "columns": [
+                    "host_id",
+                    "service_name",
+                    "service_type"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "server_services_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_security_events": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "event_type": {
+                "type": "varchar",
+                "length": 60,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "severity": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "warning",
+                "extra": ""
+            },
+            "source_ip": {
+                "type": "varchar",
+                "length": 64,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "target_account": {
+                "type": "varchar",
+                "length": 100,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "summary": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "hit_count": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "dedupe_key": {
+                "type": "varchar",
+                "length": 128,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "first_seen_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "last_seen_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "meta_json": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "server_security_events_host_id_last_seen_at_index": {
+                "columns": [
+                    "host_id",
+                    "last_seen_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_security_events_event_type_index": {
+                "columns": [
+                    "event_type"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_security_events_severity_index": {
+                "columns": [
+                    "severity"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_security_events_source_ip_index": {
+                "columns": [
+                    "source_ip"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_security_events_dedupe_key_index": {
+                "columns": [
+                    "dedupe_key"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_security_events_last_seen_at_index": {
+                "columns": [
+                    "last_seen_at"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_alerts": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "rule_code": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "alert_key": {
+                "type": "varchar",
+                "length": 160,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "severity": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "warning",
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "open",
+                "extra": ""
+            },
+            "title": {
+                "type": "varchar",
+                "length": 191,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "message": {
+                "type": "text",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "metric_value": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "first_triggered_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "last_triggered_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "last_notified_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "notify_count": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "moph_sent_ok": {
+                "type": "tinyint",
+                "length": 1,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "acknowledged_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "acknowledged_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ack_note": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "resolved_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "server_alerts_host_id_status_index": {
+                "columns": [
+                    "host_id",
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_alerts_rule_code_index": {
+                "columns": [
+                    "rule_code"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_alerts_alert_key_index": {
+                "columns": [
+                    "alert_key"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_alerts_severity_index": {
+                "columns": [
+                    "severity"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "server_alerts_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_monitor_settings": {
+        "columns": {
+            "setting_key": {
+                "type": "varchar",
+                "length": 80,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "setting_value": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "description": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "setting_key"
+                ],
+                "unique": true,
+                "primary": true
+            }
+        }
     }
 }

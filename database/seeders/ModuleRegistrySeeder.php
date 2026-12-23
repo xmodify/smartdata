@@ -310,6 +310,7 @@ class ModuleRegistrySeeder extends Seeder
                 'sub_modules' => [
                     ['code' => 'admin.users', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 1],
                     ['code' => 'admin.ai_knowledge', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 2],
+                    ['code' => 'admin.servers', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'Server Monitor', 'icon' => 'fas fa-server', 'route_name' => 'admin.servers.index', 'active_pattern' => 'admin.servers.*', 'sort_order' => 3],
 
                     ['code' => 'admin.system', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
                     ['code' => 'admin.monitor', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 11],

@@ -114,6 +114,7 @@
                 <div><b>รอบเอว</b> {{ $num($screen->waist) }} <b>PEFR</b> {{ $num($screen->pefr) }} <b>FBS</b> {{ $num($screen->fbs) }}</div>
                 <div><b>การสูบบุหรี่ :</b> {{ $dash($screen->smoking_type_name) }} <b>การดื่มสุรา :</b> {{ $dash($screen->drinking_type_name) }}</div>
                 <div><b>ประจำเดือนครั้งสุดท้าย :</b> {{ $screen->lmp_date ? DateThai($screen->lmp_date) : '-' }}</div>
+                <div><b>การแพ้ยา :</b> {{ $dash($screen->found_allergy_type_name ?? '') }}</div>
                 <div><b>วัคซีน :</b> {{ $dash($screen->vaccine_screen_type_name) }} <b>พัฒนาการ :</b> {{ $dash($screen->development_screen_type_name) }}</div>
 
                 <h2>อาการสำคัญ / ประวัติการเจ็บป่วย</h2>

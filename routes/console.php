@@ -82,3 +82,6 @@ Schedule::call(function () {
 Schedule::command('ai:ensure-running')->everyMinute()->withoutOverlapping();
 Schedule::command('ai:check-alerts')->everyFifteenMinutes()->withoutOverlapping();
 
+// 10. Server Monitor ตรวจเครื่อง Offline, ส่ง MOPH Alert และล้างข้อมูล Metric เก่าตาม Retention
+Schedule::command('server-monitor:check')->everyMinute()->withoutOverlapping();
+

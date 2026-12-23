@@ -28,3 +28,15 @@ Route::prefix('moph-f5')->group(function () {
 
 // LINE OA Webhook for Donkey AI Group Bot (verified via HMAC-SHA256 X-Line-Signature)
 Route::post('/line/webhook', [App\Http\Controllers\Ai\LineWebhookController::class, 'handle'])->middleware('throttle:120,1')->name('api.line.webhook');
+
+// Server Monitor Agent Ingest API (Bearer token + HMAC-SHA256 + timestamp)
+Route::post('/server-monitor/ingest', [App\Http\Controllers\Api\ServerMonitorIngestController::class, 'ingest'])
+    ->middleware('throttle:120,1')
+    ->name('api.server_monitor.ingest');
+Route::post('/v1/server-monitor/ingest', [App\Http\Controllers\Api\ServerMonitorIngestController::class, 'ingest'])
+    ->middleware('throttle:120,1')
+    ->name('api.v1.server_monitor.ingest');
+Route::get('/server-monitor/agent/{target}', [App\Http\Controllers\Api\ServerMonitorIngestController::class, 'downloadAgent'])
+    ->middleware('throttle:30,1')
+    ->whereIn('target', ['linux', 'windows', 'install-sh', 'install-ps1', 'service'])
+    ->name('api.server_monitor.agent_download');

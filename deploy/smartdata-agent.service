@@ -1,0 +1,20 @@
+[Unit]
+Description=SmartData Server Monitor Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/smartdata-agent -config /etc/smartdata-agent/config.json
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Hardening (agent is read-only monitoring; needs root only to read /var/log/secure and /var/log/fail2ban.log)
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

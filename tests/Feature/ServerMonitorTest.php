@@ -1,0 +1,304 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ServerAlert;
+use App\Models\ServerHost;
+use App\Models\User;
+use App\Services\PermissionService;
+use App\Services\ServerMonitor\ServerMonitorService;
+use Database\Seeders\ModuleRegistrySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class ServerMonitorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $superAdmin;
+    protected User $admin;
+    protected User $regularUser;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.url' => 'http://localhost']);
+        URL::forceRootUrl('http://localhost');
+        (new ModuleRegistrySeeder())->run();
+        PermissionService::clearAllCaches();
+
+        $this->superAdmin = User::create([
+            'name' => 'Super Admin',
+            'username' => PermissionService::superAdminUsername(),
+            'email' => 'super@example.com',
+            'password' => Hash::make('secret123'),
+            'role' => 'admin',
+            'active' => 'Y',
+        ]);
+
+        $this->admin = User::create([
+            'name' => 'Hospital Admin',
+            'username' => '1111111111111',
+            'email' => 'admin@example.com',
+            'password' => Hash::make('secret123'),
+            'role' => 'admin',
+            'active' => 'Y',
+        ]);
+
+        $this->regularUser = User::create([
+            'name' => 'Regular Staff',
+            'username' => '2222222222222',
+            'email' => 'staff@example.com',
+            'password' => Hash::make('secret123'),
+            'role' => 'user',
+            'active' => 'Y',
+        ]);
+    }
+
+    public function test_permissions_follow_option_a(): void
+    {
+        // Regular user blocked
+        $this->actingAs($this->regularUser)->get('/admin/servers')->assertStatus(403);
+
+        // Admin can view index but does NOT see super_admin buttons or modals
+        $this->actingAs($this->admin)->get('/admin/servers')
+            ->assertStatus(200)
+            ->assertSee('Server Monitor')
+            ->assertDontSee('ดาวน์โหลด Agent / วิธีติดตั้ง')
+            ->assertDontSee('ทดสอบ MOPH Alert')
+            ->assertDontSee('id="agentDownloadModal"', false)
+            ->assertDontSee('id="testAlertModal"', false)
+            ->assertDontSee('id="hostModal"', false)
+            ->assertDontSee('id="tab-settings"', false);
+
+        // Super Admin sees all 3 buttons, separate modals, and settings tab
+        $this->actingAs($this->superAdmin)->get('/admin/servers')
+            ->assertStatus(200)
+            ->assertSee('id="agentDownloadModal"', false)
+            ->assertSee('id="testAlertModal"', false)
+            ->assertSee('id="hostModal"', false)
+            ->assertSee('id="tab-settings"', false)
+            ->assertSee('ตั้งค่าแจ้งเตือน');
+
+        // Admin CANNOT add host / change settings / rotate token
+        $this->actingAs($this->admin)->postJson('/admin/servers', [
+            'name' => 'Blocked Host',
+            'host_kind' => 'vm',
+            'role_tag' => 'web',
+            'os_type' => 'linux',
+        ])->assertStatus(403);
+
+        $this->actingAs($this->admin)->putJson('/admin/servers/settings', [
+            'offline_minutes' => 5,
+        ])->assertStatus(403);
+
+        // Super Admin CAN create host with multiple roles and gets one-time token (only hash stored in DB)
+        $res = $this->actingAs($this->superAdmin)->postJson('/admin/servers', [
+            'name' => 'VM SmartData Prod',
+            'code' => 'vm-smartdata-prod',
+            'host_kind' => 'vm',
+            'role_tags' => ['web', 'proxy', 'app'],
+            'os_type' => 'linux',
+            'expected_services' => 'httpd,mariadb,php-fpm,smartdata-ai,firewalld,fail2ban',
+            'ssl_domains' => 'smartdata.example.org',
+        ])->assertStatus(200)->assertJson(['ok' => true]);
+
+        $token = $res->json('token');
+        $this->assertStringStartsWith('sdm_', $token);
+
+        $host = ServerHost::where('code', 'vm-smartdata-prod')->firstOrFail();
+        $this->assertEquals('web,proxy,app', $host->role_tag);
+        $this->assertEquals(['web', 'proxy', 'app'], $host->roleTags());
+        $this->assertEquals(hash('sha256', $token), $host->token_hash);
+        $this->assertNotEquals($token, $host->token_hash);
+
+        // Admin can view host detail
+        $this->actingAs($this->admin)->get("/admin/servers/{$host->id}")->assertStatus(200)->assertSee('VM SmartData Prod');
+    }
+
+    public function test_ingest_validates_hmac_and_triggers_moph_alert_on_service_down(): void
+    {
+        Http::fake([
+            'https://morpromt2c.moph.go.th/alert/v3.1/messages' => Http::response(['message_code' => 200, 'message' => 'ok'], 200),
+        ]);
+
+        if (!Schema::hasTable('moph_alert')) {
+            Schema::create('moph_alert', function ($table) {
+                $table->id();
+                $table->string('name')->nullable();
+                $table->string('client_id')->nullable();
+                $table->string('secret')->nullable();
+                $table->string('active', 1)->default('Y');
+            });
+        }
+
+        \DB::table('moph_alert')->insert([
+            'name' => 'SmartData',
+            'client_id' => 'test-client',
+            'secret' => 'test-secret',
+            'active' => 'Y',
+        ]);
+
+        $host = ServerHost::create([
+            'code' => 'vm-prod',
+            'name' => 'VM SmartData Prod',
+            'host_kind' => 'vm',
+            'role_tag' => 'web',
+            'os_type' => 'linux',
+            'expected_services' => ['httpd', 'mariadb', 'php-fpm', 'smartdata-ai', 'firewalld', 'fail2ban'],
+            'status' => 'pending',
+            'is_active' => true,
+        ]);
+
+        $token = app(ServerMonitorService::class)->generateTokenForHost($host);
+
+        $payload = json_encode([
+            'collected_at' => now()->toIso8601String(),
+            'system' => [
+                'os_name' => 'AlmaLinux 9.4',
+                'hostname' => 'smartdata-vm',
+                'ip_address' => '10.10.1.11',
+                'agent_version' => '1.0.0',
+                'uptime_seconds' => 86400,
+            ],
+            'metrics' => [
+                'cpu_percent' => 32.5,
+                'load_1m' => 0.8,
+                'mem_percent' => 54.0,
+                'mem_used_mb' => 4096,
+                'mem_total_mb' => 8192,
+                'disk_percent' => 61.2,
+                'disk_used_gb' => 48.0,
+                'disk_total_gb' => 80.0,
+                'disk_mount' => '/',
+            ],
+            'disks' => [
+                ['mount' => '/', 'device' => '/dev/sda1', 'fs_type' => 'xfs', 'used_gb' => 48.0, 'total_gb' => 80.0, 'used_percent' => 61.2],
+            ],
+            'services' => [
+                ['name' => 'httpd', 'type' => 'systemd', 'status' => 'running', 'detail' => 'active (running)'],
+                ['name' => 'mariadb', 'type' => 'systemd', 'status' => 'stopped', 'detail' => 'inactive (dead)'],
+            ],
+            'ssl_checks' => [
+                ['domain' => 'smartdata.example.org', 'ok' => true, 'days_remaining' => 5, 'expires_at' => now()->addDays(5)->toDateString()],
+            ],
+            'security_events' => [
+                ['event_type' => 'ssh_failed_login', 'severity' => 'high', 'source_ip' => '203.0.113.10', 'target_account' => 'root', 'summary' => 'SSH failed 12 times', 'hit_count' => 12],
+            ],
+        ]);
+
+        // Bad signature -> 401
+        $ts = (string) time();
+        $this->call('POST', '/api/server-monitor/ingest', [], [], [], [
+            'HTTP_AUTHORIZATION' => "Bearer {$token}",
+            'HTTP_X_TIMESTAMP' => $ts,
+            'HTTP_X_SIGNATURE' => str_repeat('a', 64),
+            'CONTENT_TYPE' => 'application/json',
+        ], $payload)->assertStatus(401);
+
+        // Valid signature -> 200
+        $sig = hash_hmac('sha256', "{$ts}.{$payload}", $token);
+        $this->call('POST', '/api/server-monitor/ingest', [], [], [], [
+            'HTTP_AUTHORIZATION' => "Bearer {$token}",
+            'HTTP_X_TIMESTAMP' => $ts,
+            'HTTP_X_SIGNATURE' => $sig,
+            'CONTENT_TYPE' => 'application/json',
+        ], $payload)->assertStatus(200)->assertJson(['ok' => true]);
+
+        $host->refresh();
+        $this->assertEquals('critical', $host->status);
+        $this->assertEquals('AlmaLinux 9.4', $host->os_name);
+
+        // Alerts created for mariadb down, ssl expiring <= 7d, and ssh high security event
+        $this->assertDatabaseHas('server_alerts', ['host_id' => $host->id, 'rule_code' => 'service_down', 'status' => 'open']);
+        $this->assertDatabaseHas('server_alerts', ['host_id' => $host->id, 'rule_code' => 'ssl_expiry', 'severity' => 'critical']);
+        $this->assertDatabaseHas('server_alerts', ['host_id' => $host->id, 'rule_code' => 'security_ssh_failed_login', 'status' => 'open']);
+
+        // Admin CAN acknowledge alert
+        $alert = ServerAlert::where('rule_code', 'service_down')->firstOrFail();
+        $this->actingAs($this->admin)->postJson("/admin/servers/alerts/{$alert->id}/ack", [
+            'ack_note' => 'กำลังตรวจสอบ mariadb',
+        ])->assertStatus(200)->assertJson(['ok' => true]);
+        $this->assertEquals('acknowledged', $alert->fresh()->status);
+
+        // MOPH Alert default: send to Super Admin ONLY (notify_admins defaults to 'N')
+        Http::assertSent(function ($request) {
+            $cids = $request['cid'] ?? [];
+            return in_array(PermissionService::superAdminUsername(), $cids, true)
+                && !in_array('1111111111111', $cids, true);
+        });
+    }
+
+    public function test_parent_offline_suppresses_child_vm_offline_alert(): void
+    {
+        $esxi = ServerHost::create([
+            'code' => 'esxi-host-01',
+            'name' => 'VMware ESXi 01',
+            'host_kind' => 'hypervisor',
+            'role_tag' => 'app',
+            'os_type' => 'esxi',
+            'last_seen_at' => now()->subMinutes(10),
+            'status' => 'online',
+            'is_active' => true,
+        ]);
+
+        $vm = ServerHost::create([
+            'code' => 'vm-child-01',
+            'name' => 'VM SmartData Child',
+            'host_kind' => 'vm',
+            'parent_host_id' => $esxi->id,
+            'role_tag' => 'web',
+            'os_type' => 'linux',
+            'last_seen_at' => now()->subMinutes(10),
+            'status' => 'online',
+            'is_active' => true,
+        ]);
+
+        app(ServerMonitorService::class)->checkOfflineHostsAndPrune();
+
+        $this->assertDatabaseHas('server_alerts', ['host_id' => $esxi->id, 'rule_code' => 'host_offline', 'status' => 'open']);
+        $this->assertDatabaseMissing('server_alerts', ['host_id' => $vm->id, 'rule_code' => 'host_offline']);
+    }
+
+    public function test_agent_download_requires_super_admin_or_valid_host_token(): void
+    {
+        // Admin (not super_admin) cannot download from web route
+        $this->actingAs($this->admin)->get('/admin/servers/agent/download/linux')->assertStatus(403);
+        $this->actingAs($this->admin)->get('/admin/servers/agent/download/windows')->assertStatus(403);
+
+        // Super admin can download both Linux and Windows artifacts (including one-click zips)
+        $this->actingAs($this->superAdmin)->get('/admin/servers/agent/download/linux')->assertStatus(200);
+        $this->actingAs($this->superAdmin)->get('/admin/servers/agent/download/windows')->assertStatus(200);
+        $this->actingAs($this->superAdmin)->get('/admin/servers/agent/download/linux-zip')->assertStatus(200)->assertHeader('content-type', 'application/zip');
+        $this->actingAs($this->superAdmin)->get('/admin/servers/agent/download/windows-zip')->assertStatus(200)->assertHeader('content-type', 'application/zip');
+
+        // API token-guarded download rejects missing/bad token
+        $this->getJson('/api/server-monitor/agent/linux')->assertStatus(401);
+        $this->withHeader('Authorization', 'Bearer bad_token_123456789012345')
+            ->getJson('/api/server-monitor/agent/windows')->assertStatus(401);
+
+        // Valid host token can download Linux/Windows binary & scripts
+        $host = ServerHost::create([
+            'code' => 'vm-dl-test',
+            'name' => 'VM DL Test',
+            'host_kind' => 'vm',
+            'role_tag' => 'app',
+            'os_type' => 'windows',
+            'status' => 'pending',
+            'is_active' => true,
+        ]);
+        $token = app(ServerMonitorService::class)->generateTokenForHost($host);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->get('/api/server-monitor/agent/windows')->assertStatus(200);
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->get('/api/server-monitor/agent/install-ps1')->assertStatus(200);
+
+        $cmd = app(ServerMonitorService::class)->buildInstallCommand($host, $token);
+        $this->assertStringContainsString('install-ps1', $cmd);
+    }
+}
