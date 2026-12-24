@@ -36,16 +36,35 @@
                 </div>
             </div>
 
-            <form method="GET" action="{{ route('hosxp.overview') }}" id="overviewDateForm" class="d-flex flex-wrap align-items-center gap-2">
-                <div class="input-group input-group-sm shadow-xs" style="width: 175px;">
-                    <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-calendar-alt"></i></span>
-                    <input type="text" id="overview_date" name="date" value="{{ $selectedDate }}"
-                           class="form-control border-start-0 fw-semibold bg-white" placeholder="เลือกวันที่" readonly>
-                </div>
-                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-xs" onclick="window.location.reload()">
-                    <i class="fas fa-sync-alt me-1"></i>รีเฟรช
-                </button>
-            </form>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if(auth()->user()->canModule('dashboard.oapp', 'view'))
+                    <a href="{{ route('dashboard.oapp') }}" target="_blank" rel="noopener"
+                       class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold shadow-xs"
+                       title="เปิดตารางนัดหมายผู้ป่วยในแท็บใหม่">
+                        <i class="fas fa-calendar-days me-1"></i>ตารางนัดหมาย
+                        <i class="fas fa-arrow-up-right-from-square ms-1" style="font-size: 0.68rem;"></i>
+                    </a>
+                @endif
+                @if(auth()->user()->canModule('dashboard.ipd_wait_dch', 'view'))
+                    <a href="{{ route('ipd.wait_dchsummary') }}" target="_blank" rel="noopener"
+                       class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold shadow-xs"
+                       title="เปิดผู้ป่วยในรอสรุป Chart ในแท็บใหม่">
+                        <i class="fas fa-file-invoice me-1"></i>รอสรุป Chart
+                        <i class="fas fa-arrow-up-right-from-square ms-1" style="font-size: 0.68rem;"></i>
+                    </a>
+                @endif
+
+                <form method="GET" action="{{ route('hosxp.overview') }}" id="overviewDateForm" class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="input-group input-group-sm shadow-xs" style="width: 175px;">
+                        <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-calendar-alt"></i></span>
+                        <input type="text" id="overview_date" name="date" value="{{ $selectedDate }}"
+                               class="form-control border-start-0 fw-semibold bg-white" placeholder="เลือกวันที่" readonly>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-xs" onclick="window.location.reload()">
+                        <i class="fas fa-sync-alt me-1"></i>รีเฟรช
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 

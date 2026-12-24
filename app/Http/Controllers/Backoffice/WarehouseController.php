@@ -154,18 +154,30 @@ class WarehouseController extends Controller
         }
 
         // Fetch active sub-warehouses (departments) for filter dropdown (excluding closed/inactive)
-        $subWarehouses = DB::connection('backoffice')->table('hrd_department_sub_sub')
-            ->select('HR_DEPARTMENT_SUB_SUB_ID as id', 'HR_DEPARTMENT_SUB_SUB_NAME as name')
-            ->whereNotNull('HR_DEPARTMENT_SUB_SUB_NAME')
-            ->where('HR_DEPARTMENT_SUB_SUB_NAME', '!=', '')
-            ->where(function ($q) {
-                $q->where('ACTIVE', 'True')
-                  ->orWhere('ACTIVE', 'true')
-                  ->orWhere('ACTIVE', '1')
-                  ->orWhere('ACTIVE', 'Y');
-            })
-            ->orderBy('HR_DEPARTMENT_SUB_SUB_NAME')
-            ->get();
+        $isClinicalTab = isset($this->warehouseConfig[$tab]) && (($this->warehouseConfig[$tab]['type'] ?? '') === 'medicine');
+        if ($isClinicalTab) {
+            $subWarehouses = DB::connection('backoffice')->table('medicine_inventory')
+                ->select('id', 'name', 'type')
+                ->where('active', 'Y')
+                ->whereNotNull('name')
+                ->where('name', '!=', '')
+                ->orderByRaw("CASE WHEN type = 'H' THEN 0 ELSE 1 END")
+                ->orderBy('name')
+                ->get();
+        } else {
+            $subWarehouses = DB::connection('backoffice')->table('hrd_department_sub_sub')
+                ->select('HR_DEPARTMENT_SUB_SUB_ID as id', 'HR_DEPARTMENT_SUB_SUB_NAME as name')
+                ->whereNotNull('HR_DEPARTMENT_SUB_SUB_NAME')
+                ->where('HR_DEPARTMENT_SUB_SUB_NAME', '!=', '')
+                ->where(function ($q) {
+                    $q->where('ACTIVE', 'True')
+                      ->orWhere('ACTIVE', 'true')
+                      ->orWhere('ACTIVE', '1')
+                      ->orWhere('ACTIVE', 'Y');
+                })
+                ->orderBy('HR_DEPARTMENT_SUB_SUB_NAME')
+                ->get();
+        }
 
         $selectedSubWhName = 'ทุกคลังย่อย (ทุกหน่วยงาน)';
         if ($sub_warehouse_id !== 'all') {
@@ -693,20 +705,23 @@ class WarehouseController extends Controller
                 $receiveVal = (float)$recQuery->sum('value');
 
                 // 2. Disbursement (เฉพาะใบเบิกที่จ่ายแล้ว status = 'Allow')
+                $medDateExpr = 'COALESCE(r.request_date, DATE(r.created_at))';
                 $query = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+                    ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                     ->where('r.warehouse_id', $wh['warehouse_id']);
 
                 if ($monthId !== 'all') {
-                    $query->whereBetween('r.created_at', [$startMonth, $endMonth]);
+                    $query->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [substr($startMonth, 0, 10), substr($endMonth, 0, 10)]);
                 } else {
-                    $query->whereBetween('r.created_at', [$startGregorian, $endGregorian]);
+                    $query->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)]);
                 }
 
                 if ($subWhId !== 'all') {
-                    $query->where('r.treasury_id', $subWhId);
+                    // On overview, dropdown uses HR_DEPARTMENT_SUB_SUB_ID -> match medicine_inventory.ref_id (type = 'H')
+                    $query->where('mi.type', 'H')->where('mi.ref_id', $subWhId);
                 }
 
-                $reqList = $query->get(['r.id', 'r.status', 'r.value', 'r.created_at', 'r.treasury_id']);
+                $reqList = $query->get(['r.id', 'r.status', 'r.value', 'r.request_date', 'r.created_at', 'r.treasury_id']);
                 $reqCount = $reqList->count();
                 $disbursementVal = (float)$reqList->where('status', 'Allow')->sum('value');
 
@@ -752,10 +767,10 @@ class WarehouseController extends Controller
                 // Monthly values for chart
                 $monthlyMed = DB::connection('backoffice')->table('medicine_warehouse_request as r')
                     ->where('r.warehouse_id', $wh['warehouse_id'])
-                    ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
+                    ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
                     ->where('r.status', 'Allow')
-                    ->select(DB::raw('MONTH(r.created_at) as m'), DB::raw('sum(r.value) as val'))
-                    ->groupBy(DB::raw('MONTH(r.created_at)'))
+                    ->select(DB::raw("MONTH({$medDateExpr}) as m"), DB::raw('sum(r.value) as val'))
+                    ->groupBy(DB::raw("MONTH({$medDateExpr})"))
                     ->get();
 
                 foreach ($monthlyMed as $mm) {
@@ -776,14 +791,14 @@ class WarehouseController extends Controller
                     ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
                     ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
                     ->where('r.warehouse_id', $wh['warehouse_id'])
-                    ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
+                    ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
                     ->where('r.status', 'Allow')
                     ->where(function($q) { $q->whereNull('r.value')->orWhere('r.value', '<=', 0); })
                     ->select(
-                        DB::raw('MONTH(r.created_at) as m'),
+                        DB::raw("MONTH({$medDateExpr}) as m"),
                         DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d.price, 0), lp.latest_price, 0)))) as val')
                     )
-                    ->groupBy(DB::raw('MONTH(r.created_at)'))
+                    ->groupBy(DB::raw("MONTH({$medDateExpr})"))
                     ->get();
 
                 foreach ($monthlyZeroMed as $mzm) {
@@ -799,32 +814,34 @@ class WarehouseController extends Controller
                     $startMonth = sprintf('%04d-%02d-01', $calGregorianYear, $mInt);
                     $endMonth = sprintf('%04d-%02d-%02d 23:59:59', $calGregorianYear, $mInt, $daysInMonth);
                     $dailyMed = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+                        ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                         ->where('r.warehouse_id', $wh['warehouse_id'])
-                        ->whereBetween('r.created_at', [$startMonth, $endMonth])
+                        ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [substr($startMonth, 0, 10), substr($endMonth, 0, 10)])
                         ->where('r.status', 'Allow');
                     if ($subWhId !== 'all') {
-                        $dailyMed->where('r.treasury_id', $subWhId);
+                        $dailyMed->where('mi.type', 'H')->where('mi.ref_id', $subWhId);
                     }
-                    $dailyMedRows = $dailyMed->select(DB::raw('DAY(r.created_at) as d'), DB::raw('sum(r.value) as val'))
-                        ->groupBy(DB::raw('DAY(r.created_at)'))
+                    $dailyMedRows = $dailyMed->select(DB::raw("DAY({$medDateExpr}) as d"), DB::raw('sum(r.value) as val'))
+                        ->groupBy(DB::raw("DAY({$medDateExpr})"))
                         ->get();
 
                     if ($dailyMedRows->sum('val') <= 0 && $dailyMedRows->count() > 0) {
                         $dailyMedFallback = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+                            ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                             ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
                             ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
                             ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
                             ->where('r.warehouse_id', $wh['warehouse_id'])
-                            ->whereBetween('r.created_at', [$startMonth, $endMonth])
+                            ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [substr($startMonth, 0, 10), substr($endMonth, 0, 10)])
                             ->where('r.status', 'Allow');
                         if ($subWhId !== 'all') {
-                            $dailyMedFallback->where('r.treasury_id', $subWhId);
+                            $dailyMedFallback->where('mi.type', 'H')->where('mi.ref_id', $subWhId);
                         }
                         $dailyMedRows = $dailyMedFallback->select(
-                            DB::raw('DAY(r.created_at) as d'),
+                            DB::raw("DAY({$medDateExpr}) as d"),
                             DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d.price, 0), lp.latest_price, 0)))) as val')
                         )
-                        ->groupBy(DB::raw('DAY(r.created_at)'))
+                        ->groupBy(DB::raw("DAY({$medDateExpr})"))
                         ->get();
                     }
 
@@ -837,43 +854,37 @@ class WarehouseController extends Controller
                     }
                 }
 
-                // Sub-warehouse distribution (Clinical Supplies: resolving treasury, creator, small hosp, and internal warehouse)
-                $subWhDistMed = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-                    ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
-                    ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
-                    ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
-                    ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
-                    ->where('r.warehouse_id', $wh['warehouse_id'])
-                    ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
-                    ->where('r.status', 'Allow');
-
-                if ($subWhId !== 'all') {
-                    $subWhDistMed->where('r.treasury_id', $subWhId);
-                }
-                if ($monthId !== 'all') {
-                    $subWhDistMed->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
-                }
-
-                $subWhDistMedRows = $subWhDistMed->select(
-                    DB::raw("
+                // Sub-warehouse distribution (Clinical Supplies: treasury_id references medicine_inventory.id)
+                $subWhNameExpr = "
                         CASE 
-                            WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
-                            WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
-                            WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
-                            ELSE CONCAT('ใช้ภายใน', mw.name)
-                        END as dept_name
-                    "),
-                    DB::raw('sum(r.value) as val'),
-                    DB::raw('count(*) as reqs')
-                )
-                ->groupBy(DB::raw("
-                        CASE 
-                            WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
+                            WHEN mi.name IS NOT NULL AND mi.name != '' THEN mi.name
                             WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
                             WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
                             ELSE CONCAT('ใช้ภายใน', mw.name)
                         END
-                "))
+                ";
+                $subWhDistMed = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+                    ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
+                    ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
+                    ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
+                    ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
+                    ->where('r.warehouse_id', $wh['warehouse_id'])
+                    ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
+                    ->where('r.status', 'Allow');
+
+                if ($subWhId !== 'all') {
+                    $subWhDistMed->where('mi.type', 'H')->where('mi.ref_id', $subWhId);
+                }
+                if ($monthId !== 'all') {
+                    $subWhDistMed->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
+                }
+
+                $subWhDistMedRows = $subWhDistMed->select(
+                    DB::raw("{$subWhNameExpr} as dept_name"),
+                    DB::raw('sum(r.value) as val'),
+                    DB::raw('count(*) as reqs')
+                )
+                ->groupBy(DB::raw($subWhNameExpr))
                 ->get();
 
                 if ($subWhDistMedRows->sum('val') <= 0 && $subWhDistMedRows->count() > 0) {
@@ -886,41 +897,27 @@ class WarehouseController extends Controller
                         ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
                         ->leftJoin('medicine_drug as d_med', 'l.medicine_id', '=', 'd_med.id')
                         ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
-                        ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
+                        ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                         ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
                         ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
                         ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
                         ->where('r.warehouse_id', $wh['warehouse_id'])
-                        ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
-                        ->where('r.status', '!=', 'Disverify');
+                        ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
+                        ->where('r.status', 'Allow');
 
                     if ($subWhId !== 'all') {
-                        $subWhDistMedFallback->where('r.treasury_id', $subWhId);
+                        $subWhDistMedFallback->where('mi.type', 'H')->where('mi.ref_id', $subWhId);
                     }
                     if ($monthId !== 'all') {
-                        $subWhDistMedFallback->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
+                        $subWhDistMedFallback->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
                     }
 
                     $subWhDistMedRows = $subWhDistMedFallback->select(
-                        DB::raw("
-                            CASE 
-                                WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
-                                WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
-                                WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
-                                ELSE CONCAT('ใช้ภายใน', mw.name)
-                            END as dept_name
-                        "),
+                        DB::raw("{$subWhNameExpr} as dept_name"),
                         DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d_med.price, 0), lp.latest_price, 0)))) as val'),
                         DB::raw('count(distinct r.id) as reqs')
                     )
-                    ->groupBy(DB::raw("
-                            CASE 
-                                WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
-                                WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
-                                WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
-                                ELSE CONCAT('ใช้ภายใน', mw.name)
-                            END
-                    "))
+                    ->groupBy(DB::raw($subWhNameExpr))
                     ->get();
                 }
 
@@ -1043,12 +1040,12 @@ class WarehouseController extends Controller
             $endMonth = sprintf('%04d-%02d-%02d 23:59:59', $calGregorianYear, $mInt, $daysInMonth);
         }
 
-        // 1. Fetch 13 smallhos
+        // 1. Fetch smallhos list (13 network health centers)
         $smallhosList = DB::connection('backoffice')->table('warehouse_smallhos')
             ->orderBy('WAREHOUSE_SMALLHOS_ID')
             ->get(['WAREHOUSE_SMALLHOS_ID as id', 'WAREHOUSE_SMALLHOS_CODE as code', 'WAREHOUSE_SMALLHOS_NAME as name']);
 
-        $selectedRpstName = 'ทุก รพ.สต. ในเครือข่าย (13 แห่ง)';
+        $selectedRpstName = 'ทุก รพ.สต. ในเครือข่าย (' . $smallhosList->count() . ' แห่ง)';
         if ($selectedRpstId !== 'all') {
             $matched = $smallhosList->firstWhere('id', (int)$selectedRpstId);
             if ($matched) {
@@ -1056,31 +1053,16 @@ class WarehouseController extends Controller
             }
         }
 
-        // 2. Mappings
-        $userMap = DB::connection('backoffice')->table('users')
-            ->whereNotNull('SMALL_ID')->where('SMALL_ID', '!=', '')->where('SMALL_ID', '!=', '0')
-            ->pluck('SMALL_ID', 'id')->toArray();
+        // Map legacy warehouse_request.WAREHOUSE_INVEN_ID to the 5 warehouse buckets
+        $invenToWh = [
+            5 => ['key' => 'material', 'name' => 'คลังวัสดุ', 'color' => '#f59e0b'],
+            3 => ['key' => 'dental', 'name' => 'คลังทันตกรรม', 'color' => '#06b6d4'],
+            2 => ['key' => 'medtech', 'name' => 'คลัง LAB', 'color' => '#8b5cf6'],
+            4 => ['key' => 'physical', 'name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981'],
+            7 => ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'],
+        ];
 
-        $personMap = [];
-        $requestsWithSmallhos = DB::connection('backoffice')->table('warehouse_request')
-            ->whereNotNull('WAREHOUSE_SMALLHOS')->where('WAREHOUSE_SMALLHOS', '!=', '')->where('WAREHOUSE_SMALLHOS', '!=', '0')
-            ->select('WAREHOUSE_SAVE_HR_NAME', 'WAREHOUSE_REPORT_HR_NAME', 'WAREHOUSE_SMALLHOS')
-            ->get();
-        foreach ($requestsWithSmallhos as $r) {
-            $sid = (int)$r->WAREHOUSE_SMALLHOS;
-            foreach ([$r->WAREHOUSE_SAVE_HR_NAME, $r->WAREHOUSE_REPORT_HR_NAME] as $nm) {
-                if (!empty($nm)) {
-                    $clean = preg_replace('/^(นาย|นางสาว|นาง|น\.ส\.)\s*/u', '', trim($nm));
-                    $clean = preg_replace('/\s+/', ' ', $clean);
-                    $parts = explode(' ', $clean);
-                    if (!empty($parts[0])) {
-                        $personMap[$parts[0]] = $sid;
-                    }
-                }
-            }
-        }
-
-        // 3. Matrix setup
+        // 2. Matrix setup
         $matrix = [];
         foreach ($smallhosList as $sh) {
             $matrix[$sh->id] = [
@@ -1130,10 +1112,11 @@ class WarehouseController extends Controller
             }
         }
 
-        // 4. Supplies (Material)
+        // 3. Legacy Supplies/Warehouse Requests (mapped accurately by WAREHOUSE_INVEN_ID)
         $suppQuery = DB::connection('backoffice')->table('warehouse_request as w')
             ->join('warehouse_request_sub as s', 'w.WAREHOUSE_ID', '=', 's.WAREHOUSE_REQUEST_ID')
             ->where('w.WAREHOUSE_BUDGET_YEAR', $yearId)
+            ->whereIn('w.WAREHOUSE_INVEN_ID', array_keys($invenToWh))
             ->whereNotNull('w.WAREHOUSE_SMALLHOS')->where('w.WAREHOUSE_SMALLHOS', '!=', '')->where('w.WAREHOUSE_SMALLHOS', '!=', '0');
 
         if ($isMonthlyView) {
@@ -1145,6 +1128,7 @@ class WarehouseController extends Controller
 
         $suppRows = $suppQuery->select(
             'w.WAREHOUSE_ID',
+            'w.WAREHOUSE_INVEN_ID as inven_id',
             'w.WAREHOUSE_REQUEST_CODE as code',
             'w.WAREHOUSE_DATE_WANT as request_date',
             'w.WAREHOUSE_SMALLHOS as small_id',
@@ -1153,31 +1137,41 @@ class WarehouseController extends Controller
             's.WAREHOUSE_REQUEST_SUB_SUM_PRICE as price'
         )->get();
 
-        $suppReqGroup = [];
+        $suppAllowReqGroup = [];
         $suppRequisitionItems = [];
         foreach ($suppRows as $sr) {
             $sid = (int)$sr->small_id;
-            if (isset($matrix[$sid])) {
-                $price = (float)$sr->price;
-                $matrix[$sid]['material'] += $price;
-                $matrix[$sid]['total'] += $price;
-                $suppReqGroup[$sid][$sr->WAREHOUSE_ID] = true;
+            if (!isset($matrix[$sid])) {
+                continue;
+            }
+            $whConf = $invenToWh[(int)$sr->inven_id] ?? $invenToWh[5];
+            $whKey = $whConf['key'];
+            $status = $sr->status ?: 'Pending';
+            $isAllow = ($status === 'Allow');
+            $price = (float)$sr->price;
 
-                // Monthly and Daily Trend
+            if ($isAllow) {
+                $matrix[$sid][$whKey] += $price;
+                $matrix[$sid]['total'] += $price;
+                $suppAllowReqGroup[$sid][$sr->WAREHOUSE_ID] = true;
+
+                // Monthly and Daily Trend (Allow only, reconciled with overview/single warehouse)
                 if (!empty($sr->request_date)) {
                     $ts = strtotime($sr->request_date);
                     $m = (int)date('n', $ts);
                     $d = (int)date('j', $ts);
                     if (isset($monthlyTrend[$m])) {
-                        $monthlyTrend[$m]['material'] += $price;
+                        $monthlyTrend[$m][$whKey] += $price;
                         $monthlyTrend[$m]['total'] += $price;
                     }
                     if ($isMonthlyView && isset($dailyTrend[$d])) {
-                        $dailyTrend[$d]['material'] += $price;
+                        $dailyTrend[$d][$whKey] += $price;
                         $dailyTrend[$d]['total'] += $price;
                     }
                 }
+            }
 
+            if ($status !== 'Disverify') {
                 if (!isset($suppRequisitionItems[$sr->WAREHOUSE_ID])) {
                     $shObj = $smallhosList->firstWhere('id', $sid);
                     $suppRequisitionItems[$sr->WAREHOUSE_ID] = (object)[
@@ -1186,47 +1180,66 @@ class WarehouseController extends Controller
                         'request_date' => $sr->request_date,
                         'smallhos_id' => $sid,
                         'smallhos_name' => $shObj ? $shObj->name : 'รพ.สต.',
-                        'warehouse_key' => 'material',
-                        'warehouse_name' => 'คลังวัสดุ',
-                        'warehouse_color' => '#f59e0b',
+                        'warehouse_key' => $whKey,
+                        'warehouse_name' => $whConf['name'],
+                        'warehouse_color' => $whConf['color'],
                         'requester_name' => $sr->requester_name ?: '-',
-                        'status' => $sr->status ?: 'Pending',
+                        'status' => $status,
                         'item_count' => 0,
                         'total_val' => 0.0,
                     ];
                 }
                 $suppRequisitionItems[$sr->WAREHOUSE_ID]->item_count += 1;
-                $suppRequisitionItems[$sr->WAREHOUSE_ID]->total_val += (float)$sr->price;
+                $suppRequisitionItems[$sr->WAREHOUSE_ID]->total_val += $price;
             }
         }
-        foreach ($suppReqGroup as $sid => $reqs) {
+        foreach ($suppAllowReqGroup as $sid => $reqs) {
             if (isset($matrix[$sid])) {
                 $matrix[$sid]['req_count'] += count($reqs);
             }
         }
 
-        // 5. Medicine Warehouses (Dental, MedTech, Physical, Medical)
-        $medQuery = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-            ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id');
-        if ($isMonthlyView) {
-            $medQuery->whereBetween('r.request_date', [$startMonth, substr($endMonth, 0, 10)]);
-        } else {
-            $medQuery->whereBetween('r.request_date', [$startGregorian, substr($endGregorian, 0, 10)]);
-        }
-
-        $medRows = $medQuery->select(
-            'r.id', 'r.code', 'r.request_date', 'r.warehouse_id', 'mw.name as warehouse_name',
-            'r.created_by', 'r.request_by', 'r.request_by_small_hosp_name', 'r.approve_by_small_hosp_name',
-            'r.status', 'r.value'
-        )->get();
-
-        $medRequisitionItems = [];
+        // 4. Medicine Warehouses (Dental, MedTech, Physical, Medical)
+        // Authoritative link: medicine_warehouse_request.treasury_id = medicine_inventory.id
+        // where medicine_inventory.type = 'S' and medicine_inventory.ref_id = warehouse_smallhos.WAREHOUSE_SMALLHOS_ID
         $whConfigs = [
             2 => ['key' => 'dental', 'name' => 'คลังทันตกรรม', 'color' => '#06b6d4'],
             3 => ['key' => 'medtech', 'name' => 'คลัง LAB', 'color' => '#8b5cf6'],
             4 => ['key' => 'physical', 'name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981'],
             5 => ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'],
         ];
+
+        $medQuery = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+            ->join('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
+            ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
+            ->where('mi.type', 'S')
+            ->whereIn('r.warehouse_id', array_keys($whConfigs));
+        if ($isMonthlyView) {
+            $medQuery->whereBetween('r.request_date', [$startMonth, substr($endMonth, 0, 10)]);
+        } else {
+            $medQuery->whereBetween('r.request_date', [$startGregorian, substr($endGregorian, 0, 10)]);
+        }
+        if ($selectedRpstId !== 'all') {
+            $medQuery->where('mi.ref_id', (int)$selectedRpstId);
+        }
+
+        $medRows = $medQuery->select(
+            'r.id', 'r.code', 'r.request_date', 'r.warehouse_id', 'mw.name as warehouse_name',
+            'mi.ref_id as smallhos_id', 'mi.name as smallhos_name',
+            'r.request_by_small_hosp_name', 'r.status', 'r.value'
+        )->get();
+
+        $medRequisitionItems = [];
+        $medItemCountsMap = [];
+        $allMedIds = $medRows->pluck('id')->toArray();
+        if (!empty($allMedIds)) {
+            $medItemCountsMap = DB::connection('backoffice')->table('medicine_warehouse_request_list')
+                ->whereIn('request_id', $allMedIds)
+                ->select('request_id', DB::raw('COUNT(*) as cnt'))
+                ->groupBy('request_id')
+                ->pluck('cnt', 'request_id')
+                ->toArray();
+        }
 
         $zeroValReqIds = $medRows->filter(fn($r) => (float)$r->value <= 0 && $r->status !== 'Disverify')->pluck('id')->toArray();
         $medReqSubValues = [];
@@ -1240,6 +1253,19 @@ class WarehouseController extends Controller
                 ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
                 ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
                 ->whereIn('l.request_id', $zeroValReqIds)
+                ->where(function ($q) {
+                    $q->where('l.pay_qty', '>', 0)
+                      ->orWhere('l.value', '>', 0)
+                      ->orWhereNotExists(function ($sub) {
+                          $sub->select(DB::raw(1))
+                              ->from('medicine_warehouse_request_list as l2')
+                              ->whereColumn('l2.request_id', 'l.request_id')
+                              ->where(function ($q2) {
+                                  $q2->where('l2.pay_qty', '>', 0)
+                                     ->orWhere('l2.value', '>', 0);
+                              });
+                      });
+                })
                 ->select(
                     'l.request_id',
                     DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d.price, 0), lp.latest_price, 0)))) as calc_val')
@@ -1249,40 +1275,25 @@ class WarehouseController extends Controller
                 ->toArray();
         }
 
+        $allowMedReqIds = [];
         foreach ($medRows as $mr) {
-            $matchedSid = null;
-            if (!empty($mr->created_by) && isset($userMap[$mr->created_by])) {
-                $matchedSid = (int)$userMap[$mr->created_by];
-            } elseif (!empty($mr->request_by) && isset($userMap[$mr->request_by])) {
-                $matchedSid = (int)$userMap[$mr->request_by];
+            $matchedSid = (int)$mr->smallhos_id;
+            if (!isset($matrix[$matchedSid])) {
+                continue;
             }
+            $whConf = $whConfigs[(int)$mr->warehouse_id];
+            $whKey = $whConf['key'];
+            $status = $mr->status ?: 'Pending';
+            $isAllow = ($status === 'Allow');
+            $val = ($status === 'Disverify') ? 0.0 : ((float)$mr->value > 0 ? (float)$mr->value : (float)($medReqSubValues[$mr->id] ?? 0.0));
 
-            if (!$matchedSid) {
-                foreach ([$mr->request_by_small_hosp_name, $mr->approve_by_small_hosp_name] as $nm) {
-                    if (!empty($nm)) {
-                        $clean = preg_replace('/^(นาย|นางสาว|นาง|น\.ส\.)\s*/u', '', trim($nm));
-                        $clean = preg_replace('/\s+/', ' ', $clean);
-                        $parts = explode(' ', $clean);
-                        if (!empty($parts[0]) && isset($personMap[$parts[0]])) {
-                            $matchedSid = $personMap[$parts[0]];
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if ($matchedSid && isset($matrix[$matchedSid])) {
-                if ($selectedRpstId !== 'all' && (int)$selectedRpstId !== $matchedSid) {
-                    continue;
-                }
-                $whConf = $whConfigs[(int)$mr->warehouse_id] ?? ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'];
-                $val = ($mr->status === 'Disverify') ? 0.0 : ((float)$mr->value > 0 ? (float)$mr->value : (float)($medReqSubValues[$mr->id] ?? 0.0));
-                $whKey = $whConf['key'];
+            if ($isAllow) {
+                $allowMedReqIds[] = $mr->id;
                 $matrix[$matchedSid][$whKey] += $val;
                 $matrix[$matchedSid]['total'] += $val;
                 $matrix[$matchedSid]['req_count'] += 1;
 
-                // Monthly and Daily Trend
+                // Monthly and Daily Trend (Allow only, reconciled with overview/single warehouse)
                 if (!empty($mr->request_date)) {
                     $ts = strtotime($mr->request_date);
                     $m = (int)date('n', $ts);
@@ -1296,20 +1307,22 @@ class WarehouseController extends Controller
                         $dailyTrend[$d]['total'] += $val;
                     }
                 }
+            }
 
+            if ($status !== 'Disverify') {
                 $shObj = $smallhosList->firstWhere('id', $matchedSid);
                 $medRequisitionItems[] = (object)[
                     'id' => $mr->id,
                     'code' => $mr->code,
                     'request_date' => $mr->request_date,
                     'smallhos_id' => $matchedSid,
-                    'smallhos_name' => $shObj ? $shObj->name : 'รพ.สต.',
-                    'warehouse_key' => $whConf['key'],
-                    'warehouse_name' => $mr->warehouse_name ?: $whConf['name'],
+                    'smallhos_name' => $shObj ? $shObj->name : ($mr->smallhos_name ?: 'รพ.สต.'),
+                    'warehouse_key' => $whKey,
+                    'warehouse_name' => $whConf['name'],
                     'warehouse_color' => $whConf['color'],
                     'requester_name' => $mr->request_by_small_hosp_name ?: '-',
-                    'status' => $mr->status ?: 'Pending',
-                    'item_count' => 1,
+                    'status' => $status,
+                    'item_count' => (int)($medItemCountsMap[$mr->id] ?? 0),
                     'total_val' => $val,
                 ];
             }
@@ -1361,12 +1374,14 @@ class WarehouseController extends Controller
             }
         }
 
-        // 7. Top Disbursed Items for รพ.สต.
+        // 7. Top Disbursed Items for รพ.สต. (Allow only, mapped by WAREHOUSE_INVEN_ID)
         $suppTopQuery = DB::connection('backoffice')->table('warehouse_request as w')
             ->join('warehouse_request_sub as s', 'w.WAREHOUSE_ID', '=', 's.WAREHOUSE_REQUEST_ID')
             ->leftJoin('supplies as sup', 's.WAREHOUSE_REQUEST_SUB_DETAIL_ID', '=', 'sup.ID')
             ->leftJoin('supplies_unit as u', 'sup.SUP_UNIT_ID', '=', 'u.SUP_UNIT_ID')
             ->where('w.WAREHOUSE_BUDGET_YEAR', $yearId)
+            ->where('w.WAREHOUSE_STATUS', 'Allow')
+            ->whereIn('w.WAREHOUSE_INVEN_ID', array_keys($invenToWh))
             ->whereNotNull('w.WAREHOUSE_SMALLHOS')->where('w.WAREHOUSE_SMALLHOS', '!=', '')->where('w.WAREHOUSE_SMALLHOS', '!=', '0');
 
         if ($isMonthlyView) {
@@ -1381,20 +1396,43 @@ class WarehouseController extends Controller
             'sup.SUP_FSN_NUM as code',
             'sup.SUP_NAME as name',
             'u.SUP_UNIT_NAME as unit_name',
-            DB::raw("'material' as warehouse_key"),
-            DB::raw("'คลังวัสดุ' as warehouse_name"),
-            DB::raw("'#f59e0b' as warehouse_color"),
+            DB::raw("
+                CASE w.WAREHOUSE_INVEN_ID
+                    WHEN 3 THEN 'dental'
+                    WHEN 2 THEN 'medtech'
+                    WHEN 4 THEN 'physical'
+                    WHEN 7 THEN 'medical'
+                    ELSE 'material'
+                END as warehouse_key
+            "),
+            DB::raw("
+                CASE w.WAREHOUSE_INVEN_ID
+                    WHEN 3 THEN 'คลังทันตกรรม'
+                    WHEN 2 THEN 'คลัง LAB'
+                    WHEN 4 THEN 'คลังวัสดุกายภาพบำบัด'
+                    WHEN 7 THEN 'คลังวัสดุการแพทย์'
+                    ELSE 'คลังวัสดุ'
+                END as warehouse_name
+            "),
+            DB::raw("
+                CASE w.WAREHOUSE_INVEN_ID
+                    WHEN 3 THEN '#06b6d4'
+                    WHEN 2 THEN '#8b5cf6'
+                    WHEN 4 THEN '#10b981'
+                    WHEN 7 THEN '#ec4899'
+                    ELSE '#f59e0b'
+                END as warehouse_color
+            "),
             DB::raw('sum(s.WAREHOUSE_REQUEST_SUB_AMOUNT) as total_qty'),
             DB::raw('sum(s.WAREHOUSE_REQUEST_SUB_SUM_PRICE) as total_val')
         )
-        ->groupBy('sup.ID', 'sup.SUP_FSN_NUM', 'sup.SUP_NAME', 'u.SUP_UNIT_NAME')
+        ->groupBy('sup.ID', 'sup.SUP_FSN_NUM', 'sup.SUP_NAME', 'u.SUP_UNIT_NAME', 'w.WAREHOUSE_INVEN_ID')
         ->orderByDesc('total_val')
         ->take(15)
         ->get();
 
-        $medReqIds = array_column($medRequisitionItems, 'id');
         $medTopItems = collect();
-        if (!empty($medReqIds)) {
+        if (!empty($allowMedReqIds)) {
             $latestPriceSub = DB::connection('backoffice')->table('medicine_warehouse_receive_list')
                 ->where('price', '>', 0)
                 ->select('medicine_id', DB::raw('SUBSTRING_INDEX(GROUP_CONCAT(price ORDER BY id DESC), ",", 1) as latest_price'))
@@ -1408,7 +1446,20 @@ class WarehouseController extends Controller
                 })
                 ->leftJoin('medicine_unit_name as mun', 'mu.unit_name_id', '=', 'mun.id')
                 ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
-                ->whereIn('l.request_id', $medReqIds)
+                ->whereIn('l.request_id', $allowMedReqIds)
+                ->where(function ($q) {
+                    $q->where('l.pay_qty', '>', 0)
+                      ->orWhere('l.value', '>', 0)
+                      ->orWhereNotExists(function ($sub) {
+                          $sub->select(DB::raw(1))
+                              ->from('medicine_warehouse_request_list as l2')
+                              ->whereColumn('l2.request_id', 'l.request_id')
+                              ->where(function ($q2) {
+                                  $q2->where('l2.pay_qty', '>', 0)
+                                     ->orWhere('l2.value', '>', 0);
+                              });
+                      });
+                })
                 ->select(
                     'd.id as item_id',
                     'd.drug_code as code',
@@ -1944,28 +1995,29 @@ class WarehouseController extends Controller
                 ->where('active', 'Y')
                 ->count();
 
+            $medDateExpr = 'COALESCE(r.request_date, DATE(r.created_at))';
             $query = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-                ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
+                ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                 ->leftJoin('hrd_person as p', 'r.request_by', '=', 'p.ID')
                 ->leftJoin('hrd_prefix as pref', 'p.HR_PREFIX_ID', '=', 'pref.HR_PREFIX_ID')
                 ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
                 ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
                 ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
                 ->where('r.warehouse_id', $config['warehouse_id'])
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian]);
+                ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)]);
 
             if ($subWhId !== 'all') {
                 $query->where('r.treasury_id', $subWhId);
             }
             if ($monthId !== 'all') {
-                $query->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
+                $query->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
             }
             if (!empty($search)) {
                 $query->where(function ($q) use ($search) {
                     $q->where('r.code', 'like', "%{$search}%")
                       ->orWhere('p.HR_FNAME', 'like', "%{$search}%")
                       ->orWhere('creator.HR_FNAME', 'like', "%{$search}%")
-                      ->orWhere('d.HR_DEPARTMENT_SUB_SUB_NAME', 'like', "%{$search}%")
+                      ->orWhere('mi.name', 'like', "%{$search}%")
                       ->orWhere('creator_d.HR_DEPARTMENT_SUB_SUB_NAME', 'like', "%{$search}%")
                       ->orWhere('r.request_by_small_hosp_name', 'like', "%{$search}%");
                 });
@@ -1981,7 +2033,7 @@ class WarehouseController extends Controller
                 'r.treasury_id as sub_warehouse_id',
                 DB::raw("
                     CASE 
-                        WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
+                        WHEN mi.name IS NOT NULL AND mi.name != '' THEN mi.name
                         WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
                         WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
                         ELSE CONCAT('ใช้ภายใน', mw.name)
@@ -2039,10 +2091,10 @@ class WarehouseController extends Controller
             // Monthly Trend
             $monthlyData = DB::connection('backoffice')->table('medicine_warehouse_request as r')
                 ->where('r.warehouse_id', $config['warehouse_id'])
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
+                ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
                 ->where('r.status', 'Allow')
-                ->select(DB::raw('MONTH(r.created_at) as m'), DB::raw('sum(r.value) as val'), DB::raw('count(*) as reqs'))
-                ->groupBy(DB::raw('MONTH(r.created_at)'))
+                ->select(DB::raw("MONTH({$medDateExpr}) as m"), DB::raw('sum(r.value) as val'), DB::raw('count(*) as reqs'))
+                ->groupBy(DB::raw("MONTH({$medDateExpr})"))
                 ->get();
 
             if ($monthlyData->sum('val') <= 0 && $monthlyData->count() > 0) {
@@ -2056,14 +2108,14 @@ class WarehouseController extends Controller
                     ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
                     ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
                     ->where('r.warehouse_id', $config['warehouse_id'])
-                    ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
+                    ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
                     ->where('r.status', 'Allow')
                     ->select(
-                        DB::raw('MONTH(r.created_at) as m'),
+                        DB::raw("MONTH({$medDateExpr}) as m"),
                         DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d.price, 0), lp.latest_price, 0)))) as val'),
                         DB::raw('count(distinct r.id) as reqs')
                     )
-                    ->groupBy(DB::raw('MONTH(r.created_at)'))
+                    ->groupBy(DB::raw("MONTH({$medDateExpr})"))
                     ->get();
             }
 
@@ -2075,36 +2127,19 @@ class WarehouseController extends Controller
                 }
             }
 
-            // Top Sub-warehouses
-            $subDistQuery = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-                ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
-                ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
-                ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
-                ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
-                ->where('r.warehouse_id', $config['warehouse_id'])
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
-                ->where('r.status', 'Allow');
-
-            if ($monthId !== 'all') {
-                $subDistQuery->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
-            }
-            if ($subWhId !== 'all') {
-                $subDistQuery->where('r.treasury_id', $subWhId);
-            }
-
             // Daily Trend (if specific month)
             if ($isMonthlyView) {
                 $dailyData = DB::connection('backoffice')->table('medicine_warehouse_request as r')
                     ->where('r.warehouse_id', $config['warehouse_id'])
-                    ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
-                    ->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId])
+                    ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
+                    ->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId])
                     ->where('r.status', 'Allow')
                     ->select(
-                        DB::raw('DAY(r.created_at) as d'),
+                        DB::raw("DAY({$medDateExpr}) as d"),
                         DB::raw('sum(r.value) as val'),
                         DB::raw('count(*) as reqs')
                     )
-                    ->groupBy(DB::raw('DAY(r.created_at)'))
+                    ->groupBy(DB::raw("DAY({$medDateExpr})"))
                     ->get();
 
                 if ($dailyData->sum('val') <= 0 && $dailyData->count() > 0) {
@@ -2118,15 +2153,15 @@ class WarehouseController extends Controller
                         ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
                         ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
                         ->where('r.warehouse_id', $config['warehouse_id'])
-                        ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
-                        ->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId])
+                        ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
+                        ->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId])
                         ->where('r.status', 'Allow')
                         ->select(
-                            DB::raw('DAY(r.created_at) as d'),
+                            DB::raw("DAY({$medDateExpr}) as d"),
                             DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d.price, 0), lp.latest_price, 0)))) as val'),
                             DB::raw('count(distinct r.id) as reqs')
                         )
-                        ->groupBy(DB::raw('DAY(r.created_at)'))
+                        ->groupBy(DB::raw("DAY({$medDateExpr})"))
                         ->get();
                 }
 
@@ -2215,11 +2250,11 @@ class WarehouseController extends Controller
                 })
                 ->leftJoin('medicine_unit_name as mun', 'mu.unit_name_id', '=', 'mun.id')
                 ->where('r.warehouse_id', $config['warehouse_id'])
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
+                ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
                 ->where('r.status', 'Allow');
 
             if ($monthId !== 'all') {
-                $top20Query->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
+                $top20Query->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
             }
             if ($subWhId !== 'all') {
                 $top20Query->where('r.treasury_id', $subWhId);
@@ -2442,7 +2477,7 @@ class WarehouseController extends Controller
             ]);
         } else {
             $req = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-                ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
+                ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                 ->leftJoin('hrd_person as p', 'r.request_by', '=', 'p.ID')
                 ->leftJoin('hrd_prefix as pref', 'p.HR_PREFIX_ID', '=', 'pref.HR_PREFIX_ID')
                 ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
@@ -2453,7 +2488,7 @@ class WarehouseController extends Controller
                     'r.*',
                     DB::raw("
                         CASE 
-                            WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
+                            WHEN mi.name IS NOT NULL AND mi.name != '' THEN mi.name
                             WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
                             WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
                             ELSE CONCAT('ใช้ภายใน', mw.name)
@@ -2602,10 +2637,10 @@ class WarehouseController extends Controller
             $mainStock = max(0, $rec - $exp);
 
             $subStocks = DB::connection('backoffice')->table('medicine_warehouse_export as e')
-                ->leftJoin('hrd_department_sub_sub as d', 'e.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
+                ->leftJoin('medicine_inventory as mi', 'e.treasury_id', '=', 'mi.id')
                 ->where('e.medicine_id', $id)
-                ->select(DB::raw("COALESCE(d.HR_DEPARTMENT_SUB_SUB_NAME, 'ไม่ระบุแผนก') as dept_name"), DB::raw('sum(e.quantity) as qty'))
-                ->groupBy('d.HR_DEPARTMENT_SUB_SUB_NAME')
+                ->select(DB::raw("COALESCE(NULLIF(mi.name, ''), 'ไม่ระบุแผนก') as dept_name"), DB::raw('sum(e.quantity) as qty'))
+                ->groupBy('mi.name')
                 ->having('qty', '>', 0)
                 ->limit(10)
                 ->get();
@@ -2613,11 +2648,11 @@ class WarehouseController extends Controller
             if ($subStocks->isEmpty()) {
                 $subStocks = DB::connection('backoffice')->table('medicine_warehouse_request_list as l')
                     ->join('medicine_warehouse_request as r', 'l.request_id', '=', 'r.id')
-                    ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
+                    ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                     ->where('l.medicine_id', $id)
                     ->where('r.status', '!=', 'Disverify')
-                    ->select(DB::raw("COALESCE(NULLIF(d.HR_DEPARTMENT_SUB_SUB_NAME, ''), 'ไม่ระบุแผนก') as dept_name"), DB::raw('sum(COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0)) as qty'))
-                    ->groupBy('d.HR_DEPARTMENT_SUB_SUB_NAME')
+                    ->select(DB::raw("COALESCE(NULLIF(mi.name, ''), 'ไม่ระบุแผนก') as dept_name"), DB::raw('sum(COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0)) as qty'))
+                    ->groupBy('mi.name')
                     ->having('qty', '>', 0)
                     ->limit(10)
                     ->get();
@@ -2781,43 +2816,38 @@ class WarehouseController extends Controller
                 ->select('medicine_id', DB::raw('SUBSTRING_INDEX(GROUP_CONCAT(price ORDER BY id DESC), ",", 1) as latest_price'))
                 ->groupBy('medicine_id');
 
-            $query = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-                ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
-                ->leftJoin('medicine_drug as md', 'l.medicine_id', '=', 'md.id')
-                ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
-                ->leftJoin('hrd_department_sub_sub as d', 'r.treasury_id', '=', 'd.HR_DEPARTMENT_SUB_SUB_ID')
-                ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
-                ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
-                ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
-                ->where('l.medicine_id', $id)
-                ->where('r.status', '!=', 'Disverify')
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian]);
-
-            if ($monthId !== 'all') {
-                $query->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
-            }
-
-            $depts = $query->select(
-                DB::raw("
+            $medDateExpr = 'COALESCE(r.request_date, DATE(r.created_at))';
+            $deptNameExpr = "
                     CASE 
-                        WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
-                        WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
-                        WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
-                        ELSE CONCAT('ใช้ภายใน', mw.name)
-                    END as dept_name
-                "),
-                DB::raw('count(distinct r.id) as req_count'),
-                DB::raw('sum(COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0)) as total_qty'),
-                DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(md.price, 0), lp.latest_price, 0)))) as total_val')
-            )
-            ->groupBy(DB::raw("
-                    CASE 
-                        WHEN d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN d.HR_DEPARTMENT_SUB_SUB_NAME
+                        WHEN mi.name IS NOT NULL AND mi.name != '' THEN mi.name
                         WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
                         WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
                         ELSE CONCAT('ใช้ภายใน', mw.name)
                     END
-            "))
+            ";
+            $query = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+                ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
+                ->leftJoin('medicine_drug as md', 'l.medicine_id', '=', 'md.id')
+                ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
+                ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
+                ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
+                ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
+                ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
+                ->where('l.medicine_id', $id)
+                ->where('r.status', 'Allow')
+                ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)]);
+
+            if ($monthId !== 'all') {
+                $query->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
+            }
+
+            $depts = $query->select(
+                DB::raw("{$deptNameExpr} as dept_name"),
+                DB::raw('count(distinct r.id) as req_count'),
+                DB::raw('sum(COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0)) as total_qty'),
+                DB::raw('sum(COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(md.price, 0), lp.latest_price, 0)))) as total_val')
+            )
+            ->groupBy(DB::raw($deptNameExpr))
             ->orderByDesc('total_val')
             ->get();
 
@@ -2974,6 +3004,7 @@ class WarehouseController extends Controller
             $warehouseMap = ['dental' => 2, 'medtech' => 3, 'physical' => 4, 'medical' => 5];
             $warehouseId = $warehouseMap[$type] ?? 5;
 
+            $medDateExpr = 'COALESCE(r.request_date, DATE(r.created_at))';
             $query = DB::connection('backoffice')->table('medicine_warehouse_request as r')
                 ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
                 ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
@@ -2981,19 +3012,19 @@ class WarehouseController extends Controller
                     $j->on('d.id', '=', 'mu.drug_id')->where('mu.ranking', 1);
                 })
                 ->leftJoin('medicine_unit_name as mun', 'mu.unit_name_id', '=', 'mun.id')
-                ->leftJoin('hrd_department_sub_sub as dept', 'r.treasury_id', '=', 'dept.HR_DEPARTMENT_SUB_SUB_ID')
+                ->leftJoin('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                 ->leftJoin('hrd_person as creator', 'r.created_by', '=', 'creator.ID')
                 ->leftJoin('hrd_department_sub_sub as creator_d', 'creator.HR_DEPARTMENT_SUB_SUB_ID', '=', 'creator_d.HR_DEPARTMENT_SUB_SUB_ID')
                 ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
                 ->where('r.warehouse_id', $warehouseId)
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian]);
+                ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)]);
 
             if (!empty($deptId) && $deptId !== 'null' && is_numeric($deptId)) {
                 $query->where('r.treasury_id', (int)$deptId);
             } elseif (!empty($deptName)) {
                 $query->where(DB::raw("
                     CASE 
-                        WHEN dept.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND dept.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN dept.HR_DEPARTMENT_SUB_SUB_NAME
+                        WHEN mi.name IS NOT NULL AND mi.name != '' THEN mi.name
                         WHEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME IS NOT NULL AND creator_d.HR_DEPARTMENT_SUB_SUB_NAME != '' THEN creator_d.HR_DEPARTMENT_SUB_SUB_NAME
                         WHEN r.request_by_small_hosp_name IS NOT NULL AND r.request_by_small_hosp_name != '' THEN CONCAT('รพ.สต. (', r.request_by_small_hosp_name, ')')
                         ELSE CONCAT('ใช้ภายใน', mw.name)
@@ -3002,7 +3033,7 @@ class WarehouseController extends Controller
             }
 
             if ($monthId !== 'all') {
-                $query->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
+                $query->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
             }
 
             $latestPriceSub = DB::connection('backoffice')->table('medicine_warehouse_receive_list')
@@ -3011,7 +3042,7 @@ class WarehouseController extends Controller
                 ->groupBy('medicine_id');
 
             $items = $query->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
-                ->where('r.status', '!=', 'Disverify')
+                ->where('r.status', 'Allow')
                 ->select(
                     'd.id as item_id',
                     'd.drug_code as code',
@@ -3131,6 +3162,7 @@ class WarehouseController extends Controller
                 ->select('medicine_id', DB::raw('SUBSTRING_INDEX(GROUP_CONCAT(price ORDER BY id DESC), ",", 1) as latest_price'))
                 ->groupBy('medicine_id');
 
+            $medDateExpr = 'COALESCE(r.request_date, DATE(r.created_at))';
             $query = DB::connection('backoffice')->table('medicine_warehouse_request as r')
                 ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
                 ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
@@ -3140,11 +3172,11 @@ class WarehouseController extends Controller
                 })
                 ->leftJoin('medicine_unit_name as mun', 'mu.unit_name_id', '=', 'mun.id')
                 ->where('r.warehouse_id', $config['warehouse_id'])
-                ->whereBetween('r.created_at', [$startGregorian, $endGregorian])
+                ->whereRaw("{$medDateExpr} BETWEEN ? AND ?", [$startGregorian, substr($endGregorian, 0, 10)])
                 ->where('r.status', 'Allow');
 
             if ($monthId !== 'all') {
-                $query->whereRaw('MONTH(r.created_at) = ?', [(int)$monthId]);
+                $query->whereRaw("MONTH({$medDateExpr}) = ?", [(int)$monthId]);
             }
             if ($subWhId !== 'all') {
                 $query->where('r.treasury_id', $subWhId);
@@ -3589,13 +3621,23 @@ class WarehouseController extends Controller
         $itemsMap = [];
         $suppReqIdsSeen = [];
 
-        // 1. General Supplies
+        // 1. Legacy Supplies / Warehouse Requests (mapped accurately by WAREHOUSE_INVEN_ID)
+        $invenToWh = [
+            5 => ['key' => 'material', 'name' => 'คลังวัสดุ', 'color' => '#f59e0b'],
+            3 => ['key' => 'dental', 'name' => 'คลังทันตกรรม', 'color' => '#06b6d4'],
+            2 => ['key' => 'medtech', 'name' => 'คลัง LAB', 'color' => '#8b5cf6'],
+            4 => ['key' => 'physical', 'name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981'],
+            7 => ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'],
+        ];
+
         $suppQuery = DB::connection('backoffice')->table('warehouse_request as w')
             ->join('warehouse_request_sub as s', 'w.WAREHOUSE_ID', '=', 's.WAREHOUSE_REQUEST_ID')
             ->leftJoin('supplies as sup', 's.WAREHOUSE_REQUEST_SUB_DETAIL_ID', '=', 'sup.ID')
             ->leftJoin('supplies_unit as u', 'sup.SUP_UNIT_ID', '=', 'u.SUP_UNIT_ID')
             ->where('w.WAREHOUSE_BUDGET_YEAR', $yearId)
-            ->where('w.WAREHOUSE_SMALLHOS', $id);
+            ->whereIn('w.WAREHOUSE_INVEN_ID', array_keys($invenToWh))
+            ->where('w.WAREHOUSE_SMALLHOS', $id)
+            ->where('w.WAREHOUSE_STATUS', '!=', 'Disverify');
 
         if ($isMonthlyView) {
             $suppQuery->whereRaw('MONTH(w.WAREHOUSE_DATE_WANT) = ?', [(int)$monthId]);
@@ -3603,6 +3645,7 @@ class WarehouseController extends Controller
 
         $suppRows = $suppQuery->select(
             'w.WAREHOUSE_ID as id',
+            'w.WAREHOUSE_INVEN_ID as inven_id',
             'w.WAREHOUSE_REQUEST_CODE as code',
             'w.WAREHOUSE_DATE_WANT as request_date',
             'w.WAREHOUSE_SAVE_HR_NAME as requester',
@@ -3615,21 +3658,31 @@ class WarehouseController extends Controller
             's.WAREHOUSE_REQUEST_SUB_SUM_PRICE as total_val'
         )->get();
 
+        $allowReqCount = 0;
         foreach ($suppRows as $sr) {
+            $whConf = $invenToWh[(int)$sr->inven_id] ?? $invenToWh[5];
             $val = (float)$sr->total_val;
-            $summary['material'] += $val;
-            $summary['total_val'] += $val;
+            $status = $sr->status ?: 'Pending';
+            $isAllow = ($status === 'Allow');
+
+            if ($isAllow) {
+                $summary[$whConf['key']] += $val;
+                $summary['total_val'] += $val;
+            }
 
             if (!isset($suppReqIdsSeen[$sr->id])) {
+                if ($isAllow) {
+                    $allowReqCount++;
+                }
                 $suppReqIdsSeen[$sr->id] = [
                     'id' => $sr->id,
                     'code' => $sr->code ?: '-',
                     'request_date' => $sr->request_date ? substr($sr->request_date, 0, 10) : '-',
-                    'warehouse_name' => 'คลังวัสดุ',
-                    'warehouse_key' => 'material',
-                    'warehouse_color' => '#f59e0b',
+                    'warehouse_name' => $whConf['name'],
+                    'warehouse_key' => $whConf['key'],
+                    'warehouse_color' => $whConf['color'],
                     'requester' => $sr->requester ?: '-',
-                    'status' => $sr->status ?: 'Pending',
+                    'status' => $status,
                     'total_val' => 0.0,
                     'item_count' => 0,
                 ];
@@ -3637,44 +3690,41 @@ class WarehouseController extends Controller
             $suppReqIdsSeen[$sr->id]['total_val'] += $val;
             $suppReqIdsSeen[$sr->id]['item_count'] += 1;
 
-            $itemKey = 'supp_' . ($sr->item_code ?: $sr->item_name);
-            if (!isset($itemsMap[$itemKey])) {
-                $itemsMap[$itemKey] = [
-                    'code' => $sr->item_code ?: '-',
-                    'name' => $sr->item_name ?: 'วัสดุทั่วไป',
-                    'unit' => $sr->unit_name ?: '-',
-                    'warehouse_name' => 'คลังวัสดุ',
-                    'warehouse_key' => 'material',
-                    'warehouse_color' => '#f59e0b',
-                    'qty' => 0,
-                    'total_val' => 0.0,
-                ];
+            if ($isAllow) {
+                $itemKey = 'supp_' . $whConf['key'] . '_' . ($sr->item_code ?: $sr->item_name);
+                if (!isset($itemsMap[$itemKey])) {
+                    $itemsMap[$itemKey] = [
+                        'code' => $sr->item_code ?: '-',
+                        'name' => $sr->item_name ?: 'วัสดุทั่วไป',
+                        'unit' => $sr->unit_name ?: '-',
+                        'warehouse_name' => $whConf['name'],
+                        'warehouse_key' => $whConf['key'],
+                        'warehouse_color' => $whConf['color'],
+                        'qty' => 0,
+                        'total_val' => 0.0,
+                    ];
+                }
+                $itemsMap[$itemKey]['qty'] += (float)$sr->qty;
+                $itemsMap[$itemKey]['total_val'] += $val;
             }
-            $itemsMap[$itemKey]['qty'] += (float)$sr->qty;
-            $itemsMap[$itemKey]['total_val'] += $val;
         }
 
-        // 2. Clinical Warehouses (Medicine, Dental, MedTech, Physical)
-        $userMap = DB::connection('backoffice')->table('users')->where('SMALL_ID', $id)->pluck('id')->toArray();
-        $personNames = DB::connection('backoffice')->table('warehouse_request')
-            ->where('WAREHOUSE_SMALLHOS', $id)
-            ->select('WAREHOUSE_SAVE_HR_NAME', 'WAREHOUSE_REPORT_HR_NAME')
-            ->get();
-        $names = [];
-        foreach ($personNames as $pn) {
-            foreach ([$pn->WAREHOUSE_SAVE_HR_NAME, $pn->WAREHOUSE_REPORT_HR_NAME] as $n) {
-                if (!empty($n)) {
-                    $clean = preg_replace('/^(นาย|นางสาว|นาง|น\.ส\.)\s*/u', '', trim($n));
-                    $clean = preg_replace('/\s+/', ' ', $clean);
-                    $parts = explode(' ', $clean);
-                    if (!empty($parts[0])) $names[] = $parts[0];
-                }
-            }
-        }
-        $names = array_unique($names);
+        // 2. Clinical Warehouses (Dental, MedTech, Physical, Medical)
+        // Authoritative link: medicine_warehouse_request.treasury_id = medicine_inventory.id (type='S', ref_id=WAREHOUSE_SMALLHOS_ID)
+        $whConfigs = [
+            2 => ['key' => 'dental', 'name' => 'คลังทันตกรรม', 'color' => '#06b6d4'],
+            3 => ['key' => 'medtech', 'name' => 'คลัง LAB', 'color' => '#8b5cf6'],
+            4 => ['key' => 'physical', 'name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981'],
+            5 => ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'],
+        ];
 
         $medQuery = DB::connection('backoffice')->table('medicine_warehouse_request as r')
-            ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id');
+            ->join('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
+            ->leftJoin('medicine_warehouse as mw', 'r.warehouse_id', '=', 'mw.id')
+            ->where('mi.type', 'S')
+            ->where('mi.ref_id', $id)
+            ->whereIn('r.warehouse_id', array_keys($whConfigs))
+            ->where('r.status', '!=', 'Disverify');
 
         if ($isMonthlyView) {
             $medQuery->whereBetween('r.request_date', [$startMonth, substr($endMonth, 0, 10)]);
@@ -3682,28 +3732,10 @@ class WarehouseController extends Controller
             $medQuery->whereBetween('r.request_date', [$startGregorian, substr($endGregorian, 0, 10)]);
         }
 
-        $medQuery->where(function ($q) use ($userMap, $names) {
-            if (!empty($userMap)) {
-                $q->whereIn('r.created_by', $userMap)
-                  ->orWhereIn('r.request_by', $userMap);
-            }
-            foreach ($names as $nm) {
-                $q->orWhere('r.request_by_small_hosp_name', 'like', "%{$nm}%")
-                  ->orWhere('r.approve_by_small_hosp_name', 'like', "%{$nm}%");
-            }
-        });
-
         $medReqList = $medQuery->select(
             'r.id', 'r.code', 'r.request_date', 'r.warehouse_id', 'mw.name as warehouse_name',
             'r.request_by_small_hosp_name as requester', 'r.status', 'r.value'
         )->get();
-
-        $whConfigs = [
-            2 => ['key' => 'dental', 'name' => 'คลังทันตกรรม', 'color' => '#06b6d4'],
-            3 => ['key' => 'medtech', 'name' => 'คลัง LAB', 'color' => '#8b5cf6'],
-            4 => ['key' => 'physical', 'name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981'],
-            5 => ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'],
-        ];
 
         $medReqIds = $medReqList->pluck('id')->toArray();
         $latestPriceSub = DB::connection('backoffice')->table('medicine_warehouse_receive_list')
@@ -3722,6 +3754,19 @@ class WarehouseController extends Controller
                 ->leftJoin('medicine_warehouse as mw', 'd.med_warehouse_id', '=', 'mw.id')
                 ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
                 ->whereIn('l.request_id', $medReqIds)
+                ->where(function ($q) {
+                    $q->where('l.pay_qty', '>', 0)
+                      ->orWhere('l.value', '>', 0)
+                      ->orWhereNotExists(function ($sub) {
+                          $sub->select(DB::raw(1))
+                              ->from('medicine_warehouse_request_list as l2')
+                              ->whereColumn('l2.request_id', 'l.request_id')
+                              ->where(function ($q2) {
+                                  $q2->where('l2.pay_qty', '>', 0)
+                                     ->orWhere('l2.value', '>', 0);
+                              });
+                      });
+                })
                 ->select(
                     'l.request_id',
                     'd.drug_code as item_code',
@@ -3744,29 +3789,40 @@ class WarehouseController extends Controller
         }
 
         $medReqMap = [];
+        $allowMedReqIds = [];
         foreach ($medReqList as $mr) {
-            $whConf = $whConfigs[(int)$mr->warehouse_id] ?? ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'];
-            $val = ($mr->status === 'Disverify') ? 0.0 : ((float)$mr->value > 0 ? (float)$mr->value : (float)($medReqItemVals[$mr->id] ?? 0.0));
-            $summary[$whConf['key']] += $val;
-            $summary['total_val'] += $val;
+            $whConf = $whConfigs[(int)$mr->warehouse_id];
+            $status = $mr->status ?: 'Pending';
+            $isAllow = ($status === 'Allow');
+            $val = (float)$mr->value > 0 ? (float)$mr->value : (float)($medReqItemVals[$mr->id] ?? 0.0);
+
+            if ($isAllow) {
+                $allowMedReqIds[$mr->id] = true;
+                $allowReqCount++;
+                $summary[$whConf['key']] += $val;
+                $summary['total_val'] += $val;
+            }
 
             $medReqMap[$mr->id] = [
                 'id' => $mr->id,
                 'code' => $mr->code ?: '-',
                 'request_date' => $mr->request_date ? substr($mr->request_date, 0, 10) : '-',
-                'warehouse_name' => ((int)$mr->warehouse_id === 3) ? 'คลัง LAB' : ($whConf['name'] ?? $mr->warehouse_name),
+                'warehouse_name' => $whConf['name'],
                 'warehouse_key' => $whConf['key'],
                 'warehouse_color' => $whConf['color'],
                 'requester' => $mr->requester ?: '-',
-                'status' => $mr->status ?: 'Pending',
+                'status' => $status,
                 'total_val' => $val,
                 'item_count' => $medReqItemCounts[$mr->id] ?? 0,
             ];
         }
 
         foreach ($medItems as $mi) {
-            $whConf = $whConfigs[(int)$mi->warehouse_id] ?? ['key' => 'medical', 'name' => 'คลังเวชภัณฑ์', 'color' => '#ec4899'];
-            $whName = ((int)$mi->warehouse_id === 3) ? 'คลัง LAB' : ($whConf['name'] ?? $mi->warehouse_name);
+            if (!isset($allowMedReqIds[$mi->request_id])) {
+                continue;
+            }
+            $whConf = $whConfigs[(int)$mi->warehouse_id] ?? ['key' => 'medical', 'name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899'];
+            $whName = $whConf['name'];
             $itemKey = 'med_' . ($mi->item_code ?: $mi->item_name);
             if (!isset($itemsMap[$itemKey])) {
                 $itemsMap[$itemKey] = [
@@ -3786,7 +3842,7 @@ class WarehouseController extends Controller
 
         $allReqs = array_merge(array_values($suppReqIdsSeen), array_values($medReqMap));
         usort($allReqs, fn($a, $b) => strcmp($b['request_date'], $a['request_date']));
-        $summary['req_count'] = count($allReqs);
+        $summary['req_count'] = $allowReqCount;
 
         $allItems = array_values($itemsMap);
         usort($allItems, fn($a, $b) => $b['total_val'] <=> $a['total_val']);
@@ -3852,7 +3908,62 @@ class WarehouseController extends Controller
         ];
         $rpstList = [];
 
-        if ($whKey === 'material') {
+        $whKeyToInven = [
+            'material' => 5,
+            'dental' => 3,
+            'medtech' => 2,
+            'physical' => 4,
+            'medical' => 7,
+        ];
+        $whNames = [
+            2 => ['name' => 'คลังทันตกรรม', 'color' => '#06b6d4', 'key' => 'dental'],
+            3 => ['name' => 'คลัง LAB', 'color' => '#8b5cf6', 'key' => 'medtech'],
+            4 => ['name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981', 'key' => 'physical'],
+            5 => ['name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899', 'key' => 'medical'],
+        ];
+        $invenNames = [
+            5 => ['name' => 'คลังวัสดุ', 'color' => '#f59e0b', 'key' => 'material'],
+            3 => ['name' => 'คลังทันตกรรม', 'color' => '#06b6d4', 'key' => 'dental'],
+            2 => ['name' => 'คลัง LAB', 'color' => '#8b5cf6', 'key' => 'medtech'],
+            4 => ['name' => 'คลังวัสดุกายภาพบำบัด', 'color' => '#10b981', 'key' => 'physical'],
+            7 => ['name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899', 'key' => 'medical'],
+        ];
+
+        $isSuppliesItem = ($whKey === 'material');
+        $drugObj = null;
+        if (!$isSuppliesItem) {
+            $drugQuery = DB::connection('backoffice')->table('medicine_drug as d')
+                ->leftJoin('medicine_warehouse as mw', 'd.med_warehouse_id', '=', 'mw.id')
+                ->leftJoin('medicine_unit as mu', function ($j) {
+                    $j->on('d.id', '=', 'mu.drug_id')->where('mu.ranking', 1);
+                })
+                ->leftJoin('medicine_unit_name as mun', 'mu.unit_name_id', '=', 'mun.id');
+
+            if ($itemId) {
+                $drugQuery->where('d.id', $itemId);
+                if (!empty($code)) {
+                    $drugQuery->where('d.drug_code', $code);
+                }
+            } else {
+                $drugQuery->where('d.drug_code', $code);
+            }
+
+            $drugObj = $drugQuery->select(
+                'd.id', 'd.drug_code as code',
+                DB::raw("COALESCE(NULLIF(d.trade_name, ''), NULLIF(d.generic_name, ''), d.drug_code) as name"),
+                DB::raw("COALESCE(mun.name, mu.new_unitname, '') as unit_name"),
+                'd.med_warehouse_id',
+                'mw.name as warehouse_name'
+            )->first();
+
+            if (!$drugObj) {
+                // Historical warehouse_request items mapped into dental/medtech/physical/medical
+                $isSuppliesItem = true;
+            }
+        }
+
+        if ($isSuppliesItem) {
+            $invenId = $whKeyToInven[$whKey] ?? 5;
             $itemQuery = DB::connection('backoffice')->table('supplies as sup')
                 ->leftJoin('supplies_unit as u', 'sup.SUP_UNIT_ID', '=', 'u.SUP_UNIT_ID');
             if ($itemId) {
@@ -3861,12 +3972,14 @@ class WarehouseController extends Controller
                 $itemQuery->where('sup.SUP_FSN_NUM', $code);
             }
             $itemObj = $itemQuery->select('sup.ID', 'sup.SUP_FSN_NUM as code', 'sup.SUP_NAME as name', 'u.SUP_UNIT_NAME as unit_name')->first();
+            $iConf = $invenNames[$invenId] ?? $invenNames[5];
             if ($itemObj) {
                 $itemInfo['code'] = $itemObj->code;
                 $itemInfo['name'] = $itemObj->name;
                 $itemInfo['unit_name'] = $itemObj->unit_name ?: 'หน่วย';
-                $itemInfo['warehouse_name'] = 'คลังวัสดุ';
-                $itemInfo['warehouse_color'] = '#f59e0b';
+                $itemInfo['warehouse_name'] = $iConf['name'];
+                $itemInfo['warehouse_color'] = $iConf['color'];
+                $itemInfo['warehouse_key'] = $iConf['key'];
             }
 
             $query = DB::connection('backoffice')->table('warehouse_request as w')
@@ -3874,6 +3987,8 @@ class WarehouseController extends Controller
                 ->leftJoin('supplies as sup', 's.WAREHOUSE_REQUEST_SUB_DETAIL_ID', '=', 'sup.ID')
                 ->leftJoin('warehouse_smallhos as sh', 'w.WAREHOUSE_SMALLHOS', '=', 'sh.WAREHOUSE_SMALLHOS_ID')
                 ->where('w.WAREHOUSE_BUDGET_YEAR', $yearId)
+                ->where('w.WAREHOUSE_INVEN_ID', $invenId)
+                ->where('w.WAREHOUSE_STATUS', 'Allow')
                 ->whereNotNull('w.WAREHOUSE_SMALLHOS')->where('w.WAREHOUSE_SMALLHOS', '!=', '')->where('w.WAREHOUSE_SMALLHOS', '!=', '0');
 
             if ($itemId) {
@@ -3913,67 +4028,14 @@ class WarehouseController extends Controller
                 $itemInfo['total_val'] += (float)$r->total_val;
             }
         } else {
-            // Medicine / Clinical
-            $drugQuery = DB::connection('backoffice')->table('medicine_drug as d')
-                ->leftJoin('medicine_warehouse as mw', 'd.med_warehouse_id', '=', 'mw.id')
-                ->leftJoin('medicine_unit as mu', function ($j) {
-                    $j->on('d.id', '=', 'mu.drug_id')->where('mu.ranking', 1);
-                })
-                ->leftJoin('medicine_unit_name as mun', 'mu.unit_name_id', '=', 'mun.id');
-
-            if ($itemId) {
-                $drugQuery->where('d.id', $itemId);
-            } else {
-                $drugQuery->where('d.drug_code', $code);
-            }
-
-            $drugObj = $drugQuery->select(
-                'd.id', 'd.drug_code as code',
-                DB::raw("COALESCE(NULLIF(d.trade_name, ''), NULLIF(d.generic_name, ''), d.drug_code) as name"),
-                DB::raw("COALESCE(mun.name, mu.new_unitname, '') as unit_name"),
-                'd.med_warehouse_id',
-                'mw.name as warehouse_name'
-            )->first();
-
-            $whNames = [
-                2 => ['name' => 'คลังทันตกรรม', 'color' => '#06b6d4', 'key' => 'dental'],
-                3 => ['name' => 'คลัง LAB', 'color' => '#8b5cf6', 'key' => 'medtech'],
-                4 => ['name' => 'คลังกายภาพ', 'color' => '#10b981', 'key' => 'physical'],
-                5 => ['name' => 'คลังวัสดุการแพทย์', 'color' => '#ec4899', 'key' => 'medical'],
-            ];
-
-            if ($drugObj) {
-                $itemInfo['code'] = $drugObj->code;
-                $itemInfo['name'] = $drugObj->name;
-                $itemInfo['unit_name'] = $drugObj->unit_name ?: 'หน่วย';
-                $wConf = $whNames[(int)$drugObj->med_warehouse_id] ?? ['name' => $drugObj->warehouse_name ?: 'คลังเวชภัณฑ์', 'color' => '#8b5cf6', 'key' => 'medical'];
-                $itemInfo['warehouse_name'] = $wConf['name'];
-                $itemInfo['warehouse_color'] = $wConf['color'];
-                $itemInfo['warehouse_key'] = $wConf['key'];
-            }
-
-            $userMap = DB::connection('backoffice')->table('users')
-                ->whereNotNull('SMALL_ID')->where('SMALL_ID', '!=', '')->where('SMALL_ID', '!=', '0')
-                ->pluck('SMALL_ID', 'id')->toArray();
-
-            $personMap = [];
-            $requestsWithSmallhos = DB::connection('backoffice')->table('warehouse_request')
-                ->whereNotNull('WAREHOUSE_SMALLHOS')->where('WAREHOUSE_SMALLHOS', '!=', '')->where('WAREHOUSE_SMALLHOS', '!=', '0')
-                ->select('WAREHOUSE_SAVE_HR_NAME', 'WAREHOUSE_REPORT_HR_NAME', 'WAREHOUSE_SMALLHOS')
-                ->get();
-            foreach ($requestsWithSmallhos as $r) {
-                $sid = (int)$r->WAREHOUSE_SMALLHOS;
-                foreach ([$r->WAREHOUSE_SAVE_HR_NAME, $r->WAREHOUSE_REPORT_HR_NAME] as $nm) {
-                    if (!empty($nm)) {
-                        $clean = preg_replace('/^(นาย|นางสาว|นาง|น\.ส\.)\s*/u', '', trim($nm));
-                        $clean = preg_replace('/\s+/', ' ', $clean);
-                        $parts = explode(' ', $clean);
-                        if (!empty($parts[0])) {
-                            $personMap[$parts[0]] = $sid;
-                        }
-                    }
-                }
-            }
+            // Medicine / Clinical (authoritative join via medicine_inventory.type = 'S')
+            $itemInfo['code'] = $drugObj->code;
+            $itemInfo['name'] = $drugObj->name;
+            $itemInfo['unit_name'] = $drugObj->unit_name ?: 'หน่วย';
+            $wConf = $whNames[(int)$drugObj->med_warehouse_id] ?? ['name' => $drugObj->warehouse_name ?: 'คลังเวชภัณฑ์', 'color' => '#ec4899', 'key' => 'medical'];
+            $itemInfo['warehouse_name'] = $wConf['name'];
+            $itemInfo['warehouse_color'] = $wConf['color'];
+            $itemInfo['warehouse_key'] = $wConf['key'];
 
             $latestPriceSub = DB::connection('backoffice')->table('medicine_warehouse_receive_list')
                 ->where('price', '>', 0)
@@ -3981,10 +4043,26 @@ class WarehouseController extends Controller
                 ->groupBy('medicine_id');
 
             $medQuery = DB::connection('backoffice')->table('medicine_warehouse_request as r')
+                ->join('medicine_inventory as mi', 'r.treasury_id', '=', 'mi.id')
                 ->join('medicine_warehouse_request_list as l', 'r.id', '=', 'l.request_id')
                 ->leftJoin('medicine_drug as d', 'l.medicine_id', '=', 'd.id')
                 ->leftJoinSub($latestPriceSub, 'lp', 'l.medicine_id', '=', 'lp.medicine_id')
-                ->where('r.status', '!=', 'Disverify');
+                ->where('mi.type', 'S')
+                ->whereIn('r.warehouse_id', array_keys($whNames))
+                ->where('r.status', 'Allow')
+                ->where(function ($q) {
+                    $q->where('l.pay_qty', '>', 0)
+                      ->orWhere('l.value', '>', 0)
+                      ->orWhereNotExists(function ($sub) {
+                          $sub->select(DB::raw(1))
+                              ->from('medicine_warehouse_request_list as l2')
+                              ->whereColumn('l2.request_id', 'l.request_id')
+                              ->where(function ($q2) {
+                                  $q2->where('l2.pay_qty', '>', 0)
+                                     ->orWhere('l2.value', '>', 0);
+                              });
+                      });
+                });
 
             if ($isMonthlyView) {
                 $medQuery->whereBetween('r.request_date', [$startMonth, substr($endMonth, 0, 10)]);
@@ -3999,56 +4077,42 @@ class WarehouseController extends Controller
             }
 
             $medRows = $medQuery->select(
-                'r.id as request_id', 'r.code as request_code', 'r.request_date',
-                'r.created_by', 'r.request_by', 'r.request_by_small_hosp_name', 'r.approve_by_small_hosp_name',
+                'r.id as request_id', 'r.request_date',
+                'mi.ref_id as smallhos_id', 'mi.name as smallhos_name',
                 DB::raw('COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) as qty'),
                 DB::raw('COALESCE(NULLIF(l.value, 0), (COALESCE(NULLIF(l.pay_qty, 0), l.req_qty, 0) * COALESCE(NULLIF(l.unit_price, 0), NULLIF(d.price, 0), lp.latest_price, 0))) as total_val')
             )->get();
 
             $rpstGroup = [];
+            $rpstReqSeen = [];
             foreach ($medRows as $mr) {
-                $matchedSid = null;
-                if (!empty($mr->created_by) && isset($userMap[$mr->created_by])) {
-                    $matchedSid = (int)$userMap[$mr->created_by];
-                } elseif (!empty($mr->request_by) && isset($userMap[$mr->request_by])) {
-                    $matchedSid = (int)$userMap[$mr->request_by];
-                }
+                $matchedSid = (int)$mr->smallhos_id;
                 if (!$matchedSid) {
-                    foreach ([$mr->request_by_small_hosp_name, $mr->approve_by_small_hosp_name] as $nm) {
-                        if (!empty($nm)) {
-                            $clean = preg_replace('/^(นาย|นางสาว|นาง|น\.ส\.)\s*/u', '', trim($nm));
-                            $clean = preg_replace('/\s+/', ' ', $clean);
-                            $parts = explode(' ', $clean);
-                            if (!empty($parts[0]) && isset($personMap[$parts[0]])) {
-                                $matchedSid = $personMap[$parts[0]];
-                                break;
-                            }
-                        }
-                    }
+                    continue;
                 }
-
-                if ($matchedSid) {
-                    if (!isset($rpstGroup[$matchedSid])) {
-                        $sh = $smallhosList->get($matchedSid);
-                        $rpstGroup[$matchedSid] = [
-                            'rpst_id' => $matchedSid,
-                            'rpst_code' => $sh ? $sh->code : '-',
-                            'rpst_name' => $sh ? $sh->name : 'รพ.สต.',
-                            'qty' => 0.0,
-                            'total_val' => 0.0,
-                            'req_count' => 0,
-                            'last_date' => $mr->request_date,
-                        ];
-                    }
-                    $rpstGroup[$matchedSid]['qty'] += (float)$mr->qty;
-                    $rpstGroup[$matchedSid]['total_val'] += (float)$mr->total_val;
+                if (!isset($rpstGroup[$matchedSid])) {
+                    $sh = $smallhosList->get($matchedSid);
+                    $rpstGroup[$matchedSid] = [
+                        'rpst_id' => $matchedSid,
+                        'rpst_code' => $sh ? $sh->code : '-',
+                        'rpst_name' => $sh ? $sh->name : ($mr->smallhos_name ?: 'รพ.สต.'),
+                        'qty' => 0.0,
+                        'total_val' => 0.0,
+                        'req_count' => 0,
+                        'last_date' => $mr->request_date,
+                    ];
+                }
+                $rpstGroup[$matchedSid]['qty'] += (float)$mr->qty;
+                $rpstGroup[$matchedSid]['total_val'] += (float)$mr->total_val;
+                if (!isset($rpstReqSeen[$matchedSid][$mr->request_id])) {
+                    $rpstReqSeen[$matchedSid][$mr->request_id] = true;
                     $rpstGroup[$matchedSid]['req_count'] += 1;
-                    if ($mr->request_date > $rpstGroup[$matchedSid]['last_date']) {
-                        $rpstGroup[$matchedSid]['last_date'] = $mr->request_date;
-                    }
-                    $itemInfo['total_qty'] += (float)$mr->qty;
-                    $itemInfo['total_val'] += (float)$mr->total_val;
                 }
+                if ($mr->request_date > $rpstGroup[$matchedSid]['last_date']) {
+                    $rpstGroup[$matchedSid]['last_date'] = $mr->request_date;
+                }
+                $itemInfo['total_qty'] += (float)$mr->qty;
+                $itemInfo['total_val'] += (float)$mr->total_val;
             }
 
             uasort($rpstGroup, fn($a, $b) => $b['qty'] <=> $a['qty']);

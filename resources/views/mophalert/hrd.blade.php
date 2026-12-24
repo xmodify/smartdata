@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SmartData | ระบบแจ้งเตือน Moph Alert')
+@section('title', 'SmartData | ประชาสัมพันธ์เจ้าหน้าที่ (MOPH Alert)')
 
 @section('topbar_actions')
     <a href="{{ route('dashboard') }}" class="btn btn-light btn-sm fw-bold shadow-sm"
@@ -241,10 +241,10 @@
     <div class="page-header-container d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div class="report-title-box">
             <h5 class="fw-bold mb-1 text-dark">
-                <i class="fas fa-bell text-success me-2"></i>ระบบส่งการแจ้งเตือน Moph Alert (งานบุคลากร)
+                <i class="fas fa-bullhorn text-success me-2"></i>ประชาสัมพันธ์และแจ้งเตือนเจ้าหน้าที่ (MOPH Alert)
             </h5>
             <p class="text-muted small mb-0">
-                กรองหน่วยงาน เลือกรายชื่อเจ้าหน้าที่ (ดึงเฉพาะสถานะปกติจาก Backoffice) แล้วส่งข้อความเข้า LINE OA และแอปหมอพร้อม
+                เลือกส่งข่าวประชาสัมพันธ์และแจ้งเตือนถึงเจ้าหน้าที่รายบุคคล รายหน่วยงาน หรือทั้ง รพ. ผ่าน LINE OA และแอปหมอพร้อม
             </p>
         </div>
 

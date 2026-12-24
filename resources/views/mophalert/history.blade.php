@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SmartData | ประวัติการส่งแจ้งเตือน Moph Alert')
+@section('title', 'SmartData | ประวัติการประชาสัมพันธ์และแจ้งเตือน')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('vendor/flatpickr/flatpickr.min.css') }}">
@@ -104,7 +104,7 @@
         <div class="min-w-0">
             <h5 class="fw-bold mb-0 text-dark d-flex align-items-center flex-wrap gap-2">
                 <span>
-                    <i class="fas fa-history text-primary me-2"></i>ประวัติการส่งแจ้งเตือน MOPH Alert
+                    <i class="fas fa-history text-primary me-2"></i>ประวัติการประชาสัมพันธ์และแจ้งเตือน
                 </span>
                 @if($mophAlert && $mophAlert->active === 'Y')
                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.72rem;">

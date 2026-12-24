@@ -26,7 +26,7 @@ class ModulePermissionTest extends TestCase
     public function test_all_twelve_modules_and_sub_module_routes_are_valid(): void
     {
         $modules = SysModule::where('is_active', true)->with('activeSubModules')->get();
-        $this->assertCount(14, $modules);
+        $this->assertCount(13, $modules);
 
         foreach ($modules as $mod) {
             $this->assertGreaterThan(0, $mod->activeSubModules->count(), "Module {$mod->code} has no sub-modules");
@@ -57,7 +57,7 @@ class ModulePermissionTest extends TestCase
         $this->actingAs($admin)->get('/hosxp/stats')->assertStatus(200);
         $this->actingAs($admin)->get('/hosxp/refer')->assertStatus(200);
         $this->actingAs($admin)->get('/hosxp/death')->assertStatus(200);
-        $this->actingAs($admin)->get('/dashboards')->assertStatus(200);
+        $this->actingAs($admin)->get('/dashboards')->assertRedirect('/hosxp');
         $this->actingAs($admin)->get('/mra/opd')->assertStatus(200);
         $this->actingAs($admin)->get('/mra/ipd')->assertStatus(200);
         $this->actingAs($admin)->get('/admin')->assertStatus(200);
@@ -76,21 +76,23 @@ class ModulePermissionTest extends TestCase
         ]);
 
         $hosxpMod = SysModule::where('code', 'hosxp')->firstOrFail();
-        $dashMod = SysModule::where('code', 'dashboard')->firstOrFail();
-        $user->sysModules()->sync([$hosxpMod->id, $dashMod->id]);
+        $user->sysModules()->sync([$hosxpMod->id]);
         PermissionService::clearUserCache($user->id);
 
         // Hub shows assigned modules and hides unassigned modules
         $this->actingAs($user)->get('/dashboard')
             ->assertStatus(200)
             ->assertSee('HOSxP')
-            ->assertSee('Dashboards')
+            ->assertDontSee('Dashboards')
             ->assertDontSee('ศูนย์ยืม-คืน');
 
-        // Allowed main modules & their routes
+        // Allowed main modules & their routes (including merged HOSxP monitors)
         $this->actingAs($user)->get('/hosxp')->assertStatus(200);
         $this->actingAs($user)->get('/hosxp/opd')->assertStatus(200);
-        $this->actingAs($user)->get('/dashboards')->assertStatus(200);
+        $this->actingAs($user)->get('/dashboards')->assertRedirect('/hosxp');
+        $this->assertTrue($user->fresh()->canModule('dashboard.ipd_wait_dch'));
+        $this->assertTrue($user->fresh()->canModule('dashboard.oapp'));
+        $this->assertFalse($user->fresh()->canModule('dashboard.backup_hosxp'));
 
         // Unauthorized main modules must return 403
         $this->actingAs($user)->get('/backoffice/hrd')->assertStatus(403);
@@ -159,37 +161,37 @@ class ModulePermissionTest extends TestCase
         ]);
 
         $hosxpMod = SysModule::where('code', 'hosxp')->firstOrFail();
-        $dashMod = SysModule::where('code', 'dashboard')->firstOrFail();
         $pharSub = \App\Models\SysSubModule::where('code', 'hosxp.phar')->firstOrFail();
+        $waitDchSub = \App\Models\SysSubModule::where('code', 'dashboard.ipd_wait_dch')->firstOrFail();
 
-        // Assign hosxp (restricted to hosxp.phar only) + dashboard (unrestricted = all sub-modules)
+        // Assign hosxp restricted to hosxp.phar + dashboard.ipd_wait_dch only
         $this->actingAs($admin)->put("/admin/users/{$user->id}", [
             'name' => 'Restricted Phar Staff',
             'email' => 'phar_only_01@example.com',
             'username' => 'phar_only_01',
             'role' => 'user',
             'active' => '1',
-            'module_ids' => [$hosxpMod->id, $dashMod->id],
-            'sub_module_ids' => [$pharSub->id],
+            'module_ids' => [$hosxpMod->id],
+            'sub_module_ids' => [$pharSub->id, $waitDchSub->id],
         ])->assertRedirect('/admin/users');
 
         $fresh = $user->fresh();
-        // Allowed: hosxp.phar & all dashboard sub-modules
+        // Allowed: hosxp.phar & dashboard.ipd_wait_dch
         $this->assertTrue($fresh->canModule('hosxp.phar'));
-        $this->assertTrue($fresh->canModule('dashboard.overview'));
         $this->assertTrue($fresh->canModule('dashboard.ipd_wait_dch'));
 
-        // Restricted out within hosxp: hosxp.opd, hosxp.overview must return 403
+        // Restricted out within hosxp: hosxp.opd, hosxp.overview, dashboard.oapp must be denied
         $this->assertFalse($fresh->canModule('hosxp.opd'));
         $this->assertFalse($fresh->canModule('hosxp.overview'));
+        $this->assertFalse($fresh->canModule('dashboard.oapp'));
         $this->actingAs($fresh)->get('/hosxp/opd')->assertStatus(403);
         $this->actingAs($fresh)->get('/hosxp')->assertStatus(403);
-        $this->actingAs($fresh)->get('/dashboards')->assertStatus(200);
+        $this->actingAs($fresh)->get('/dashboards')->assertRedirect('/hosxp/phar');
 
         // Hub entry URL for hosxp should smartly point directly to /hosxp/phar
         $accessibleHosxp = $fresh->accessibleModules()->firstWhere('code', 'hosxp');
         $this->assertNotNull($accessibleHosxp);
-        $this->assertCount(1, $accessibleHosxp->activeSubModules);
+        $this->assertCount(2, $accessibleHosxp->activeSubModules);
         $this->assertStringContainsString('/hosxp/phar', $accessibleHosxp->resolved_entry_url);
     }
 

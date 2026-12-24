@@ -471,7 +471,11 @@ class PermissionService
         $path = ltrim(request()->path(), '/');
 
         $detectedCode = match (true) {
-            str_starts_with($routeName, 'hosxp.') || str_starts_with($path, 'hosxp') => 'hosxp',
+            str_starts_with($routeName, 'hosxp.')
+                || str_starts_with($path, 'hosxp')
+                || $routeName === 'dashboard.hub'
+                || str_starts_with($routeName, 'dashboard.oapp')
+                || str_starts_with($routeName, 'ipd.wait_dchsummary') => 'hosxp',
             str_starts_with($routeName, 'backoffice.hrd')
                 || str_starts_with($routeName, 'backoffice.salary')
                 || str_starts_with($path, 'backoffice/hrd')
@@ -479,10 +483,6 @@ class PermissionService
             str_starts_with($routeName, 'backoffice.warehouse') || str_starts_with($path, 'backoffice/warehouse') => 'warehouse',
             str_starts_with($routeName, 'backoffice.asset') || str_starts_with($path, 'backoffice/asset') => 'asset',
             str_starts_with($routeName, 'backoffice.incident') || str_starts_with($path, 'backoffice/incident') => 'incident',
-            $routeName === 'dashboard.hub'
-                || str_starts_with($routeName, 'dashboard.oapp')
-                || str_starts_with($routeName, 'ipd.wait_dchsummary')
-                || $routeName === 'mophnotify.backup_hosxp' => 'dashboard',
             str_starts_with($routeName, 'skpcard.') || str_starts_with($path, 'skpcard') => 'skpcard',
             str_starts_with($routeName, 'lend.') || str_starts_with($path, 'lend') => 'lend',
             str_starts_with($routeName, 'welfare.') || str_starts_with($path, 'welfare') => 'welfare',
@@ -490,7 +490,10 @@ class PermissionService
             str_starts_with($routeName, 'mophalert.') || str_starts_with($path, 'mophalert') => 'moph_alert',
             str_starts_with($routeName, 'mra.') || str_starts_with($path, 'mra') => 'mra',
             str_starts_with($routeName, 'kpi.') || str_starts_with($path, 'kpi') => 'kpi',
-            str_starts_with($routeName, 'admin.') || str_starts_with($routeName, 'license.') || str_starts_with($path, 'admin') => 'admin',
+            str_starts_with($routeName, 'admin.')
+                || str_starts_with($routeName, 'license.')
+                || str_starts_with($path, 'admin')
+                || $routeName === 'mophnotify.backup_hosxp' => 'admin',
             default => null,
         };
 

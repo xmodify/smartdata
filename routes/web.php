@@ -67,9 +67,12 @@ Route::middleware(['auth'])->group(function () {
     // Profile Routes
     Route::put('/profile/password', [App\Http\Controllers\ProfileController::class, 'updatePassword'])->name('profile.password.update');
 
-    // ─── Module 3: ศูนย์รวม Dashboard / จอแสดงผล ──────────────────────
-    Route::get('/dashboards', [App\Http\Controllers\HubController::class, 'dashboardHub'])
-        ->middleware('module.access:dashboard.overview,view')
+    // ─── Realtime Monitors (merged into HOSxP; keep legacy URLs working) ──
+    Route::get('/dashboards', function (\Illuminate\Http\Request $request) {
+        $hosxp = \App\Services\PermissionService::getAccessibleModules($request->user())->firstWhere('code', 'hosxp');
+        return redirect($hosxp ? $hosxp->resolved_entry_url : route('dashboard'));
+    })
+        ->middleware('module.access:hosxp,view')
         ->name('dashboard.hub');
 
     Route::middleware(['module.access:dashboard.ipd_wait_dch,view'])->group(function () {

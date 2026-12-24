@@ -50,8 +50,7 @@
         'backoffice.incident.nrls_edit' => '#d97706',
         'backoffice.incident.rca'       => '#7c3aed',
 
-        // Dashboards
-        'dashboard.overview'     => '#7c3aed',
+        // Monitors (HOSxP / Admin)
         'dashboard.ipd_wait_dch' => '#dc2626',
         'dashboard.oapp'         => '#2563eb',
         'dashboard.backup_hosxp' => '#059669',

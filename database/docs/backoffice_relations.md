@@ -46,10 +46,10 @@
 * `checkin_shift_summary.user_id` = `hrd_person.id` — `HrdController`
 * `hrd_department_sub_sub.hr_department_sub_sub_id` = `risk_rep.riskrep_department_sub` — `IncidentController`
 * `hrd_department_sub_sub.hr_department_sub_sub_id` = `warehouse_request.warehouse_dep_sub_sub_id` — `WarehouseController`
-* `hrd_department_sub_sub.hr_department_sub_sub_id` = `medicine_warehouse_request.treasury_id` — `WarehouseController`
+* `medicine_inventory.id` = `medicine_warehouse_request.treasury_id` — `WarehouseController` (ห้าม JOIN `treasury_id` กับ `hrd_department_sub_sub` เพราะ ID ชนกัน: `type='S'` → `ref_id = warehouse_smallhos.WAREHOUSE_SMALLHOS_ID`, `type='H'` → `ref_id = hrd_department_sub_sub.HR_DEPARTMENT_SUB_SUB_ID`)
 * `hrd_person.id` = `medicine_warehouse_request.created_by` — `WarehouseController`
 * `hrd_person.id` = `medicine_warehouse_request.request_by` — `WarehouseController`
-* `hrd_department_sub_sub.hr_department_sub_sub_id` = `medicine_warehouse_export.treasury_id` — `WarehouseController`
+* `medicine_inventory.id` = `medicine_warehouse_export.treasury_id` — `WarehouseController`
 * `hrd_department_sub.hr_department_sub_id` = `risk_rep.riskrep_department_sub` — `BackofficeContextService`
 
 ---
@@ -162,6 +162,7 @@
 |---|---|---|
 | `medicine_distributor` | - | `WarehouseController` |
 | `medicine_drug` | - | `WarehouseController` |
+| `medicine_inventory` | คลังย่อย / หน่วยเบิกเวชภัณฑ์ (`type='H'` = หน่วยงาน รพ., `type='S'` = รพ.สต./เครือข่าย) | `WarehouseController` |
 | `medicine_unit_name` | - | `WarehouseController` |
 | `medicine_warehouse` | - | `WarehouseController` |
 | `medicine_warehouse_export` | - | `WarehouseController` |
@@ -174,12 +175,12 @@
 ### ความสัมพันธ์ที่โค้ดใช้
 * `medicine_warehouse_request.id` = `medicine_warehouse_request_list.request_id` — `WarehouseController`
 * `medicine_drug.id` = `medicine_warehouse_request_list.medicine_id` — `WarehouseController`
-* `hrd_department_sub_sub.hr_department_sub_sub_id` = `medicine_warehouse_request.treasury_id` — `WarehouseController`
+* `medicine_inventory.id` = `medicine_warehouse_request.treasury_id` — `WarehouseController` (เมื่อ `type='S'`: `medicine_inventory.ref_id` = `warehouse_smallhos.WAREHOUSE_SMALLHOS_ID`; เมื่อ `type='H'`: `medicine_inventory.ref_id` = `hrd_department_sub_sub.HR_DEPARTMENT_SUB_SUB_ID`)
 * `hrd_person.id` = `medicine_warehouse_request.created_by` — `WarehouseController`
 * `medicine_warehouse.id` = `medicine_warehouse_request.warehouse_id` — `WarehouseController`
 * `medicine_drug.med_warehouse_id` = `medicine_warehouse.id` — `WarehouseController`
 * `hrd_person.id` = `medicine_warehouse_request.request_by` — `WarehouseController`
-* `hrd_department_sub_sub.hr_department_sub_sub_id` = `medicine_warehouse_export.treasury_id` — `WarehouseController`
+* `medicine_inventory.id` = `medicine_warehouse_export.treasury_id` — `WarehouseController`
 * `medicine_warehouse_items.ref_id` = `medicine_warehouse_receive_list.id` — `WarehouseController`
 
 ---

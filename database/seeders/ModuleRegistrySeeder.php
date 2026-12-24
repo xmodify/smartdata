@@ -23,6 +23,35 @@ class ModuleRegistrySeeder extends Seeder
 
     public function seedModulesAndSubModules(): void
     {
+        // Snapshot legacy `dashboard` module permissions before moving its sub-modules to `hosxp` / `admin`
+        $legacyDashboard = SysModule::where('code', 'dashboard')->first();
+        $legacyDashUserIds = [];
+        $legacyDashSubByUser = [];
+        if ($legacyDashboard && Schema::hasTable('sys_user_modules')) {
+            $legacyDashUserIds = DB::table('sys_user_modules')
+                ->where('module_id', $legacyDashboard->id)
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if (Schema::hasTable('sys_user_sub_modules')) {
+                $legacyDashSubIds = SysSubModule::where('module_id', $legacyDashboard->id)
+                    ->pluck('code', 'id');
+
+                if ($legacyDashSubIds->isNotEmpty()) {
+                    $rows = DB::table('sys_user_sub_modules')
+                        ->whereIn('sub_module_id', $legacyDashSubIds->keys()->all())
+                        ->get(['user_id', 'sub_module_id']);
+                    foreach ($rows as $row) {
+                        $code = $legacyDashSubIds->get($row->sub_module_id);
+                        if ($code) {
+                            $legacyDashSubByUser[(int) $row->user_id][] = $code;
+                        }
+                    }
+                }
+            }
+        }
+
         $modules = [
             // ─── Group 1: Analytics & Dashboards ─────────────────────────
             [
@@ -39,9 +68,11 @@ class ModuleRegistrySeeder extends Seeder
                 'sort_order' => 10,
                 'sub_modules' => [
                     ['code' => 'hosxp.overview', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'สถานการณ์วันนี้', 'icon' => 'fas fa-tower-broadcast', 'route_name' => 'hosxp.overview', 'active_pattern' => 'hosxp.overview', 'sort_order' => 1],
-                    ['code' => 'hosxp.stats', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'สถิติกลุ่มโรค', 'icon' => 'fas fa-chart-bar', 'route_name' => 'hosxp.stats.index', 'active_pattern' => 'hosxp.stats.*', 'sort_order' => 2],
-                    ['code' => 'hosxp.refer', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'รับ-ส่ง Refer', 'icon' => 'fas fa-ambulance', 'route_name' => 'hosxp.refer.index', 'active_pattern' => 'hosxp.refer.*', 'sort_order' => 3],
-                    ['code' => 'hosxp.death', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'การเสียชีวิต Death', 'icon' => 'fas fa-file-medical-alt', 'route_name' => 'hosxp.death.index', 'active_pattern' => 'hosxp.death.*', 'sort_order' => 4],
+                    ['code' => 'dashboard.oapp', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'ตารางนัดหมายผู้ป่วย', 'icon' => 'fas fa-calendar-days', 'route_name' => 'dashboard.oapp', 'active_pattern' => 'dashboard.oapp*', 'open_new_tab' => true, 'sort_order' => 2],
+                    ['code' => 'dashboard.ipd_wait_dch', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'ผู้ป่วยในรอสรุป Chart', 'icon' => 'fas fa-file-invoice', 'route_name' => 'ipd.wait_dchsummary', 'active_pattern' => 'ipd.wait_dchsummary*', 'open_new_tab' => true, 'sort_order' => 3],
+                    ['code' => 'hosxp.stats', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'สถิติกลุ่มโรค', 'icon' => 'fas fa-chart-bar', 'route_name' => 'hosxp.stats.index', 'active_pattern' => 'hosxp.stats.*', 'sort_order' => 4],
+                    ['code' => 'hosxp.refer', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'รับ-ส่ง Refer', 'icon' => 'fas fa-ambulance', 'route_name' => 'hosxp.refer.index', 'active_pattern' => 'hosxp.refer.*', 'sort_order' => 5],
+                    ['code' => 'hosxp.death', 'group_label' => 'ภาพรวมและสถิติ', 'name' => 'การเสียชีวิต Death', 'icon' => 'fas fa-file-medical-alt', 'route_name' => 'hosxp.death.index', 'active_pattern' => 'hosxp.death.*', 'sort_order' => 6],
 
                     ['code' => 'hosxp.opd', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ผู้ป่วยนอก (OPD)', 'icon' => 'fas fa-user-nurse', 'route_name' => 'hosxp.opd.index', 'active_pattern' => 'hosxp.opd.*', 'sort_order' => 10],
                     ['code' => 'hosxp.ipd', 'group_label' => 'งานบริการผู้ป่วย', 'name' => 'ผู้ป่วยใน (IPD)', 'icon' => 'fas fa-bed-pulse', 'route_name' => 'hosxp.ipd.index', 'active_pattern' => 'hosxp.ipd.*', 'sort_order' => 11],
@@ -136,25 +167,6 @@ class ModuleRegistrySeeder extends Seeder
                     ['code' => 'backoffice.incident.nrls_dataset', 'group_label' => 'ส่งออกข้อมูล NRLS', 'name' => 'ชุดข้อมูล NRLS Dataset', 'icon' => 'fas fa-database', 'route_name' => 'backoffice.incident.nrls_dataset', 'active_pattern' => 'backoffice.incident.nrls_dataset*', 'sort_order' => 11],
                     ['code' => 'backoffice.incident.nrls_edit', 'group_label' => 'ส่งออกข้อมูล NRLS', 'name' => 'ตรวจสอบ/แก้ไข NRLS', 'icon' => 'fas fa-pen-to-square', 'route_name' => 'backoffice.incident.nrls_edit', 'active_pattern' => 'backoffice.incident.nrls_edit*', 'sort_order' => 12],
                     ['code' => 'backoffice.incident.rca', 'group_label' => 'วิเคราะห์สาเหตุ (RCA)', 'name' => 'บันทึกและติดตาม RCA', 'icon' => 'fas fa-magnifying-glass-chart', 'route_name' => 'backoffice.incident.rca', 'active_pattern' => 'backoffice.incident.rca*', 'has_crud' => true, 'sort_order' => 20],
-                ],
-            ],
-            [
-                'code' => 'dashboard',
-                'name' => 'ศูนย์รวม Dashboard / จอแสดงผล',
-                'short_name' => 'Dashboards',
-                'description' => 'หน้าจอมอนิเตอร์แบบเรียลไทม์ รอสรุป Chart ตารางนัดหมาย และสถานะสำรองข้อมูล HOSxP',
-                'group_code' => 'analytics',
-                'icon' => 'fas fa-tv',
-                'color' => '#7c3aed',
-                'entry_route' => 'dashboard.hub',
-                'ai_target_db' => 'hosxp',
-                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำศูนย์รวม Dashboard และจอมอนิเตอร์ของโรงพยาบาล ช่วยวิเคราะห์สถานะผู้ป่วยในรอสรุป Chart ตารางนัดหมาย และตัวชี้วัดหน้างาน',
-                'sort_order' => 30,
-                'sub_modules' => [
-                    ['code' => 'dashboard.overview', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'รวมหน้าจอ Dashboard', 'icon' => 'fas fa-grip', 'route_name' => 'dashboard.hub', 'active_pattern' => 'dashboard.hub', 'sort_order' => 1],
-                    ['code' => 'dashboard.ipd_wait_dch', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'ผู้ป่วยในรอสรุป Chart', 'icon' => 'fas fa-file-invoice', 'route_name' => 'ipd.wait_dchsummary', 'active_pattern' => 'ipd.wait_dchsummary*', 'open_new_tab' => true, 'sort_order' => 2],
-                    ['code' => 'dashboard.oapp', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'ตารางนัดหมายผู้ป่วย', 'icon' => 'fas fa-calendar-days', 'route_name' => 'dashboard.oapp', 'active_pattern' => 'dashboard.oapp*', 'open_new_tab' => true, 'sort_order' => 3],
-                    ['code' => 'dashboard.backup_hosxp', 'group_label' => 'หน้าจอมอนิเตอร์', 'name' => 'สถานะ Backup HOSxP', 'icon' => 'fas fa-hard-drive', 'route_name' => 'mophnotify.backup_hosxp', 'active_pattern' => 'mophnotify.backup_hosxp', 'open_new_tab' => true, 'sort_order' => 4],
                 ],
             ],
 
@@ -260,19 +272,19 @@ class ModuleRegistrySeeder extends Seeder
             ],
             [
                 'code' => 'moph_alert',
-                'name' => 'ระบบแจ้งเตือนบุคลากร (MOPH Alert)',
-                'short_name' => 'MOPH Alert',
-                'description' => 'ส่งข้อความประกาศและแจ้งเตือนตรงถึงบุคลากรรายแผนกผ่านระบบ MOPH Alert',
+                'name' => 'ประชาสัมพันธ์เจ้าหน้าที่ (MOPH Alert)',
+                'short_name' => 'ประชาสัมพันธ์',
+                'description' => 'ส่งข่าวประชาสัมพันธ์และแจ้งเตือนถึงเจ้าหน้าที่รายบุคคล รายหน่วยงาน หรือทั้ง รพ. ผ่าน LINE OA และแอปหมอพร้อม',
                 'group_code' => 'operations',
-                'icon' => 'fas fa-bell',
+                'icon' => 'fas fa-bullhorn',
                 'color' => '#16a34a',
                 'entry_route' => 'mophalert.hrd.index',
                 'ai_target_db' => 'mysql',
-                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบแจ้งเตือนบุคลากร MOPH Alert ช่วยร่างข้อความประกาศที่เป็นทางการ กระชับ และชัดเจนสำหรับส่งแจ้งเตือนบุคลากรโรงพยาบาล',
+                'ai_system_prompt' => 'คุณคือดองกี้ AI ผู้ช่วยประจำระบบประชาสัมพันธ์เจ้าหน้าที่ (MOPH Alert) ช่วยร่างข้อความประกาศที่เป็นทางการ กระชับ และชัดเจนสำหรับส่งประชาสัมพันธ์และแจ้งเตือนเจ้าหน้าที่โรงพยาบาล',
                 'sort_order' => 70,
                 'sub_modules' => [
-                    ['code' => 'moph_alert.hrd', 'group_label' => 'การส่งแจ้งเตือน', 'name' => 'ส่งแจ้งเตือนบุคลากรแยกแผนก', 'icon' => 'fas fa-paper-plane', 'route_name' => 'mophalert.hrd.index', 'active_pattern' => 'mophalert.hrd.*', 'has_crud' => true, 'sort_order' => 1],
-                    ['code' => 'moph_alert.history', 'group_label' => 'การส่งแจ้งเตือน', 'name' => 'ประวัติการส่งแจ้งเตือน', 'icon' => 'fas fa-history', 'route_name' => 'mophalert.history', 'active_pattern' => 'mophalert.history*', 'has_crud' => false, 'sort_order' => 2],
+                    ['code' => 'moph_alert.hrd', 'group_label' => 'ประชาสัมพันธ์', 'name' => 'ส่งประกาศ / แจ้งเตือน', 'icon' => 'fas fa-paper-plane', 'route_name' => 'mophalert.hrd.index', 'active_pattern' => 'mophalert.hrd.*', 'has_crud' => true, 'sort_order' => 1],
+                    ['code' => 'moph_alert.history', 'group_label' => 'ประชาสัมพันธ์', 'name' => 'ประวัติการส่ง', 'icon' => 'fas fa-history', 'route_name' => 'mophalert.history', 'active_pattern' => 'mophalert.history*', 'has_crud' => false, 'sort_order' => 2],
                 ],
             ],
             [
@@ -311,6 +323,7 @@ class ModuleRegistrySeeder extends Seeder
                     ['code' => 'admin.users', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'จัดการผู้ใช้งานและสิทธิ์', 'icon' => 'fas fa-users-cog', 'route_name' => 'admin.users.index', 'active_pattern' => 'admin.users.*', 'sort_order' => 1],
                     ['code' => 'admin.ai_knowledge', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'ฐานความรู้ AI (RAG & Vector)', 'icon' => 'fas fa-book-medical', 'route_name' => 'admin.ai.knowledge', 'active_pattern' => 'admin.ai.knowledge*', 'sort_order' => 2],
                     ['code' => 'admin.servers', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'Server Monitor', 'icon' => 'fas fa-server', 'route_name' => 'admin.servers.index', 'active_pattern' => 'admin.servers.*', 'sort_order' => 3],
+                    ['code' => 'dashboard.backup_hosxp', 'group_label' => 'ผู้ดูแลระบบ', 'name' => 'สถานะ Backup HOSxP', 'icon' => 'fas fa-hard-drive', 'route_name' => 'mophnotify.backup_hosxp', 'active_pattern' => 'mophnotify.backup_hosxp', 'open_new_tab' => true, 'sort_order' => 4],
 
                     ['code' => 'admin.system', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'ตั้งค่าระบบและ API', 'icon' => 'fas fa-server', 'route_name' => 'admin.system.index', 'active_pattern' => 'admin.system.*', 'sort_order' => 10],
                     ['code' => 'admin.monitor', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'System Monitor & Backup', 'icon' => 'fas fa-desktop', 'route_name' => 'admin.monitor.index', 'active_pattern' => 'admin.monitor.*|admin.dashboard', 'sort_order' => 11],
@@ -350,8 +363,110 @@ class ModuleRegistrySeeder extends Seeder
             }
         }
 
-        // Remove obsolete admin.roles & admin.dashboard sub-modules & legacy combined backoffice module if any
-        SysSubModule::whereIn('code', ['admin.roles', 'admin.dashboard'])->delete();
+        // Remove obsolete admin.roles, admin.dashboard & dashboard.overview sub-modules
+        $obsoleteSubs = SysSubModule::whereIn('code', ['admin.roles', 'admin.dashboard', 'dashboard.overview'])->pluck('id')->all();
+        if (!empty($obsoleteSubs)) {
+            if (Schema::hasTable('sys_user_sub_modules')) {
+                DB::table('sys_user_sub_modules')->whereIn('sub_module_id', $obsoleteSubs)->delete();
+            }
+            SysSubModule::whereIn('id', $obsoleteSubs)->delete();
+        }
+
+        // Safely retire legacy `dashboard` main module without losing user access to moved HOSxP monitors
+        if ($legacyDashboard) {
+            $hosxpMod = SysModule::where('code', 'hosxp')->first();
+            $movedMonitorSubIds = SysSubModule::whereIn('code', ['dashboard.ipd_wait_dch', 'dashboard.oapp'])
+                ->pluck('id', 'code');
+
+            if ($hosxpMod && !empty($legacyDashUserIds) && Schema::hasTable('sys_user_modules') && Schema::hasTable('sys_user_sub_modules')) {
+                $existingHosxpUserIds = DB::table('sys_user_modules')
+                    ->where('module_id', $hosxpMod->id)
+                    ->whereIn('user_id', $legacyDashUserIds)
+                    ->pluck('user_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+                $existingHosxpUserSet = array_flip($existingHosxpUserIds);
+
+                $hosxpSubIds = SysSubModule::where('module_id', $hosxpMod->id)
+                    ->whereNotIn('code', ['dashboard.ipd_wait_dch', 'dashboard.oapp'])
+                    ->pluck('id')
+                    ->all();
+
+                $restrictedHosxpUsers = !empty($hosxpSubIds)
+                    ? array_flip(
+                        DB::table('sys_user_sub_modules')
+                            ->whereIn('user_id', $existingHosxpUserIds ?: [0])
+                            ->whereIn('sub_module_id', $hosxpSubIds)
+                            ->distinct()
+                            ->pluck('user_id')
+                            ->map(fn ($id) => (int) $id)
+                            ->all()
+                    )
+                    : [];
+
+                $now = now();
+                foreach ($legacyDashUserIds as $userId) {
+                    $hadExplicitDashSubs = isset($legacyDashSubByUser[$userId]);
+                    $monitorCodes = $hadExplicitDashSubs
+                        ? array_values(array_intersect($legacyDashSubByUser[$userId], ['dashboard.ipd_wait_dch', 'dashboard.oapp']))
+                        : ['dashboard.ipd_wait_dch', 'dashboard.oapp'];
+
+                    if (empty($monitorCodes)) {
+                        continue;
+                    }
+
+                    if (!isset($existingHosxpUserSet[$userId])) {
+                        // Dashboard-only user on production: grant hosxp restricted to only those monitors
+                        DB::table('sys_user_modules')->insertOrIgnore([
+                            'user_id' => $userId,
+                            'module_id' => $hosxpMod->id,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                        foreach ($monitorCodes as $code) {
+                            $subId = $movedMonitorSubIds->get($code);
+                            if ($subId) {
+                                DB::table('sys_user_sub_modules')->insertOrIgnore([
+                                    'user_id' => $userId,
+                                    'sub_module_id' => $subId,
+                                    'can_create' => 0,
+                                    'can_edit' => 0,
+                                    'can_delete' => 0,
+                                    'created_at' => $now,
+                                    'updated_at' => $now,
+                                ]);
+                            }
+                        }
+                    } elseif (isset($restrictedHosxpUsers[$userId])) {
+                        // Already restricted inside hosxp: preserve access to the monitors they could previously view
+                        foreach ($monitorCodes as $code) {
+                            $subId = $movedMonitorSubIds->get($code);
+                            if ($subId) {
+                                DB::table('sys_user_sub_modules')->insertOrIgnore([
+                                    'user_id' => $userId,
+                                    'sub_module_id' => $subId,
+                                    'can_create' => 0,
+                                    'can_edit' => 0,
+                                    'can_delete' => 0,
+                                    'created_at' => $now,
+                                    'updated_at' => $now,
+                                ]);
+                            }
+                        }
+                    }
+                    // Unrestricted hosxp users automatically get all sub-modules including the moved monitors.
+                }
+            }
+
+            if (Schema::hasTable('sys_user_modules')) {
+                DB::table('sys_user_modules')->where('module_id', $legacyDashboard->id)->delete();
+            }
+            if ($legacyDashboard->subModules()->count() === 0) {
+                $legacyDashboard->delete();
+            }
+        }
+
+        // Remove legacy combined backoffice module if any
         $legacyBackoffice = SysModule::where('code', 'backoffice')->first();
         if ($legacyBackoffice && $legacyBackoffice->subModules()->count() === 0) {
             $legacyBackoffice->delete();
@@ -376,7 +491,7 @@ class ModuleRegistrySeeder extends Seeder
                 continue;
             }
 
-            $codes = ['dashboard', 'complain'];
+            $codes = ['complain'];
 
             if (($user->allow_hosxp_report ?? 'N') === 'Y') {
                 $codes[] = 'hosxp';
