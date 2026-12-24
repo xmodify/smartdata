@@ -36,6 +36,9 @@ type winProbeResult struct {
 	SwapPercent   *float64            `json:"swap_percent"`
 	NetRxKbps     *float64            `json:"net_rx_kbps"`
 	NetTxKbps     *float64            `json:"net_tx_kbps"`
+	DiskBusyPct   *float64            `json:"disk_busy_percent"`
+	DiskReadMBs   *float64            `json:"disk_read_mbs"`
+	DiskWriteMBs  *float64            `json:"disk_write_mbs"`
 	Disks         []types.DiskInfo    `json:"disks"`
 	Services      []winServiceProbe   `json:"services"`
 	TopProcesses  []types.ProcessInfo `json:"top_processes"`
@@ -89,15 +92,18 @@ $svcs = @(Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -ma
 		procBlock = `$totMB = [math]::Max(1, $memTotalMB);
 $cores = [math]::Max(1, [int]$env:NUMBER_OF_PROCESSORS);
 $perf = @{};
+$pio = @{};
 Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -ErrorAction SilentlyContinue | Where-Object { $_.IDProcess -gt 0 -and $_.Name -ne '_Total' -and $_.Name -ne 'Idle' } | ForEach-Object {
   $perf[[uint64]$_.IDProcess] = [math]::Min(100, [math]::Round(([double]$_.PercentProcessorTime / $cores), 1));
+  $pio[[uint64]$_.IDProcess] = [math]::Round(([double]$_.IOReadBytesPersec + [double]$_.IOWriteBytesPersec) / 1MB, 2);
 };
 $procs = @(Get-Process -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 10 | ForEach-Object {
   $id = [uint64]$_.Id;
   $mb = [math]::Round($_.WorkingSet64 / 1MB, 1);
   $mp = [math]::Round(($mb / $totMB) * 100, 2);
   $cp = if ($perf.ContainsKey($id)) { $perf[$id] } else { 0 };
-  @{ pid = $id; name = $_.ProcessName; cpu_percent = [double]$cp; mem_percent = [double]$mp; mem_mb = [double]$mb }
+  $io = if ($pio.ContainsKey($id)) { [double]$pio[$id] } else { $null };
+  @{ pid = $id; name = $_.ProcessName; cpu_percent = [double]$cp; mem_percent = [double]$mp; mem_mb = [double]$mb; disk_mbs = $io }
 });`
 	}
 
@@ -123,6 +129,20 @@ if ($nics) {
   $rxKbps = [math]::Round(([double]$rxB * 8) / 1000, 2);
   $txKbps = [math]::Round(([double]$txB * 8) / 1000, 2);
 };
+$pdisk = @(Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue);
+$diskBusy = $null; $diskRead = $null; $diskWrite = $null;
+if ($pdisk.Count -gt 0) {
+  $phys = @($pdisk | Where-Object { $_.Name -ne '_Total' });
+  if ($phys.Count -gt 0) {
+    $mx = ($phys | ForEach-Object { 100 - [double]$_.PercentIdleTime } | Measure-Object -Maximum).Maximum;
+    $diskBusy = [math]::Round([math]::Min(100, [math]::Max(0, [double]$mx)), 2);
+  };
+  $dt = $pdisk | Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1;
+  if ($dt) {
+    $diskRead = [math]::Round([double]$dt.DiskReadBytesPersec / 1MB, 2);
+    $diskWrite = [math]::Round([double]$dt.DiskWriteBytesPersec / 1MB, 2);
+  };
+};
 $uptime = [uint64]((Get-Date) - $os.LastBootUpTime).TotalSeconds;
 $disks = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Object {
   $tot = [math]::Round($_.Size / 1GB, 2);
@@ -133,7 +153,7 @@ $disks = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Obj
 });
 ` + svcBlock + `
 ` + procBlock + `
-@{ os_name = $os.Caption; uptime_seconds = $uptime; cpu_percent = [double]$cpu; mem_total_mb = [uint64]$memTotalMB; mem_used_mb = [uint64]$memUsedMB; swap_percent = $swapPct; net_rx_kbps = $rxKbps; net_tx_kbps = $txKbps; disks = $disks; services = $svcs; top_processes = $procs } | ConvertTo-Json -Depth 4 -Compress`
+@{ os_name = $os.Caption; uptime_seconds = $uptime; cpu_percent = [double]$cpu; mem_total_mb = [uint64]$memTotalMB; mem_used_mb = [uint64]$memUsedMB; swap_percent = $swapPct; net_rx_kbps = $rxKbps; net_tx_kbps = $txKbps; disk_busy_percent = $diskBusy; disk_read_mbs = $diskRead; disk_write_mbs = $diskWrite; disks = $disks; services = $svcs; top_processes = $procs } | ConvertTo-Json -Depth 4 -Compress`
 
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
@@ -161,6 +181,9 @@ $disks = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Obj
 	metrics.SwapPercent = res.SwapPercent
 	metrics.NetRxKbps = res.NetRxKbps
 	metrics.NetTxKbps = res.NetTxKbps
+	metrics.DiskBusyPct = res.DiskBusyPct
+	metrics.DiskReadMBs = res.DiskReadMBs
+	metrics.DiskWriteMBs = res.DiskWriteMBs
 
 	var maxPct float64
 	worstMount := "C:\\"

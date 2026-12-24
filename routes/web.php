@@ -726,6 +726,7 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
             Route::get('/', [App\Http\Controllers\Admin\ServerMonitorController::class, 'index'])->name('admin.servers.index');
             Route::get('/{host}', [App\Http\Controllers\Admin\ServerMonitorController::class, 'show'])->whereNumber('host')->name('admin.servers.show');
             Route::get('/{host}/metrics', [App\Http\Controllers\Admin\ServerMonitorController::class, 'metrics'])->whereNumber('host')->name('admin.servers.metrics');
+            Route::get('/{host}/history-summary', [App\Http\Controllers\Admin\ServerMonitorController::class, 'historySummary'])->whereNumber('host')->name('admin.servers.history-summary');
             Route::post('/alerts/{alert}/ack', [App\Http\Controllers\Admin\ServerMonitorController::class, 'acknowledgeAlert'])->whereNumber('alert')->name('admin.servers.alerts.ack');
 
             Route::middleware('super_admin')->group(function () {

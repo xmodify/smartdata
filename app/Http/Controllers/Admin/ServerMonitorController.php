@@ -7,6 +7,7 @@ use App\Models\ServerAlert;
 use App\Models\ServerHost;
 use App\Models\ServerMetricSnapshot;
 use App\Models\ServerSecurityEvent;
+use App\Services\ServerMonitor\ServerMonitorHistoryService;
 use App\Services\ServerMonitor\ServerMonitorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -95,7 +96,7 @@ class ServerMonitorController extends Controller
         ));
     }
 
-    public function show(ServerHost $host)
+    public function show(ServerHost $host, ServerMonitorService $service, ServerMonitorHistoryService $history)
     {
         $host->load(['parent', 'children', 'services']);
         $sysServices = $host->services->where('service_type', '!=', 'ssl')->values();
@@ -103,7 +104,11 @@ class ServerMonitorController extends Controller
 
         $securityEvents = $host->securityEvents()->orderByDesc('last_seen_at')->limit(150)->get();
         $alerts = $host->alerts()->with('acknowledger:id,name')->orderByDesc('last_triggered_at')->limit(100)->get();
-        $snapshots = $this->loadSnapshots($host, '24h');
+        $snapshots = $service->getLiveState($host)['live_points'];
+        $today = $history->todaySummary($host);
+        $fiscalYears = $history->availableFiscalYears($host);
+        $currentFiscalYear = $history->currentFiscalYear();
+        $diskForecast = collect($history->diskForecast($host))->keyBy('mount');
         $isSuperAdmin = auth()->user()?->isSuperAdmin() ?? false;
         $parentCandidates = ServerHost::where('id', '!=', $host->id)
             ->whereIn('host_kind', ['hypervisor', 'physical', 'vmware', 'proxmox'])
@@ -118,26 +123,54 @@ class ServerMonitorController extends Controller
             'alerts',
             'snapshots',
             'isSuperAdmin',
-            'parentCandidates'
+            'parentCandidates',
+            'today',
+            'fiscalYears',
+            'currentFiscalYear',
+            'diskForecast'
         ));
     }
 
-    public function metrics(Request $request, ServerHost $host, ServerMonitorService $service): JsonResponse
+    public function metrics(Request $request, ServerHost $host, ServerMonitorService $service, ServerMonitorHistoryService $history): JsonResponse
     {
-        $range = (string) $request->query('range', '24h');
+        $range = (string) $request->query('range', 'live');
+        if (!in_array($range, ['live', '15m', '30m', '1h'], true)) {
+            $range = 'live';
+        }
         $liveReq = $request->boolean('live', false);
         if ($liveReq) {
             $service->touchLiveWatch($host);
         }
         $liveState = $service->getLiveState($host);
-        $data = $range === 'live' ? $liveState['live_points'] : $this->loadSnapshots($host, $range);
+        $data = $range === 'live' ? $liveState['live_points'] : $this->loadRecentPoints($host, $range, $history);
         $m = $host->latest_metrics ?? [];
 
         $services = $host->services()->get(['service_name', 'service_type', 'status', 'detail', 'memory_mb', 'days_remaining']);
 
+        // การ์ด "วันนี้" + Services + Mount: ส่ง HTML เฉพาะเมื่อขอ (หน้าเว็บขอทุก 30 วิ ไม่ใช่ทุก 5 วิ)
+        $panels = null;
+        if ($request->boolean('panels')) {
+            $host->load('services');
+            $vars = [
+                'host' => $host,
+                'today' => $history->todaySummary($host),
+                'sysServices' => $host->services->where('service_type', '!=', 'ssl')->values(),
+                'sslServices' => $host->services->where('service_type', 'ssl')->values(),
+                'diskForecast' => collect($history->diskForecast($host))->keyBy('mount'),
+                'securityEvents' => $host->securityEvents()->orderByDesc('last_seen_at')->limit(150)->get(),
+            ];
+            $panels = [
+                'today' => view('admin.servers._today_card', $vars)->render(),
+                'services_disks' => view('admin.servers._services_disks', $vars)->render(),
+                'security_events' => view('admin.servers._security_events', $vars)->render(),
+            ];
+        }
+
         return response()->json([
             'ok' => true,
             'range' => $range,
+            'panels' => $panels,
+            'server_time' => now()->format('H:i:s'),
             'live_mode' => $liveState['live_mode'],
             'points' => $data,
             'top_processes' => $liveState['top_processes'],
@@ -159,9 +192,27 @@ class ServerMonitorController extends Controller
                 'swap_percent' => isset($m['swap_percent']) ? number_format((float) $m['swap_percent'], 1) . '%' : '-',
                 'net_rx_kbps' => $m['net_rx_kbps'] ?? null,
                 'net_tx_kbps' => $m['net_tx_kbps'] ?? null,
+                'disk_busy_percent' => $m['disk_busy_percent'] ?? null,
+                'disk_read_mbs' => $m['disk_read_mbs'] ?? null,
+                'disk_write_mbs' => $m['disk_write_mbs'] ?? null,
             ],
             'services' => $services,
         ]);
+    }
+
+    /**
+     * แท็บ "ย้อนหลัง": level=year (by=ปีงบ พ.ศ.) → รายเดือน · level=month (ym=Y-m) → รายวัน · level=day (date=Y-m-d) → รายชั่วโมง
+     */
+    public function historySummary(Request $request, ServerHost $host, ServerMonitorHistoryService $history): JsonResponse
+    {
+        $data = $request->validate([
+            'level' => ['nullable', Rule::in(['year', 'month', 'day'])],
+            'by' => ['nullable', 'integer', 'min:2500', 'max:2700'],
+            'ym' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        return response()->json(['ok' => true] + $history->summary($host, $data['level'] ?? 'year', $data));
     }
 
     public function acknowledgeAlert(Request $request, ServerAlert $alert): JsonResponse
@@ -346,12 +397,17 @@ class ServerMonitorController extends Controller
             'sustained_checks' => ['required', 'integer', 'min:1', 'max:15'],
             'cooldown_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'retention_days' => ['required', 'integer', 'min:3', 'max:365'],
+            'hourly_retention_days' => ['nullable', 'integer', 'min:30', 'max:1095'],
+            'daily_retention_days' => ['nullable', 'integer', 'min:90', 'max:3650'],
+            'disk_forecast_warn_days' => ['nullable', 'integer', 'min:1', 'max:180'],
+            'disk_forecast_crit_days' => ['nullable', 'integer', 'min:1', 'max:60'],
         ]);
 
         foreach (['notify_warning', 'notify_critical', 'notify_security_high', 'notify_recovery', 'notify_admins', 'notify_super_admin'] as $toggle) {
             $data[$toggle] = $request->boolean($toggle) ? 'Y' : 'N';
         }
 
+        $data = array_filter($data, fn ($v) => $v !== null);
         $service->updateSettings($data);
 
         return response()->json([
@@ -452,41 +508,36 @@ class ServerMonitorController extends Controller
         ])->deleteFileAfterSend(true);
     }
 
-    protected function loadSnapshots(ServerHost $host, string $range): array
+    /**
+     * กราฟแท็บ "ปัจจุบัน" 15/30/60 นาที: ring buffer รายนาทีใน Cache — ถ้า Cache ว่าง (หลัง optimize:clear) อ่าน snapshots แทน
+     */
+    protected function loadRecentPoints(ServerHost $host, string $range, ServerMonitorHistoryService $history): array
     {
-        $since = match ($range) {
-            '1h' => now()->subHour(),
-            '6h' => now()->subHours(6),
-            '7d' => now()->subDays(7),
-            '14d' => now()->subDays(14),
-            default => now()->subDay(),
+        $minutes = match ($range) {
+            '15m' => 15,
+            '30m' => 30,
+            default => 60,
         };
 
-        $rows = ServerMetricSnapshot::where('host_id', $host->id)
-            ->where('collected_at', '>=', $since)
-            ->orderBy('collected_at')
-            ->get([
-                'collected_at', 'cpu_percent', 'mem_percent', 'disk_percent',
-                'load_1m', 'net_rx_kbps', 'net_tx_kbps', 'temp_c',
-            ]);
-
-        // ลดจำนวนจุดบนกราฟถ้าข้อมูลเยอะเกิน 300 จุด
-        $total = $rows->count();
-        if ($total > 300) {
-            $step = (int) ceil($total / 300);
-            $rows = $rows->values()->filter(fn ($row, $idx) => $idx % $step === 0 || $idx === $total - 1)->values();
+        $points = $history->minutePoints($host, $minutes);
+        if ($points !== null) {
+            return $points;
         }
 
-        return $rows->map(fn ($r) => [
-            't' => $r->collected_at?->toIso8601String(),
-            'label' => $r->collected_at?->format('H:i'),
-            'cpu' => (float) $r->cpu_percent,
-            'mem' => (float) $r->mem_percent,
-            'disk' => (float) $r->disk_percent,
-            'load' => $r->load_1m !== null ? (float) $r->load_1m : null,
-            'rx' => $r->net_rx_kbps !== null ? (float) $r->net_rx_kbps : null,
-            'tx' => $r->net_tx_kbps !== null ? (float) $r->net_tx_kbps : null,
-        ])->all();
+        return ServerMetricSnapshot::where('host_id', $host->id)
+            ->where('collected_at', '>=', now()->subMinutes($minutes))
+            ->orderBy('collected_at')
+            ->get(['collected_at', 'cpu_percent', 'mem_percent', 'disk_percent', 'load_1m', 'net_rx_kbps', 'net_tx_kbps'])
+            ->map(fn ($r) => [
+                't' => $r->collected_at?->toIso8601String(),
+                'label' => $r->collected_at?->format('H:i'),
+                'cpu' => (float) $r->cpu_percent,
+                'mem' => (float) $r->mem_percent,
+                'disk' => (float) $r->disk_percent,
+                'load' => $r->load_1m !== null ? (float) $r->load_1m : null,
+                'rx' => $r->net_rx_kbps !== null ? (float) $r->net_rx_kbps : null,
+                'tx' => $r->net_tx_kbps !== null ? (float) $r->net_tx_kbps : null,
+            ])->all();
     }
 
     protected function parseCsv(string $raw): array

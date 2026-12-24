@@ -477,8 +477,24 @@
                             <input type="number" class="form-control form-control-sm" name="ssh_fail_crit" value="{{ $settings['ssh_fail_crit'] }}">
                         </div>
                         <div class="col-6 col-md-4 col-xl-2">
-                            <label class="form-label small fw-semibold">เก็บกราฟย้อนหลัง (วัน)</label>
+                            <label class="form-label small fw-semibold">เก็บ Snapshot ตอนผิดปกติ (วัน)</label>
                             <input type="number" class="form-control form-control-sm" name="retention_days" value="{{ $settings['retention_days'] }}">
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label small fw-semibold">เก็บสถิติรายชั่วโมง (วัน)</label>
+                            <input type="number" class="form-control form-control-sm" name="hourly_retention_days" min="30" max="1095" value="{{ $settings['hourly_retention_days'] }}">
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label small fw-semibold">เก็บสถิติรายวัน/Disk (วัน)</label>
+                            <input type="number" class="form-control form-control-sm" name="daily_retention_days" min="90" max="3650" value="{{ $settings['daily_retention_days'] }}">
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label small fw-semibold">Disk ใกล้เต็ม Warn (เหลือ &lt; วัน)</label>
+                            <input type="number" class="form-control form-control-sm" name="disk_forecast_warn_days" min="1" max="180" value="{{ $settings['disk_forecast_warn_days'] }}">
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <label class="form-label small fw-semibold">Disk ใกล้เต็ม Crit (เหลือ &lt; วัน)</label>
+                            <input type="number" class="form-control form-control-sm" name="disk_forecast_crit_days" min="1" max="60" value="{{ $settings['disk_forecast_crit_days'] }}">
                         </div>
 
                         <div class="col-6 col-md-3 col-xl-2">

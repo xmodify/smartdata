@@ -361,7 +361,7 @@ class ServerMonitorTest extends TestCase
             ],
         ]);
         $this->assertTrue($liveRes['config']['live_mode']);
-        $this->assertEquals(3, $liveRes['config']['interval_sec']);
+        $this->assertEquals(5, $liveRes['config']['interval_sec']);
         $this->assertEquals(1, $host->snapshots()->count());
 
         $state = $svc->getLiveState($host);
@@ -373,5 +373,14 @@ class ServerMonitorTest extends TestCase
         $abnormal['metrics']['disk_percent'] = 90.0;
         $svc->ingest($host->fresh(), $abnormal);
         $this->assertEquals(2, $host->snapshots()->count());
+
+        // 5. ผิดปกติค้าง: นาทีถัดไปไม่บันทึกซ้ำ จนครบ 5 นาทีจึงบันทึกอีกจุด
+        \Carbon\Carbon::setTestNow(now()->addMinute());
+        $svc->ingest($host->fresh(), $abnormal);
+        $this->assertEquals(2, $host->snapshots()->count());
+        \Carbon\Carbon::setTestNow(now()->addMinutes(4));
+        $svc->ingest($host->fresh(), $abnormal);
+        $this->assertEquals(3, $host->snapshots()->count());
+        \Carbon\Carbon::setTestNow();
     }
 }

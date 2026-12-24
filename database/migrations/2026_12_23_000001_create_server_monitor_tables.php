@@ -62,6 +62,90 @@ return new class extends Migration
             });
         }
 
+        // สรุปรายชั่วโมง (สะสมทุกครั้งที่ Agent ส่งรอบปกติ) — avg = *_sum / samples · เก็บ 400 วัน
+        if (!Schema::hasTable('server_metric_hourly')) {
+            Schema::create('server_metric_hourly', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('host_id')->comment('เครื่อง (server_hosts.id)')->constrained('server_hosts')->cascadeOnDelete();
+                $table->dateTime('hour_at')->comment('ต้นชั่วโมง เช่น 2026-12-23 14:00:00');
+                $table->unsignedInteger('samples')->default(0)->comment('จำนวนครั้งที่ได้รับข้อมูล (≈ นาทีที่ online)');
+                $table->decimal('cpu_sum', 12, 2)->default(0)->comment('ผลรวม CPU % (หาร samples = ค่าเฉลี่ย)');
+                $table->decimal('cpu_max', 5, 2)->default(0)->comment('CPU % สูงสุดในชั่วโมง');
+                $table->decimal('mem_sum', 12, 2)->default(0)->comment('ผลรวม RAM %');
+                $table->decimal('mem_max', 5, 2)->default(0)->comment('RAM % สูงสุดในชั่วโมง');
+                $table->decimal('disk_max', 5, 2)->default(0)->comment('Disk % สูงสุด (mount ที่เต็มที่สุด)');
+                $table->decimal('load_sum', 12, 2)->nullable()->comment('ผลรวม Load 1 นาที (Linux)');
+                $table->decimal('load_max', 8, 2)->nullable()->comment('Load 1 นาที สูงสุด');
+                $table->decimal('rx_sum', 16, 2)->nullable()->comment('ผลรวม Network RX (kbps)');
+                $table->decimal('rx_max', 12, 2)->nullable()->comment('Network RX สูงสุด (kbps)');
+                $table->decimal('tx_sum', 16, 2)->nullable()->comment('ผลรวม Network TX (kbps)');
+                $table->decimal('tx_max', 12, 2)->nullable()->comment('Network TX สูงสุด (kbps)');
+                $table->decimal('temp_max', 5, 2)->nullable()->comment('อุณหภูมิสูงสุด (°C)');
+                $table->decimal('io_busy_sum', 12, 2)->nullable()->comment('ผลรวม Disk Activity % (เวลาที่ Disk ทำงาน)');
+                $table->decimal('io_busy_max', 5, 2)->nullable()->comment('Disk Activity % สูงสุด');
+                $table->decimal('io_read_sum', 14, 2)->nullable()->comment('ผลรวม Disk อ่าน (MB/s)');
+                $table->decimal('io_read_max', 10, 2)->nullable()->comment('Disk อ่านสูงสุด (MB/s)');
+                $table->decimal('io_write_sum', 14, 2)->nullable()->comment('ผลรวม Disk เขียน (MB/s)');
+                $table->decimal('io_write_max', 10, 2)->nullable()->comment('Disk เขียนสูงสุด (MB/s)');
+                $table->timestamps();
+                $table->unique(['host_id', 'hour_at'], 'srv_metric_hourly_host_hour_unique');
+                $table->index('hour_at');
+            });
+        }
+
+        // สรุปรายวัน (รวมจากรายชั่วโมงวันละครั้ง) — ใช้แสดงรายวัน/รายเดือน/ปีงบ · เก็บ 3 ปี
+        if (!Schema::hasTable('server_metric_daily')) {
+            Schema::create('server_metric_daily', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('host_id')->comment('เครื่อง (server_hosts.id)')->constrained('server_hosts')->cascadeOnDelete();
+                $table->date('day')->comment('วันที่');
+                $table->unsignedInteger('samples')->default(0)->comment('จำนวนครั้งที่ได้รับข้อมูลทั้งวัน');
+                $table->unsignedInteger('online_minutes')->default(0)->comment('นาทีที่เครื่องส่งข้อมูล (online)');
+                $table->unsignedInteger('expected_minutes')->default(0)->comment('นาทีที่ควร online (ใช้คำนวณ Uptime %)');
+                $table->decimal('cpu_avg', 5, 2)->default(0)->comment('CPU % เฉลี่ยทั้งวัน');
+                $table->decimal('cpu_max', 5, 2)->default(0)->comment('CPU % สูงสุดของวัน');
+                $table->dateTime('cpu_max_at')->nullable()->comment('ชั่วโมงที่ CPU สูงสุด');
+                $table->decimal('mem_avg', 5, 2)->default(0)->comment('RAM % เฉลี่ยทั้งวัน');
+                $table->decimal('mem_max', 5, 2)->default(0)->comment('RAM % สูงสุดของวัน');
+                $table->dateTime('mem_max_at')->nullable()->comment('ชั่วโมงที่ RAM สูงสุด');
+                $table->decimal('disk_max', 5, 2)->default(0)->comment('Disk % สูงสุดของวัน');
+                $table->decimal('load_avg', 8, 2)->nullable()->comment('Load เฉลี่ย');
+                $table->decimal('load_max', 8, 2)->nullable()->comment('Load สูงสุด');
+                $table->decimal('rx_avg', 12, 2)->nullable()->comment('Network RX เฉลี่ย (kbps)');
+                $table->decimal('rx_max', 12, 2)->nullable()->comment('Network RX สูงสุด (kbps)');
+                $table->decimal('tx_avg', 12, 2)->nullable()->comment('Network TX เฉลี่ย (kbps)');
+                $table->decimal('tx_max', 12, 2)->nullable()->comment('Network TX สูงสุด (kbps)');
+                $table->decimal('temp_max', 5, 2)->nullable()->comment('อุณหภูมิสูงสุด (°C)');
+                $table->decimal('io_busy_avg', 5, 2)->nullable()->comment('Disk Activity % เฉลี่ย');
+                $table->decimal('io_busy_max', 5, 2)->nullable()->comment('Disk Activity % สูงสุด');
+                $table->decimal('io_read_avg', 10, 2)->nullable()->comment('Disk อ่านเฉลี่ย (MB/s)');
+                $table->decimal('io_read_max', 10, 2)->nullable()->comment('Disk อ่านสูงสุด (MB/s)');
+                $table->decimal('io_write_avg', 10, 2)->nullable()->comment('Disk เขียนเฉลี่ย (MB/s)');
+                $table->decimal('io_write_max', 10, 2)->nullable()->comment('Disk เขียนสูงสุด (MB/s)');
+                $table->unsignedInteger('alert_count')->default(0)->comment('จำนวน Alert ที่เกิดในวันนั้น');
+                $table->timestamps();
+                $table->unique(['host_id', 'day'], 'srv_metric_daily_host_day_unique');
+                $table->index('day');
+            });
+        }
+
+        // Disk แยก mount วันละ 1 แถว (อัปเดตชั่วโมงละครั้ง) — ใช้ดูการโตของ Disk และคาดการณ์วันเต็ม · เก็บ 3 ปี
+        if (!Schema::hasTable('server_disk_daily')) {
+            Schema::create('server_disk_daily', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('host_id')->comment('เครื่อง (server_hosts.id)')->constrained('server_hosts')->cascadeOnDelete();
+                $table->date('day')->comment('วันที่');
+                $table->string('mount', 120)->comment('Mount point เช่น / , /var , C:\\');
+                $table->decimal('total_gb', 10, 2)->default(0)->comment('ขนาดทั้งหมด (GB)');
+                $table->decimal('used_gb_last', 10, 2)->default(0)->comment('พื้นที่ใช้ ณ ค่าล่าสุดของวัน (GB)');
+                $table->decimal('used_gb_max', 10, 2)->default(0)->comment('พื้นที่ใช้สูงสุดของวัน (GB)');
+                $table->decimal('used_percent_last', 5, 2)->default(0)->comment('% ใช้ ณ ค่าล่าสุดของวัน');
+                $table->timestamps();
+                $table->unique(['host_id', 'day', 'mount'], 'srv_disk_daily_host_day_mount_unique');
+                $table->index('day');
+            });
+        }
+
         if (!Schema::hasTable('server_services')) {
             Schema::create('server_services', function (Blueprint $table) {
                 $table->id();
@@ -141,6 +225,9 @@ return new class extends Migration
         Schema::dropIfExists('server_alerts');
         Schema::dropIfExists('server_security_events');
         Schema::dropIfExists('server_services');
+        Schema::dropIfExists('server_disk_daily');
+        Schema::dropIfExists('server_metric_daily');
+        Schema::dropIfExists('server_metric_hourly');
         Schema::dropIfExists('server_metric_snapshots');
         Schema::dropIfExists('server_hosts');
         Schema::dropIfExists('server_monitor_settings');

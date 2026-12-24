@@ -9829,5 +9829,531 @@
                 "primary": true
             }
         }
+    },
+    "server_metric_hourly": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "hour_at": {
+                "type": "datetime",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "samples": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "cpu_sum": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "cpu_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "mem_sum": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "mem_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "disk_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "load_sum": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "load_max": {
+                "type": "decimal",
+                "length": "8,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "rx_sum": {
+                "type": "decimal",
+                "length": "16,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "rx_max": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "tx_sum": {
+                "type": "decimal",
+                "length": "16,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "tx_max": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "temp_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_busy_sum": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_busy_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_read_sum": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_read_max": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_write_sum": {
+                "type": "decimal",
+                "length": "14,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_write_max": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "srv_metric_hourly_host_hour_unique": {
+                "columns": [
+                    "host_id",
+                    "hour_at"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "server_metric_hourly_hour_at_index": {
+                "columns": [
+                    "hour_at"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_metric_daily": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "day": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "samples": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "online_minutes": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "expected_minutes": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "cpu_avg": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "cpu_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "cpu_max_at": {
+                "type": "datetime",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "mem_avg": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "mem_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "mem_max_at": {
+                "type": "datetime",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "disk_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "load_avg": {
+                "type": "decimal",
+                "length": "8,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "load_max": {
+                "type": "decimal",
+                "length": "8,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "rx_avg": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "rx_max": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "tx_avg": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "tx_max": {
+                "type": "decimal",
+                "length": "12,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "temp_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_busy_avg": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_busy_max": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_read_avg": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_read_max": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_write_avg": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "io_write_max": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "alert_count": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "srv_metric_daily_host_day_unique": {
+                "columns": [
+                    "host_id",
+                    "day"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "server_metric_daily_day_index": {
+                "columns": [
+                    "day"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "server_disk_daily": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "host_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "day": {
+                "type": "date",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "mount": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "total_gb": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "used_gb_last": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "used_gb_max": {
+                "type": "decimal",
+                "length": "10,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "used_percent_last": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": false,
+                "default": "0.00",
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "srv_disk_daily_host_day_mount_unique": {
+                "columns": [
+                    "host_id",
+                    "day",
+                    "mount"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            "server_disk_daily_day_index": {
+                "columns": [
+                    "day"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
     }
 }

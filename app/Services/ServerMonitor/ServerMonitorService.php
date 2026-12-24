@@ -19,6 +19,12 @@ use Illuminate\Support\Str;
 
 class ServerMonitorService
 {
+    /** ช่วงส่งข้อมูลโหมด Live (วินาที) — Agent รับค่า 2–10 จาก config ที่ตอบกลับ ไม่ต้อง build Agent ใหม่ */
+    public const LIVE_INTERVAL_SEC = 5;
+
+    /** ตอนผิดปกติค้าง: บันทึก server_metric_snapshots จุดแรกทันที แล้วทุกกี่นาที (กันตารางโตเร็ว) */
+    public const ABNORMAL_SNAPSHOT_MINUTES = 5;
+
     public function getSettings(): array
     {
         return ServerMonitorSetting::getAll();
@@ -121,6 +127,7 @@ class ServerMonitorService
                     'cpu_percent' => round(max(0, (float) ($p['cpu_percent'] ?? 0)), 2),
                     'mem_percent' => round(max(0, min(100, (float) ($p['mem_percent'] ?? 0))), 2),
                     'mem_mb' => round(max(0, (float) ($p['mem_mb'] ?? 0)), 1),
+                    'disk_mbs' => isset($p['disk_mbs']) ? round(max(0, (float) $p['disk_mbs']), 2) : null,
                 ];
             }
             Cache::put("srv_mon_live_procs_{$host->id}", $cleanProcs, now()->addMinutes(5));
@@ -188,6 +195,10 @@ class ServerMonitorService
         $netRx = $this->nullableFloat($metrics['net_rx_kbps'] ?? null);
         $netTx = $this->nullableFloat($metrics['net_tx_kbps'] ?? null);
         $tempC = $this->nullableFloat($metrics['temp_c'] ?? null);
+        // Disk Activity (Agent v1.3.0+): % เวลาที่ Disk ทำงาน + อ่าน/เขียน MB/s
+        $ioBusy = isset($metrics['disk_busy_percent']) ? $this->clampPercent($metrics['disk_busy_percent']) : null;
+        $ioRead = isset($metrics['disk_read_mbs']) ? max(0, (float) $this->nullableFloat($metrics['disk_read_mbs'])) : null;
+        $ioWrite = isset($metrics['disk_write_mbs']) ? max(0, (float) $this->nullableFloat($metrics['disk_write_mbs'])) : null;
 
         // เก็บ Live ring buffer + Top Processes ลง Cache เสมอ (ไม่ลง DB!)
         $this->pushLiveCache($host, [
@@ -199,6 +210,9 @@ class ServerMonitorService
             'load' => $load1m,
             'rx' => $netRx,
             'tx' => $netTx,
+            'io' => $ioBusy,
+            'io_read' => $ioRead,
+            'io_write' => $ioWrite,
         ], $topProcesses);
 
         // อัปเดต latest_metrics แถวเดิมบน server_hosts (UPDATE ทับ ไม่เพิ่มแถว)
@@ -226,11 +240,14 @@ class ServerMonitorService
                 'net_rx_kbps' => $netRx,
                 'net_tx_kbps' => $netTx,
                 'temp_c' => $tempC,
+                'disk_busy_percent' => $ioBusy,
+                'disk_read_mbs' => $ioRead,
+                'disk_write_mbs' => $ioWrite,
                 'disks' => $disks,
             ],
         ])->save();
 
-        // ถ้าเป็น Live frame (ส่งทุก 3 วินาทีตอนแอดมินเปิดดู Task Manager) → จบแค่นี้ ไม่เขียน snapshot ลง DB!
+        // ถ้าเป็น Live frame (ส่งทุก 5 วินาทีตอนแอดมินเปิดดูแท็บปัจจุบัน) → จบแค่นี้ ไม่เขียน snapshot ลง DB!
         if ($isLiveFrame) {
             $liveWatched = $this->isLiveWatched($host);
             return [
@@ -238,11 +255,38 @@ class ServerMonitorService
                 'server_time' => $now->toIso8601String(),
                 'config' => [
                     'live_mode' => $liveWatched,
-                    'interval_sec' => $liveWatched ? 3 : 60,
+                    'interval_sec' => $liveWatched ? self::LIVE_INTERVAL_SEC : 60,
                     'expected_services' => $host->expected_services ?: [],
                     'ssl_domains' => $host->ssl_domains ?: [],
                 ],
             ];
+        }
+
+        // สถิติรายนาที (Cache) / รายชั่วโมง / Disk รายวัน — ไม่ให้ความผิดพลาดตรงนี้ทำให้การรับข้อมูลหลักล้ม
+        try {
+            $history = app(ServerMonitorHistoryService::class);
+            $point = [
+                'cpu' => $cpuPercent,
+                'mem' => $memPercent,
+                'disk' => $diskPercent,
+                'load' => $load1m,
+                'rx' => $netRx,
+                'tx' => $netTx,
+                'temp' => $tempC,
+                'io_busy' => $ioBusy,
+                'io_read' => $ioRead,
+                'io_write' => $ioWrite,
+            ];
+            $history->pushMinutePoint($host, $now, $point);
+            $history->recordHourly($host, $now, $point);
+            $history->recordDisks($host, $now, $disks, [
+                'mount' => $metrics['disk_mount'] ?? '/',
+                'used_gb' => $primaryDiskUsedGb,
+                'total_gb' => $primaryDiskTotalGb,
+                'used_percent' => $metrics['disk_percent'] ?? 0,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('ServerMonitor: บันทึกสถิติรายชั่วโมง/Disk ไม่สำเร็จ - ' . $e->getMessage());
         }
 
         // สร้าง snapshot object ชั่วคราวไว้ประเมิน Alert (จะ insert ลง DB เฉพาะเมื่อผิดปกติ / เปลี่ยนสถานะ / ครบ 1 ชม.)
@@ -436,7 +480,8 @@ class ServerMonitorService
         // ตรวจกฎ Alert ทั้งหมด
         $this->evaluateHost($host, $snapshot, $newAlertableSecurity, $settings, $sslCrit, $sslWarn);
 
-        // แบบ B: บันทึก server_metric_snapshots เฉพาะเมื่อ (1) ผิดปกติ (2) เปลี่ยนสถานะ (3) ครบ 1 ชม. หรือ (4) จุดแรกสุดของเครื่อง
+        // แบบ B: บันทึก server_metric_snapshots เฉพาะเมื่อ (1) ผิดปกติ — จุดแรกทันที แล้วทุก 5 นาที
+        // (2) เปลี่ยนสถานะ — ทันทีเสมอ (3) ครบ 1 ชม. หรือ (4) จุดแรกสุดของเครื่อง
         $isAbnormalMetric = $cpuPercent >= (float) ($settings['cpu_warn'] ?? 80)
             || $memPercent >= (float) ($settings['mem_warn'] ?? 85)
             || $diskPercent >= (float) ($settings['disk_warn'] ?? 85);
@@ -444,10 +489,16 @@ class ServerMonitorService
         $statusChanged = $prevStatus !== $host->status;
         $hourlyKey = "srv_mon_hourly_{$host->id}";
         $isHourlyDue = Cache::add($hourlyKey, $now->timestamp, now()->addHour());
+        // TTL ลด 10 วิ ให้ตรงรอบ Agent (ส่งทุก 60 วิ) → ได้จุดทุก 5 นาทีพอดี ไม่เลื่อนเป็น 6 นาที
+        $isAbnormalDue = $isAbnormal && Cache::add(
+            "srv_mon_abn_snap_{$host->id}",
+            $now->timestamp,
+            now()->addSeconds(self::ABNORMAL_SNAPSHOT_MINUTES * 60 - 10)
+        );
 
-        if ($isAbnormal || $statusChanged || $isHourlyDue) {
+        if ($isAbnormalDue || $statusChanged || $isHourlyDue) {
             ServerMetricSnapshot::create($snapshotAttrs);
-            if ($isAbnormal || $statusChanged) {
+            if ($isAbnormalDue || $statusChanged) {
                 Cache::put($hourlyKey, $now->timestamp, now()->addHour());
             }
         }
@@ -458,7 +509,7 @@ class ServerMonitorService
             'server_time' => $now->toIso8601String(),
             'config' => [
                 'live_mode' => $liveWatched,
-                'interval_sec' => $liveWatched ? 3 : 60,
+                'interval_sec' => $liveWatched ? self::LIVE_INTERVAL_SEC : 60,
                 'expected_services' => $host->expected_services ?: [],
                 'ssl_domains' => $host->ssl_domains ?: [],
             ],
@@ -811,6 +862,19 @@ class ServerMonitorService
             }
         }
 
+        // สรุปรายวัน + คาดการณ์ Disk เต็ม วันละครั้ง (หลัง 00:05 ให้ชั่วโมงสุดท้ายของเมื่อวานครบ)
+        $rolled = 0;
+        if (now()->format('H:i') >= '00:05' && Cache::add('server_monitor_rollup_' . now()->format('Ymd'), 1, now()->addDay())) {
+            try {
+                $rolled = app(ServerMonitorHistoryService::class)->rollupDaily();
+                foreach ($hosts as $host) {
+                    $this->evaluateDiskForecast($host);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('ServerMonitor: สรุปรายวัน/คาดการณ์ Disk ไม่สำเร็จ - ' . $e->getMessage());
+            }
+        }
+
         // Pruning วันละครั้งเพื่อกัน DB บวม
         $pruned = 0;
         if (Cache::add('server_monitor_daily_prune', 1, now()->addHours(20))) {
@@ -819,13 +883,46 @@ class ServerMonitorService
             $pruned += ServerMetricSnapshot::where('collected_at', '<', $pruneBefore)->delete();
             $pruned += ServerSecurityEvent::where('last_seen_at', '<', now()->subDays(max(30, $days * 2)))->delete();
             $pruned += ServerAlert::where('status', 'resolved')->where('resolved_at', '<', now()->subDays(90))->delete();
+            $pruned += app(ServerMonitorHistoryService::class)->prune($settings);
         }
 
         return [
             'checked' => $hosts->count(),
             'offline' => $offlineCount,
             'pruned' => $pruned,
+            'rolled' => $rolled,
         ];
+    }
+
+    /**
+     * Alert คาดการณ์ Disk เต็ม (จากแนวโน้ม 30 วัน) — warning < disk_forecast_warn_days, critical < disk_forecast_crit_days
+     */
+    public function evaluateDiskForecast(ServerHost $host): void
+    {
+        $warnDays = max(1, (int) ServerMonitorSetting::getValue('disk_forecast_warn_days', '14'));
+        $critDays = max(1, (int) ServerMonitorSetting::getValue('disk_forecast_crit_days', '3'));
+
+        foreach (app(ServerMonitorHistoryService::class)->diskForecast($host) as $f) {
+            $key = "disk_forecast:{$host->id}:{$f['mount']}";
+            $daysLeft = $f['days_left'];
+            if ($daysLeft === null || $daysLeft >= $warnDays) {
+                $this->resolveAlert($host, $key);
+                continue;
+            }
+            $severity = $daysLeft < $critDays ? 'critical' : 'warning';
+            $this->triggerAlert(
+                $host,
+                'disk_forecast',
+                $key,
+                $severity,
+                "Disk ({$f['mount']}) คาดว่าจะเต็มใน {$daysLeft} วัน",
+                "เครื่อง {$host->name} พื้นที่ {$f['mount']} ใช้ไป {$f['used_gb']}/{$f['total_gb']} GB ({$f['used_percent']}%) "
+                    . "โตเฉลี่ย {$f['growth_gb_per_day']} GB/วัน (30 วันล่าสุด) คาดว่าจะเต็มในอีก {$daysLeft} วัน",
+                "{$daysLeft} วัน"
+            );
+        }
+
+        $this->refreshHostStatus($host);
     }
 
     /**

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,6 +26,10 @@ type Collector struct {
 	hasPrevCPU      bool
 	prevNet         netSample
 	hasPrevNet      bool
+	prevDiskIO      diskIOSample
+	hasPrevDiskIO   bool
+	prevProcIO      map[uint64]uint64
+	prevProcIOAt    time.Time
 	detectedSvcs    []string
 	hasDetectedSvcs bool
 }
@@ -39,6 +44,16 @@ type netSample struct {
 	txBytes uint64
 	at      time.Time
 }
+
+// ตัวนับ /proc/diskstats ของ physical disk (ไม่นับ partition / loop / dm-*)
+type diskIOSample struct {
+	ticks        map[string]uint64 // ms ที่ disk ทำงาน (io_ticks)
+	readSectors  uint64
+	writeSectors uint64
+	at           time.Time
+}
+
+var wholeDiskRe = regexp.MustCompile(`^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|nvme\d+n\d+|mmcblk\d+)$`)
 
 func New(agentVersion string) *Collector {
 	return &Collector{agentVersion: agentVersion}
@@ -78,6 +93,12 @@ func (c *Collector) Collect(expectedServices []string, includeServices bool) (ty
 
 	if temp, ok := readTempC(); ok {
 		metrics.TempC = &temp
+	}
+
+	if busy, rd, wr, ok := c.readDiskIO(); ok {
+		metrics.DiskBusyPct = &busy
+		metrics.DiskReadMBs = &rd
+		metrics.DiskWriteMBs = &wr
 	}
 
 	disks := readDisks()
@@ -122,7 +143,7 @@ func (c *Collector) Collect(expectedServices []string, includeServices bool) (ty
 
 	var procs []types.ProcessInfo
 	if !includeServices {
-		procs = collectTopProcesses(10)
+		procs = c.collectTopProcesses(10)
 	}
 
 	return sys, metrics, disks, services, procs
@@ -451,7 +472,7 @@ func primaryIPv4() string {
 	return ""
 }
 
-func collectTopProcesses(limit int) []types.ProcessInfo {
+func (c *Collector) collectTopProcesses(limit int) []types.ProcessInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ps", "-eo", "pid,comm,pcpu,pmem,rss", "--sort=-pcpu", "--no-headers")
@@ -480,7 +501,106 @@ func collectTopProcesses(limit int) []types.ProcessInfo {
 			break
 		}
 	}
+	c.fillProcDiskIO(out)
 	return out
+}
+
+// อ่าน/เขียน Disk ต่อ process (MB/s) จาก delta ของ /proc/<pid>/io (read_bytes + write_bytes) เทียบรอบก่อน
+func (c *Collector) fillProcDiskIO(procs []types.ProcessInfo) {
+	now := time.Now()
+	cur := map[uint64]uint64{}
+	for _, p := range procs {
+		if b, ok := readProcIOBytes(p.PID); ok {
+			cur[p.PID] = b
+		}
+	}
+	dt := now.Sub(c.prevProcIOAt).Seconds()
+	if c.prevProcIO != nil && dt > 0 && dt < 600 {
+		for i := range procs {
+			b, ok := cur[procs[i].PID]
+			prev, okPrev := c.prevProcIO[procs[i].PID]
+			if ok && okPrev && b >= prev {
+				v := round2(float64(b-prev) / 1048576.0 / dt)
+				procs[i].DiskMBs = &v
+			}
+		}
+	}
+	c.prevProcIO = cur
+	c.prevProcIOAt = now
+}
+
+func readProcIOBytes(pid uint64) (uint64, bool) {
+	b, err := os.ReadFile("/proc/" + strconv.FormatUint(pid, 10) + "/io")
+	if err != nil {
+		return 0, false
+	}
+	var total uint64
+	found := false
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "read_bytes:") || strings.HasPrefix(line, "write_bytes:") {
+			v, err := strconv.ParseUint(strings.TrimSpace(line[strings.Index(line, ":")+1:]), 10, 64)
+			if err == nil {
+				total += v
+				found = true
+			}
+		}
+	}
+	return total, found
+}
+
+// Disk Activity แบบ Task Manager: busy % = ค่าสูงสุดของ (io_ticks ที่เพิ่ม / เวลาที่ผ่านไป) ของ physical disk, อ่าน/เขียน MB/s รวม
+func (c *Collector) readDiskIO() (float64, float64, float64, bool) {
+	f, err := os.Open("/proc/diskstats")
+	if err != nil {
+		return 0, 0, 0, false
+	}
+	defer f.Close()
+
+	cur := diskIOSample{ticks: map[string]uint64{}, at: time.Now()}
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) < 13 || !wholeDiskRe.MatchString(fields[2]) {
+			continue
+		}
+		rs, _ := strconv.ParseUint(fields[5], 10, 64)
+		ws, _ := strconv.ParseUint(fields[9], 10, 64)
+		ticks, _ := strconv.ParseUint(fields[12], 10, 64)
+		cur.readSectors += rs
+		cur.writeSectors += ws
+		cur.ticks[fields[2]] = ticks
+	}
+	if len(cur.ticks) == 0 {
+		return 0, 0, 0, false
+	}
+
+	prev := c.prevDiskIO
+	hadPrev := c.hasPrevDiskIO
+	c.prevDiskIO = cur
+	c.hasPrevDiskIO = true
+	if !hadPrev {
+		return 0, 0, 0, false
+	}
+	dt := cur.at.Sub(prev.at).Seconds()
+	if dt <= 0 || cur.readSectors < prev.readSectors || cur.writeSectors < prev.writeSectors {
+		return 0, 0, 0, false
+	}
+
+	var busy float64
+	for name, t := range cur.ticks {
+		pt, ok := prev.ticks[name]
+		if !ok || t < pt {
+			continue
+		}
+		pct := float64(t-pt) / (dt * 1000.0) * 100.0
+		if pct > busy {
+			busy = pct
+		}
+	}
+	busy = round2(math.Min(100, busy))
+	rd := round2(float64(cur.readSectors-prev.readSectors) * 512.0 / 1048576.0 / dt)
+	wr := round2(float64(cur.writeSectors-prev.writeSectors) * 512.0 / 1048576.0 / dt)
+	return busy, rd, wr, true
 }
 
 func autoDetectLinuxServices() []string {

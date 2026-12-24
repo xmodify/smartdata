@@ -11,6 +11,16 @@
         padding: 1.1rem;
         box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
     }
+    .srv-tabs .nav-link { color: #475569; font-weight: 600; border-radius: 10px; }
+    .srv-tabs .nav-link.active { background: #0f172a; color: #fff; }
+    .srv-his-row-drill { cursor: pointer; }
+    .srv-his-bc .breadcrumb-item a { text-decoration: none; cursor: pointer; }
+    .srv-mini-stat .lbl { font-size: .78rem; color: #64748b; }
+    .srv-mini-stat .val { font-size: 1.25rem; font-weight: 700; }
+    @media (max-width: 575.98px) {
+        .srv-his-filters select { font-size: 16px; }
+    }
+    .srv-series-toggle .form-check-input:checked { background-color: var(--c); border-color: var(--c); }
     .srv-code {
         background: #0f172a;
         color: #38bdf8;
@@ -63,9 +73,10 @@
                     @if($host->parent) · เครื่องแม่: <a href="{{ route('admin.servers.show', $host->parent) }}">{{ $host->parent->name }}</a>@endif
                 </div>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                <button type="button" class="btn btn-sm btn-outline-success active" id="btnToggleLive" title="ขอให้ Agent ส่งค่าสดทุก 3 วินาทีเข้า Cache (ไม่เขียนลง DB)">
-                    <i class="fas fa-circle fa-2xs me-1" id="liveDot"></i><span id="liveLabel">Live (3s)</span>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                <span class="small text-muted" id="lastUpdated" title="กราฟ/การ์ดค่าล่าสุดอัปเดตทุก 5 วินาที · การ์ดวันนี้/Services/Mount/Security Events ทุก 30 วินาที">อัปเดตอัตโนมัติ</span>
+                <button type="button" class="btn btn-sm btn-outline-success active" id="btnToggleLive" title="ขอให้ Agent ส่งค่าสดทุก 5 วินาทีเข้า Cache (ไม่เขียนลง DB)">
+                    <i class="fas fa-circle fa-2xs me-1" id="liveDot"></i><span id="liveLabel">Live (5s)</span>
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="btnRefreshNow" title="รีเฟรชตอนนี้">
                     <i class="fas fa-rotate"></i>
@@ -74,31 +85,55 @@
         </div>
     </div>
 
+    <ul class="nav nav-pills srv-tabs gap-2 mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tabCurrentBtn" data-bs-toggle="tab" data-bs-target="#tabCurrent" type="button" role="tab">
+                <i class="fas fa-gauge-high me-1"></i>ปัจจุบัน (วันนี้)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tabHistoryBtn" data-bs-toggle="tab" data-bs-target="#tabHistory" type="button" role="tab">
+                <i class="fas fa-clock-rotate-left me-1"></i>ย้อนหลัง
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane fade show active" id="tabCurrent" role="tabpanel">
     {{-- Current Metrics --}}
+    @php
+        $fmtMbs = fn ($v) => $v === null ? '-' : number_format((float) $v, ((float) $v) < 10 ? 1 : 0);
+    @endphp
     <div class="row g-2 g-md-3 mb-3">
         <div class="col-6 col-md-3">
-            <div class="srv-detail-card">
+            <div class="srv-detail-card h-100">
                 <div class="small text-muted">CPU ล่าสุด</div>
                 <div class="fs-3 fw-bold" id="kpiCpu">{{ number_format((float)($m['cpu_percent'] ?? 0), 1) }}%</div>
                 <div class="small text-muted" id="kpiLoad">Load: {{ $m['load_1m'] ?? '-' }} / {{ $m['load_5m'] ?? '-' }} / {{ $m['load_15m'] ?? '-' }}</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="srv-detail-card">
+            <div class="srv-detail-card h-100">
                 <div class="small text-muted">RAM ล่าสุด</div>
                 <div class="fs-3 fw-bold" id="kpiMem">{{ number_format((float)($m['mem_percent'] ?? 0), 1) }}%</div>
-                <div class="small text-muted" id="kpiMemSub">{{ number_format(($m['mem_used_mb'] ?? 0)/1024, 1) }} / {{ number_format(($m['mem_total_mb'] ?? 0)/1024, 1) }} GB</div>
+                <div class="small text-muted" id="kpiMemSub">{{ number_format(($m['mem_used_mb'] ?? 0)/1024, 1) }} / {{ number_format(($m['mem_total_mb'] ?? 0)/1024, 1) }} GB · Swap: {{ isset($m['swap_percent']) ? number_format((float)$m['swap_percent'], 1).'%' : '-' }}</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="srv-detail-card">
-                <div class="small text-muted" id="kpiDiskTitle">Disk สูงสุด ({{ $m['disk_mount'] ?? '/' }})</div>
-                <div class="fs-3 fw-bold" id="kpiDisk">{{ number_format((float)($m['disk_percent'] ?? 0), 1) }}%</div>
-                <div class="small text-muted" id="kpiSwap">Swap: {{ isset($m['swap_percent']) ? number_format((float)$m['swap_percent'], 1).'%' : '-' }}</div>
+            <div class="srv-detail-card h-100" title="เวลาที่ Disk ทำงาน (เหมือนคอลัมน์ Disk ใน Task Manager) — ต้องใช้ Agent v1.3.0 ขึ้นไป">
+                <div class="small text-muted">Disk ล่าสุด (ทำงาน)</div>
+                <div class="fs-3 fw-bold" id="kpiIo">{{ isset($m['disk_busy_percent']) ? number_format((float)$m['disk_busy_percent'], 1).'%' : '-' }}</div>
+                <div class="small text-muted" id="kpiIoSub">
+                    @if(isset($m['disk_busy_percent']))
+                        อ่าน {{ $fmtMbs($m['disk_read_mbs'] ?? null) }} · เขียน {{ $fmtMbs($m['disk_write_mbs'] ?? null) }} MB/s
+                    @else
+                        ต้องอัปเดต Agent เป็น v1.3.0
+                    @endif
+                </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="srv-detail-card">
+            <div class="srv-detail-card h-100">
                 <div class="small text-muted">Network RX / TX</div>
                 <div class="fs-5 fw-bold mt-1" id="kpiNet">{{ isset($m['net_rx_kbps']) ? number_format((float)$m['net_rx_kbps'], 0) : '-' }} / {{ isset($m['net_tx_kbps']) ? number_format((float)$m['net_tx_kbps'], 0) : '-' }} kbps</div>
                 <div class="small text-muted" id="kpiLastSeen">ล่าสุด: {{ $host->last_seen_at ? DateThai($host->last_seen_at->format('Y-m-d H:i:s')) : '-' }}</div>
@@ -106,20 +141,26 @@
         </div>
     </div>
 
+    {{-- สรุปวันนี้ (จาก server_metric_hourly) --}}
+    <div id="todayCardWrap">
+        @include('admin.servers._today_card')
+    </div>
+
     {{-- Chart --}}
     <div class="srv-detail-card mb-3">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <div>
                 <h6 class="fw-bold mb-0"><i class="fas fa-chart-line text-primary me-1"></i>กราฟประสิทธิภาพ</h6>
-                <div class="small text-muted" id="chartHint">โหมด <strong>Live</strong> อ่านจาก Cache (ไม่เขียน DB) · โหมดชั่วโมง/วัน อ่านจาก DB (เก็บเฉพาะผิดปกติ + สรุป ชม.ละ 1 จุด)</div>
+                <div class="small text-muted" id="chartHint"><strong>Live</strong> ทุก 5 วินาที · 15/30 นาที/1 ชม. ทุก 1 นาที (อ่านจาก Cache ไม่เขียน DB) · ดูย้อนหลังที่แท็บ "ย้อนหลัง"</div>
             </div>
             <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-success btn-range active" data-range="live"><i class="fas fa-bolt me-1"></i>Live</button>
-                @foreach(['1h' => '1 ชม.', '6h' => '6 ชม.', '24h' => '24 ชม.', '7d' => '7 วัน', '14d' => '14 วัน'] as $rk => $rl)
+                @foreach(['15m' => '15 นาที', '30m' => '30 นาที', '1h' => '1 ชม.'] as $rk => $rl)
                     <button type="button" class="btn btn-outline-dark btn-range" data-range="{{ $rk }}">{{ $rl }}</button>
                 @endforeach
             </div>
         </div>
+        @include('admin.servers._chart_series_toggle', ['id' => 'curSeriesToggle'])
         <div style="position:relative;height:280px;">
             <canvas id="hostMetricsChart"></canvas>
         </div>
@@ -140,117 +181,30 @@
                         <th class="text-end user-select-none proc-sort" style="width:110px;cursor:pointer;" data-sort="cpu_percent">CPU <span class="sort-ind text-muted"></span></th>
                         <th class="text-end user-select-none proc-sort" style="width:130px;cursor:pointer;" data-sort="mem_mb">RAM (MB) <span class="sort-ind text-primary">▼</span></th>
                         <th class="text-end user-select-none proc-sort" style="width:100px;cursor:pointer;" data-sort="mem_percent">RAM % <span class="sort-ind text-muted"></span></th>
+                        <th class="text-end user-select-none proc-sort" style="width:120px;cursor:pointer;" data-sort="disk_mbs" title="อ่าน+เขียน (MB/s) — Agent v1.3.0+">Disk (MB/s) <span class="sort-ind text-muted"></span></th>
                     </tr>
                 </thead>
                 <tbody id="topProcessesBody">
-                    <tr><td colspan="5" class="text-center text-muted small py-3">รอข้อมูลจาก Agent ในโหมด Live (ส่งทุก 3 วินาทีเมื่อเปิดหน้านี้)</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted small py-3">รอข้อมูลจาก Agent ในโหมด Live (ส่งทุก 5 วินาทีเมื่อเปิดหน้านี้)</td></tr>
                 </tbody>
             </table>
         </div>
     </div>
 
-    <div class="row g-3 mb-3">
-        {{-- Services --}}
-        <div class="col-12 col-xl-6">
-            <div class="srv-detail-card h-100">
-                <h6 class="fw-bold mb-3"><i class="fas fa-cubes text-success me-1"></i>Services ที่เฝ้าระวัง</h6>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead>
-                            <tr><th>Service</th><th>สถานะ</th><th>รายละเอียด</th><th class="text-end">RAM</th></tr>
-                        </thead>
-                        <tbody>
-                            @forelse($sysServices as $svc)
-                                @php
-                                    $sc = match($svc->status) {
-                                        'running' => 'bg-success-subtle text-success',
-                                        'stopped', 'degraded' => 'bg-danger-subtle text-danger',
-                                        default => 'bg-secondary-subtle text-secondary',
-                                    };
-                                @endphp
-                                <tr>
-                                    <td class="fw-semibold small">{{ $svc->service_name }}</td>
-                                    <td><span class="badge {{ $sc }}">{{ $svc->status }}</span></td>
-                                    <td class="small text-muted">{{ $svc->detail ?: '-' }}</td>
-                                    <td class="text-end small">{{ $svc->memory_mb ? number_format($svc->memory_mb, 1).' MB' : '-' }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" class="text-center text-muted small py-3">ยังไม่มีข้อมูล Service</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                @if($sslServices->isNotEmpty())
-                    <h6 class="fw-bold mt-4 mb-2"><i class="fas fa-lock text-primary me-1"></i>SSL Certificates</h6>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
-                            <thead><tr><th>โดเมน</th><th>สถานะ</th><th>รายละเอียด</th></tr></thead>
-                            <tbody>
-                                @foreach($sslServices as $ssl)
-                                    <tr>
-                                        <td class="small fw-semibold">{{ $ssl->service_name }}</td>
-                                        <td><span class="badge {{ $ssl->status === 'running' ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }}">{{ $ssl->status }}</span></td>
-                                        <td class="small">{{ $ssl->detail }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        {{-- Disks --}}
-        <div class="col-12 col-xl-6">
-            <div class="srv-detail-card h-100">
-                <h6 class="fw-bold mb-3"><i class="fas fa-hard-drive text-warning me-1"></i>พื้นที่จัดเก็บแยก Mount</h6>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Mount</th><th>Filesystem</th><th class="text-end">ใช้ไป / ทั้งหมด</th><th class="text-end">%</th></tr></thead>
-                        <tbody>
-                            @forelse($disks as $d)
-                                <tr>
-                                    <td class="font-monospace small fw-semibold">{{ $d['mount'] ?? '-' }}</td>
-                                    <td class="small text-muted">{{ $d['fs_type'] ?? '-' }}</td>
-                                    <td class="text-end small">{{ number_format((float)($d['used_gb'] ?? 0), 1) }} / {{ number_format((float)($d['total_gb'] ?? 0), 1) }} GB</td>
-                                    <td class="text-end fw-bold {{ ($d['used_percent'] ?? 0) >= 85 ? 'text-danger' : 'text-success' }}">
-                                        {{ number_format((float)($d['used_percent'] ?? 0), 1) }}%
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" class="text-center text-muted small py-3">ยังไม่มีข้อมูล Disk</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+    <div id="svcDiskWrap">
+        @include('admin.servers._services_disks')
     </div>
 
     {{-- Security Events --}}
-    <div class="srv-detail-card">
-        <h6 class="fw-bold mb-3"><i class="fas fa-shield-halved text-danger me-1"></i>Security Events ของเครื่องนี้</h6>
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead><tr><th>ล่าสุด</th><th>ระดับ</th><th>ประเภท</th><th>IP</th><th>รายละเอียด</th><th class="text-end">ครั้ง</th></tr></thead>
-                <tbody>
-                    @forelse($securityEvents as $evt)
-                        <tr>
-                            <td class="small text-nowrap">{{ DateThai($evt->last_seen_at->format('Y-m-d H:i:s')) }}</td>
-                            <td><span class="badge bg-secondary-subtle text-dark">{{ strtoupper($evt->severity) }}</span></td>
-                            <td class="small">{{ \App\Models\ServerSecurityEvent::eventTypeLabel($evt->event_type) }}</td>
-                            <td class="small font-monospace">{{ $evt->source_ip ?: '-' }}</td>
-                            <td class="small">{{ $evt->summary }}</td>
-                            <td class="text-end fw-bold">{{ number_format($evt->hit_count) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="text-center text-muted small py-3">ยังไม่พบเหตุการณ์ความปลอดภัย</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <div id="secEventsWrap">
+        @include('admin.servers._security_events')
     </div>
+    </div>{{-- /tabCurrent --}}
+
+    <div class="tab-pane fade" id="tabHistory" role="tabpanel">
+        @include('admin.servers._tab_history')
+    </div>
+    </div>{{-- /tab-content --}}
 </div>
 
 @if($isSuperAdmin)
@@ -339,30 +293,63 @@
 @push('scripts')
 <script src="{{ asset('vendor/chartjs/chart.umd.js') }}"></script>
 <script>
+// Checkbox เลือกเส้นกราฟ (ใช้ทั้งแท็บปัจจุบันและย้อนหลัง) — จำค่าที่เลือกไว้ใน localStorage
+window.srvBindSeriesToggle = function (chart, boxId, storeKey) {
+    const box = document.getElementById(boxId);
+    if (!box || !chart) return;
+    const inputs = [...box.querySelectorAll('input[data-series]')];
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(storeKey) || 'null'); } catch (e) { saved = null; }
+    const apply = () => {
+        const vis = [];
+        inputs.forEach(cb => {
+            const i = Number(cb.dataset.series);
+            vis[i] = cb.checked;
+            if (chart.data.datasets[i]) chart.setDatasetVisibility(i, cb.checked);
+        });
+        if (chart.options.scales?.yNet) chart.options.scales.yNet.display = !!vis[3]; // ซ่อนแกน kbps เมื่อไม่แสดง Network
+        chart.update('none');
+        try { localStorage.setItem(storeKey, JSON.stringify(vis)); } catch (e) { /* ignore */ }
+    };
+    inputs.forEach(cb => {
+        const i = Number(cb.dataset.series);
+        if (Array.isArray(saved) && typeof saved[i] === 'boolean') cb.checked = saved[i];
+        cb.addEventListener('change', apply);
+    });
+    apply();
+};
+
 (function () {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const initialPoints = @json($snapshots);
     const ctx = document.getElementById('hostMetricsChart').getContext('2d');
 
+    // กราฟแบบ Task Manager: CPU / Memory / Disk (เวลาที่ทำงาน) / Network (RX+TX, แกนขวา)
+    const netKbps = p => (p.rx === null || p.rx === undefined) && (p.tx === null || p.tx === undefined) ? null : (Number(p.rx || 0) + Number(p.tx || 0));
     const chart = new Chart(ctx, {
         type: 'line',
         data: {
             labels: initialPoints.map(p => p.label),
             datasets: [
                 { label: 'CPU %', data: initialPoints.map(p => p.cpu), borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', tension: 0.25, fill: true, pointRadius: 0 },
-                { label: 'RAM %', data: initialPoints.map(p => p.mem), borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.06)', tension: 0.25, fill: false, pointRadius: 0 },
-                { label: 'Disk %', data: initialPoints.map(p => p.disk), borderColor: '#ea580c', backgroundColor: 'rgba(234,88,12,0.06)', tension: 0.25, fill: false, pointRadius: 0 },
+                { label: 'Memory %', data: initialPoints.map(p => p.mem), borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.06)', tension: 0.25, fill: false, pointRadius: 0 },
+                { label: 'Disk %', data: initialPoints.map(p => p.io ?? null), borderColor: '#9333ea', backgroundColor: 'rgba(147,51,234,0.06)', tension: 0.25, fill: false, pointRadius: 0 },
+                { label: 'Network (kbps)', data: initialPoints.map(netKbps), yAxisID: 'yNet', borderColor: '#ea580c', backgroundColor: 'rgba(234,88,12,0.06)', tension: 0.25, fill: false, pointRadius: 0 },
             ]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y === null ? '-' : Number(c.parsed.y).toFixed(1)}${c.dataset.yAxisID === 'yNet' ? ' kbps' : '%'}` } } },
             scales: {
-                y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } }
+                y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } },
+                yNet: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { callback: v => v + ' kbps' } }
             }
         }
     });
+
+    window.srvBindSeriesToggle(chart, 'curSeriesToggle', 'srvMon.series.current');
 
     let currentRange = 'live';
     let liveEnabled = true;
@@ -380,12 +367,12 @@
         if (!tbody) return;
         lastProcs = Array.isArray(procs) ? procs.slice() : [];
         if (lastProcs.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted small py-3">รอข้อมูลจาก Agent ในโหมด Live (ส่งทุก 3 วินาทีเมื่อเปิดหน้านี้)</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted small py-3">รอข้อมูลจาก Agent ในโหมด Live (ส่งทุก 5 วินาทีเมื่อเปิดหน้านี้)</td></tr>';
             return;
         }
         const sorted = lastProcs.slice().sort((a, b) => {
-            const va = a[procSortKey] ?? (procSortKey === 'name' ? '' : 0);
-            const vb = b[procSortKey] ?? (procSortKey === 'name' ? '' : 0);
+            const va = a[procSortKey] ?? (procSortKey === 'name' ? '' : -1);
+            const vb = b[procSortKey] ?? (procSortKey === 'name' ? '' : -1);
             const cmp = procSortKey === 'name'
                 ? String(va).localeCompare(String(vb))
                 : Number(va) - Number(vb);
@@ -398,6 +385,7 @@
                 <td class="text-end small ${p.cpu_percent >= 50 ? 'text-danger fw-bold' : ''}">${Number(p.cpu_percent || 0).toFixed(1)}%</td>
                 <td class="text-end small">${Number(p.mem_mb || 0).toFixed(1)}</td>
                 <td class="text-end small ${p.mem_percent >= 25 ? 'text-warning fw-bold' : ''}">${Number(p.mem_percent || 0).toFixed(1)}%</td>
+                <td class="text-end small ${p.disk_mbs >= 10 ? 'text-danger fw-bold' : ''}">${p.disk_mbs === null || p.disk_mbs === undefined ? '-' : Number(p.disk_mbs).toFixed(1)}</td>
             </tr>
         `).join('');
     }
@@ -424,20 +412,38 @@
         });
     });
 
-    async function fetchMetrics() {
+    let lastFetchAt = 0;
+    let lastPanelsAt = Date.now(); // ตอนเปิดหน้า panels มาจาก Blade แล้ว
+    async function fetchMetrics(forcePanels = false) {
+        lastFetchAt = Date.now();
+        // การ์ด "วันนี้" / Services / Mount เปลี่ยนช้า → ขอ HTML ใหม่ทุก 30 วิ
+        const wantPanels = forcePanels === true || Date.now() - lastPanelsAt >= 30000;
+        if (wantPanels) lastPanelsAt = Date.now();
         try {
             const liveParam = liveEnabled ? '&live=1' : '';
-            const r = await fetch("{{ route('admin.servers.metrics', $host) }}?range=" + currentRange + liveParam, { headers: { 'Accept': 'application/json' } });
+            const r = await fetch("{{ route('admin.servers.metrics', $host) }}?range=" + currentRange + liveParam + (wantPanels ? '&panels=1' : ''), { headers: { 'Accept': 'application/json' } });
             if (!r.ok) return;
             const data = await r.json();
             if (!data.ok) return;
             chart.data.labels = data.points.map(p => p.label);
             chart.data.datasets[0].data = data.points.map(p => p.cpu);
             chart.data.datasets[1].data = data.points.map(p => p.mem);
-            chart.data.datasets[2].data = data.points.map(p => p.disk);
+            chart.data.datasets[2].data = data.points.map(p => p.io ?? null);
+            chart.data.datasets[3].data = data.points.map(netKbps);
             chart.update('none');
 
             renderProcesses(data.top_processes);
+
+            if (data.panels) {
+                const tw = document.getElementById('todayCardWrap');
+                const sw = document.getElementById('svcDiskWrap');
+                if (tw) tw.innerHTML = data.panels.today;
+                if (sw) sw.innerHTML = data.panels.services_disks;
+                const ew = document.getElementById('secEventsWrap');
+                if (ew) ew.innerHTML = data.panels.security_events;
+            }
+            const upd = document.getElementById('lastUpdated');
+            if (upd && data.server_time) upd.textContent = 'อัปเดตอัตโนมัติ · ล่าสุด ' + data.server_time + ' น.';
 
             if (data.host) {
                 const h = data.host;
@@ -445,10 +451,12 @@
                 set('kpiCpu', h.cpu.toFixed(1) + '%');
                 set('kpiLoad', `Load: ${h.load_1m} / ${h.load_5m} / ${h.load_15m}`);
                 set('kpiMem', h.mem.toFixed(1) + '%');
-                set('kpiMemSub', `${h.mem_used_gb.toFixed(1)} / ${h.mem_total_gb.toFixed(1)} GB`);
-                set('kpiDiskTitle', `Disk สูงสุด (${h.disk_mount})`);
-                set('kpiDisk', h.disk.toFixed(1) + '%');
-                set('kpiSwap', `Swap: ${h.swap_percent}`);
+                set('kpiMemSub', `${h.mem_used_gb.toFixed(1)} / ${h.mem_total_gb.toFixed(1)} GB · Swap: ${h.swap_percent}`);
+                const mbs = v => v === null || v === undefined ? '-' : Number(v).toFixed(Number(v) < 10 ? 1 : 0);
+                if (h.disk_busy_percent !== null && h.disk_busy_percent !== undefined) {
+                    set('kpiIo', Number(h.disk_busy_percent).toFixed(1) + '%');
+                    set('kpiIoSub', `อ่าน ${mbs(h.disk_read_mbs)} · เขียน ${mbs(h.disk_write_mbs)} MB/s`);
+                }
                 const rx = h.net_rx_kbps !== null ? Math.round(h.net_rx_kbps) : '-';
                 const tx = h.net_tx_kbps !== null ? Math.round(h.net_tx_kbps) : '-';
                 set('kpiNet', `${rx} / ${tx} kbps`);
@@ -473,12 +481,20 @@
         btnLive.classList.toggle('active', liveEnabled);
         btnLive.classList.toggle('btn-outline-success', liveEnabled);
         btnLive.classList.toggle('btn-outline-secondary', !liveEnabled);
-        if (liveLabel) liveLabel.textContent = liveEnabled ? 'Live (3s)' : 'Live ปิด';
+        if (liveLabel) liveLabel.textContent = liveEnabled ? 'Live (5s)' : 'Live ปิด';
         if (liveEnabled) fetchMetrics();
     });
-    document.getElementById('btnRefreshNow')?.addEventListener('click', fetchMetrics);
+    document.getElementById('btnRefreshNow')?.addEventListener('click', () => fetchMetrics(true));
     fetchMetrics(); // แจ้ง server ทันทีว่ามีคนเปิดดูอยู่ (เปิด Live Watch)
-    setInterval(() => { if (liveEnabled && !document.hidden) fetchMetrics(); }, 3000);
+    // Live polling ทำงานเฉพาะตอนอยู่แท็บ "ปัจจุบัน" — สลับไปแท็บย้อนหลัง Live Watch หมดอายุเอง (30 วิ) Agent กลับไปส่งทุก 60 วิ
+    let currentTabActive = true;
+    document.getElementById('tabCurrentBtn')?.addEventListener('shown.bs.tab', () => { currentTabActive = true; fetchMetrics(); });
+    document.getElementById('tabCurrentBtn')?.addEventListener('hidden.bs.tab', () => { currentTabActive = false; });
+    setInterval(() => {
+        if (!currentTabActive || document.hidden) return;
+        // Live เปิด + ดูช่วง Live → ทุก 5 วิ (ตรงกับ ServerMonitorService::LIVE_INTERVAL_SEC) · กรณีอื่น (15/30/60 นาที หรือปิด Live) → ทุก 30 วิ
+        if ((currentRange === 'live' && liveEnabled) || Date.now() - lastFetchAt >= 30000) fetchMetrics();
+    }, {{ \App\Services\ServerMonitor\ServerMonitorService::LIVE_INTERVAL_SEC * 1000 }});
 
     // Auto-open Edit modal when navigating from card quick menu (#edit)
     if (window.location.hash === '#edit' && document.getElementById('editHostModal')) {

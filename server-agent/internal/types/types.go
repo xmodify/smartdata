@@ -13,11 +13,13 @@ type Payload struct {
 }
 
 type ProcessInfo struct {
-	PID     uint64  `json:"pid"`
-	Name    string  `json:"name"`
-	CPUPct  float64 `json:"cpu_percent"`
-	MemPct  float64 `json:"mem_percent"`
-	MemMB   float64 `json:"mem_mb"`
+	PID    uint64  `json:"pid"`
+	Name   string  `json:"name"`
+	CPUPct float64 `json:"cpu_percent"`
+	MemPct float64 `json:"mem_percent"`
+	MemMB  float64 `json:"mem_mb"`
+	// อ่าน+เขียน Disk ของ process (MB/s) — Linux: /proc/<pid>/io, Windows: IO Read/Write Bytes/sec
+	DiskMBs *float64 `json:"disk_mbs,omitempty"`
 }
 
 type SystemInfo struct {
@@ -41,9 +43,13 @@ type Metrics struct {
 	DiskUsedGB  float64  `json:"disk_used_gb"`
 	DiskTotalGB float64  `json:"disk_total_gb"`
 	DiskMount   string   `json:"disk_mount"`
-	NetRxKbps   *float64 `json:"net_rx_kbps,omitempty"`
-	NetTxKbps   *float64 `json:"net_tx_kbps,omitempty"`
-	TempC       *float64 `json:"temp_c,omitempty"`
+	// Disk Activity แบบ Task Manager: % เวลาที่ Disk ทำงาน (ค่าสูงสุดของ physical disk) + อ่าน/เขียน MB/s รวมทุก disk
+	DiskBusyPct  *float64 `json:"disk_busy_percent,omitempty"`
+	DiskReadMBs  *float64 `json:"disk_read_mbs,omitempty"`
+	DiskWriteMBs *float64 `json:"disk_write_mbs,omitempty"`
+	NetRxKbps    *float64 `json:"net_rx_kbps,omitempty"`
+	NetTxKbps    *float64 `json:"net_tx_kbps,omitempty"`
+	TempC        *float64 `json:"temp_c,omitempty"`
 }
 
 type DiskInfo struct {
