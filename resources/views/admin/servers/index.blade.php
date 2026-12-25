@@ -833,7 +833,20 @@
                     <input type="text" class="form-control font-monospace" id="issuedToken" readonly>
                     <button class="btn btn-outline-secondary" type="button" id="btnCopyToken">คัดลอก</button>
                 </div>
-                <label class="form-label small fw-semibold">คำสั่งติดตั้ง (คัดลอกไปวางบน VM ปลายทางได้เลย — ดาวน์โหลด Agent ให้อัตโนมัติผ่าน Token)</label>
+                <div class="mb-3 d-none" id="rotateCmdSection">
+                    <label class="form-label small fw-semibold text-success">
+                        <i class="fas fa-arrows-rotate me-1"></i>เปลี่ยนเฉพาะ Token (แนะนำสำหรับเครื่องที่ติดตั้ง Agent แล้ว — ไม่ทับค่าอื่นใน config.json)
+                    </label>
+                    <div class="srv-code mb-2" id="issuedRotateCmd"></div>
+                    <button class="btn btn-success btn-sm" type="button" id="btnCopyRotateCmd">
+                        <i class="fas fa-copy me-1"></i>คัดลอกคำสั่งเปลี่ยน Token
+                    </button>
+                    <div class="small text-muted mt-1">
+                        <i class="fas fa-shield-halved me-1"></i>Linux: เติมช่องว่างนำหน้าคำสั่งเพื่อลดการเก็บ Token ใน bash history · หลังรันเสร็จเช็กด้วย <code>sudo systemctl status smartdata-agent</code>
+                    </div>
+                    <hr class="my-3">
+                </div>
+                <label class="form-label small fw-semibold" id="installCmdLabel">คำสั่งติดตั้ง (คัดลอกไปวางบน VM ปลายทางได้เลย — ดาวน์โหลด Agent ให้อัตโนมัติและลบไฟล์ชั่วคราวหลังรันเสร็จ)</label>
                 <div class="srv-code mb-2" id="issuedInstallCmd"></div>
                 <button class="btn btn-outline-dark btn-sm" type="button" id="btnCopyCmd">
                     <i class="fas fa-copy me-1"></i>คัดลอกคำสั่งติดตั้ง
@@ -913,9 +926,7 @@
             const data = await r.json();
             if (r.ok && data.ok) {
                 bootstrap.Modal.getInstance(document.getElementById('hostModal'))?.hide();
-                document.getElementById('issuedToken').value = data.token;
-                document.getElementById('issuedInstallCmd').textContent = data.install_command;
-                new bootstrap.Modal(document.getElementById('tokenModal')).show();
+                openTokenModal(data, false);
             } else {
                 const msg = data.message || Object.values(data.errors || {})[0]?.[0] || 'บันทึกไม่สำเร็จ';
                 Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: msg });
@@ -974,12 +985,47 @@
         });
     }
 
+    function openTokenModal(data, isRotate) {
+        document.getElementById('issuedToken').value = data.token || '';
+        document.getElementById('issuedInstallCmd').textContent = data.install_command || '';
+        const rotateSection = document.getElementById('rotateCmdSection');
+        const rotateCmd = document.getElementById('issuedRotateCmd');
+        const installLabel = document.getElementById('installCmdLabel');
+        if (isRotate && data.rotate_command) {
+            rotateCmd.textContent = data.rotate_command;
+            rotateSection?.classList.remove('d-none');
+            if (installLabel) {
+                installLabel.textContent = 'คำสั่งติดตั้งเต็ม (ใช้เฉพาะกรณีเครื่องนี้ยังไม่ได้ติดตั้ง Agent — ลบไฟล์ชั่วคราวให้อัตโนมัติหลังรันเสร็จ)';
+            }
+        } else {
+            rotateCmd.textContent = '';
+            rotateSection?.classList.add('d-none');
+            if (installLabel) {
+                installLabel.textContent = 'คำสั่งติดตั้ง (คัดลอกไปวางบน VM ปลายทางได้เลย — ดาวน์โหลด Agent ให้อัตโนมัติและลบไฟล์ชั่วคราวหลังรันเสร็จ)';
+            }
+        }
+        new bootstrap.Modal(document.getElementById('tokenModal')).show();
+    }
+
+    function flashCopyBtn(btn) {
+        if (!btn) return;
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check me-1"></i>คัดลอกแล้ว';
+        setTimeout(() => { btn.innerHTML = orig; }, 1200);
+    }
+
     // Copy buttons
-    document.getElementById('btnCopyToken')?.addEventListener('click', () => {
+    document.getElementById('btnCopyToken')?.addEventListener('click', (e) => {
         navigator.clipboard?.writeText(document.getElementById('issuedToken').value);
+        flashCopyBtn(e.currentTarget);
     });
-    document.getElementById('btnCopyCmd')?.addEventListener('click', () => {
+    document.getElementById('btnCopyRotateCmd')?.addEventListener('click', (e) => {
+        navigator.clipboard?.writeText(document.getElementById('issuedRotateCmd').textContent);
+        flashCopyBtn(e.currentTarget);
+    });
+    document.getElementById('btnCopyCmd')?.addEventListener('click', (e) => {
         navigator.clipboard?.writeText(document.getElementById('issuedInstallCmd').textContent);
+        flashCopyBtn(e.currentTarget);
     });
     document.querySelectorAll('.btn-copy-target').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1025,9 +1071,7 @@
             });
             const data = await r.json();
             if (r.ok && data.ok) {
-                document.getElementById('issuedToken').value = data.token;
-                document.getElementById('issuedInstallCmd').textContent = data.install_command;
-                new bootstrap.Modal(document.getElementById('tokenModal')).show();
+                openTokenModal(data, true);
             }
         });
     });

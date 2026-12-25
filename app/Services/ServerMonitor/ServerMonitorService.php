@@ -72,7 +72,8 @@ class ServerMonitorService
             $sslPart = $ssl !== '' ? " -SslDomains '{$ssl}'" : '';
             return "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location ([IO.Path]::GetTempPath()); "
                 . "Invoke-WebRequest -Uri '{$baseUrl}/api/server-monitor/agent/install-ps1' -Headers @{Authorization='Bearer {$plainToken}'} -OutFile 'install-sd-agent.ps1'; "
-                . ".\\install-sd-agent.ps1 -Url '{$baseUrl}' -Token '{$plainToken}'{$svcPart}{$sslPart}\"";
+                . ".\\install-sd-agent.ps1 -Url '{$baseUrl}' -Token '{$plainToken}'{$svcPart}{$sslPart}; "
+                . "Remove-Item 'install-sd-agent.ps1' -ErrorAction SilentlyContinue\"";
         }
 
         $svcPart = $services !== '' ? " \\\n  --services " . escapeshellarg($services) : '';
@@ -80,7 +81,26 @@ class ServerMonitorService
         return "curl -fsSL -H 'Authorization: Bearer {$plainToken}' '{$baseUrl}/api/server-monitor/agent/install-sh' -o /tmp/install-sd-agent.sh && \\\n"
             . "  sudo bash /tmp/install-sd-agent.sh \\\n"
             . "  --url " . escapeshellarg($baseUrl) . " \\\n"
-            . "  --token " . escapeshellarg($plainToken) . $svcPart . $sslPart;
+            . "  --token " . escapeshellarg($plainToken) . $svcPart . $sslPart
+            . "; rm -f /tmp/install-sd-agent.sh";
+    }
+
+    public function buildRotateTokenCommand(ServerHost $host, string $plainToken): string
+    {
+        if ($host->os_type === 'windows') {
+            $psToken = str_replace("'", "''", $plainToken);
+            return "\$p='C:\\ProgramData\\SmartDataAgent\\config.json'; "
+                . "\$c=Get-Content \$p -Raw | ConvertFrom-Json; "
+                . "\$c.token='{$psToken}'; "
+                . "[IO.File]::WriteAllText(\$p, (\$c | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new(\$false)); "
+                . "Stop-ScheduledTask SmartDataServerAgent -ErrorAction SilentlyContinue; "
+                . "Stop-Process -Name smartdata-agent -Force -ErrorAction SilentlyContinue; "
+                . "Start-Sleep 1; Start-ScheduledTask SmartDataServerAgent";
+        }
+
+        $sedToken = str_replace("'", "'\\''", addcslashes($plainToken, '\\&/'));
+        return "sudo sed -i 's/\"token\":[[:space:]]*\"[^\"]*\"/\"token\": \"{$sedToken}\"/' /etc/smartdata-agent/config.json && "
+            . "sudo systemctl restart smartdata-agent";
     }
 
     public function touchLiveWatch(ServerHost $host): void

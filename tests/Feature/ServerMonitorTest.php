@@ -317,8 +317,34 @@ class ServerMonitorTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$token}")
             ->get('/api/server-monitor/agent/install-ps1')->assertStatus(200);
 
-        $cmd = app(ServerMonitorService::class)->buildInstallCommand($host, $token);
+        $service = app(ServerMonitorService::class);
+        $cmd = $service->buildInstallCommand($host, $token);
         $this->assertStringContainsString('install-ps1', $cmd);
+        $this->assertStringContainsString("Remove-Item 'install-sd-agent.ps1'", $cmd);
+
+        $winRotate = $service->buildRotateTokenCommand($host, $token);
+        $this->assertStringContainsString('config.json', $winRotate);
+        $this->assertStringContainsString($token, $winRotate);
+        $this->assertStringContainsString('Start-ScheduledTask SmartDataServerAgent', $winRotate);
+
+        $linuxHost = ServerHost::create([
+            'code' => 'vm-dl-linux',
+            'name' => 'VM DL Linux',
+            'host_kind' => 'vm',
+            'role_tag' => 'app',
+            'os_type' => 'linux',
+            'status' => 'pending',
+            'is_active' => true,
+        ]);
+        $linuxToken = $service->generateTokenForHost($linuxHost);
+        $linuxCmd = $service->buildInstallCommand($linuxHost, $linuxToken);
+        $this->assertStringContainsString('install-sh', $linuxCmd);
+        $this->assertStringEndsWith('; rm -f /tmp/install-sd-agent.sh', $linuxCmd);
+
+        $linuxRotate = $service->buildRotateTokenCommand($linuxHost, $linuxToken);
+        $this->assertStringContainsString('sed -i', $linuxRotate);
+        $this->assertStringContainsString($linuxToken, $linuxRotate);
+        $this->assertStringContainsString('systemctl restart smartdata-agent', $linuxRotate);
     }
 
     public function test_mode_b_skips_normal_db_snapshots_and_live_uses_cache_only(): void

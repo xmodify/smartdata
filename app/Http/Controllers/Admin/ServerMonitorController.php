@@ -342,11 +342,13 @@ class ServerMonitorController extends Controller
     {
         $plainToken = $service->generateTokenForHost($host);
         $installCmd = $service->buildInstallCommand($host, $plainToken);
+        $rotateCmd = $service->buildRotateTokenCommand($host, $plainToken);
 
         return response()->json([
             'ok' => true,
             'message' => 'ออก Agent Token ใหม่แล้ว (Token เดิมถูกยกเลิกทันที)',
             'token' => $plainToken,
+            'rotate_command' => $rotateCmd,
             'install_command' => $installCmd,
         ]);
     }
