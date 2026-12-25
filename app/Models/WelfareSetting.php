@@ -29,9 +29,11 @@ class WelfareSetting extends Model
             'max_installments' => '12',
             'installment_due_day' => '25',
             'enable_moph_alert' => '1',
+            'notify_book_movement' => '1',
             'due_remind_days' => '3',
             'overdue_repeat_days' => '3',
             'require_loan_plan' => '0',
+            'require_loan_queue' => '1',
             // แผนเงินยืมตามระเบียบ รพ. (วงเงิน / จำนวนงวด / ดอกเบี้ยตายตัว ชำระงวดสุดท้าย)
             'loan_plans' => json_encode([
                 ['id' => 'p4000', 'name' => 'วงเงิน 4,000 บาท ผ่อน 5 เดือน', 'amount' => 4000, 'installments' => 5, 'interest_amount' => 100, 'active' => true],

@@ -8,6 +8,8 @@ use App\Models\WelfareAccount;
 use App\Models\WelfareCategory;
 use App\Models\WelfareLoan;
 use App\Models\WelfareLoanInstallment;
+use App\Models\WelfareLoanQueue;
+use App\Models\WelfareNotification;
 use App\Models\WelfareOfficer;
 use App\Models\WelfareSetting;
 use App\Models\WelfareTransaction;
@@ -959,7 +961,7 @@ class WelfareLoanController extends Controller
     }
 
     /**
-     * หน้า "ยืมเงินของฉัน" (สำหรับเจ้าหน้าที่ที่มีสิทธิ์ welfare.my_loans)
+     * หน้า "ยืมเงินของฉัน" (เจ้าหน้าที่ทุกคนดูประวัติ/สถานะคิวได้ แต่ยื่นคำขอได้เฉพาะผู้ที่เปิดสิทธิ์ในคิว)
      */
     public function myLoans()
     {
@@ -987,6 +989,16 @@ class WelfareLoanController extends Controller
 
         $staffProfile = self::resolveStaffProfile($user);
         $settings = WelfareSetting::allMap();
+        $requireLoanQueue = ($settings['require_loan_queue'] ?? '1') === '1';
+        $openQueue = WelfareLoanQueue::openSlotFor($user);
+        $displayQueue = $openQueue ?? WelfareLoanQueue::displaySlotFor($user);
+        $canSubmitLoan = !$requireLoanQueue || $openQueue !== null;
+        $unreadQueueNotification = WelfareNotification::forUser($user)
+            ->where('event_type', 'loan_queue_opened')
+            ->unread()
+            ->latest('id')
+            ->first();
+
         [$welfareNotifications, $unreadNotificationCount] = WelfareController::loadUserNotifications();
 
         return view('smartdata.welfare.my_loans', compact(
@@ -994,6 +1006,11 @@ class WelfareLoanController extends Controller
             'stats',
             'staffProfile',
             'settings',
+            'requireLoanQueue',
+            'openQueue',
+            'displayQueue',
+            'canSubmitLoan',
+            'unreadQueueNotification',
             'welfareNotifications',
             'unreadNotificationCount'
         ));
@@ -1004,9 +1021,16 @@ class WelfareLoanController extends Controller
      */
     public function storeMyLoan(Request $request)
     {
-        $plan = $this->applyLoanPlan($request, 'requested_amount');
         $user = auth()->user();
         $settings = WelfareSetting::allMap();
+        $requireLoanQueue = ($settings['require_loan_queue'] ?? '1') === '1';
+        $openQueue = WelfareLoanQueue::openSlotFor($user);
+
+        if ($requireLoanQueue && !$openQueue) {
+            abort(403, 'คุณยังไม่ได้รับเปิดสิทธิ์หรือยังไม่ถึงคิวขอยืมเงินสวัสดิการ กรุณาติดต่อผู้รับผิดชอบเงินสวัสดิการ');
+        }
+
+        $plan = $this->applyLoanPlan($request, 'requested_amount');
         $maxInst = max(1, (int) ($settings['max_installments'] ?? 12));
 
         $validated = $request->validate([
@@ -1073,6 +1097,20 @@ class WelfareLoanController extends Controller
             'created_by'          => $user->id,
         ]);
 
+        if ($openQueue) {
+            $openQueue->update([
+                'status'     => WelfareLoanQueue::STATUS_USED,
+                'loan_id'    => $loan->id,
+                'used_at'    => now(),
+                'updated_by' => $user->id,
+            ]);
+        }
+
+        WelfareNotification::forUser($user)
+            ->where('event_type', 'loan_queue_opened')
+            ->unread()
+            ->update(['is_read' => true, 'read_at' => now()]);
+
         $this->notifier->notifyLoanRequested($loan, $user->id);
 
         return redirect()->route('welfare.my_loans')
@@ -1103,6 +1141,16 @@ class WelfareLoanController extends Controller
             'cancelled_at'     => now(),
             'cancelled_reason' => $reason !== '' ? $reason : 'ผู้ยืมขอยกเลิกคำขอ',
         ]);
+
+        // คืนสิทธิ์คิวให้กลับเป็น "เปิดสิทธิ์ให้ยืม" หากคำขอนี้ใช้สิทธิ์จากคิว
+        WelfareLoanQueue::where('loan_id', $loan->id)
+            ->where('status', WelfareLoanQueue::STATUS_USED)
+            ->update([
+                'status'     => WelfareLoanQueue::STATUS_OPEN,
+                'loan_id'    => null,
+                'used_at'    => null,
+                'updated_by' => $user->id,
+            ]);
 
         $this->notifier->notifyLoanCancelled($loan->fresh(), true, $user->id);
 

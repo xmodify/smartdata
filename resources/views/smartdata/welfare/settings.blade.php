@@ -12,6 +12,7 @@
     $interestEnabled = ($settings['enable_interest'] ?? '0') === '1';
     $requirePlan = ($settings['require_loan_plan'] ?? '0') === '1';
     $mophEnabled = ($settings['enable_moph_alert'] ?? '1') === '1';
+    $notifyBookMovement = ($settings['notify_book_movement'] ?? '1') === '1';
 @endphp
 <div class="container-fluid px-2 px-md-3 py-2">
     @if(session('success'))
@@ -40,7 +41,7 @@
                     <i class="fas fa-sliders me-2" style="color:#0f766e;"></i>ตั้งค่าระบบสวัสดิการโรงพยาบาล
                 </h5>
                 <div class="text-muted small">
-                    กำหนดผู้รับผิดชอบเงินสวัสดิการ ชื่อผู้อำนวยการ การคำนวณดอกเบี้ยและงวดชำระ บัญชีธนาคาร และแจ้งเตือน MOPH Alert
+                    กำหนดแผนเงินยืมและดอกเบี้ย บัญชีธนาคาร หมวดหมู่รับ-จ่าย รายชื่อผู้รับผิดชอบ ชื่อผู้อำนวยการ และแจ้งเตือน MOPH Alert
                 </div>
             </div>
             <div>
@@ -49,9 +50,63 @@
         </div>
     </div>
 
-    <div class="row g-3">
-        {{-- แผนเงินยืมตามระเบียบ รพ. (วงเงิน / งวด / ดอกเบี้ยตายตัว ชำระงวดสุดท้าย) --}}
-        <div class="col-12">
+    <style>
+        .welfare-settings-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 0.4rem;
+            padding: 0.35rem;
+            background: #f1f5f9;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        .welfare-settings-tabs::-webkit-scrollbar { display: none; }
+        .welfare-settings-tabs .nav-link {
+            white-space: nowrap;
+            border: 0;
+            border-radius: 9px;
+            padding: 0.5rem 0.95rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #475569;
+            background: transparent;
+            transition: all .15s ease;
+        }
+        .welfare-settings-tabs .nav-link:hover {
+            color: #0f766e;
+            background: rgba(255, 255, 255, 0.7);
+        }
+        .welfare-settings-tabs .nav-link.active {
+            color: #0f766e;
+            background: #fff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+        }
+    </style>
+
+    <ul class="nav welfare-settings-tabs" id="welfareSettingsTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-plans-btn" data-bs-toggle="tab" data-bs-target="#tab-plans" type="button" role="tab" data-tab-key="plans">
+                <i class="fas fa-layer-group me-2"></i>แผนเงินยืมและดอกเบี้ย
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-books-btn" data-bs-toggle="tab" data-bs-target="#tab-books" type="button" role="tab" data-tab-key="books">
+                <i class="fas fa-landmark me-2"></i>บัญชีและหมวดหมู่
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-general-btn" data-bs-toggle="tab" data-bs-target="#tab-general" type="button" role="tab" data-tab-key="general">
+                <i class="fas fa-file-contract me-2"></i>ทั่วไปและผู้รับผิดชอบ
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="welfareSettingsTabContent">
+        {{-- Tab 1: แผนเงินยืมและดอกเบี้ย --}}
+        <div class="tab-pane fade show active" id="tab-plans" role="tabpanel" aria-labelledby="tab-plans-btn">
             <div class="card border-0 shadow-sm" style="border-radius:16px;">
                 <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-radius:16px 16px 0 0;">
                     <div>
@@ -200,6 +255,9 @@
             </div>
         </div>
 
+        {{-- Tab 4: ทั่วไปและผู้รับผิดชอบ --}}
+        <div class="tab-pane fade" id="tab-general" role="tabpanel" aria-labelledby="tab-general-btn">
+            <div class="row g-3">
         {{-- 1. ตั้งค่าหัวเอกสาร / ชื่อ ผอ. / MOPH Alert (ดอกเบี้ยย้ายไปการ์ดตั้งค่าเงินยืม) --}}
         <div class="col-12 col-xl-7">
             <div class="card border-0 shadow-sm h-100" style="border-radius:16px;">
@@ -248,6 +306,13 @@
                                             <i class="fas fa-paper-plane me-1 text-success"></i>เปิดส่งแจ้งเตือนผ่าน MOPH Alert (หมอพร้อม / LINE OA)
                                         </label>
                                     </div>
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="setting_notify_book_movement" name="notify_book_movement" value="1"
+                                               {{ $notifyBookMovement ? 'checked' : '' }} {{ $canManage ? '' : 'disabled' }}>
+                                        <label class="form-check-label fw-semibold text-dark small" for="setting_notify_book_movement">
+                                            แจ้งเตือนผู้รับผิดชอบเมื่อมีบันทึกรายรับ-รายจ่าย / โอนระหว่างบัญชี
+                                        </label>
+                                    </div>
                                     <div class="row g-2">
                                         <div class="col-6">
                                             <label class="form-label small fw-semibold">เตือนล่วงหน้าก่อนครบกำหนด (วัน)</label>
@@ -288,7 +353,7 @@
                 </div>
                 <div class="card-body p-3">
                     <div class="alert alert-light border small text-muted mb-3">
-                        รายชื่อด้านล่างจะได้รับแจ้งเตือนในโมดูลและ MOPH Alert เมื่อมีคำขอยืมใหม่หรือครบกำหนดคืน และผู้รับผิดชอบหลักจะแสดงชื่อในแบบฟอร์มพิมพ์ใบยืม
+                        รายชื่อด้านล่างจะได้รับแจ้งเตือนในโมดูลและ MOPH Alert เมื่อมีคำขอเบิก/ขอยืมใหม่ ครบกำหนดคืน หรือมีการบันทึกรายรับ-รายจ่าย/โอนระหว่างบัญชี และผู้รับผิดชอบหลักจะแสดงชื่อในแบบฟอร์มพิมพ์ใบยืม
                     </div>
                     <div class="d-flex flex-column gap-2">
                         @forelse($officers as $officer)
@@ -338,7 +403,12 @@
                 </div>
             </div>
         </div>
+            </div>
+        </div>
 
+        {{-- Tab 3: บัญชีและหมวดหมู่ --}}
+        <div class="tab-pane fade" id="tab-books" role="tabpanel" aria-labelledby="tab-books-btn">
+            <div class="row g-3">
         {{-- 3. บัญชีธนาคารสวัสดิการ --}}
         <div class="col-12 col-lg-7">
             <div class="card border-0 shadow-sm" style="border-radius:16px;">
@@ -447,6 +517,8 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
             </div>
         </div>
     </div>
@@ -767,6 +839,28 @@ function openEditAccountModal(acc) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    // จำแท็บล่าสุดที่เปิดอยู่ (จาก ?tab=, #hash, หรือ sessionStorage)
+    const tabStorageKey = 'welfare_settings_active_tab';
+    const urlParams = new URLSearchParams(window.location.search);
+    const validTabs = ['plans', 'books', 'general'];
+    const hashTab = (window.location.hash || '').replace('#tab-', '').replace('#', '');
+    const preferredTab = urlParams.get('tab') || (validTabs.includes(hashTab) ? hashTab : sessionStorage.getItem(tabStorageKey));
+    if (preferredTab && validTabs.includes(preferredTab)) {
+        const tabBtn = document.getElementById(`tab-${preferredTab}-btn`);
+        if (tabBtn && window.bootstrap?.Tab) {
+            new bootstrap.Tab(tabBtn).show();
+        }
+    }
+    document.querySelectorAll('#welfareSettingsTabs button[data-tab-key]').forEach(btn => {
+        btn.addEventListener('shown.bs.tab', () => {
+            const key = btn.dataset.tabKey;
+            sessionStorage.setItem(tabStorageKey, key);
+            if (history.replaceState) {
+                history.replaceState(null, '', `#${key}`);
+            }
+        });
+    });
+
     makeWelfareThaiPicker('#add_acc_date');
     toggleSettingInterest();
 

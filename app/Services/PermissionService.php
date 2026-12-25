@@ -23,7 +23,17 @@ class PermissionService
     ];
 
     /** เมนูที่เจ้าหน้าที่ที่เปิดใช้งานทุกคนได้อัตโนมัติ — ไม่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ */
-    public const AUTO_SUB_MODULES = ['welfare.my_claims', 'kpi.mine', 'kpi.strategy', 'kpi.org', 'kpi.team', 'kpi.unit', 'kpi.manual'];
+    public const AUTO_SUB_MODULES = ['welfare.my_claims', 'welfare.my_loans', 'kpi.mine', 'kpi.strategy', 'kpi.org', 'kpi.team', 'kpi.unit', 'kpi.manual'];
+
+    /** สิทธิ์โมดูลย่อยที่ยุบรวม: กำหนดที่คีย์แล้วเปิดให้ตัวลูกทั้งหมดอัตโนมัติ (ตัวลูกถูกซ่อนจากหน้ากำหนดสิทธิ์) */
+    public const BUNDLED_SUB_MODULES = [
+        'welfare.index' => ['welfare.cash_book', 'welfare.loan_book'],
+    ];
+
+    /** ชื่อที่แสดงในหน้ากำหนดสิทธิ์ (กรณีรวมสิทธิ์หลายเมนูไว้ภายใต้รายการเดียว) */
+    public const ASSIGNABLE_SUB_LABELS = [
+        'welfare.index' => 'สมุดบัญชี (รับ-จ่าย / เงินสด / เงินยืม)',
+    ];
 
     /** โมดูลที่มีสิทธิ์โมดูลหลัก = ดูได้ทุกเมนูเสมอ แถวโมดูลย่อยใช้ให้สิทธิ์ เพิ่ม/แก้ไข/ลบ เท่านั้น */
     public const VIEW_ALL_MODULES = ['mra'];
@@ -95,14 +105,87 @@ class PermissionService
         }
     }
 
-    /** เมนูย่อยที่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ (ซ่อนเมนูที่เพิ่มให้ไปก็ไม่มีผล) */
+    /** เมนูย่อยที่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ (ซ่อนเมนูที่เพิ่มให้ไปก็ไม่มีผลหรือยุบรวมไว้แล้ว) */
     public static function isAssignableSubModule(SysSubModule $sub): bool
     {
         if (in_array($sub->code, self::AUTO_SUB_MODULES, true)) {
             return false;
         }
+        foreach (self::BUNDLED_SUB_MODULES as $children) {
+            if (in_array($sub->code, $children, true)) {
+                return false;
+            }
+        }
 
         return $sub->has_crud || !in_array(strstr($sub->code, '.', true), self::VIEW_ALL_MODULES, true);
+    }
+
+    public static function assignableSubLabel(SysSubModule $sub): string
+    {
+        return self::ASSIGNABLE_SUB_LABELS[$sub->code] ?? $sub->name;
+    }
+
+    /**
+     * One-time idempotent migration: merge bundled child rows in `sys_user_sub_modules`
+     * (e.g., `welfare.cash_book`, `welfare.loan_book`) into their parent (`welfare.index`) and delete child rows.
+     */
+    public static function migrateBundledSubModules(): int
+    {
+        if (!self::subModuleTableExists() || !Schema::hasTable('sys_sub_modules')) {
+            return 0;
+        }
+
+        $hasCrudCols = Schema::hasColumn('sys_user_sub_modules', 'can_create');
+        $removed = 0;
+
+        foreach (self::BUNDLED_SUB_MODULES as $parentCode => $childCodes) {
+            $parentId = DB::table('sys_sub_modules')->where('code', $parentCode)->value('id');
+            $childIds = DB::table('sys_sub_modules')->whereIn('code', $childCodes)->pluck('id')->all();
+            if (!$parentId || empty($childIds)) {
+                continue;
+            }
+
+            $childRows = DB::table('sys_user_sub_modules')->whereIn('sub_module_id', $childIds)->get();
+            if ($childRows->isEmpty()) {
+                continue;
+            }
+
+            foreach ($childRows->groupBy('user_id') as $userId => $rows) {
+                $existingParent = DB::table('sys_user_sub_modules')
+                    ->where('user_id', $userId)
+                    ->where('sub_module_id', $parentId)
+                    ->first();
+
+                if ($hasCrudCols) {
+                    $flags = [
+                        'can_create' => (bool) ($existingParent->can_create ?? false) || $rows->contains(fn ($r) => !empty($r->can_create)),
+                        'can_edit'   => (bool) ($existingParent->can_edit ?? false) || $rows->contains(fn ($r) => !empty($r->can_edit)),
+                        'can_delete' => (bool) ($existingParent->can_delete ?? false) || $rows->contains(fn ($r) => !empty($r->can_delete)),
+                    ];
+                } else {
+                    $flags = [];
+                }
+
+                if ($existingParent) {
+                    if (!empty($flags)) {
+                        DB::table('sys_user_sub_modules')->where('id', $existingParent->id)->update($flags);
+                    }
+                } else {
+                    DB::table('sys_user_sub_modules')->insert(array_merge([
+                        'user_id'       => $userId,
+                        'sub_module_id' => $parentId,
+                    ], $flags));
+                }
+            }
+
+            $removed += DB::table('sys_user_sub_modules')->whereIn('sub_module_id', $childIds)->delete();
+        }
+
+        if ($removed > 0) {
+            self::clearAllCaches();
+        }
+
+        return $removed;
     }
 
     /**
@@ -210,20 +293,46 @@ class PermissionService
                         $moduleCodes[] = $row->module_code;
                     }
                 }
+
+                // Expand bundled permissions (e.g., welfare.index -> welfare.cash_book + welfare.loan_book)
+                foreach (self::BUNDLED_SUB_MODULES as $parentCode => $childCodes) {
+                    if (!isset($subActions[$parentCode])) {
+                        continue;
+                    }
+                    $parentMod = self::resolveMainModuleCode($parentCode);
+                    if (!$parentMod) {
+                        continue;
+                    }
+                    foreach ($childCodes as $childCode) {
+                        if (!in_array($childCode, $subRestrictions[$parentMod] ?? [], true)) {
+                            $subRestrictions[$parentMod][] = $childCode;
+                        }
+                        $subActions[$childCode] = $subActions[$parentCode];
+                    }
+                }
             }
 
             // For the welfare module:
-            // - Every active staff user automatically gets `welfare.my_claims` (ขอเบิกสวัสดิการ).
-            // - Checking ONLY main module `welfare` (with no sub-modules) also restricts regular users to `welfare.my_claims` only,
-            //   so borrowing (`welfare.my_loans`) and officer/passbook screens always require explicit sub-module assignment.
+            // - Every active staff user automatically gets `welfare.my_claims` (ขอเบิกสวัสดิการ) and `welfare.my_loans` (ขอยืมสวัสดิการ).
+            // - Who can actually submit a loan request is controlled by the loan queue in `welfare.settings` (`welfare_loan_queues`).
+            // - Checking ONLY main module `welfare` (with no sub-modules) still restricts regular users to those two self-service screens.
             if (($user->active ?? 'Y') === 'Y' && self::resolveMainModuleCode('welfare.my_claims') === 'welfare') {
+                $autoWelfareSubs = ['welfare.my_claims'];
+                if (self::resolveMainModuleCode('welfare.my_loans') === 'welfare') {
+                    $autoWelfareSubs[] = 'welfare.my_loans';
+                }
+
                 if (!in_array('welfare', $moduleCodes, true)) {
                     $moduleCodes[] = 'welfare';
-                    $subRestrictions['welfare'] = ['welfare.my_claims'];
+                    $subRestrictions['welfare'] = $autoWelfareSubs;
                 } elseif (empty($subRestrictions['welfare'])) {
-                    $subRestrictions['welfare'] = ['welfare.my_claims'];
-                } elseif (!in_array('welfare.my_claims', $subRestrictions['welfare'], true)) {
-                    $subRestrictions['welfare'][] = 'welfare.my_claims';
+                    $subRestrictions['welfare'] = $autoWelfareSubs;
+                } else {
+                    foreach ($autoWelfareSubs as $autoSub) {
+                        if (!in_array($autoSub, $subRestrictions['welfare'], true)) {
+                            $subRestrictions['welfare'][] = $autoSub;
+                        }
+                    }
                 }
             }
 

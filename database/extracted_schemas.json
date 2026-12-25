@@ -10355,5 +10355,186 @@
                 "primary": false
             }
         }
+    },
+    "welfare_loan_queues": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "user_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "cid": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "full_name": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "position": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "department": {
+                "type": "varchar",
+                "length": 200,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "queue_no": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "1",
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "waiting",
+                "extra": ""
+            },
+            "loan_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "notified_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "notify_count": {
+                "type": "smallint",
+                "length": 5,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "last_moph_status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "note": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "opened_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "used_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "welfare_loan_queues_user_id_index": {
+                "columns": [
+                    "user_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loan_queues_cid_index": {
+                "columns": [
+                    "cid"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loan_queues_queue_no_index": {
+                "columns": [
+                    "queue_no"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loan_queues_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "welfare_loan_queues_loan_id_index": {
+                "columns": [
+                    "loan_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
     }
 }

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WelfareAccount;
 use App\Models\WelfareClaim;
 use App\Models\WelfareLoan;
+use App\Models\WelfareLoanQueue;
 use App\Models\WelfareNotification;
 use App\Models\WelfareOfficer;
 use App\Models\WelfareSetting;
@@ -65,17 +66,30 @@ class WelfareModuleTest extends TestCase
         PermissionService::clearUserCache($user->id);
     }
 
+    private function openLoanQueue(User $user, int $queueNo = 1): WelfareLoanQueue
+    {
+        return WelfareLoanQueue::create([
+            'user_id'   => $user->id,
+            'cid'       => $user->username,
+            'full_name' => $user->name,
+            'queue_no'  => $queueNo,
+            'status'    => WelfareLoanQueue::STATUS_OPEN,
+            'opened_at' => now(),
+        ]);
+    }
+
     public function test_borrower_sub_module_controls_who_can_borrow_and_isolates_records(): void
     {
         $allowedBorrower = $this->createUser('1100100100101', 'พยาบาล ก.');
         $blockedStaff    = $this->createUser('1100100100102', 'เจ้าหน้าที่ ข.');
         $otherBorrower   = $this->createUser('1100100100103', 'เจ้าหน้าที่ ค.');
 
-        $this->grantSubModules($allowedBorrower, ['welfare.my_loans']);
-        $this->grantSubModules($otherBorrower, ['welfare.my_loans']);
+        $this->openLoanQueue($allowedBorrower, 1);
+        $this->openLoanQueue($otherBorrower, 2);
 
-        // Blocked staff without welfare.my_loans cannot access or submit loan requests
-        $this->actingAs($blockedStaff)->get('/welfare/my-loans')->assertStatus(403);
+        // Every active staff can view /welfare/my-loans to check history & queue status,
+        // but staff without an open queue slot cannot submit a loan request.
+        $this->actingAs($blockedStaff)->get('/welfare/my-loans')->assertStatus(200)->assertSee('ยังไม่ได้รับเปิดสิทธิ์');
         $this->actingAs($blockedStaff)->post('/welfare/my-loans', [
             'borrower_name'    => 'เจ้าหน้าที่ ข.',
             'requested_amount' => 3000,
@@ -83,7 +97,7 @@ class WelfareModuleTest extends TestCase
         ])->assertStatus(403);
 
         // Allowed borrower can view my-loans, submit request, and print own form, but gets 403 on officer screens
-        $this->actingAs($allowedBorrower)->get('/welfare/my-loans')->assertStatus(200);
+        $this->actingAs($allowedBorrower)->get('/welfare/my-loans')->assertStatus(200)->assertSee('เปิดสิทธิ์ให้คุณยื่นขอยืมเงินแล้ว');
         $this->actingAs($allowedBorrower)->get('/welfare')->assertStatus(403);
         $this->actingAs($allowedBorrower)->get('/welfare/loans')->assertStatus(403);
         $this->actingAs($allowedBorrower)->get('/welfare/settings')->assertStatus(403);
@@ -107,13 +121,145 @@ class WelfareModuleTest extends TestCase
         $this->actingAs($otherBorrower)->get("/welfare/loans/{$loan->id}/print")->assertStatus(403);
     }
 
+    public function test_loan_queue_settings_controls_submission_notification_cancel_reopen_and_mode_toggle(): void
+    {
+        $officer      = $this->createUser('1100900900901', 'เหรัญญิกสวัสดิการ');
+        $settingsOnly = $this->createUser('1100900900904', 'ผู้ตั้งค่าระบบอย่างเดียว');
+        $staffA       = $this->createUser('1100900900902', 'เจ้าหน้าที่ ก.');
+        $staffB       = $this->createUser('1100900900903', 'เจ้าหน้าที่ ข.');
+
+        $this->grantSubModules($officer, ['welfare.loan_queues', 'welfare.loans'], true);
+        $this->grantSubModules($settingsOnly, ['welfare.settings'], true);
+
+        // welfare.my_loans is auto-assigned and hidden from user permission dropdown
+        $this->assertContains('welfare.my_loans', PermissionService::AUTO_SUB_MODULES);
+        $myLoansSub = SysSubModule::where('code', 'welfare.my_loans')->firstOrFail();
+        $this->assertFalse(PermissionService::isAssignableSubModule($myLoansSub));
+
+        // welfare.loan_queues is separate from welfare.settings
+        $this->actingAs($settingsOnly)->get('/welfare/loan-queues')->assertStatus(403);
+        $this->actingAs($officer)->get('/welfare/settings')->assertStatus(403);
+        $this->actingAs($officer)->get('/welfare/loan-queues')->assertStatus(200);
+
+        // Officer adds staffA as waiting, then opens and notifies
+        $this->actingAs($officer)->post('/welfare/loan-queues', [
+            'user_id'    => $staffA->id,
+            'cid'        => $staffA->username,
+            'full_name'  => $staffA->name,
+            'department' => 'งานการเงิน',
+            'queue_no'   => 1,
+            'status'     => 'waiting',
+            'note'       => 'รอบ ม.ค. 2570',
+        ])->assertRedirect();
+
+        $queue = WelfareLoanQueue::where('user_id', $staffA->id)->firstOrFail();
+        $this->assertEquals('waiting', $queue->status);
+
+        // Waiting staff sees queue number banner and still gets 403 on POST
+        $this->actingAs($staffA)->get('/welfare/my-loans')->assertStatus(200)->assertSee('คิวที่ 1')->assertSee('รอผู้รับผิดชอบเปิดสิทธิ์');
+        $this->actingAs($staffA)->post('/welfare/my-loans', [
+            'borrower_name'    => $staffA->name,
+            'requested_amount' => 3000,
+            'purpose'          => 'ทดสอบ',
+        ])->assertStatus(403);
+
+        // Officer opens slot and clicks Notify
+        $this->actingAs($officer)->put("/welfare/loan-queues/{$queue->id}/status", [
+            'status' => 'open',
+        ])->assertRedirect();
+        $this->actingAs($officer)->post("/welfare/loan-queues/{$queue->id}/notify")
+            ->assertRedirect()->assertSessionHas('success');
+
+        $queue->refresh();
+        $this->assertNotNull($queue->notified_at);
+        $this->assertEquals(1, $queue->notify_count);
+        $this->assertTrue(WelfareNotification::where('recipient_user_id', $staffA->id)->where('event_type', 'loan_queue_opened')->exists());
+
+        // Loan queue page must NOT expose raw CID of queued staff
+        $this->actingAs($officer)->get('/welfare/loan-queues')->assertStatus(200)->assertDontSee($staffA->username);
+
+        // Staff A sees unread notification banner on my-loans
+        $this->actingAs($staffA)->get('/welfare/my-loans')->assertStatus(200)->assertSee('เปิดสิทธิ์ขอยืมเงินสวัสดิการแล้ว (คิวที่ 1)');
+
+        // Staff A submits loan -> queue becomes used, unread queue notif marked read, second POST blocked
+        $this->actingAs($staffA)->post('/welfare/my-loans', [
+            'borrower_name'    => $staffA->name,
+            'requested_amount' => 4000,
+            'purpose'          => 'ทดสอบคิว',
+        ])->assertRedirect(route('welfare.my_loans'));
+
+        $loan = WelfareLoan::firstOrFail();
+        $queue->refresh();
+        $this->assertEquals('used', $queue->status);
+        $this->assertEquals($loan->id, $queue->loan_id);
+        $this->assertFalse(WelfareNotification::where('recipient_user_id', $staffA->id)->where('event_type', 'loan_queue_opened')->unread()->exists());
+
+        $this->actingAs($staffA)->post('/welfare/my-loans', [
+            'borrower_name'    => $staffA->name,
+            'requested_amount' => 2000,
+            'purpose'          => 'ขอยืมซ้ำ',
+        ])->assertStatus(403);
+
+        // Cancelling pending loan reopens queue slot automatically
+        $this->actingAs($staffA)->put("/welfare/my-loans/{$loan->id}/cancel")->assertRedirect();
+        $queue->refresh();
+        $this->assertEquals('open', $queue->status);
+        $this->assertNull($queue->loan_id);
+
+        // Disabling queue mode lets any active staff submit freely
+        $this->actingAs($officer)->put('/welfare/loan-queues/mode', [
+            'require_loan_queue' => '0',
+        ])->assertRedirect();
+        $this->actingAs($staffB)->post('/welfare/my-loans', [
+            'borrower_name'    => $staffB->name,
+            'requested_amount' => 1500,
+            'purpose'          => 'โหมดเปิดเสรี',
+        ])->assertRedirect(route('welfare.my_loans'));
+
+        // Legacy sys_user_sub_modules migration copies user to open queue and deletes stale row
+        $legacyUser = $this->createUser('1100900900909', 'เจ้าหน้าที่เดิม');
+        $legacyUser->sysSubModules()->attach($myLoansSub->id);
+        $migrated = WelfareLoanQueue::migrateLegacySubModuleAssignments();
+        $this->assertEquals(1, $migrated);
+        $this->assertTrue(WelfareLoanQueue::where('user_id', $legacyUser->id)->where('status', 'open')->exists());
+        $this->assertFalse($legacyUser->fresh()->sysSubModules()->where('code', 'welfare.my_loans')->exists());
+
+        // Bundled passbook permissions: cash_book & loan_book are hidden from dropdown and granted via welfare.index
+        $indexSub = SysSubModule::where('code', 'welfare.index')->firstOrFail();
+        $cashSub  = SysSubModule::where('code', 'welfare.cash_book')->firstOrFail();
+        $loanSub  = SysSubModule::where('code', 'welfare.loan_book')->firstOrFail();
+        $this->assertTrue(PermissionService::isAssignableSubModule($indexSub));
+        $this->assertFalse(PermissionService::isAssignableSubModule($cashSub));
+        $this->assertFalse(PermissionService::isAssignableSubModule($loanSub));
+        $this->assertEquals('สมุดบัญชี (รับ-จ่าย / เงินสด / เงินยืม)', PermissionService::assignableSubLabel($indexSub));
+
+        $accountant = $this->createUser('1100900900910', 'เหรัญญิกบัญชี');
+        $this->grantSubModules($accountant, ['welfare.index'], true);
+        $this->assertTrue(PermissionService::can($accountant, 'welfare.index', 'create'));
+        $this->assertTrue(PermissionService::can($accountant, 'welfare.cash_book', 'create'));
+        $this->assertTrue(PermissionService::can($accountant, 'welfare.loan_book', 'edit'));
+        $this->assertFalse(PermissionService::can($accountant, 'welfare.loans', 'view'));
+
+        // Legacy bundled child rows merge cleanly into welfare.index
+        $legacyAcc = $this->createUser('1100900900911', 'บัญชีเดิม');
+        $legacyAcc->sysSubModules()->attach($cashSub->id, ['can_create' => true, 'can_edit' => false, 'can_delete' => false]);
+        $legacyAcc->sysSubModules()->attach($loanSub->id, ['can_create' => false, 'can_edit' => true, 'can_delete' => false]);
+        $merged = PermissionService::migrateBundledSubModules();
+        $this->assertEquals(2, $merged);
+        $this->assertTrue(PermissionService::can($legacyAcc->fresh(), 'welfare.index', 'create'));
+        $this->assertTrue(PermissionService::can($legacyAcc->fresh(), 'welfare.index', 'edit'));
+        $this->assertTrue(PermissionService::can($legacyAcc->fresh(), 'welfare.cash_book', 'view'));
+        $this->assertTrue(PermissionService::can($legacyAcc->fresh(), 'welfare.loan_book', 'view'));
+        $this->assertFalse($legacyAcc->fresh()->sysSubModules()->whereIn('code', ['welfare.cash_book', 'welfare.loan_book'])->exists());
+    }
+
     public function test_full_welfare_loan_lifecycle_with_custom_approved_amount_interest_and_passbook_sync(): void
     {
         $officer  = $this->createUser('1100200200201', 'เหรัญญิกสวัสดิการ');
         $borrower = $this->createUser('1100200200202', 'นายสมชาย รักงาน');
 
-        $this->grantSubModules($officer, ['welfare.index', 'welfare.claims', 'welfare.my_claims', 'welfare.loan_book', 'welfare.loans', 'welfare.my_loans', 'welfare.settings'], true);
-        $this->grantSubModules($borrower, ['welfare.my_loans']);
+        $this->grantSubModules($officer, ['welfare.index', 'welfare.claims', 'welfare.my_claims', 'welfare.loan_book', 'welfare.loans', 'welfare.settings'], true);
+        $this->openLoanQueue($borrower, 1);
 
         // 1. Officer configures loan bank account, officer recipient, director name, and 1%/month flat interest
         $account = WelfareAccount::create([
@@ -276,20 +422,25 @@ class WelfareModuleTest extends TestCase
         ]);
 
         // Even with ZERO explicit module grants, regular staff can access & submit welfare claims (เบิก)
-        // but CANNOT borrow (ยืม) or access officer pages
+        // and view /welfare/my-loans queue status, but CANNOT submit loan requests (ยืม) or access officer pages
         $this->actingAs($regularStaff)->get('/welfare/my-claims')->assertStatus(200);
-        $this->actingAs($regularStaff)->get('/welfare/my-loans')->assertStatus(403);
+        $this->actingAs($regularStaff)->get('/welfare/my-loans')->assertStatus(200)->assertSee('ยังไม่ได้รับเปิดสิทธิ์');
+        $this->actingAs($regularStaff)->post('/welfare/my-loans', [
+            'borrower_name'    => $regularStaff->name,
+            'requested_amount' => 3000,
+            'purpose'          => 'ทดสอบ',
+        ])->assertStatus(403);
         $this->actingAs($regularStaff)->get('/welfare')->assertStatus(403);
         $this->actingAs($regularStaff)->get('/welfare/loan-book')->assertStatus(403);
 
-        // Checking ONLY main module `welfare` (no sub-modules) also restricts regular user strictly to `welfare.my_claims`
+        // Checking ONLY main module `welfare` (no sub-modules) also restricts regular user strictly to self-service screens
         $welfareMod = SysModule::where('code', 'welfare')->firstOrFail();
         $regularStaff->sysModules()->sync([$welfareMod->id]);
         $regularStaff->sysSubModules()->sync([]);
         PermissionService::clearUserCache($regularStaff->id);
 
         $this->actingAs($regularStaff)->get('/welfare/my-claims')->assertStatus(200);
-        $this->actingAs($regularStaff)->get('/welfare/my-loans')->assertStatus(403);
+        $this->actingAs($regularStaff)->get('/welfare/my-loans')->assertStatus(200)->assertSee('ยังไม่ได้รับเปิดสิทธิ์');
         $this->actingAs($regularStaff)->get('/welfare')->assertStatus(403);
         $this->actingAs($regularStaff)->get('/welfare/claims')->assertStatus(403);
         $this->actingAs($regularStaff)->get('/welfare/loan-book')->assertStatus(403);
@@ -390,7 +541,7 @@ class WelfareModuleTest extends TestCase
         $officer = $this->createUser('1100500500501', 'เหรัญญิกสวัสดิการ');
         $blocked = $this->createUser('1100500500502', 'เจ้าหน้าที่ทั่วไป');
         $this->grantSubModules($officer, ['welfare.loans']);
-        $this->grantSubModules($blocked, ['welfare.my_loans']);
+        $this->openLoanQueue($blocked, 1);
 
         $make = function (string $loanNo, string $cid, string $name, string $status, string $firstDue): WelfareLoan {
             $loan = WelfareLoan::create([
@@ -446,7 +597,7 @@ class WelfareModuleTest extends TestCase
         $borrower = $this->createUser('1100500500502', 'ผู้ยืมทดสอบงวด');
 
         $this->grantSubModules($officer, ['welfare.index', 'welfare.claims', 'welfare.loan_book', 'welfare.loans', 'welfare.settings'], true);
-        $this->grantSubModules($borrower, ['welfare.my_loans']);
+        $this->openLoanQueue($borrower, 1);
 
         $loanAcc = WelfareAccount::create([
             'bank_name'       => 'ธนาคารกรุงไทย',
@@ -681,13 +832,21 @@ class WelfareModuleTest extends TestCase
         $this->assertEquals($generalAcc->id, $updateLog->new_values['account_id']);
         $this->assertEquals(8000, (float) $updateLog->old_values['amount']);
 
-        // ผู้ที่ไม่มีสิทธิ์บันทึกในสมุดปลายทาง ย้ายรายการไปไม่ได้
-        $limited = $this->createUser('1100700700702', 'เจ้าหน้าที่รับ-จ่ายอย่างเดียว');
-        $this->grantSubModules($limited, ['welfare.index'], true);
+        // ผู้ที่ไม่มีสิทธิ์แก้ไขสมุดบัญชี (มีเฉพาะสิทธิ์ดู หรือมีเฉพาะสิทธิ์จัดการคำขอยืม) ย้ายรายการไม่ได้
+        $limited = $this->createUser('1100700700702', 'เจ้าหน้าที่ดูสมุดอย่างเดียว');
+        $this->grantSubModules($limited, ['welfare.index'], false);
         $this->actingAs($limited)->put("/welfare/transactions/{$tx->id}", [
             'account_id' => $loanAcc->id, 'tx_type' => 'income', 'tx_date' => now()->toDateString(),
             'amount' => 7500, 'title' => 'สำรองจ่ายค่าสลากกาชาด',
-        ])->assertRedirect()->assertSessionHas('error');
+        ])->assertStatus(403);
+        $this->assertEquals($generalAcc->id, $tx->fresh()->account_id);
+
+        $loansOnly = $this->createUser('1100700700703', 'เจ้าหน้าที่คำขอยืมอย่างเดียว');
+        $this->grantSubModules($loansOnly, ['welfare.loans'], true);
+        $this->actingAs($loansOnly)->put("/welfare/transactions/{$tx->id}", [
+            'account_id' => $loanAcc->id, 'tx_type' => 'income', 'tx_date' => now()->toDateString(),
+            'amount' => 7500, 'title' => 'สำรองจ่ายค่าสลากกาชาด',
+        ])->assertStatus(403);
         $this->assertEquals($generalAcc->id, $tx->fresh()->account_id);
 
         // (ก) ลบ = soft delete + บันทึกประวัติ ยอดคงเหลือไม่นับรายการที่ลบ
@@ -1151,5 +1310,99 @@ class WelfareModuleTest extends TestCase
         $this->actingAs($officer)->put("/welfare/claims/{$refund->id}/cancel", ['cancelled_reason' => 'ทดสอบ'])
             ->assertSessionHas('success');
         $this->assertEquals(0, $refund->transactions()->count());
+    }
+
+    public function test_book_movement_and_transfer_notify_active_officers(): void
+    {
+        $actor    = $this->createUser('1101101101101', 'เจ้าหน้าที่บันทึกบัญชี');
+        $receiver = $this->createUser('1101101101102', 'เหรัญญิกผู้รับแจ้งเตือน');
+        $inactive = $this->createUser('1101101101103', 'ผู้รับผิดชอบปิดใช้งาน');
+
+        $this->grantSubModules($actor, ['welfare.index', 'welfare.settings'], true);
+
+        WelfareOfficer::create([
+            'user_id'           => $receiver->id,
+            'cid'               => $receiver->username,
+            'full_name'         => $receiver->name,
+            'notify_in_app'     => true,
+            'notify_moph_alert' => false,
+            'active'            => 'Y',
+        ]);
+        WelfareOfficer::create([
+            'user_id'           => $inactive->id,
+            'cid'               => $inactive->username,
+            'full_name'         => $inactive->name,
+            'notify_in_app'     => true,
+            'notify_moph_alert' => false,
+            'active'            => 'N',
+        ]);
+
+        $generalAcc = WelfareAccount::create([
+            'bank_name'       => 'ธนาคารกรุงไทย',
+            'account_name'    => 'บัญชีรับ-จ่ายหลัก',
+            'account_scope'   => WelfareAccount::SCOPE_GENERAL,
+            'opening_balance' => 10000,
+            'is_default'      => true,
+            'active'          => 'Y',
+        ]);
+        $cashAcc = WelfareAccount::create([
+            'bank_name'       => 'เงินสด',
+            'account_name'    => 'บัญชีเงินสดย่อย',
+            'account_scope'   => WelfareAccount::SCOPE_CASH,
+            'opening_balance' => 2000,
+            'is_default'      => true,
+            'active'          => 'Y',
+        ]);
+
+        // 1. บันทึกรายรับ-รายจ่าย -> แจ้งเตือนเฉพาะผู้รับผิดชอบที่ active
+        $this->actingAs($actor)->post('/welfare/transactions', [
+            'account_id' => $generalAcc->id,
+            'tx_type'    => 'income',
+            'tx_date'    => now()->toDateString(),
+            'tx_time'    => '10:30',
+            'amount'     => 5000,
+            'title'      => 'รับเงินสนับสนุนสวัสดิการ',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $txNotif = WelfareNotification::where('recipient_user_id', $receiver->id)
+            ->where('event_type', 'book_tx_recorded')
+            ->firstOrFail();
+        $this->assertStringContainsString('5,000.00', $txNotif->message);
+        $this->assertStringContainsString('15,000.00', $txNotif->message);
+        $this->assertStringContainsString('สมุดบัญชีรับ-จ่าย', $txNotif->title);
+        $this->assertFalse(WelfareNotification::where('recipient_user_id', $inactive->id)->exists());
+
+        // 2. โอนเงินระหว่างบัญชี -> แจ้งเตือนเฉพาะผู้รับผิดชอบที่ active พร้อมยอดคงเหลือทั้ง 2 บัญชี
+        $this->actingAs($actor)->post('/welfare/transfers', [
+            'from_account_id' => $generalAcc->id,
+            'to_account_id'   => $cashAcc->id,
+            'amount'          => 3000,
+            'tx_date'         => now()->toDateString(),
+            'tx_time'         => '11:00',
+            'note'            => 'สำรองเงินสดประจำสัปดาห์',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $trfNotif = WelfareNotification::where('recipient_user_id', $receiver->id)
+            ->where('event_type', 'book_transfer_recorded')
+            ->firstOrFail();
+        $this->assertStringContainsString('3,000.00', $trfNotif->message);
+        $this->assertStringContainsString('12,000.00', $trfNotif->message);
+        $this->assertStringContainsString('5,000.00', $trfNotif->message);
+        $this->assertStringContainsString('บัญชีรับ-จ่ายหลัก', $trfNotif->message);
+        $this->assertStringContainsString('บัญชีเงินสดย่อย', $trfNotif->message);
+
+        // 3. ปิดสวิตช์ notify_book_movement -> ไม่สร้างแจ้งเตือนเพิ่ม
+        WelfareSetting::setValue('notify_book_movement', '0');
+        $countBefore = WelfareNotification::count();
+
+        $this->actingAs($actor)->post('/welfare/transactions', [
+            'account_id' => $generalAcc->id,
+            'tx_type'    => 'expense',
+            'tx_date'    => now()->toDateString(),
+            'amount'     => 500,
+            'title'      => 'ซื้ออุปกรณ์สำนักงาน',
+        ])->assertRedirect();
+
+        $this->assertEquals($countBefore, WelfareNotification::count());
     }
 }

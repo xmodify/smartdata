@@ -163,6 +163,26 @@ class DatabaseSeeder extends Seeder
             $log[] = 'sys_modules warning: ' . $e->getMessage();
         }
 
+        // One-time idempotent migration: move legacy welfare.my_loans assignments into welfare_loan_queues
+        try {
+            $migratedLoans = \App\Models\WelfareLoanQueue::migrateLegacySubModuleAssignments();
+            if ($migratedLoans > 0) {
+                $log[] = "welfare_loan_queues (ย้ายสิทธิ์เดิม {$migratedLoans} รายการ)";
+            }
+        } catch (\Throwable $e) {
+            $log[] = 'welfare_loan_queues warning: ' . $e->getMessage();
+        }
+
+        // One-time idempotent migration: merge bundled passbook permissions (welfare.cash_book/loan_book -> welfare.index)
+        try {
+            $mergedSubs = \App\Services\PermissionService::migrateBundledSubModules();
+            if ($mergedSubs > 0) {
+                $log[] = "sys_user_sub_modules (ยุบรวมสิทธิ์สมุดบัญชี {$mergedSubs} รายการ)";
+            }
+        } catch (\Throwable $e) {
+            $log[] = 'bundled sub-modules warning: ' . $e->getMessage();
+        }
+
         return $log;
     }
 }

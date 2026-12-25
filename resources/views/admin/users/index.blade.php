@@ -85,7 +85,7 @@
                 return [
                     'id' => $s->id,
                     'code' => $s->code,
-                    'name' => $s->name,
+                    'name' => \App\Services\PermissionService::assignableSubLabel($s),
                     'group' => $s->group_label,
                     'icon' => $s->icon,
                     'has_crud' => (bool) $s->has_crud,

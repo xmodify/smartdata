@@ -515,7 +515,7 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('module.access:welfare.loans,edit')
             ->name('welfare.loans.remind');
 
-        // ยื่นคำขอยืม / รายการของฉัน (ต้องได้รับสิทธิ์ยืม welfare.my_loans)
+        // ยื่นคำขอยืม / รายการของฉัน (ทุกคนเข้าดูประวัติและสถานะคิวได้; การกดยื่นคุมด้วยคิวใน welfare.loan_queues)
         Route::get('/my-loans', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'myLoans'])
             ->middleware('module.access:welfare.my_loans,view')
             ->name('welfare.my_loans');
@@ -525,6 +525,29 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/my-loans/{id}/cancel', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'cancelMyLoan'])
             ->middleware('module.access:welfare.my_loans,view')
             ->name('welfare.my_loans.cancel');
+
+        // จัดการคิวและผู้มีสิทธิ์ยืมเงิน (สำหรับผู้รับผิดชอบ)
+        Route::get('/loan-queues', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'index'])
+            ->middleware('module.access:welfare.loan_queues,view')
+            ->name('welfare.loan_queues');
+        Route::put('/loan-queues/mode', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'updateMode'])
+            ->middleware('module.access:welfare.loan_queues,edit')
+            ->name('welfare.loan_queues.mode');
+        Route::post('/loan-queues', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'store'])
+            ->middleware('module.access:welfare.loan_queues,create')
+            ->name('welfare.loan_queues.store');
+        Route::put('/loan-queues/{id}', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'update'])
+            ->middleware('module.access:welfare.loan_queues,edit')
+            ->name('welfare.loan_queues.update');
+        Route::put('/loan-queues/{id}/status', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'updateStatus'])
+            ->middleware('module.access:welfare.loan_queues,edit')
+            ->name('welfare.loan_queues.status');
+        Route::post('/loan-queues/{id}/notify', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'notify'])
+            ->middleware('module.access:welfare.loan_queues,edit')
+            ->name('welfare.loan_queues.notify');
+        Route::delete('/loan-queues/{id}', [App\Http\Controllers\Smartdata\WelfareLoanQueueController::class, 'destroy'])
+            ->middleware('module.access:welfare.loan_queues,delete')
+            ->name('welfare.loan_queues.destroy');
 
         // พิมพ์ใบยืม A4 (ผู้รับผิดชอบหรือเจ้าของรายการยืม)
         Route::get('/loans/{id}/print', [App\Http\Controllers\Smartdata\WelfareLoanController::class, 'printForm'])

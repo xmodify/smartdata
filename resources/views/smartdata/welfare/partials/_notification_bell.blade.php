@@ -73,6 +73,11 @@
                                 ดูใบเบิก
                             </a>
                         @endif
+                        @if($notif->event_type === 'loan_queue_opened')
+                            <a href="{{ route('welfare.my_loans') }}" class="text-decoration-none fw-semibold" style="color:#0f766e;">
+                                ไปหน้าขอยืม
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>

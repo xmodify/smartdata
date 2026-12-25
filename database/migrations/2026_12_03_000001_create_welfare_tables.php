@@ -241,10 +241,34 @@ return new class extends Migration
                 $table->timestamps();
             });
         }
+
+        if (!Schema::hasTable('welfare_loan_queues')) {
+            Schema::create('welfare_loan_queues', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('user_id')->nullable()->index()->comment('User ID ผู้มีสิทธิ์ยืม');
+                $table->string('cid', 20)->nullable()->index()->comment('CID ใช้จับคู่ผู้ใช้และส่ง MOPH Alert');
+                $table->string('full_name', 200)->comment('ชื่อ-สกุล เจ้าหน้าที่');
+                $table->string('position', 200)->nullable()->comment('ตำแหน่ง');
+                $table->string('department', 200)->nullable()->comment('กลุ่มงาน/แผนก');
+                $table->unsignedInteger('queue_no')->default(1)->index()->comment('ลำดับคิว');
+                $table->string('status', 20)->default('waiting')->index()->comment('waiting/open/used/suspended');
+                $table->unsignedBigInteger('loan_id')->nullable()->index()->comment('คำขอยืมที่ใช้สิทธิ์คิวนี้');
+                $table->timestamp('notified_at')->nullable()->comment('วันเวลาแจ้งเตือนเปิดสิทธิ์ล่าสุด');
+                $table->unsignedSmallInteger('notify_count')->default(0)->comment('จำนวนครั้งที่ส่งแจ้งเตือน');
+                $table->string('last_moph_status', 20)->nullable()->comment('sent/failed/skipped');
+                $table->string('note', 500)->nullable()->comment('หมายเหตุ');
+                $table->timestamp('opened_at')->nullable()->comment('วันเวลาเปิดสิทธิ์');
+                $table->timestamp('used_at')->nullable()->comment('วันเวลาใช้สิทธิ์ยื่นคำขอ');
+                $table->unsignedBigInteger('created_by')->nullable()->comment('ผู้เพิ่มคิว');
+                $table->unsignedBigInteger('updated_by')->nullable()->comment('ผู้แก้ไขล่าสุด');
+                $table->timestamps();
+            });
+        }
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('welfare_loan_queues');
         Schema::dropIfExists('welfare_notifications');
         Schema::dropIfExists('welfare_transaction_logs');
         Schema::dropIfExists('welfare_transactions');

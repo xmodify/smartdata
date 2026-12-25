@@ -47,12 +47,89 @@
                 @include('smartdata.welfare.partials._notification_bell')
                 <button type="button" class="btn btn-sm text-white fw-semibold px-3 shadow-sm"
                         style="background:#0f766e; border-radius:9px;"
-                        data-bs-toggle="modal" data-bs-target="#myLoanModal">
-                    <i class="fas fa-plus-circle me-1"></i> ยื่นความประสงค์ขอยืมเงิน
+                        @if($canSubmitLoan)
+                            data-bs-toggle="modal" data-bs-target="#myLoanModal"
+                        @else
+                            disabled title="ยังไม่ได้รับเปิดสิทธิ์หรือยังไม่ถึงคิวขอยืมเงินสวัสดิการ"
+                        @endif>
+                    <i class="fas {{ $canSubmitLoan ? 'fa-plus-circle' : 'fa-lock' }} me-1"></i> ยื่นความประสงค์ขอยืมเงิน
                 </button>
             </div>
         </div>
     </div>
+
+    {{-- แจ้งเตือนเปิดสิทธิ์จากผู้รับผิดชอบ / สถานะคิว --}}
+    @if(!empty($unreadQueueNotification))
+        <div class="alert alert-success border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert">
+            <div>
+                <div class="fw-bold">
+                    <i class="fas fa-bell me-1"></i> {{ $unreadQueueNotification->title }}
+                </div>
+                <div class="small mt-1" style="white-space: pre-line;">{{ $unreadQueueNotification->message }}</div>
+            </div>
+            <form action="{{ route('welfare.notifications.read', $unreadQueueNotification->id) }}" method="POST" class="m-0">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-outline-success fw-semibold">
+                    <i class="fas fa-check me-1"></i>รับทราบแล้ว
+                </button>
+            </form>
+        </div>
+    @endif
+
+    @if($requireLoanQueue)
+        @if($openQueue)
+            <div class="alert border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
+                 style="background:#ecfdf5; color:#065f46; border-left:4px solid #0f766e !important;">
+                <div>
+                    <i class="fas fa-unlock-keyhole me-1"></i>
+                    <strong>เปิดสิทธิ์ให้คุณยื่นขอยืมเงินแล้ว</strong> (คิวที่ {{ $openQueue->queue_no }})
+                    @if($openQueue->note)
+                        <span class="ms-1 small">· {{ $openQueue->note }}</span>
+                    @endif
+                </div>
+                <span class="badge bg-success px-2.5 py-1.5">พร้อมยื่นคำขอ</span>
+            </div>
+        @elseif($displayQueue && $displayQueue->status === 'waiting')
+            <div class="alert alert-warning border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <i class="fas fa-hourglass-half me-1"></i>
+                    <strong>คุณอยู่ในลำดับคิวที่ {{ $displayQueue->queue_no }} (รอผู้รับผิดชอบเปิดสิทธิ์)</strong>
+                    <span class="small d-block d-md-inline ms-md-1">ยังไม่สามารถกดปุ่มยื่นขอยืมได้ในขณะนี้ ระบบจะแจ้งเตือนเมื่อถึงคิวของคุณ</span>
+                </div>
+                <span class="badge bg-warning text-dark px-2.5 py-1.5">รอคิว</span>
+            </div>
+        @elseif($displayQueue && $displayQueue->status === 'suspended')
+            <div class="alert alert-danger border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <i class="fas fa-ban me-1"></i>
+                    <strong>สิทธิ์คิวที่ {{ $displayQueue->queue_no }} ถูกระงับ / ข้ามคิวชั่วคราว</strong>
+                    @if($displayQueue->note)
+                        <span class="small ms-1">· {{ $displayQueue->note }}</span>
+                    @endif
+                    <span class="small d-block d-md-inline ms-md-1">กรุณาติดต่อผู้รับผิดชอบเงินสวัสดิการ</span>
+                </div>
+                <span class="badge bg-danger px-2.5 py-1.5">ระงับ / ข้ามคิว</span>
+            </div>
+        @elseif($displayQueue && $displayQueue->status === 'used')
+            <div class="alert alert-secondary border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <i class="fas fa-circle-check me-1"></i>
+                    <strong>คุณใช้สิทธิ์คิวที่ {{ $displayQueue->queue_no }} แล้ว</strong>
+                    <span class="small d-block d-md-inline ms-md-1">หากต้องการยื่นคำขอรอบใหม่ กรุณาติดต่อผู้รับผิดชอบเงินสวัสดิการเพื่อจัดคิวถัดไป</span>
+                </div>
+                <span class="badge bg-secondary px-2.5 py-1.5">ใช้สิทธิ์แล้ว</span>
+            </div>
+        @else
+            <div class="alert alert-light border shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 text-muted">
+                <div>
+                    <i class="fas fa-circle-info me-1" style="color:#0f766e;"></i>
+                    <strong>ยังไม่ได้รับเปิดสิทธิ์ยื่นขอยืมเงินสวัสดิการ</strong>
+                    <span class="small d-block d-md-inline ms-md-1">คุณสามารถดูประวัติและตารางงวดผ่อนชำระเดิมได้ที่หน้านี้ หากต้องการขอยืมกรุณาติดต่อผู้รับผิดชอบเงินสวัสดิการ</span>
+                </div>
+                <span class="badge bg-light text-dark border px-2.5 py-1.5">ยังไม่เปิดสิทธิ์</span>
+            </div>
+        @endif
+    @endif
 
     {{-- KPI Summary --}}
     <div class="row g-3 mb-3">
@@ -210,7 +287,11 @@
                             <tr>
                                 <td colspan="7" class="text-center py-5 text-muted">
                                     <i class="fas fa-file-signature fa-2x mb-2 opacity-25 d-block"></i>
-                                    ยังไม่มีประวัติการยืมเงินสวัสดิการ กดปุ่ม <strong>"ยื่นความประสงค์ขอยืมเงิน"</strong> ด้านบนเพื่อเริ่มต้น
+                                    @if($canSubmitLoan)
+                                        ยังไม่มีประวัติการยืมเงินสวัสดิการ กดปุ่ม <strong>"ยื่นความประสงค์ขอยืมเงิน"</strong> ด้านบนเพื่อเริ่มต้น
+                                    @else
+                                        ยังไม่มีประวัติการยืมเงินสวัสดิการ — เมื่อผู้รับผิดชอบเปิดสิทธิ์คิวให้คุณแล้ว จึงจะสามารถกดยื่นความประสงค์ขอยืมได้
+                                    @endif
                                 </td>
                             </tr>
                         @endforelse

@@ -10,11 +10,15 @@ use App\Models\WelfareLoan;
 use App\Models\WelfareNotification;
 use App\Models\WelfareTransaction;
 use App\Models\WelfareTransactionLog;
+use App\Services\WelfareNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class WelfareController extends Controller
 {
+    public function __construct(private WelfareNotificationService $notifier)
+    {
+    }
     /**
      * ระบบที่ 1: สมุดบัญชีรับ-จ่ายสวัสดิการ (account_scope = general)
      */
@@ -283,6 +287,17 @@ class WelfareController extends Controller
             ]);
         });
 
+        $this->notifier->notifyTransferRecorded(
+            $fromAccount,
+            $toAccount,
+            $amount,
+            $validated['tx_date'],
+            $txTime,
+            $transferGroup,
+            $validated['note'] ?? null,
+            auth()->id()
+        );
+
         return back()->with('success', "โอนเงินจำนวน " . number_format($amount, 2) . " บาท จาก {$fromAccount->account_name} ไปยัง {$toAccount->account_name} เรียบร้อยแล้ว ({$transferGroup})");
     }
 
@@ -329,7 +344,7 @@ class WelfareController extends Controller
             'note'        => 'nullable|string|max:1000',
         ]);
 
-        WelfareTransaction::create([
+        $tx = WelfareTransaction::create([
             'account_id'  => $validated['account_id'],
             'category_id' => $validated['category_id'] ?? null,
             'tx_type'     => $validated['tx_type'],
@@ -341,6 +356,8 @@ class WelfareController extends Controller
             'note'        => $validated['note'] ?? null,
             'created_by'  => auth()->id(),
         ]);
+
+        $this->notifier->notifyTransactionRecorded($tx, auth()->id());
 
         return back()->with('success', 'บันทึกรายการลงสมุดบัญชีเรียบร้อยแล้ว');
     }

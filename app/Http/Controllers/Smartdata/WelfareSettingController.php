@@ -60,6 +60,7 @@ class WelfareSettingController extends Controller
             'director_position'     => $validated['director_position'] ?? 'ผู้อำนวยการโรงพยาบาล',
             'loan_terms'            => $validated['loan_terms'] ?? '',
             'enable_moph_alert'     => $request->boolean('enable_moph_alert') ? '1' : '0',
+            'notify_book_movement'  => $request->boolean('notify_book_movement') ? '1' : '0',
             'due_remind_days'       => (string) $validated['due_remind_days'],
             'overdue_repeat_days'   => (string) $validated['overdue_repeat_days'],
         ]);

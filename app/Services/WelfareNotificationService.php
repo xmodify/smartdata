@@ -6,9 +6,13 @@ use App\Models\User;
 use App\Models\WelfareClaim;
 use App\Models\WelfareLoan;
 use App\Models\WelfareLoanInstallment;
+use App\Models\WelfareLoanQueue;
 use App\Models\WelfareNotification;
 use App\Models\WelfareOfficer;
+use App\Models\WelfareAccount;
 use App\Models\WelfareSetting;
+use App\Models\WelfareTransaction;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 class WelfareNotificationService
@@ -653,6 +657,133 @@ class WelfareNotificationService
                 true,
                 $actorId,
                 $claim
+            );
+        }
+    }
+
+    /**
+     * Notify a staff member that their loan queue slot is open (in-module on /welfare/my-loans + MOPH Alert).
+     */
+    public function notifyLoanQueueOpened(WelfareLoanQueue $queue, ?int $actorId = null): WelfareNotification
+    {
+        $title = "เปิดสิทธิ์ขอยืมเงินสวัสดิการแล้ว (คิวที่ {$queue->queue_no})";
+        $msg = "เรียน {$queue->full_name}\n"
+            . "ผู้รับผิดชอบเงินสวัสดิการได้เปิดสิทธิ์ให้ท่านยื่นขอยืมเงินสวัสดิการแล้ว (ลำดับคิวที่ {$queue->queue_no})"
+            . ($queue->note ? "\nหมายเหตุ: {$queue->note}" : '')
+            . "\nกรุณาเข้าเมนู \"ขอยืมสวัสดิการ\" ในระบบ SmartData เพื่อกดปุ่ม \"ยื่นความประสงค์ขอยืมเงิน\"";
+
+        $notification = $this->dispatch(
+            $queue->user_id,
+            $queue->cid,
+            $queue->full_name,
+            'borrower',
+            null,
+            'loan_queue_opened',
+            $title,
+            $msg,
+            true,
+            $actorId
+        );
+
+        $queue->update([
+            'notified_at'      => now(),
+            'notify_count'     => (int) $queue->notify_count + 1,
+            'last_moph_status' => $notification->moph_alert_status,
+            'updated_by'       => $actorId ?? auth()->id(),
+        ]);
+
+        return $notification;
+    }
+
+    /**
+     * Notify active welfare officers when a manual income/expense entry is recorded in any passbook.
+     */
+    public function notifyTransactionRecorded(WelfareTransaction $tx, ?int $actorId = null): void
+    {
+        if (WelfareSetting::getValue('notify_book_movement', '1') !== '1') {
+            return;
+        }
+
+        $tx->loadMissing(['account', 'category']);
+        $account = $tx->account;
+        $bookLabel = match ($account?->account_scope) {
+            WelfareAccount::SCOPE_LOAN => 'สมุดบัญชีเงินยืม',
+            WelfareAccount::SCOPE_CASH => 'สมุดบัญชีเงินสด',
+            default                    => 'สมุดบัญชีรับ-จ่าย',
+        };
+        $typeLabel = $tx->tx_type === 'income' ? 'รายรับ' : 'รายจ่าย';
+        $amountText = number_format((float) $tx->amount, 2);
+        $balanceText = $account ? number_format($account->fresh()->current_balance, 2) : '-';
+        $dateText = $tx->tx_date ? $this->thaiDate(Carbon::parse($tx->tx_date)) : '-';
+        $timeText = $tx->tx_time ? substr((string) $tx->tx_time, 0, 5) . ' น.' : '';
+        $actorName = $actorId ? (User::find($actorId)?->name ?? 'เจ้าหน้าที่') : (auth()->user()?->name ?? 'เจ้าหน้าที่');
+
+        $title = "บันทึกรายการ{$typeLabel} ({$bookLabel}) {$amountText} บาท";
+        $msg = "สมุดบัญชี: {$bookLabel}" . ($account ? " ({$account->account_name})" : '')
+            . "\nประเภท: {$typeLabel} · จำนวน {$amountText} บาท"
+            . "\nรายการ: {$tx->title}"
+            . ($tx->category ? "\nหมวดหมู่: {$tx->category->name}" : '')
+            . ($tx->ref_no ? "\nอ้างอิง: {$tx->ref_no}" : '')
+            . "\nวันที่รายการ: {$dateText}" . ($timeText ? " {$timeText}" : '')
+            . "\nยอดคงเหลือบัญชีล่าสุด: {$balanceText} บาท"
+            . "\nผู้บันทึก: {$actorName}";
+
+        $this->notifyActiveOfficers('book_tx_recorded', $title, $msg, $actorId);
+    }
+
+    /**
+     * Notify active welfare officers when money is transferred between passbook accounts.
+     */
+    public function notifyTransferRecorded(
+        WelfareAccount $fromAccount,
+        WelfareAccount $toAccount,
+        float $amount,
+        string $txDate,
+        string $txTime,
+        string $transferGroup,
+        ?string $note = null,
+        ?int $actorId = null
+    ): void {
+        if (WelfareSetting::getValue('notify_book_movement', '1') !== '1') {
+            return;
+        }
+
+        $amountText = number_format($amount, 2);
+        $fromBalance = number_format($fromAccount->fresh()->current_balance, 2);
+        $toBalance = number_format($toAccount->fresh()->current_balance, 2);
+        $dateText = $this->thaiDate(Carbon::parse($txDate));
+        $timeText = substr($txTime, 0, 5) . ' น.';
+        $actorName = $actorId ? (User::find($actorId)?->name ?? 'เจ้าหน้าที่') : (auth()->user()?->name ?? 'เจ้าหน้าที่');
+
+        $title = "โอนเงินระหว่างบัญชี {$amountText} บาท ({$transferGroup})";
+        $msg = "จากบัญชี: {$fromAccount->account_name} (คงเหลือ {$fromBalance} บาท)"
+            . "\nไปยังบัญชี: {$toAccount->account_name} (คงเหลือ {$toBalance} บาท)"
+            . "\nจำนวนเงิน: {$amountText} บาท"
+            . "\nวันที่รายการ: {$dateText} {$timeText}"
+            . "\nเลขที่อ้างอิง: {$transferGroup}"
+            . ($note ? "\nหมายเหตุ: {$note}" : '')
+            . "\nผู้ทำรายการ: {$actorName}";
+
+        $this->notifyActiveOfficers('book_transfer_recorded', $title, $msg, $actorId);
+    }
+
+    private function notifyActiveOfficers(string $eventType, string $title, string $message, ?int $actorId = null): void
+    {
+        foreach (WelfareOfficer::active()->get() as $officer) {
+            if (!$officer->notify_in_app && !$officer->notify_moph_alert) {
+                continue;
+            }
+            $this->dispatch(
+                $officer->user_id,
+                $officer->cid,
+                $officer->full_name,
+                'officer',
+                null,
+                $eventType,
+                $title,
+                $message,
+                (bool) $officer->notify_moph_alert,
+                $actorId
             );
         }
     }

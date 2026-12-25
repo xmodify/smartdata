@@ -231,7 +231,7 @@ class ModuleRegistrySeeder extends Seeder
                 'code' => 'welfare',
                 'name' => 'ระบบสวัสดิการโรงพยาบาล',
                 'short_name' => 'สวัสดิการ',
-                'description' => 'แยก 2 ระบบ: สมุดบัญชีรับ-จ่ายและเบิกสวัสดิการ (จนท.ทุกคนเบิกได้) และสมุดบัญชีเงินยืม (สำหรับผู้มีสิทธิ์ยืม) พร้อมพิมพ์ใบเบิก/ใบยืมและแจ้งเตือน MOPH Alert',
+                'description' => 'แยก 2 ระบบ: สมุดบัญชีรับ-จ่ายและเบิกสวัสดิการ (จนท.ทุกคนเบิกได้) และสมุดบัญชีเงินยืม (คุมคิวผู้มีสิทธิ์ยืมในตั้งค่าระบบ) พร้อมพิมพ์ใบเบิก/ใบยืมและแจ้งเตือน MOPH Alert',
                 'group_code' => 'operations',
                 'icon' => 'fas fa-hand-holding-dollar',
                 'color' => '#0f766e',
@@ -245,6 +245,7 @@ class ModuleRegistrySeeder extends Seeder
 
                     ['code' => 'welfare.claims', 'group_label' => 'สำหรับผู้รับผิดชอบ', 'name' => 'จัดการคำขอเบิกเงิน', 'icon' => 'fas fa-file-invoice-dollar', 'route_name' => 'welfare.claims', 'active_pattern' => 'welfare.claims*', 'has_crud' => true, 'sort_order' => 10],
                     ['code' => 'welfare.loans', 'group_label' => 'สำหรับผู้รับผิดชอบ', 'name' => 'จัดการคำขอยืม-คืนเงิน', 'icon' => 'fas fa-money-check-dollar', 'route_name' => 'welfare.loans', 'active_pattern' => 'welfare.loans*', 'has_crud' => true, 'sort_order' => 11],
+                    ['code' => 'welfare.loan_queues', 'group_label' => 'สำหรับผู้รับผิดชอบ', 'name' => 'จัดการคิวขอยืมเงิน', 'icon' => 'fas fa-list-ol', 'route_name' => 'welfare.loan_queues', 'active_pattern' => 'welfare.loan_queues*', 'has_crud' => true, 'sort_order' => 12],
 
                     ['code' => 'welfare.index', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีรับ-จ่าย', 'icon' => 'fas fa-book-open', 'route_name' => 'welfare.index', 'active_pattern' => 'welfare.index', 'has_crud' => true, 'sort_order' => 20],
                     ['code' => 'welfare.loan_book', 'group_label' => 'สมุดบัญชี', 'name' => 'สมุดบัญชีเงินยืม', 'icon' => 'fas fa-vault', 'route_name' => 'welfare.loan_book', 'active_pattern' => 'welfare.loan_book', 'has_crud' => true, 'sort_order' => 22],
