@@ -25,8 +25,11 @@ class ProfileController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
-        // ยกเลิก session อื่นของบัญชีนี้ (คง session ปัจจุบันไว้ไม่ให้ผู้ใช้หลุดออกจากระบบ)
+        // ล้าง remember_token และยกเลิก session อื่นของบัญชีนี้ (คง session ปัจจุบันไว้ไม่ให้ผู้ใช้หลุดออกจากระบบ)
         try {
+            if (Schema::hasColumn('users', 'remember_token')) {
+                DB::table('users')->where('id', $user->id)->update(['remember_token' => null]);
+            }
             if (config('session.driver') === 'database' && Schema::hasTable(config('session.table', 'sessions'))) {
                 DB::table(config('session.table', 'sessions'))
                     ->where('user_id', $user->id)

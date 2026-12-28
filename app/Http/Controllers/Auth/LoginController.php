@@ -47,12 +47,11 @@ class LoginController extends Controller
                     '2fa_otp' => $otp,
                     '2fa_expires_at' => time() + 120,
                     '2fa_attempts' => 0,
-                    '2fa_remember' => $request->boolean('remember'),
                 ]);
 
                 // Send OTP via SmartData Moph Alert to user's CID (username)
                 if (!$this->sendMophAlertOTP($user->username, $otp, $smartDataAlert->id)) {
-                    session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts', '2fa_remember']);
+                    session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts']);
                     return back()->withInput($request->only('username'))
                         ->withErrors(['username' => 'ส่งรหัส OTP ไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ']);
                 }
@@ -60,8 +59,8 @@ class LoginController extends Controller
                 // Redirect to 2FA page
                 return redirect()->route('login.verify_2fa');
             } else {
-                // No 2FA -> Log in immediately via username + password
-                if (Auth::attempt(array_merge($credentials, ['active' => 'Y']), $request->boolean('remember'))) {
+                // No 2FA -> Log in immediately via username + password (remember-me disabled)
+                if (Auth::attempt(array_merge($credentials, ['active' => 'Y']), false)) {
                     $request->session()->regenerate();
                     return $this->redirectIntendedSafe(route('dashboard'));
                 }
@@ -233,12 +232,11 @@ class LoginController extends Controller
         }
 
         if (hash_equals(strval($sessionOtp), strval($request->otp))) {
-            // Success! Clear session
-            $remember = (bool) session('2fa_remember', false);
+            // Success! Clear session (remember-me disabled)
             session()->forget(['2fa_pending_user_id', '2fa_otp', '2fa_expires_at', '2fa_attempts', '2fa_remember']);
 
             $user = User::find($pendingUserId);
-            Auth::login($user, $remember);
+            Auth::login($user, false);
             $request->session()->regenerate();
 
             return $this->redirectIntendedSafe(route('dashboard'));

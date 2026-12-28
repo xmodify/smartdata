@@ -244,6 +244,9 @@ class UserController extends Controller
     private function invalidateUserSessions(int $userId): void
     {
         try {
+            if (Schema::hasColumn('users', 'remember_token')) {
+                DB::table('users')->where('id', $userId)->update(['remember_token' => null]);
+            }
             if (config('session.driver') === 'database' && Schema::hasTable(config('session.table', 'sessions'))) {
                 DB::table(config('session.table', 'sessions'))->where('user_id', $userId)->delete();
             }
