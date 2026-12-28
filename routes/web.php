@@ -49,6 +49,10 @@ Route::get('/dashboard/ipd_wait_dchsummary/summary', [App\Http\Controllers\Dashb
 Route::get('/hosxp/queue/status/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'showStatus'])->middleware('throttle:60,1')->name('hosxp.queue.status');
 Route::get('/api/hosxp/queue/{vn}', [App\Http\Controllers\Hosxp\QueueController::class, 'getStatusApi'])->middleware('throttle:60,1')->name('hosxp.queue.api');
 
+// หน้าจอทีวีแสดงสถานการณ์บริการวันนี้ (สาธารณะ — ตัวเลขรวมเท่านั้น ไม่มี HN/AN/ชื่อผู้ป่วย)
+Route::get('/hosxp/tv', [App\Http\Controllers\Hosxp\OverviewController::class, 'tv'])->middleware('throttle:60,1')->name('hosxp.tv');
+Route::get('/hosxp/tv/data', [App\Http\Controllers\Hosxp\OverviewController::class, 'tvData'])->middleware('throttle:60,1')->name('hosxp.tv.data');
+
 // Customer Complain Routes (สาธารณะ ประชาชนใช้งานโดยไม่ต้อง Login)
 Route::get('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'create'])->name('customer_complain.create');
 Route::post('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'store'])->middleware('throttle:15,1')->name('customer_complain.store');

@@ -53,6 +53,12 @@
                         <i class="fas fa-arrow-up-right-from-square ms-1" style="font-size: 0.68rem;"></i>
                     </a>
                 @endif
+                <a href="{{ route('hosxp.tv') }}" target="_blank" rel="noopener"
+                   class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold shadow-xs"
+                   title="เปิดหน้าจอสำหรับทีวี (ไม่แสดงข้อมูลส่วนบุคคล)">
+                    <i class="fas fa-tv me-1"></i>จอทีวี
+                    <i class="fas fa-arrow-up-right-from-square ms-1" style="font-size: 0.68rem;"></i>
+                </a>
 
                 <form method="GET" action="{{ route('hosxp.overview') }}" id="overviewDateForm" class="d-flex flex-wrap align-items-center gap-2">
                     <div class="input-group input-group-sm shadow-xs" style="width: 175px;">

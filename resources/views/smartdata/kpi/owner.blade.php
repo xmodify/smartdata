@@ -52,11 +52,25 @@
                     <input type="search" class="form-control border-start-0 ps-0" id="kpiQuickSearch" placeholder="ค้นหาชื่อตัวชี้วัด / รหัส SP..." aria-label="ค้นหาตัวชี้วัด">
                 </div>
                 @if($strategicCount > 0)
+                    @php
+                        // สร้าง URL จาก route() แทน request()->fullUrlWithQuery() เพื่อรักษา prefix ย่อย (เช่น /smartdata) หลัง reverse proxy
+                        $kpiRoute = request()->route();
+                        $kpiGroupUrl = function (?string $group) use ($kpiRoute): string {
+                            $params = array_filter(
+                                array_merge(request()->query(), ['group' => $group]),
+                                fn ($v) => $v !== null && $v !== ''
+                            );
+                            $base = $kpiRoute && $kpiRoute->getName()
+                                ? route($kpiRoute->getName(), $kpiRoute->parameters())
+                                : url(request()->path());
+                            return $base . ($params ? '?' . http_build_query($params) : '');
+                        };
+                    @endphp
                     <div class="btn-group btn-group-sm" role="group" aria-label="จัดกลุ่มตัวชี้วัด">
-                        <a href="{{ request()->fullUrlWithQuery(['group' => null]) }}" class="btn {{ $groupBy === 'category' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
+                        <a href="{{ $kpiGroupUrl(null) }}" class="btn {{ $groupBy === 'category' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
                             <i class="fas fa-tags me-1"></i>ตามหมวด
                         </a>
-                        <a href="{{ request()->fullUrlWithQuery(['group' => 'strategy']) }}" class="btn {{ $groupBy === 'strategy' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
+                        <a href="{{ $kpiGroupUrl('strategy') }}" class="btn {{ $groupBy === 'strategy' ? 'btn-primary' : 'btn-outline-secondary bg-white text-dark' }}">
                             <i class="fas fa-compass me-1"></i>ตามยุทธศาสตร์
                         </a>
                     </div>

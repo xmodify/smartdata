@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Hosxp;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class OverviewController extends Controller
@@ -48,9 +49,65 @@ class OverviewController extends Controller
             $selectedDate = date('Y-m-d');
         }
 
+        $data = $this->buildOverviewData($selectedDate);
+
+        return view('hosxp.overview', $data);
+    }
+
+    /**
+     * Public TV wallboard view (aggregate counts only — zero patient PII / PDPA safe).
+     */
+    public function tv()
+    {
+        $data = $this->getTvOverviewData();
+
+        return view('hosxp.tv', $data);
+    }
+
+    /**
+     * Public JSON API for TV wallboard auto-refresh (aggregate counts only).
+     */
+    public function tvData()
+    {
+        $data = $this->getTvOverviewData();
+
+        return response()->json([
+            'success' => $data['dbError'] === null,
+            ...$data,
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    /**
+     * Briefly cache TV aggregate payload (45s) so multiple screens do not overload HOSxP slave.
+     */
+    private function getTvOverviewData(): array
+    {
+        $today = date('Y-m-d');
+        $cacheKey = 'hosxp_tv_overview_' . $today;
+
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $data = $this->buildOverviewData($today);
+        if ($data['dbError'] === null) {
+            Cache::put($cacheKey, $data, now()->addSeconds(45));
+        }
+
+        return $data;
+    }
+
+    /**
+     * Shared aggregate query builder for /hosxp and /hosxp/tv.
+     * Strictly aggregate counts only — no HN, AN, VN, patient names, or sensitive columns.
+     */
+    private function buildOverviewData(string $selectedDate): array
+    {
         $isToday = ($selectedDate === date('Y-m-d'));
         $currentHour = $isToday ? (int) date('G') : null;
         $updatedAt = Carbon::now()->format('H:i:s');
+        $dateThai = DateThai($selectedDate);
 
         $dbError = null;
         $kpi = [
@@ -386,8 +443,9 @@ class OverviewController extends Controller
             $dbError = $e->getMessage();
         }
 
-        return view('hosxp.overview', compact(
+        return compact(
             'selectedDate',
+            'dateThai',
             'isToday',
             'currentHour',
             'updatedAt',
@@ -397,7 +455,7 @@ class OverviewController extends Controller
             'roomRows',
             'wards',
             'dbError'
-        ));
+        );
     }
 
     /**
