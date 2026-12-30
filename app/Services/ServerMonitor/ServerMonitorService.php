@@ -137,7 +137,8 @@ class ServerMonitorService
 
         if (!empty($topProcesses)) {
             $cleanProcs = [];
-            foreach (array_slice($topProcesses, 0, 10) as $p) {
+            // รองรับชุดรวม Top 10 RAM + Top 10 CPU จาก Agent v1.3.1+ (ไม่ซ้ำ สูงสุด 20 แถว)
+            foreach (array_slice($topProcesses, 0, 20) as $p) {
                 if (!is_array($p)) {
                     continue;
                 }

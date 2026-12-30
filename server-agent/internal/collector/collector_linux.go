@@ -475,32 +475,35 @@ func primaryIPv4() string {
 func (c *Collector) collectTopProcesses(limit int) []types.ProcessInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ps", "-eo", "pid,comm,pcpu,pmem,rss", "--sort=-pcpu", "--no-headers")
+	cmd := exec.CommandContext(ctx, "ps", "-eo", "pid,comm,pcpu,pmem,rss", "--no-headers")
 	rawOut, err := cmd.Output()
 	if err != nil {
 		return nil
 	}
-	var out []types.ProcessInfo
+	var all []types.ProcessInfo
 	for _, line := range strings.Split(string(rawOut), "\n") {
 		fields := strings.Fields(strings.TrimSpace(line))
 		if len(fields) < 5 {
 			continue
 		}
-		pid, _ := strconv.ParseUint(fields[0], 10, 64)
-		cpu, _ := strconv.ParseFloat(fields[2], 64)
-		memPct, _ := strconv.ParseFloat(fields[3], 64)
-		rssKB, _ := strconv.ParseFloat(fields[4], 64)
-		out = append(out, types.ProcessInfo{
+		n := len(fields)
+		pid, err1 := strconv.ParseUint(fields[0], 10, 64)
+		cpu, err2 := strconv.ParseFloat(fields[n-3], 64)
+		memPct, err3 := strconv.ParseFloat(fields[n-2], 64)
+		rssKB, err4 := strconv.ParseFloat(fields[n-1], 64)
+		if err1 != nil || err2 != nil || err3 != nil || err4 != nil {
+			continue
+		}
+		name := strings.Join(fields[1:n-3], " ")
+		all = append(all, types.ProcessInfo{
 			PID:    pid,
-			Name:   fields[1],
+			Name:   name,
 			CPUPct: round2(cpu),
 			MemPct: round2(memPct),
 			MemMB:  round2(rssKB / 1024.0),
 		})
-		if len(out) >= limit {
-			break
-		}
 	}
+	out := selectTopProcesses(all, limit)
 	c.fillProcDiskIO(out)
 	return out
 }

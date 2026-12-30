@@ -394,6 +394,20 @@ class ServerMonitorTest extends TestCase
         $this->assertCount(1, $state['top_processes']);
         $this->assertEquals('mariadbd', $state['top_processes'][0]['name']);
 
+        // 3b. Supports union of Top 10 RAM + Top 10 CPU from Agent v1.3.1+ (capped at 20)
+        $manyProcs = [];
+        for ($i = 1; $i <= 25; $i++) {
+            $manyProcs[] = ['pid' => 2000 + $i, 'name' => "proc-{$i}", 'cpu_percent' => 1.0, 'mem_percent' => 1.0, 'mem_mb' => 100.0];
+        }
+        $svc->ingest($host->fresh(), [
+            'live' => true,
+            'collected_at' => now()->toIso8601String(),
+            'system' => ['os_name' => 'AlmaLinux 9.7', 'hostname' => 'vm-b', 'agent_version' => '1.3.1'],
+            'metrics' => ['cpu_percent' => 22.0, 'mem_percent' => 41.0, 'mem_used_mb' => 2100, 'mem_total_mb' => 8192, 'disk_percent' => 30.0, 'disk_mount' => '/'],
+            'top_processes' => $manyProcs,
+        ]);
+        $this->assertCount(20, $svc->getLiveState($host)['top_processes']);
+
         // 4. Abnormal spike (disk >= 85%) -> inserts snapshot immediately
         $abnormal = $basePayload;
         $abnormal['metrics']['disk_percent'] = 90.0;

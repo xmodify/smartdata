@@ -170,7 +170,7 @@
     <div class="srv-detail-card mb-3" id="topProcessesCard">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
             <h6 class="fw-bold mb-0"><i class="fas fa-microchip text-info me-1"></i>Top 10 Processes (Task Manager / htop · Read-only)</h6>
-            <span class="small text-muted">อัปเดตเฉพาะตอนเปิดโหมด Live (พักใน Cache ไม่ลง DB)</span>
+            <span class="small text-muted">กดหัวตารางเพื่อเรียง Top 10 (RAM/CPU จริงต้อง Agent v1.3.1+) · พักใน Cache ไม่ลง DB</span>
         </div>
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
@@ -378,7 +378,7 @@ window.srvBindSeriesToggle = function (chart, boxId, storeKey) {
                 : Number(va) - Number(vb);
             return procSortDir === 'asc' ? cmp : -cmp;
         });
-        tbody.innerHTML = sorted.map(p => `
+        tbody.innerHTML = sorted.slice(0, 10).map(p => `
             <tr>
                 <td class="font-monospace small text-muted">${escHtml(p.pid)}</td>
                 <td class="small fw-semibold">${escHtml(p.name)}</td>

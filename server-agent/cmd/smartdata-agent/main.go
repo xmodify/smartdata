@@ -20,7 +20,7 @@ import (
 	"smartdata-agent/internal/types"
 )
 
-var Version = "1.3.0"
+var Version = "1.3.1"
 
 func main() {
 	defaultCfg := "/etc/smartdata-agent/config.json"

@@ -32,7 +32,7 @@
 - **Disk ทำงาน** (`disk_busy_percent`, Agent v1.3.0+) = % เวลาที่ physical disk ทำงาน (ค่าสูงสุดของทุก disk) เหมือนคอลัมน์ Disk ใน Task Manager + `disk_read_mbs` / `disk_write_mbs` รวมทุก disk
   - Linux: delta ของ `/proc/diskstats` (io_ticks, sectors) เฉพาะ whole disk (sd*, vd*, xvd*, nvme*n*, mmcblk*) เทียบรอบก่อน
   - Windows: `Win32_PerfFormattedData_PerfDisk_PhysicalDisk` (100 − PercentIdleTime, DiskRead/WriteBytesPersec)
-  - Top Processes: `disk_mbs` = อ่าน+เขียน MB/s ต่อ process (Linux `/proc/<pid>/io`, Windows IORead/WriteBytesPersec ซึ่งรวม I/O อื่นด้วย)
+  - Top Processes: `disk_mbs` = อ่าน+เขียน MB/s ต่อ process (Linux `/proc/<pid>/io`, Windows IORead/WriteBytesPersec ซึ่งรวม I/O อื่นด้วย) · Linux Agent v1.3.1+ ส่งชุดรวม **Top 10 RAM + Top 10 CPU** (dedupe สูงสุด 20 แถว, เรียง `mem_mb` มากไปน้อย) และ `ServerMonitorService::pushLiveCache()` เก็บสูงสุด 20 แถว เพื่อให้หน้าเว็บเรียงแสดง Top 10 RAM หรือ Top 10 CPU ได้จริง (v1.3.0 เดิมดึงเฉพาะ `--sort=-pcpu`)
 - เก็บใน hourly (`io_busy_sum/max`, `io_read_sum/max`, `io_write_sum/max`) และ daily (`io_*_avg/max`) — ค่าเฉลี่ยหารเฉพาะ samples ที่มีค่า (ช่วงก่อนอัปเดต Agent ไม่ดึงค่าลง)
 - Agent รุ่นเก่าไม่ส่งค่านี้ → การ์ดแสดง "ต้องอัปเดต Agent เป็น v1.3.0"
 
