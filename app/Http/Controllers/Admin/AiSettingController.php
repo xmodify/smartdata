@@ -255,6 +255,53 @@ class AiSettingController extends Controller
         }
     }
 
+    public function testWebSearch(Request $request)
+    {
+        if (auth()->user()->role !== 'admin') {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $provider = strtolower(trim((string) $request->input('web_search_provider', 'tavily')));
+        if (!in_array($provider, ['tavily', 'brave', 'searxng'], true)) {
+            return response()->json(['success' => false, 'message' => 'ผู้ให้บริการ Web Search ไม่ถูกต้อง'], 422);
+        }
+
+        $baseUrl = trim((string) $request->input('web_search_base_url', ''));
+        $apiKey = trim((string) $request->input('web_search_api_key', ''));
+        $allowDomainsRaw = (string) $request->input('web_search_allow_domains', '');
+        $allowDomains = array_values(array_filter(array_map('trim', preg_split('/[,\s]+/', $allowDomainsRaw) ?: [])));
+        $query = trim((string) $request->input('query', 'เกณฑ์ MRA สปสช.')) ?: 'เกณฑ์ MRA สปสช.';
+
+        if ($provider === 'searxng') {
+            if ($baseUrl === '' || !$this->isSafeLlmUrl($baseUrl)) {
+                return response()->json(['success' => false, 'message' => 'กรุณาระบุ SearXNG URL ที่ถูกต้อง (http:// หรือ https://)']);
+            }
+        } elseif ($apiKey === '') {
+            return response()->json(['success' => false, 'message' => 'กรุณากรอก API Key ก่อนกดทดสอบ']);
+        }
+
+        try {
+            if (!($this->goClient->health(2)['ok'] ?? false)) {
+                $this->goProcessManager->ensureRunning();
+            }
+
+            $res = $this->goClient->testWebSearch([
+                'enabled' => true,
+                'provider' => $provider,
+                'base_url' => $baseUrl,
+                'api_key' => $apiKey,
+                'allow_domains' => $allowDomains,
+            ], $query);
+
+            return response()->json($res);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ข้อผิดพลาด (Go AI Service): ' . $e->getMessage(),
+            ]);
+        }
+    }
+
     public function getGb10Models(Request $request)
     {
         if (auth()->user()->role !== 'admin') {

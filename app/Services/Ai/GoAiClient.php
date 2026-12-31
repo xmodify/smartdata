@@ -421,6 +421,25 @@ class GoAiClient
         return (array) $resp->json();
     }
 
+    /**
+     * Test safe Web Search (Tavily / Brave / SearXNG) through Go /v1/web-search.
+     */
+    public function testWebSearch(array $webSearch, string $query = 'เกณฑ์ MRA สปสช.'): array
+    {
+        $resp = $this->http(25)->post($this->baseUrl() . '/v1/web-search', [
+            'query' => $query,
+            'web_search' => $webSearch,
+            'max_results' => 3,
+        ]);
+
+        if (!$resp->successful()) {
+            $msg = $resp->json('message') ?? ('HTTP ' . $resp->status());
+            throw new Exception($msg);
+        }
+
+        return (array) $resp->json();
+    }
+
     protected function http(int $timeout = 60)
     {
         $client = Http::timeout($timeout)->acceptJson();

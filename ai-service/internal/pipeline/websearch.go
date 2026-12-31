@@ -23,6 +23,18 @@ var (
 	webPtIDRe  = regexp.MustCompile(`(?i)\b(hn|an|vn)\s*[:#-]?\s*\d{4,}`)
 )
 
+var tavilyEndpoint = "https://api.tavily.com/search"
+
+// IsWebSearchQuerySafe exports the PDPA gate for HTTP handlers (e.g. admin Web Search test).
+func IsWebSearchQuerySafe(query string, hasImages bool) (bool, string) {
+	return isWebSearchQuerySafe(query, hasImages)
+}
+
+// RunWebSearch exports the configured safe web search runner for HTTP handlers.
+func RunWebSearch(ctx context.Context, opt api.WebSearchOptions, query string, maxResults int) ([]api.WebSource, error) {
+	return runWebSearch(ctx, opt, query, maxResults)
+}
+
 // isWebSearchConfigured returns true when an admin explicitly enabled web search with a supported endpoint/key.
 func isWebSearchConfigured(opt api.WebSearchOptions) bool {
 	if !opt.Enabled {
@@ -162,19 +174,21 @@ func searchSearXNG(ctx context.Context, client *http.Client, opt api.WebSearchOp
 
 func searchTavily(ctx context.Context, client *http.Client, opt api.WebSearchOptions, query string, maxResults int) ([]api.WebSource, error) {
 	body := map[string]any{
-		"api_key":     strings.TrimSpace(opt.APIKey),
-		"query":       query,
-		"max_results": maxResults,
+		"query":        query,
+		"search_depth": "basic",
+		"max_results":  maxResults,
 	}
 	if len(opt.AllowDomains) > 0 {
 		body["include_domains"] = opt.AllowDomains
 	}
 	raw, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.tavily.com/search", bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tavilyEndpoint, bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(opt.APIKey))
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -208,7 +222,14 @@ func searchTavily(ctx context.Context, client *http.Client, opt api.WebSearchOpt
 }
 
 func searchBrave(ctx context.Context, client *http.Client, opt api.WebSearchOptions, query string, maxResults int) ([]api.WebSource, error) {
-	endpoint := fmt.Sprintf("https://api.search.brave.com/res/v1/web/search?q=%s&count=%d", url.QueryEscape(query), maxResults)
+	fetchCount := maxResults
+	if len(opt.AllowDomains) > 0 && fetchCount < 15 {
+		fetchCount = maxResults * 3
+		if fetchCount > 20 {
+			fetchCount = 20
+		}
+	}
+	endpoint := fmt.Sprintf("https://api.search.brave.com/res/v1/web/search?q=%s&count=%d", url.QueryEscape(query), fetchCount)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err

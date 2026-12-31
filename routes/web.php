@@ -839,6 +839,7 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
                 Route::delete('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'destroy'])->name('admin.ai.failures.destroy');
                 Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
                 Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
+                Route::post('/settings/test-web-search', [App\Http\Controllers\Admin\AiSettingController::class, 'testWebSearch'])->name('admin.ai.settings.test_web_search');
                 Route::post('/settings/gb10-models', [App\Http\Controllers\Admin\AiSettingController::class, 'getGb10Models'])->name('admin.ai.settings.gb10_models');
                 Route::get('/settings/go-status', [App\Http\Controllers\Admin\AiSettingController::class, 'goStatus'])->name('admin.ai.settings.go_status');
                 Route::post('/settings/go-manage', [App\Http\Controllers\Admin\AiSettingController::class, 'manageGoService'])->name('admin.ai.settings.go_manage');

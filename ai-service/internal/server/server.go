@@ -40,6 +40,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/embed", s.requireAuth(s.handleEmbed))
 	mux.HandleFunc("POST /v1/models", s.requireAuth(s.handleModels))
 	mux.HandleFunc("POST /v1/test-connection", s.requireAuth(s.handleTestConnection))
+	mux.HandleFunc("POST /v1/web-search", s.requireAuth(s.handleWebSearch))
 	return mux
 }
 
@@ -311,6 +312,42 @@ func (s *Server) handleComplete(w http.ResponseWriter, r *http.Request) {
 		"success": true,
 		"model":   model,
 		"content": content,
+	})
+}
+
+func (s *Server) handleWebSearch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Query      string               `json:"query"`
+		WebSearch  api.WebSearchOptions `json:"web_search"`
+		MaxResults int                  `json:"max_results"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "คำขอ JSON ไม่ถูกต้อง"})
+		return
+	}
+	if safe, reason := pipeline.IsWebSearchQuerySafe(req.Query, false); !safe {
+		writeJSON(w, http.StatusOK, map[string]any{"success": false, "message": "🔒 " + reason})
+		return
+	}
+	if req.MaxResults <= 0 || req.MaxResults > 10 {
+		req.MaxResults = 5
+	}
+	start := time.Now()
+	results, err := pipeline.RunWebSearch(r.Context(), req.WebSearch, req.Query, req.MaxResults)
+	latencyMS := time.Since(start).Milliseconds()
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"success":    false,
+			"message":    "ค้นหาเว็บไม่สำเร็จ: " + err.Error(),
+			"latency_ms": latencyMS,
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":    true,
+		"message":    fmt.Sprintf("เชื่อมต่อ Web Search (%s) สำเร็จ พบ %d รายการ", strings.ToLower(strings.TrimSpace(req.WebSearch.Provider)), len(results)),
+		"latency_ms": latencyMS,
+		"results":    results,
 	})
 }
 

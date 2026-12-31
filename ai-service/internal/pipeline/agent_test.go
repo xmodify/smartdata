@@ -2,6 +2,9 @@ package pipeline
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -211,5 +214,43 @@ func TestVisionChainsIntoAgentLoopForDBCheck(t *testing.T) {
 	}
 	if len(db.calls) != 1 || !strings.Contains(res.Content, "1,200") {
 		t.Fatalf("expected DB lookup + stock count in answer, calls=%v content=%q", db.calls, res.Content)
+	}
+}
+
+func TestSearchTavilyUsesBearerHeaderAndIncludeDomains(t *testing.T) {
+	var gotAuth string
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"results":[{"title":"สปสช.","url":"https://www.nhso.go.th/test","content":"เกณฑ์ MRA"}]}`))
+	}))
+	defer srv.Close()
+
+	old := tavilyEndpoint
+	tavilyEndpoint = srv.URL
+	defer func() { tavilyEndpoint = old }()
+
+	res, err := runWebSearch(context.Background(), api.WebSearchOptions{
+		Enabled:      true,
+		Provider:     "tavily",
+		APIKey:       "tvly-test-key",
+		AllowDomains: []string{"nhso.go.th", "moph.go.th"},
+	}, "เกณฑ์ MRA สปสช.", 5)
+	if err != nil {
+		t.Fatalf("expected tavily search success, got %v", err)
+	}
+	if gotAuth != "Bearer tvly-test-key" {
+		t.Fatalf("expected Bearer auth header, got %q", gotAuth)
+	}
+	if _, hasBodyKey := gotBody["api_key"]; hasBodyKey {
+		t.Fatalf("api_key should be sent via Authorization header, not JSON body: %v", gotBody)
+	}
+	if gotBody["search_depth"] != "basic" {
+		t.Fatalf("expected basic search_depth, got %v", gotBody["search_depth"])
+	}
+	if len(res) != 1 || res[0].URL != "https://www.nhso.go.th/test" {
+		t.Fatalf("unexpected results: %+v", res)
 	}
 }

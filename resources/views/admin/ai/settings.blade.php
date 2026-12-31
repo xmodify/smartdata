@@ -133,12 +133,11 @@
     $gb10EmbedModel = !empty($settings['gb10_embed_model']) ? $settings['gb10_embed_model'] : config('ai.models.embed', 'hospital-embed');
     $gb10EmbedDim = !empty($settings['gb10_embed_dim']) ? $settings['gb10_embed_dim'] : '4096';
     $webSearchEnabled = ($settings['web_search_enabled'] ?? 'N') === 'Y';
-    $webSearchProvider = $settings['web_search_provider'] ?? 'searxng';
+    $webSearchProvider = $settings['web_search_provider'] ?? 'tavily';
     $webSearchBaseUrl = $settings['web_search_base_url'] ?? '';
     $webSearchApiKey = $settings['web_search_api_key'] ?? '';
     $webSearchAllowDomains = $settings['web_search_allow_domains'] ?? 'go.th, moph.go.th, nhso.go.th, who.int';
     $goAiUrl = !empty($settings['go_ai_url']) ? $settings['go_ai_url'] : config('ai.go_url', 'http://127.0.0.1:8090');
-    $goAiToken = $settings['go_ai_token'] ?? '';
     $goDeepConcurrent = $settings['go_ai_deep_concurrent'] ?? config('ai.go_max_deep_concurrent', 4);
     $goDeepFallback = ($settings['go_ai_deep_fallback'] ?? 'Y') !== 'N';
     $goEnableAnalysis = ($settings['go_ai_enable_analysis'] ?? 'N') === 'Y';
@@ -340,13 +339,6 @@
                                             <label class="form-label small fw-bold text-muted mb-1">คิว Deep สูงสุด (สตรีม)</label>
                                             <input type="number" name="go_ai_deep_concurrent" min="1" max="16" value="{{ $goDeepConcurrent }}" class="form-control form-control-sm bg-light text-center fw-bold">
                                         </div>
-                                        <div class="col-12">
-                                            <label class="form-label small fw-bold text-muted mb-1">Internal Auth Token (เว้นว่าง = Auto-Token จาก APP_KEY)</label>
-                                            <div class="input-group input-group-sm">
-                                                <input type="password" id="go_ai_token" name="go_ai_token" value="{{ $goAiToken }}" class="form-control bg-light font-monospace" placeholder="สร้างอัตโนมัติจาก APP_KEY">
-                                                <button class="btn btn-light border" type="button" onclick="togglePassword('go_ai_token', this)"><i class="fas fa-eye"></i></button>
-                                            </div>
-                                        </div>
                                         <div class="col-12 mt-2">
                                             <div class="form-check form-switch small">
                                                 <input class="form-check-input" type="checkbox" name="go_ai_deep_fallback" id="go_ai_deep_fallback" value="Y" {{ $goDeepFallback ? 'checked' : '' }}>
@@ -358,29 +350,42 @@
                                             </div>
                                         </div>
                                         <div class="col-12 mt-3 pt-2 border-top">
-                                            <div class="form-check form-switch small mb-2">
-                                                <input class="form-check-input" type="checkbox" name="web_search_enabled" id="web_search_enabled" value="Y" {{ $webSearchEnabled ? 'checked' : '' }}>
-                                                <label class="form-check-label fw-bold" for="web_search_enabled"><i class="fas fa-globe text-primary me-1"></i>เปิด Web Search (ค่าเริ่มต้นปิด • มี Privacy Gate)</label>
+                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                                <div class="form-check form-switch small mb-0">
+                                                    <input class="form-check-input" type="checkbox" name="web_search_enabled" id="web_search_enabled" value="Y" {{ $webSearchEnabled ? 'checked' : '' }}>
+                                                    <label class="form-check-label fw-bold" for="web_search_enabled"><i class="fas fa-globe text-primary me-1"></i>เปิด Web Search (มี Privacy Gate)</label>
+                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0" id="btn-test-web-search" onclick="testWebSearch()">
+                                                    <i class="fas fa-vial me-1"></i> ทดสอบ Web Search
+                                                </button>
                                             </div>
                                             <div class="row g-2">
-                                                <div class="col-4">
-                                                    <select name="web_search_provider" class="form-select form-select-sm bg-light">
-                                                        <option value="searxng" {{ $webSearchProvider === 'searxng' ? 'selected' : '' }}>SearXNG (JSON)</option>
-                                                        <option value="tavily" {{ $webSearchProvider === 'tavily' ? 'selected' : '' }}>Tavily API</option>
+                                                <div class="col-md-5">
+                                                    <label class="form-label small fw-bold text-muted mb-1" for="web_search_provider">ผู้ให้บริการค้นหา</label>
+                                                    <select id="web_search_provider" name="web_search_provider" class="form-select form-select-sm bg-light" onchange="updateWebSearchFields()">
+                                                        <option value="tavily" {{ $webSearchProvider === 'tavily' ? 'selected' : '' }}>Tavily API (แนะนำ)</option>
                                                         <option value="brave" {{ $webSearchProvider === 'brave' ? 'selected' : '' }}>Brave Search</option>
+                                                        <option value="searxng" {{ $webSearchProvider === 'searxng' ? 'selected' : '' }}>SearXNG (JSON)</option>
                                                     </select>
                                                 </div>
-                                                <div class="col-8">
-                                                    <input type="text" name="web_search_base_url" value="{{ $webSearchBaseUrl }}" class="form-control form-control-sm bg-light font-monospace" placeholder="SearXNG URL เช่น http://192.168.1.10:8080">
+                                                <div class="col-md-7" id="web_search_url_group">
+                                                    <label class="form-label small fw-bold text-muted mb-1" for="web_search_base_url">SearXNG URL</label>
+                                                    <input type="text" id="web_search_base_url" name="web_search_base_url" value="{{ $webSearchBaseUrl }}" class="form-control form-control-sm bg-light font-monospace" placeholder="เช่น http://192.168.1.10:8080">
                                                 </div>
-                                                <div class="col-6">
-                                                    <input type="password" name="web_search_api_key" value="{{ $webSearchApiKey }}" class="form-control form-control-sm bg-light font-monospace" placeholder="API Key (Tavily/Brave)">
+                                                <div class="col-md-7" id="web_search_key_group">
+                                                    <label class="form-label small fw-bold text-muted mb-1" for="web_search_api_key">API Key</label>
+                                                    <div class="input-group input-group-sm">
+                                                        <input type="password" id="web_search_api_key" name="web_search_api_key" value="{{ $webSearchApiKey }}" class="form-control bg-light font-monospace" placeholder="วางคีย์ tvly-... หรือ Brave key">
+                                                        <button class="btn btn-light border" type="button" onclick="togglePassword('web_search_api_key', this)"><i class="fas fa-eye"></i></button>
+                                                    </div>
                                                 </div>
-                                                <div class="col-6">
-                                                    <input type="text" name="web_search_allow_domains" value="{{ $webSearchAllowDomains }}" class="form-control form-control-sm bg-light font-monospace" placeholder="โดเมนอนุญาต เช่น go.th, who.int">
+                                                <div class="col-12">
+                                                    <label class="form-label small fw-bold text-muted mb-1" for="web_search_allow_domains">โดเมนที่อนุญาต (เว้นว่าง = ค้นได้ทุกเว็บสาธารณะ)</label>
+                                                    <input type="text" id="web_search_allow_domains" name="web_search_allow_domains" value="{{ $webSearchAllowDomains }}" class="form-control form-control-sm bg-light font-monospace" placeholder="เช่น go.th, moph.go.th, nhso.go.th, who.int">
                                                 </div>
                                             </div>
-                                            <div class="text-muted mt-1" style="font-size: 0.7rem;">บล็อกอัตโนมัติหากมี HN/AN/VN/CID/เบอร์โทร/อีเมล หรือมีรูปภาพแนบ (PDPA)</div>
+                                            <div id="web-search-test-result" class="mt-2" style="display: none;"></div>
+                                            <div class="text-muted mt-1" style="font-size: 0.7rem;">บล็อกอัตโนมัติหากมี HN/AN/VN/CID/เบอร์โทร/อีเมล หรือมีรูปภาพแนบ (PDPA) · ต้องกด “บันทึกการตั้งค่า” หลังแก้ไข</div>
                                         </div>
                                     </div>
                                 </div>
@@ -1266,10 +1271,90 @@ function testConnection(provider) {
     });
 }
 
+function updateWebSearchFields() {
+    const provider = document.getElementById('web_search_provider')?.value || 'tavily';
+    const urlGroup = document.getElementById('web_search_url_group');
+    const keyGroup = document.getElementById('web_search_key_group');
+    const keyInput = document.getElementById('web_search_api_key');
+    if (urlGroup) urlGroup.style.display = provider === 'searxng' ? '' : 'none';
+    if (keyGroup) keyGroup.style.display = provider === 'searxng' ? 'none' : '';
+    if (keyInput) {
+        keyInput.placeholder = provider === 'tavily'
+            ? 'วางคีย์ tvly-...'
+            : 'วางคีย์ Brave Search API';
+    }
+}
+
+function testWebSearch() {
+    const btn = document.getElementById('btn-test-web-search');
+    const box = document.getElementById('web-search-test-result');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = '<div class="alert alert-secondary py-2 px-3 small mb-0"><i class="fas fa-spinner fa-spin me-1"></i> กำลังทดสอบค้นหาเว็บผ่าน Go AI Service...</div>';
+    if (btn) btn.disabled = true;
+
+    fetch('{{ route('admin.ai.settings.test_web_search') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({
+            web_search_provider: document.getElementById('web_search_provider')?.value || 'tavily',
+            web_search_base_url: document.getElementById('web_search_base_url')?.value || '',
+            web_search_api_key: document.getElementById('web_search_api_key')?.value || '',
+            web_search_allow_domains: document.getElementById('web_search_allow_domains')?.value || '',
+            query: 'เกณฑ์ MRA สปสช.'
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        box.innerHTML = '';
+        const alertEl = document.createElement('div');
+        alertEl.className = 'alert py-2 px-3 small mb-0 ' + (data.success ? 'alert-success' : 'alert-danger');
+        const msgEl = document.createElement('div');
+        msgEl.textContent = (data.message || (data.success ? 'สำเร็จ' : 'ไม่สำเร็จ')) + (data.latency_ms ? ` (${data.latency_ms} ms)` : '');
+        alertEl.appendChild(msgEl);
+        if (data.success && Array.isArray(data.results) && data.results.length > 0) {
+            const list = document.createElement('ul');
+            list.className = 'mb-0 mt-1 ps-3';
+            data.results.slice(0, 3).forEach(r => {
+                const li = document.createElement('li');
+                const href = String(r.url || '');
+                if (/^https?:\/\//i.test(href)) {
+                    const a = document.createElement('a');
+                    a.href = href;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.textContent = r.title || href;
+                    li.appendChild(a);
+                } else {
+                    li.textContent = r.title || '';
+                }
+                list.appendChild(li);
+            });
+            alertEl.appendChild(list);
+        }
+        box.appendChild(alertEl);
+    })
+    .catch(err => {
+        box.innerHTML = '';
+        const alertEl = document.createElement('div');
+        alertEl.className = 'alert alert-danger py-2 px-3 small mb-0';
+        alertEl.textContent = 'ไม่สามารถส่งคำขอได้: ' + err.message;
+        box.appendChild(alertEl);
+    })
+    .finally(() => {
+        if (btn) btn.disabled = false;
+    });
+}
+
 // Initial synchronization on page load
 document.addEventListener('DOMContentLoaded', function() {
     const curProvider = document.getElementById('active_provider_select')?.value || 'gb10';
     switchProvider(curProvider);
+    updateWebSearchFields();
 });
 </script>
 @endpush
