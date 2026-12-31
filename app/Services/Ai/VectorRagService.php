@@ -429,18 +429,54 @@ class VectorRagService
         $ext = strtolower($extension);
 
         if (in_array($ext, ['txt', 'md', 'csv', 'json'])) {
-            return file_get_contents($filePath);
+            return $this->sanitizeUtf8((string) @file_get_contents($filePath));
         }
 
         if ($ext === 'docx') {
-            return $this->extractDocxText($filePath);
+            return $this->sanitizeUtf8($this->extractDocxText($filePath));
         }
 
         if ($ext === 'pdf') {
-            return $this->extractPdfText($filePath);
+            return $this->sanitizeUtf8($this->extractPdfText($filePath));
         }
 
-        return file_get_contents($filePath);
+        return $this->sanitizeUtf8((string) @file_get_contents($filePath));
+    }
+
+    /**
+     * Clean malformed UTF-8 bytes, control chars, and broken embedded-font glyphs (common in Thai PDFs)
+     * so json_encode() and embedding APIs never fail with "Malformed UTF-8 characters".
+     */
+    public function sanitizeUtf8(string $text): string
+    {
+        if ($text === '') {
+            return '';
+        }
+
+        // Remove BOM if present
+        $text = preg_replace('/^\xEF\xBB\xBF/', '', $text) ?? $text;
+
+        // Strip invalid UTF-8 byte sequences
+        if (function_exists('iconv')) {
+            $cleaned = @iconv('UTF-8', 'UTF-8//IGNORE', $text);
+            if ($cleaned !== false) {
+                $text = $cleaned;
+            }
+        }
+        $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+
+        // Remove NULL / control characters except tab, LF, CR
+        $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', $text) ?? $text;
+
+        // Remove Unicode replacement character () and zero-width artifacts from embedded Thai PDF fonts
+        $text = str_replace(["\xEF\xBF\xBD", "\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}"], '', $text);
+
+        // Normalize line endings and collapse excessive spaces
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $text = preg_replace('/[ \t]+/u', ' ', $text) ?? $text;
+        $text = preg_replace("/\n{3,}/u", "\n\n", $text) ?? $text;
+
+        return trim($text);
     }
 
     /**
