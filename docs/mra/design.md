@@ -104,7 +104,7 @@ Migration: `database/migrations/2026_12_05_000001_create_mra_tables.php`
 | `mra.opd.form` / `mra.ipd.form` | GET `/mra/opd/form/{vn}`, `/mra/ipd/form/{an}` | แบบประเมิน Pre-Audit / แก้ไขใบตรวจ (`?audit_id=`, รองรับหน้าเต็มและ `?modal=1`) | view |
 | `mra.opd.post_form` / `mra.ipd.post_form` | GET `/mra/opd/post-form/{audit}`, `/mra/ipd/post-form/{audit}` | แบบประเมิน Post-Audit (ดึงคำตอบจาก Pre-Audit มาแก้ต่อ + ไฮไลต์ข้อที่เคยตก) | create |
 | `mra.opd.post_store` / `mra.ipd.post_store` | POST `/mra/opd/{audit}/post`, `/mra/ipd/{audit}/post` | บันทึก Post-Audit แยกแถวผูก `parent_audit_id` + ปิดสถานะรอแก้ไขของ Pre อัตโนมัติ | create |
-| `mra.opd.ai_assist` / `mra.ipd.ai_assist` | POST `/mra/opd/ai-assist/{vn}`, `/mra/ipd/ai-assist/{an}` | AI ช่วยประเมินเบื้องต้น (แยกเส้นทางจากดองกี้: **GB10 หลัก → สำรอง BMS AI อัตโนมัติ**, บล็อก Gemini ตาม PDPA, De-identified, Human-in-the-Loop) | view |
+| `mra.opd.ai_assist` / `mra.ipd.ai_assist` | POST `/mra/opd/ai-assist/{vn}`, `/mra/ipd/ai-assist/{an}` | AI ช่วยประเมินเบื้องต้น (แยกเส้นทางจากดองกี้: **GB10 หลัก → สำรอง BMS AI อัตโนมัติ**, De-identified, Human-in-the-Loop) | view |
 | `mra.*.store` / `mra.*.update` | POST / PUT | บันทึก/แก้ไขผล | create / edit |
 | `mra.*.corrected` | PUT | เปลี่ยนสถานะเป็น "แก้ไขแล้ว" | edit |
 | `mra.*.destroy` | DELETE | ลบผล | delete |

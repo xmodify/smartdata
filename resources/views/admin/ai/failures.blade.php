@@ -64,7 +64,7 @@
         </div>
         <div class="col-6 col-md-2">
             <select name="provider" class="form-select"><option value="">ทุกผู้ให้บริการ</option>
-                @foreach(['gb10' => 'GB10', 'gemini' => 'Gemini', 'bms' => 'BMS'] as $k => $label)<option value="{{ $k }}" @selected(($filters['provider'] ?? '') === $k)>{{ $label }}</option>@endforeach
+                @foreach(['gb10' => 'On-Premise', 'bms' => 'BMS'] as $k => $label)<option value="{{ $k }}" @selected(($filters['provider'] ?? '') === $k)>{{ $label }}</option>@endforeach
             </select>
         </div>
         <div class="col-12 col-md-2"><button class="btn btn-primary w-100"><i class="fas fa-search me-1"></i> ค้นหา</button></div>

@@ -82,7 +82,7 @@
                             <i class="fas fa-robot fa-lg"></i>
                         </div>
                         <h5 class="fw-bold text-dark mb-2">ตั้งค่า AI Copilot</h5>
-                        <p class="text-muted small mb-0">กำหนดค่า AI Engine (Gemini, OpenAI, Ollama) บันทึก API Key และสวิตช์เปิด/ปิด</p>
+                        <p class="text-muted small mb-0">กำหนดค่า AI Engine (On-Premise AI / BMS Session) บันทึก API Key และสวิตช์เปิด/ปิด</p>
                     </div>
                 </div>
             </a>

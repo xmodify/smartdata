@@ -288,31 +288,31 @@ func TestRAGAdvisoryReadsWholePlanInOrder(t *testing.T) {
 	}
 }
 
-func TestCloudGeminiBlocksIndividualPatientRecordsPDPA(t *testing.T) {
+func TestCloudProviderBlocksIndividualPatientRecordsPDPA(t *testing.T) {
 	db := &fakeDB{}
 	p := New(&fakeLLM{}, db, nil, nil, fakeCtx{}, Config{})
 	req := baseReq("hosxp")
 	req.Agent.TargetDB = "hosxp"
 	req.Agent.AllowedTables = []string{"patient", "ovst", "vn_stat", "lab_head", "lab_order", "lab_items"}
 	req.LLM = api.LLMConfig{
-		Provider:  "gemini",
-		BaseURL:   "https://generativelanguage.googleapis.com/v1beta/openai",
-		FastModel: "gemini-2.0-flash",
+		Provider:  "bms",
+		BaseURL:   "https://ai-api.kube.bmscloud.in.th/v1",
+		FastModel: "gemma4",
 	}
 
-	// 1. Direct HN / patient roster request on Gemini -> immediately blocked before DB
+	// 1. Direct HN / patient roster request on Cloud (BMS) -> immediately blocked before DB
 	for _, q := range []string{"ขอดูประวัติผลแล็บผู้ป่วย HN 590080575", "ขอรายชื่อผู้ป่วยกายภาพวันนี้"} {
 		req.Question = q
 		res := p.Handle(context.Background(), req, nil)
-		if !strings.Contains(res.Content, "Gemini") || !strings.Contains(res.Content, "PDPA") {
-			t.Fatalf("expected Gemini PDPA refusal for %q, got %+v", q, res)
+		if !strings.Contains(res.Content, "Cloud") || !strings.Contains(res.Content, "PDPA") {
+			t.Fatalf("expected Cloud PDPA refusal for %q, got %+v", q, res)
 		}
 		if len(db.sqls) != 0 {
-			t.Fatalf("expected zero DB queries on Gemini PDPA block, ran %v", db.sqls)
+			t.Fatalf("expected zero DB queries on Cloud PDPA block, ran %v", db.sqls)
 		}
 	}
 
-	// 2. General question where Gemini generates patient-identity SQL -> repaired to aggregate or refused
+	// 2. General question where Cloud generates patient-identity SQL -> repaired to aggregate or refused
 	fl := &fakeLLM{
 		chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
 			return `{"sql":"SELECT p.hn, p.fname FROM patient p LIMIT 10"}`, nil
@@ -322,7 +322,7 @@ func TestCloudGeminiBlocksIndividualPatientRecordsPDPA(t *testing.T) {
 	req.Question = "ผู้ป่วยกายภาพวันนี้"
 	res2 := p2.Handle(context.Background(), req, nil)
 	if !strings.Contains(res2.Content, "PDPA") || len(db.sqls) != 0 {
-		t.Fatalf("expected Gemini SQL gate to refuse individual patient SELECT, got %+v (sqls=%v)", res2, db.sqls)
+		t.Fatalf("expected Cloud SQL gate to refuse individual patient SELECT, got %+v (sqls=%v)", res2, db.sqls)
 	}
 }
 

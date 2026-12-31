@@ -961,22 +961,10 @@ class LineOaService
             'user_id' => 0,
         ];
 
-        $quota = app(GeminiQuota::class);
-        if (($blocked = $quota->blockedMessage($payload)) && !$this->goClient->fallbackToBms($payload)) {
-            return ['success' => false, 'reply' => $blocked];
-        }
-
         try {
             $goResult = $this->goClient->chat($payload);
             for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($payload, $goResult); $retry++) {
                 $goResult = $this->goClient->chat($payload);
-            }
-            $goResult = $quota->afterChat($payload, $goResult);
-            if ($this->goClient->geminiQuotaFailed($payload, $goResult) && $this->goClient->fallbackToBms($payload)) {
-                $goResult = $this->goClient->chat($payload);
-                for ($retry = 0; $retry < 3 && $this->goClient->failoverBmsPayload($payload, $goResult); $retry++) {
-                    $goResult = $this->goClient->chat($payload);
-                }
             }
         } catch (\Throwable $e) {
             $errMsg = 'ขออภัยครับ ขณะนี้บริการ Go AI Engine ยังไม่พร้อมใช้งาน กรุณาแจ้งผู้ดูแลระบบตรวจสอบครับ';

@@ -128,7 +128,7 @@ class AiKnowledgeScopeTest extends TestCase
             'file_path' => 'knowledge/long.txt', 'file_size' => 10, 'file_type' => 'txt',
             'status' => 'unindexed', 'uploaded_by' => $admin->id, 'module_code' => 'global',
         ]);
-        \App\Models\AiSetting::set('active_provider', 'gemini');
+        \App\Models\AiSetting::set('active_provider', 'gb10');
 
         $calls = 0;
         $failFrom = 3;

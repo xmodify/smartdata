@@ -737,7 +737,7 @@ async function kbEmbedDocs(docs) {
         const resume = data.done > 0 ? ` ทำไว้แล้ว ${data.done} / ${data.total} ท่อน กดแปลงอีกครั้งจะทำต่อ` : '';
         // โควตาเต็ม เล่มที่เหลือก็ไม่ผ่าน จึงหยุดไว้ก่อน
         if (/429|quota/i.test(failure.message)) {
-            failure.message = 'โควตา Embedding ของ Gemini เต็ม' + kbRetryText(failure.message) + resume;
+            failure.message = 'โควตา Embedding เต็ม' + kbRetryText(failure.message) + resume;
             break;
         }
     }

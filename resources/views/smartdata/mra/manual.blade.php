@@ -128,7 +128,7 @@
 
                 <h6>3.3 ปุ่ม AI ช่วยประเมินเบื้องต้น (GB10 หลัก · สำรอง BMS AI · แยกจากดองกี้)</h6>
                 <p>ที่หัวการ์ดส่วน A มีปุ่ม <span class="ui-chip border border-primary text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> AI ช่วยประเมินความสมบูรณ์</span> และที่หัวการ์ดส่วน B มีปุ่ม <span class="ui-chip border border-primary text-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> AI ช่วยตรวจรหัส</span> ระบบจะตัดข้อมูลส่วนบุคคล (ชื่อ-สกุล, HN, AN, VN, CID) ออกทั้งหมดก่อนส่งให้ AI โดยฟิกเส้นทางแยกจากการตั้งค่าของดองกี้: <strong>ใช้ On-Premise AI (GB10) เป็นหลัก</strong> และหากเชื่อม GB10 ไม่ได้หรือไม่ทำงานจะ<strong>สลับไปใช้ BMS AI สำรองอัตโนมัติ</strong> (เมื่อมี BMS Session ที่ยังไม่หมดอายุ) แล้วแสดงคำแนะนำพร้อมเหตุผลใต้แต่ละข้อ สามารถกด <strong>เติมคำแนะนำ AI (ข้อที่ยังว่าง)</strong> จากแถบสรุปหรือกล่องด้านขวาโดยไม่ทับข้อที่ผู้ตรวจติ๊กเองแล้ว</p>
-                <div class="warn"><i class="fa-solid fa-shield-halved me-1"></i>ตามนโยบาย PDPA ฟีเจอร์นี้ไม่อนุญาตให้ส่งข้อมูลไปยัง Gemini โดยเด็ดขาด หากเชื่อม GB10 ไม่ได้และไม่มี BMS Session สำรอง ปุ่มจะถูกปิดอัตโนมัติ</div>
+                <div class="warn"><i class="fa-solid fa-shield-halved me-1"></i>หากเชื่อม On-Premise AI (GB10) ไม่ได้และไม่มี BMS Session สำรอง ปุ่มจะถูกปิดอัตโนมัติ (ตามนโยบาย PDPA ระบบไม่อนุญาตส่งข้อมูลไปยัง Cloud ทั่วไป)</div>
             </div>
 
             <div class="manual-card">

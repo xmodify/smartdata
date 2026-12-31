@@ -11,7 +11,7 @@
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0,0,0,0.08);
 }
-.gemini-pill {
+.model-pill {
     font-size: 0.82rem;
     padding: 0.25rem 0.75rem;
     border-radius: 50rem;
@@ -27,31 +27,31 @@
     user-select: none;
     line-height: 1.4;
 }
-.gemini-pill:hover {
+.model-pill:hover {
     border-color: #0d6efd;
     background-color: #f8f9fa;
     transform: translateY(-1px);
     box-shadow: 0 2px 5px rgba(0,0,0,0.06);
 }
-.gemini-pill.pill-rec {
+.model-pill.pill-rec {
     background-color: #f0fdf4;
     border-color: #86efac;
     color: #166534;
 }
-.gemini-pill.pill-rec:hover {
+.model-pill.pill-rec:hover {
     background-color: #dcfce7;
     border-color: #22c55e;
 }
-.gemini-pill.pill-fast {
+.model-pill.pill-fast {
     background-color: #fffbeb;
     border-color: #fde68a;
     color: #92400e;
 }
-.gemini-pill.pill-fast:hover {
+.model-pill.pill-fast:hover {
     background-color: #fef3c7;
     border-color: #f59e0b;
 }
-.gemini-pill.active {
+.model-pill.active {
     background-color: #198754 !important;
     border-color: #198754 !important;
     color: #ffffff !important;
@@ -123,18 +123,15 @@
 @php
     $isCopilotEnabled = ($settings['copilot_enabled'] ?? 'Y') === 'Y';
     $rawActiveProvider = $settings['active_provider'] ?? 'gb10';
-    $activeProvider = in_array($rawActiveProvider, ['gb10', 'gemini', 'bms'], true)
+    $activeProvider = in_array($rawActiveProvider, ['gb10', 'bms'], true)
         ? $rawActiveProvider
-        : ($rawActiveProvider === 'ollama' ? 'gb10' : 'gemini');
+        : 'gb10';
     $gb10BaseUrl = !empty($settings['gb10_base_url']) ? $settings['gb10_base_url'] : config('ai.api_url', 'http://192.168.1.100:4000/v1');
     $gb10ApiKey = $settings['gb10_api_key'] ?? '';
     $gb10ModelFast = !empty($settings['gb10_model_fast']) ? $settings['gb10_model_fast'] : (!empty($settings['gb10_model']) ? $settings['gb10_model'] : config('ai.models.fast', 'hospital-fast'));
     $gb10ModelDeep = !empty($settings['gb10_model_deep']) ? $settings['gb10_model_deep'] : config('ai.models.deep', 'hospital-deep');
     $gb10EmbedModel = !empty($settings['gb10_embed_model']) ? $settings['gb10_embed_model'] : config('ai.models.embed', 'hospital-embed');
     $gb10EmbedDim = !empty($settings['gb10_embed_dim']) ? $settings['gb10_embed_dim'] : '1024';
-    $geminiFast = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
-    $geminiDeep = $settings['gemini_deep_model'] ?? 'gemini-3.5-flash-lite';
-    $geminiEmbed = $settings['gemini_embed_model'] ?? 'gemini-embedding-001';
     $goAiUrl = !empty($settings['go_ai_url']) ? $settings['go_ai_url'] : config('ai.go_url', 'http://127.0.0.1:8090');
     $goAiToken = $settings['go_ai_token'] ?? '';
     $goDeepConcurrent = $settings['go_ai_deep_concurrent'] ?? config('ai.go_max_deep_concurrent', 4);
@@ -368,15 +365,12 @@
                         <div>
                             <h5 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap gap-2">
                                 <span><i class="fas fa-cog text-warning me-2"></i>ตั้งค่า AI &amp; LLM Connection</span>
-                                <span id="header_provider_badge" class="badge {{ $activeProvider === 'gb10' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary' }} rounded-pill fs-6 fw-normal px-3 py-1">
-                                    {{ $activeProvider === 'gb10' ? 'On-Premise AI (Local Server)' : ($activeProvider === 'bms' ? 'BMS Session (BMS Cloud AI)' : 'Google Gemini') }}
+                                <span id="header_provider_badge" class="badge {{ $activeProvider === 'gb10' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis' }} rounded-pill fs-6 fw-normal px-3 py-1">
+                                    {{ $activeProvider === 'gb10' ? 'On-Premise AI (Local Server)' : 'BMS Session (BMS Cloud AI)' }}
                                 </span>
                             </h5>
                             <p class="text-muted small mb-0">กำหนด Endpoint และ 3 โมเดลมาตรฐาน (Fast / Deep / Embed) สำหรับดองกี้ประจำทุกโมดูล</p>
                         </div>
-                        <button type="button" id="header_gemini_table_btn" class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="openGeminiListModal()" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
-                            <i class="fas fa-list-ul me-1"></i> ดูตารางทุกโมเดล
-                        </button>
                     </div>
 
                     <div class="card-body p-4 pt-3">
@@ -386,14 +380,13 @@
                                 <label class="form-label fw-bold small text-muted mb-1">ผู้ให้บริการ AI (AI Provider)</label>
                                 <select id="active_provider_select" name="active_provider" class="form-select bg-light border-0 shadow-sm fw-semibold text-primary py-2" onchange="switchProvider(this.value)">
                                     <option value="gb10" {{ $activeProvider === 'gb10' ? 'selected' : '' }}>1. On-Premise AI Server (Local LLM / Offline 100%)</option>
-                                    <option value="gemini" {{ $activeProvider === 'gemini' ? 'selected' : '' }}>2. Google Gemini (Cloud API เร็ว/คุ้มค่า)</option>
-                                    <option value="bms" {{ $activeProvider === 'bms' ? 'selected' : '' }}>3. BMS Session (BMS Cloud AI ผ่าน HOSxP — ชั่วคราว)</option>
+                                    <option value="bms" {{ $activeProvider === 'bms' ? 'selected' : '' }}>2. BMS Session (BMS Cloud AI ผ่าน HOSxP — สำรองฉุกเฉิน)</option>
                                 </select>
                                 <div class="small text-muted mt-1" id="provider_description">
                                     @if($activeProvider === 'gb10')
                                         <span class="text-success"><i class="fas fa-server me-1"></i> On-Premise AI (OpenAI-Compatible / LiteLLM / vLLM) • 100% Offline ในเครือข่าย รพ.</span>
                                     @else
-                                        <span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (OpenAI-Compatible ผ่าน Go AI)</span>
+                                        <span class="text-warning-emphasis"><i class="fas fa-shield-alt me-1"></i> BMS Cloud AI Gateway • ใช้ bms-session-id จาก HOSxP</span>
                                     @endif
                                 </div>
                             </div>
@@ -403,10 +396,10 @@
                                     <input type="text" id="gb10_base_url" name="gb10_base_url" value="{{ $gb10BaseUrl }}" class="form-control bg-light border-0 shadow-sm font-monospace py-2" placeholder="http://192.168.1.100:4000/v1">
                                     <div class="small text-muted mt-1"><i class="fas fa-network-wired me-1"></i> รองรับ LiteLLM Proxy (<code>:4000/v1</code>) หรือ vLLM (<code>:8000/v1</code>)</div>
                                 </div>
-                                <div id="base-url-gemini" class="provider-base-url-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
-                                    <label class="form-label fw-bold small text-muted mb-1">AI API Base URL (Google Cloud Official API)</label>
-                                    <input type="text" class="form-control bg-light border-0 shadow-sm font-monospace py-2" value="https://generativelanguage.googleapis.com" readonly>
-                                    <div class="small text-success mt-1"><i class="fas fa-check-circle me-1"></i> เชื่อมต่อ Google Official Cloud API โดยตรง (ไม่ต้องแก้ไข)</div>
+                                <div id="base-url-bms" class="provider-base-url-section" style="{{ $activeProvider === 'bms' ? '' : 'display: none;' }}">
+                                    <label class="form-label fw-bold small text-muted mb-1">AI API Base URL (BMS Cloud AI Gateway)</label>
+                                    <input type="text" class="form-control bg-light border-0 shadow-sm font-monospace py-2" value="{{ \App\Services\Bms\BmsSessionService::AI_GATEWAY_URL }}" readonly>
+                                    <div class="small text-warning-emphasis mt-1"><i class="fas fa-shield-alt me-1"></i> เชื่อมต่อผ่าน <code>bms-session-id</code> ที่รับจากโปรแกรม HOSxP (ไม่ต้องกรอก Key)</div>
                                 </div>
                             </div>
                         </div>
@@ -444,9 +437,9 @@
                                         <input type="hidden" id="gb10_model" name="gb10_model" value="{{ $gb10ModelFast }}">
                                         <datalist id="gb10_chat_models_datalist"></datalist>
                                         <div class="d-flex flex-wrap gap-1 mb-2" id="gb10-fast-pills">
-                                            <button type="button" class="gemini-pill pill-rec {{ $gb10ModelFast === 'hospital-fast' ? 'active' : '' }}" data-model="hospital-fast" onclick="selectGb10Fast('hospital-fast', this)">⭐ hospital-fast</button>
-                                            <button type="button" class="gemini-pill pill-fast {{ $gb10ModelFast === 'Qwen3.5-35B-A3B' ? 'active' : '' }}" data-model="Qwen3.5-35B-A3B" onclick="selectGb10Fast('Qwen3.5-35B-A3B', this)">Qwen3.5-35B-A3B</button>
-                                            <button type="button" class="gemini-pill {{ $gb10ModelFast === 'qwen2.5-32b' ? 'active' : '' }}" data-model="qwen2.5-32b" onclick="selectGb10Fast('qwen2.5-32b', this)">qwen2.5-32b</button>
+                                            <button type="button" class="model-pill pill-rec {{ $gb10ModelFast === 'hospital-fast' ? 'active' : '' }}" data-model="hospital-fast" onclick="selectGb10Fast('hospital-fast', this)">⭐ hospital-fast</button>
+                                            <button type="button" class="model-pill pill-fast {{ $gb10ModelFast === 'Qwen3.5-35B-A3B' ? 'active' : '' }}" data-model="Qwen3.5-35B-A3B" onclick="selectGb10Fast('Qwen3.5-35B-A3B', this)">Qwen3.5-35B-A3B</button>
+                                            <button type="button" class="model-pill {{ $gb10ModelFast === 'qwen2.5-32b' ? 'active' : '' }}" data-model="qwen2.5-32b" onclick="selectGb10Fast('qwen2.5-32b', this)">qwen2.5-32b</button>
                                         </div>
                                         <div class="ai-model-desc">แปลงภาษาคนเป็น SQL, สรุปข้อมูลทั่วไป และตอบคำถามหน้าด่าน</div>
                                     </div>
@@ -461,9 +454,9 @@
                                         </div>
                                         <input type="text" id="gb10_model_deep" name="gb10_model_deep" value="{{ $gb10ModelDeep }}" class="form-control font-monospace mb-2" placeholder="hospital-deep" list="gb10_chat_models_datalist">
                                         <div class="d-flex flex-wrap gap-1 mb-2" id="gb10-deep-pills">
-                                            <button type="button" class="gemini-pill pill-rec {{ $gb10ModelDeep === 'hospital-deep' ? 'active' : '' }}" data-model="hospital-deep" onclick="selectGb10Deep('hospital-deep', this)">⭐ hospital-deep</button>
-                                            <button type="button" class="gemini-pill pill-fast {{ $gb10ModelDeep === 'Qwen3.5-122B-A10B' ? 'active' : '' }}" data-model="Qwen3.5-122B-A10B" onclick="selectGb10Deep('Qwen3.5-122B-A10B', this)">Qwen3.5-122B-A10B</button>
-                                            <button type="button" class="gemini-pill {{ $gb10ModelDeep === 'qwen2.5-72b' ? 'active' : '' }}" data-model="qwen2.5-72b" onclick="selectGb10Deep('qwen2.5-72b', this)">qwen2.5-72b</button>
+                                            <button type="button" class="model-pill pill-rec {{ $gb10ModelDeep === 'hospital-deep' ? 'active' : '' }}" data-model="hospital-deep" onclick="selectGb10Deep('hospital-deep', this)">⭐ hospital-deep</button>
+                                            <button type="button" class="model-pill pill-fast {{ $gb10ModelDeep === 'Qwen3.5-122B-A10B' ? 'active' : '' }}" data-model="Qwen3.5-122B-A10B" onclick="selectGb10Deep('Qwen3.5-122B-A10B', this)">Qwen3.5-122B-A10B</button>
+                                            <button type="button" class="model-pill {{ $gb10ModelDeep === 'qwen2.5-72b' ? 'active' : '' }}" data-model="qwen2.5-72b" onclick="selectGb10Deep('qwen2.5-72b', this)">qwen2.5-72b</button>
                                         </div>
                                         <div class="ai-model-desc">วิเคราะห์แนวโน้ม, คาดการณ์สต็อก/งบประมาณ, IPD Surveillance และ Pre-Audit</div>
                                     </div>
@@ -482,9 +475,9 @@
                                         </div>
                                         <datalist id="gb10_embed_models_datalist"></datalist>
                                         <div class="d-flex flex-wrap gap-1 mb-2" id="gb10-embed-pills">
-                                            <button type="button" class="gemini-pill pill-rec {{ $gb10EmbedModel === 'hospital-embed' ? 'active' : '' }}" data-model="hospital-embed" onclick="selectGb10Embed('hospital-embed', this)">⭐ hospital-embed</button>
-                                            <button type="button" class="gemini-pill pill-fast {{ $gb10EmbedModel === 'bge-m3' ? 'active' : '' }}" data-model="bge-m3" onclick="selectGb10Embed('bge-m3', this)">bge-m3</button>
-                                            <button type="button" class="gemini-pill {{ $gb10EmbedModel === 'Qwen3-Embedding-8B' ? 'active' : '' }}" data-model="Qwen3-Embedding-8B" onclick="selectGb10Embed('Qwen3-Embedding-8B', this)">Qwen3-Embed-8B</button>
+                                            <button type="button" class="model-pill pill-rec {{ $gb10EmbedModel === 'hospital-embed' ? 'active' : '' }}" data-model="hospital-embed" onclick="selectGb10Embed('hospital-embed', this)">⭐ hospital-embed</button>
+                                            <button type="button" class="model-pill pill-fast {{ $gb10EmbedModel === 'bge-m3' ? 'active' : '' }}" data-model="bge-m3" onclick="selectGb10Embed('bge-m3', this)">bge-m3</button>
+                                            <button type="button" class="model-pill {{ $gb10EmbedModel === 'Qwen3-Embedding-8B' ? 'active' : '' }}" data-model="Qwen3-Embedding-8B" onclick="selectGb10Embed('Qwen3-Embedding-8B', this)">Qwen3-Embed-8B</button>
                                         </div>
                                         <div class="ai-model-desc">ค้นหา Schema (<code>ai_knowledge_vectors</code>) และเอกสารคลังความรู้</div>
                                     </div>
@@ -521,129 +514,8 @@
                                 <div class="col-md-6 small text-muted align-self-end">ระบบหมุนเวียนใช้ Session ทุกตัวที่พร้อมใช้งานสลับกันไปในแต่ละคำถาม เพื่อกระจายการใช้งานระหว่างผู้ใช้</div>
                             </div>
                             <div class="alert alert-warning border-0 small mt-3 mb-0">
-                                <i class="fas fa-info-circle me-1"></i> โหมดชั่วคราวระหว่างรอเครื่อง GX10: ดองกี้ตอบเรื่องสถิติ/ตัวเลขของโมดูลได้ตามปกติ แต่<strong>ค้นเอกสารคลังความรู้ (RAG) ไม่ได้</strong> เพราะ BMS ไม่มีโมเดล Embed
+                                <i class="fas fa-info-circle me-1"></i> โหมดสำรองฉุกเฉิน: ดองกี้ตอบเรื่องสถิติ/ตัวเลขของโมดูลได้ตามปกติ แต่<strong>ค้นเอกสารคลังความรู้ (RAG) ไม่ได้</strong> เพราะ BMS ไม่มีโมเดล Embed
                                 — และข้อมูลที่ถามจะส่งออกนอก รพ. ไปยัง BMS (ระบบบล็อกการถามข้อมูลผู้ป่วยรายบุคคลให้อัตโนมัติ)
-                            </div>
-                        </div>
-
-                        <!-- ===== 2. Google Gemini Config Section ===== -->
-                        <div id="section-gemini" class="provider-config-section" style="{{ $activeProvider === 'gemini' ? '' : 'display: none;' }}">
-                            @if(!empty($geminiQuota))
-                            <div class="card border-0 bg-light mb-3"><div class="card-body py-2 px-3">
-                                <div class="fw-bold small mb-1"><i class="fas fa-tachometer-alt text-primary me-1"></i> โควตา Gemini วันนี้ (นับโดยระบบนี้ — รวมแชตและการสร้างความรู้)</div>
-                                @foreach($geminiQuota as $q)
-                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small py-1">
-                                        <code>{{ $q['model'] }}</code>
-                                        <span>
-                                            @if($q['blocked_until'])
-                                                <span class="badge bg-danger">เต็ม — ใช้ได้อีกประมาณ {{ $q['blocked_until']->format('H:i') }} น.</span>
-                                            @endif
-                                            ใช้ {{ number_format($q['used_day']) }}{{ $q['rpd'] ? ' / ' . number_format($q['rpd']) . ' ต่อวัน (' . $q['pct'] . '%)' : ' ครั้ง (ไม่ทราบเพดาน)' }}
-                                            @if($q['rpm']) • {{ $q['rpm'] }} ต่อนาที @endif
-                                        </span>
-                                    </div>
-                                @endforeach
-                                <div class="text-muted" style="font-size: .75rem;">รีเซ็ตเที่ยงคืนเวลาแปซิฟิก (ประมาณ 15:00 น. เวลาไทย) • เพดานเดาจากชื่อรุ่น ปรับได้ด้านล่าง</div>
-                                <details class="mt-1"><summary class="small text-muted">ปรับเพดานโควตาเอง</summary>
-                                    <textarea name="gemini_limits" rows="3" class="form-control form-control-sm font-monospace mt-1" placeholder='{"ชื่อรุ่น": {"rpm": 15, "rpd": 500}}'>{{ $settings['gemini_limits'] ?? '' }}</textarea>
-                                </details>
-                            </div></div>
-                            @endif
-                            <div class="form-check form-switch small mb-3">
-                                <input class="form-check-input" type="checkbox" name="ai_fallback_bms" id="ai_fallback_bms" value="Y" {{ ($settings['ai_fallback_bms'] ?? 'Y') !== 'N' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="ai_fallback_bms">สำรองอัตโนมัติ: เมื่อโควตา Gemini เต็ม ให้ตอบผ่าน BMS Session แทน (ถ้ามี Session ที่ใช้ได้ — ตอบโดยไม่ค้นฐานความรู้)</label>
-                            </div>
-                            <div class="row g-3 mb-3">
-                                <div class="col-12">
-                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
-                                        <label class="form-label fw-bold small text-dark mb-0">
-                                            <i class="fas fa-key text-primary me-1"></i> Gemini API Key <span class="text-danger small">(จำเป็นสำหรับ Gemini)</span>
-                                        </label>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span id="gemini-status-badge" class="text-success small fw-semibold" style="display: none;">
-                                                <i class="fas fa-check-circle me-1"></i> <span id="gemini-status-count"></span>
-                                            </span>
-                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="fetchGeminiModels()">
-                                                <i class="fas fa-search me-1"></i> ค้นหาโมเดลที่ใช้งานได้
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light border-0"><i class="fas fa-key text-muted"></i></span>
-                                        <input type="password" id="gemini_api_key" name="gemini_api_key" value="{{ $settings['gemini_api_key'] ?? '' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="AIzaSy...">
-                                        <button class="btn btn-light border-0" type="button" onclick="togglePassword('gemini_api_key', this)"><i class="fas fa-eye"></i></button>
-                                    </div>
-                                    <small class="text-muted d-block mt-1">ขอรับ API Key ได้ที่ <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-primary text-decoration-none">Google AI Studio</a></small>
-                                </div>
-                            </div>
-
-                            <div class="row g-3 align-items-stretch">
-                                <!-- Gemini Box 1: Fast -->
-                                <div class="col-md-4">
-                                    <div class="ai-model-box">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <span class="fw-bold small text-dark"><i class="fas fa-bolt text-success me-1"></i> 1. Fast Model</span>
-                                            <span class="badge bg-success-subtle text-success rounded-pill">SQL &amp; ตอบไว</span>
-                                        </div>
-                                        <div class="input-group mb-2">
-                                            <input type="text" id="gemini_model" name="gemini_model" value="{{ $geminiFast }}" class="form-control font-monospace" placeholder="gemini-2.0-flash" list="gemini_chat_models_datalist">
-                                            <button class="btn btn-light dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="เลือกรุ่น"></button>
-                                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" id="gemini_chat_dropdown" style="max-height: 260px; overflow-y: auto;">
-                                                <li><h6 class="dropdown-header">โมเดลตอบไว (Fast)</h6></li>
-                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('gemini-3.5-flash-lite')"><strong>gemini-3.5-flash-lite</strong></a></li>
-                                            </ul>
-                                        </div>
-                                        <datalist id="gemini_chat_models_datalist"></datalist>
-                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gemini-chat-pills">
-                                            <button type="button" class="gemini-pill pill-rec {{ $geminiFast === 'gemini-3.5-flash-lite' ? 'active' : '' }}" data-model="gemini-3.5-flash-lite" onclick="selectGeminiChatModel('gemini-3.5-flash-lite', this)">⭐ gemini-3.5-flash-lite</button>
-                                        </div>
-                                        <div class="ai-model-desc">ใช้เขียน SQL (Text-to-SQL), สรุปทั่วไป และตอบคำถามหน้าด่าน</div>
-                                    </div>
-                                </div>
-
-                                <!-- Gemini Box 2: Deep -->
-                                <div class="col-md-4">
-                                    <div class="ai-model-box">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <span class="fw-bold small text-dark"><i class="fas fa-brain text-warning me-1"></i> 2. Deep Model</span>
-                                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">วิเคราะห์เชิงลึก</span>
-                                        </div>
-                                        <div class="input-group mb-2">
-                                            <input type="text" id="gemini_deep_model" name="gemini_deep_model" value="{{ $geminiDeep }}" class="form-control font-monospace" placeholder="gemini-2.5-pro" list="gemini_chat_models_datalist">
-                                            <button class="btn btn-light dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="เลือกรุ่น"></button>
-                                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="max-height: 260px; overflow-y: auto;">
-                                                <li><h6 class="dropdown-header">โมเดลวิเคราะห์เชิงลึก (Deep)</h6></li>
-                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiDeepModel('gemini-3.5-flash-lite')"><strong>gemini-3.5-flash-lite</strong></a></li>
-                                            </ul>
-                                        </div>
-                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gemini-deep-pills">
-                                            <button type="button" class="gemini-pill pill-rec {{ $geminiDeep === 'gemini-3.5-flash-lite' ? 'active' : '' }}" data-model="gemini-3.5-flash-lite" onclick="selectGeminiDeepModel('gemini-3.5-flash-lite', this)">⭐ gemini-3.5-flash-lite</button>
-                                        </div>
-                                        <div class="ai-model-desc">วิเคราะห์แนวโน้ม, คาดการณ์สต็อก/งบประมาณ, IPD Surveillance และ Pre-Audit</div>
-                                    </div>
-                                </div>
-
-                                <!-- Gemini Box 3: Embed -->
-                                <div class="col-md-4">
-                                    <div class="ai-model-box">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <span class="fw-bold small text-dark"><i class="fas fa-project-diagram text-primary me-1"></i> 3. Embed Model</span>
-                                            <span class="badge bg-primary-subtle text-primary rounded-pill">Vector RAG</span>
-                                        </div>
-                                        <div class="input-group mb-2">
-                                            <input type="text" id="gemini_embed_model" name="gemini_embed_model" value="{{ $geminiEmbed }}" class="form-control font-monospace" placeholder="gemini-embedding-001" list="gemini_embed_models_datalist">
-                                            <button class="btn btn-light dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="เลือกรุ่น"></button>
-                                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" id="gemini_embed_dropdown" style="max-height: 240px; overflow-y: auto;">
-                                                <li><a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('gemini-embedding-001')"><strong>gemini-embedding-001</strong></a></li>
-                                            </ul>
-                                        </div>
-                                        <datalist id="gemini_embed_models_datalist"></datalist>
-                                        <div class="d-flex flex-wrap gap-1 mb-2" id="gemini-embed-pills">
-                                            <button type="button" class="gemini-pill pill-rec {{ $geminiEmbed === 'gemini-embedding-001' ? 'active' : '' }}" data-model="gemini-embedding-001" onclick="selectGeminiEmbedModel('gemini-embedding-001', this)">⭐ gemini-embedding-001</button>
-                                        </div>
-                                        <div class="ai-model-desc">แปลง Schema &amp; เอกสารเป็น Vector เพื่อค้นหาความหมาย (Semantic Search)</div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -651,7 +523,7 @@
                         <div class="mt-3">
                             <label class="form-label fw-bold small text-muted mb-1"><i class="fab fa-line text-success me-1"></i> ผู้รับแจ้งเตือนทาง LINE (username ของแอดมิน คั่นด้วยจุลภาค)</label>
                             <input type="text" name="ai_alert_usernames" value="{{ $settings['ai_alert_usernames'] ?? '' }}" class="form-control bg-light border-0 shadow-sm font-monospace" placeholder="เช่น 1341800003078">
-                            <div class="small text-muted mt-1">แจ้งเมื่อ BMS Session (หลักหรือสำรองของ Gemini) ใกล้หมดอายุ (&lt; 1 ชม.)/หมดอายุทั้งหมด หรือโควตา Gemini ใช้ถึง 80%/เต็ม (ตรวจทุก 15 นาที) — ผู้รับต้องผูกบัญชี LINE กับ SmartData ไว้แล้ว</div>
+                            <div class="small text-muted mt-1">แจ้งเมื่อเลือกใช้ BMS Session เป็นหลักแล้ว Session ใกล้หมดอายุ (&lt; 1 ชม.) หรือหมดอายุทั้งหมด (ตรวจทุก 15 นาที) — ผู้รับต้องผูกบัญชี LINE กับ SmartData ไว้แล้ว</div>
                             @if(!empty($alertStatus))
                                 <div class="small mt-1 d-flex flex-wrap gap-2">
                                     @if($alertStatus['line_matched'] > 0)
@@ -926,52 +798,8 @@
     </div>
 </div>
 
-<!-- Gemini Models List Modal -->
-<div class="modal fade" id="geminiModelsModal" tabindex="-1" aria-labelledby="geminiModelsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-gradient-primary-custom text-white border-0 py-3 px-4 rounded-top-4">
-                <h5 class="modal-title fw-bold" id="geminiModelsModalLabel">
-                    <i class="fab fa-google me-2"></i>รายชื่อโมเดล Google Gemini ที่สามารถใช้งานได้
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div class="input-group" style="max-width: 320px;">
-                        <span class="input-group-text bg-light border-0"><i class="fas fa-search text-muted"></i></span>
-                        <input type="text" id="modelFilterInput" class="form-control bg-light border-0" placeholder="พิมพ์กรองชื่อ Model..." onkeyup="filterGeminiModelsTable()">
-                    </div>
-                    <span id="modalTotalModelsCount" class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">0 รุ่น</span>
-                </div>
-
-                <div class="table-responsive rounded-3 border">
-                    <table class="table table-hover align-middle mb-0 small" id="geminiModelsTable">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Model ID</th>
-                                <th>ชื่อทางการ (Display Name)</th>
-                                <th>ประเภท</th>
-                                <th class="text-end">เลือกใช้งาน</th>
-                            </tr>
-                        </thead>
-                        <tbody id="geminiModelsTableBody">
-                            <!-- Dynamically populated -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer border-0 bg-light rounded-bottom-4">
-                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">ปิดหน้าต่าง</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 @push('scripts')
 <script>
-let cachedGeminiModels = [];
-
 function togglePassword(inputId, btn) {
     const input = document.getElementById(inputId);
     const icon = btn.querySelector('i');
@@ -984,11 +812,6 @@ function togglePassword(inputId, btn) {
         icon.classList.remove('fa-eye-slash');
         icon.classList.add('fa-eye');
     }
-}
-
-function openGeminiListModal() {
-    const modal = new bootstrap.Modal(document.getElementById('geminiModelsModal'));
-    modal.show();
 }
 
 function switchProvider(provider) {
@@ -1006,102 +829,34 @@ function switchProvider(provider) {
     const activeUrl = document.getElementById('base-url-' + provider);
     if (activeUrl) activeUrl.style.display = 'block';
 
-    // 4. Update Header Badge and buttons
+    // 4. Update Header Badge
     const badge = document.getElementById('header_provider_badge');
-    const tableBtn = document.getElementById('header_gemini_table_btn');
-    if (provider === 'gb10') {
-        if (badge) {
-            badge.className = 'badge bg-success-subtle text-success rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
-            badge.textContent = 'On-Premise AI (Local Server)';
-        }
-        if (tableBtn) tableBtn.style.display = 'none';
-    } else if (provider === 'bms') {
+    if (provider === 'bms') {
         if (badge) {
             badge.className = 'badge bg-warning-subtle text-warning-emphasis rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
             badge.textContent = 'BMS Session (BMS Cloud AI)';
         }
-        if (tableBtn) tableBtn.style.display = 'none';
     } else {
         if (badge) {
-            badge.className = 'badge bg-primary-subtle text-primary rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
-            badge.textContent = 'Google Gemini';
+            badge.className = 'badge bg-success-subtle text-success rounded-pill ms-1 fs-6 fw-normal px-3 py-1';
+            badge.textContent = 'On-Premise AI (Local Server)';
         }
-        if (tableBtn) tableBtn.style.display = 'inline-block';
     }
 
     // 5. Update helper description
     const desc = document.getElementById('provider_description');
     if (desc) {
-        if (provider === 'gb10') {
-            desc.innerHTML = '<span class="text-success"><i class="fas fa-server me-1"></i> On-Premise AI (OpenAI-Compatible / LiteLLM / vLLM) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>';
-        } else if (provider === 'bms') {
+        if (provider === 'bms') {
             desc.innerHTML = '<span class="text-warning-emphasis"><i class="fas fa-shield-alt me-1"></i> BMS Cloud AI Gateway • ใช้ bms-session-id จาก HOSxP</span>';
         } else {
-            desc.innerHTML = '<span class="text-primary"><i class="fab fa-google me-1"></i> Google Official Cloud API (Gemini 2.0 / 2.5 / 3.7 Flash)</span>';
+            desc.innerHTML = '<span class="text-success"><i class="fas fa-server me-1"></i> On-Premise AI (OpenAI-Compatible / LiteLLM / vLLM) • 100% Offline / PDPA ในเครือข่ายโรงพยาบาล</span>';
         }
     }
 }
 
 function testActiveConnection() {
-    const provider = document.getElementById('active_provider_select')?.value || 'gemini';
+    const provider = document.getElementById('active_provider_select')?.value || 'gb10';
     testConnection(provider);
-}
-
-function selectGeminiChatModel(modelName, btn) {
-    const input = document.getElementById('gemini_model');
-    if (input) input.value = modelName;
-
-    document.querySelectorAll('#gemini-chat-pills .gemini-pill').forEach(el => el.classList.remove('active'));
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        const found = document.querySelector(`#gemini-chat-pills .gemini-pill[data-model="${modelName}"]`);
-        if (found) found.classList.add('active');
-    }
-
-    Swal.fire({
-        toast: true,
-        position: 'top-end',
-        icon: 'success',
-        title: 'เลือก Chat Model: ' + modelName,
-        showConfirmButton: false,
-        timer: 1800
-    });
-}
-
-function selectGeminiDeepModel(modelName, btn) {
-    const input = document.getElementById('gemini_deep_model');
-    if (input) input.value = modelName;
-
-    document.querySelectorAll('#gemini-deep-pills .gemini-pill').forEach(el => el.classList.remove('active'));
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        const found = document.querySelector(`#gemini-deep-pills .gemini-pill[data-model="${modelName}"]`);
-        if (found) found.classList.add('active');
-    }
-}
-
-function selectGeminiEmbedModel(modelName, btn) {
-    const input = document.getElementById('gemini_embed_model');
-    if (input) input.value = modelName;
-
-    document.querySelectorAll('#gemini-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        const found = document.querySelector(`#gemini-embed-pills .gemini-pill[data-model="${modelName}"]`);
-        if (found) found.classList.add('active');
-    }
-
-    Swal.fire({
-        toast: true,
-        position: 'top-end',
-        icon: 'success',
-        title: 'เลือก Embedding Model: ' + modelName,
-        showConfirmButton: false,
-        timer: 1800
-    });
 }
 
 function selectGb10Fast(modelName, btn) {
@@ -1109,14 +864,14 @@ function selectGb10Fast(modelName, btn) {
     const legacy = document.getElementById('gb10_model');
     if (input) input.value = modelName;
     if (legacy) legacy.value = modelName;
-    document.querySelectorAll('#gb10-fast-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('#gb10-fast-pills .model-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
 }
 
 function selectGb10Deep(modelName, btn) {
     const input = document.getElementById('gb10_model_deep');
     if (input) input.value = modelName;
-    document.querySelectorAll('#gb10-deep-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('#gb10-deep-pills .model-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
 }
 
@@ -1127,7 +882,7 @@ function selectGb10Chat(modelName, btn) {
 function selectGb10Embed(modelName, btn) {
     const input = document.getElementById('gb10_embed_model');
     if (input) input.value = modelName;
-    document.querySelectorAll('#gb10-embed-pills .gemini-pill').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('#gb10-embed-pills .model-pill').forEach(el => el.classList.remove('active'));
     if (btn) btn.classList.add('active');
 }
 
@@ -1322,7 +1077,7 @@ function fetchGb10Models() {
                 if (fastPills && idx < 6) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `gemini-pill pill-rec ${m.id === curFast ? 'active' : ''}`;
+                    btn.className = `model-pill pill-rec ${m.id === curFast ? 'active' : ''}`;
                     btn.textContent = m.name || m.id;
                     btn.onclick = function() { selectGb10Fast(m.id, this); };
                     fastPills.appendChild(btn);
@@ -1330,7 +1085,7 @@ function fetchGb10Models() {
                 if (deepPills && idx < 6) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `gemini-pill pill-fast ${m.id === curDeep ? 'active' : ''}`;
+                    btn.className = `model-pill pill-fast ${m.id === curDeep ? 'active' : ''}`;
                     btn.textContent = m.name || m.id;
                     btn.onclick = function() { selectGb10Deep(m.id, this); };
                     deepPills.appendChild(btn);
@@ -1351,7 +1106,7 @@ function fetchGb10Models() {
                 if (embedPills && idx < 6) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `gemini-pill pill-rec ${m.id === curEmbed ? 'active' : ''}`;
+                    btn.className = `model-pill pill-rec ${m.id === curEmbed ? 'active' : ''}`;
                     btn.textContent = m.name || m.id;
                     btn.onclick = function() { selectGb10Embed(m.id, this); };
                     embedPills.appendChild(btn);
@@ -1370,332 +1125,6 @@ function fetchGb10Models() {
         Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
     });
 }
-
-function fetchGeminiModels() {
-    const key = document.getElementById('gemini_api_key').value.trim();
-    if (!key) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'ยังไม่ได้ระบุ API Key',
-            text: 'กรุณากรอก Gemini API Key ก่อนดึงรายชื่อโมเดล'
-        });
-        return;
-    }
-
-    Swal.fire({
-        title: 'กำลังเชื่อมต่อ Google Gemini...',
-        text: 'กำลังค้นหาและตรวจสอบ Model จาก Google Cloud API',
-        allowOutsideClick: false,
-        didOpen: () => {
-            Swal.showLoading();
-        }
-    });
-
-    fetch('{{ route('admin.ai.settings.gemini_models') }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-        },
-        body: JSON.stringify({ gemini_api_key: key })
-    })
-    .then(res => res.json())
-    .then(data => {
-        Swal.close();
-        if (data.success) {
-            cachedGeminiModels = data;
-            const chatCount = data.chat_models ? data.chat_models.length : 0;
-            const embedCount = data.embed_models ? data.embed_models.length : 0;
-
-            // 1. Auto-detect recommended models
-            let recChat = '';
-            const chatIds = (data.chat_models || []).map(m => m.id);
-            // แนะนำรุ่น Flash Lite ล่าสุดก่อน (โควตาฟรีสูงสุด ~500 ครั้ง/วัน) — รุ่น Flash/Pro ฟรีได้แค่ ~20 ครั้ง/วัน
-            const liteIds = chatIds
-                .filter(id => /^gemini-[\d.]+-flash-lite$/.test(id))
-                .sort((a, b) => parseFloat(b.match(/[\d.]+/)[0]) - parseFloat(a.match(/[\d.]+/)[0]));
-            if (liteIds.length) {
-                recChat = liteIds[0];
-            }
-            const preferredChat = [
-                'gemini-2.5-flash-lite',
-                'gemini-2.5-flash',
-                'gemini-2.0-flash',
-                'gemini-1.5-flash',
-                'gemini-1.5-pro'
-            ];
-            for (const pref of (recChat ? [] : preferredChat)) {
-                if (chatIds.includes(pref)) {
-                    recChat = pref;
-                    break;
-                }
-            }
-            if (!recChat && chatIds.length > 0) {
-                recChat = chatIds[0];
-            }
-
-            let recEmbed = '';
-            const embedIds = (data.embed_models || []).map(m => m.id);
-            const preferredEmbed = [
-                'gemini-embedding-001',
-                'text-embedding-004',
-                'embedding-001'
-            ];
-            for (const pref of preferredEmbed) {
-                if (embedIds.includes(pref)) {
-                    recEmbed = pref;
-                    break;
-                }
-            }
-            if (!recEmbed && embedIds.length > 0) {
-                recEmbed = embedIds[0];
-            }
-
-            // 2. Auto-populate input fields
-            // เติมเฉพาะช่องที่ยังว่าง — ไม่เขียนทับค่าที่ผู้ดูแลตั้งไว้แล้ว
-            const gmEl = document.getElementById('gemini_model');
-            const geEl = document.getElementById('gemini_embed_model');
-            if (recChat && gmEl && !gmEl.value.trim()) {
-                gmEl.value = recChat;
-            }
-            if (recEmbed && geEl && !geEl.value.trim()) {
-                geEl.value = recEmbed;
-            }
-
-            // 3. Update status badge under Gemini API Key (Image 2)
-            const statusBadge = document.getElementById('gemini-status-badge');
-            const statusCount = document.getElementById('gemini-status-count');
-            if (statusBadge && statusCount) {
-                statusBadge.style.display = 'inline-flex';
-                statusCount.innerText = `พบ ${chatCount} โมเดลพร้อมใช้`;
-            }
-
-            // 4. Render pills and populate modal/datalists
-            renderGeminiPills(data, recChat, recEmbed);
-            populateGeminiModelsUI(data);
-
-            // 5. SweetAlert Popup matching reference screenshot (Image 1)
-            Swal.fire({
-                icon: 'success',
-                title: '<h3 class="fw-bold text-dark mt-2 mb-2">ค้นหาโมเดลสำเร็จ!</h3>',
-                html: `
-                    <div class="text-center px-1">
-                        <p class="text-success fw-bold fs-6 mb-2">✨ ค้นพบ ${chatCount} โมเดลตอบคำถาม และ ${embedCount} โมเดลเวกเตอร์ จาก Gemini API</p>
-                        <p class="text-muted small mb-3">ระบบได้เพิ่มปุ่มลัดรายชื่อโมเดลทั้งหมดที่ Key นี้เข้าถึงได้ลงในแบบฟอร์มแล้ว</p>
-                        <div class="p-3 bg-light rounded-3 text-start mb-3 border small">
-                            <div class="mb-2">
-                                <strong>โมเดลตอบคำถามแนะนำ:</strong> <code class="text-danger fw-bold fs-6">${recChat}</code>
-                            </div>
-                            <div>
-                                <strong>โมเดลเวกเตอร์แนะนำ:</strong> <code class="text-danger fw-bold fs-6">${recEmbed}</code>
-                            </div>
-                        </div>
-                        <p class="text-muted small mb-0">*สามารถคลิกเลือกชื่อโมเดลที่ต้องการได้จากปุ่มด้านล่างช่องกรอก</p>
-                    </div>
-                `,
-                confirmButtonText: 'OK',
-                confirmButtonColor: '#6366f1',
-                customClass: {
-                    confirmButton: 'btn btn-primary px-4 py-2 rounded-3 fw-bold'
-                }
-            });
-        } else {
-            Swal.fire({
-                icon: 'error',
-                title: 'ไม่สามารถดึง Model ได้',
-                text: data.message || 'โปรดตรวจสอบ API Key ของคุณ'
-            });
-        }
-    })
-    .catch(err => {
-        Swal.close();
-        Swal.fire({
-            icon: 'error',
-            title: 'เกิดข้อผิดพลาด',
-            text: err.message
-        });
-    });
-}
-
-function renderGeminiPills(data, activeChat, activeEmbed) {
-    const chatContainer = document.getElementById('gemini-chat-pills');
-    const embedContainer = document.getElementById('gemini-embed-pills');
-
-    if (chatContainer && data.chat_models) {
-        chatContainer.innerHTML = '';
-        const chatIds = data.chat_models.map(m => m.id);
-
-        // แสดงปุ่มเดียว = รุ่นแนะนำ (Flash Lite ล่าสุด) ใช้ร่วมกันทั้ง Fast และ Deep — ไม่ให้ต้องเลือกเยอะ
-        const priorityChat = activeChat ? [{ id: activeChat, label: '⭐ ' + activeChat, type: 'rec' }] : [];
-
-        let rendered = 0;
-        priorityChat.forEach(p => {
-            [[chatContainer, selectGeminiChatModel], [document.getElementById('gemini-deep-pills'), selectGeminiDeepModel]].forEach(([box, fn]) => {
-                if (!box) return;
-                if (box !== chatContainer) box.innerHTML = '';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.setAttribute('data-model', p.id);
-                btn.className = 'gemini-pill pill-rec';
-                btn.innerHTML = p.label;
-                btn.onclick = function() { fn(p.id, this); };
-                box.appendChild(btn);
-            });
-            rendered++;
-        });
-
-        if (rendered === 0) {
-            data.chat_models.slice(0, 6).forEach((m, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.setAttribute('data-model', m.id);
-                btn.className = `gemini-pill pill-rec ${m.id === activeChat ? 'active' : ''}`;
-                btn.innerHTML = (idx === 0 ? '⭐ ' : '') + m.id + (idx === 0 ? ' (แนะนำ)' : '');
-                btn.onclick = function() { selectGeminiChatModel(m.id, this); };
-                chatContainer.appendChild(btn);
-            });
-        }
-    }
-
-    if (embedContainer && data.embed_models) {
-        embedContainer.innerHTML = '';
-        const embedIds = data.embed_models.map(m => m.id);
-
-        const priorityEmbed = [
-            { id: 'gemini-embedding-001', label: '⭐ gemini-embedding-001', type: 'rec' }
-        ];
-
-        let renderedEmbed = 0;
-        priorityEmbed.forEach(p => {
-            if (embedIds.includes(p.id) || p.id === activeEmbed) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.setAttribute('data-model', p.id);
-                btn.className = `gemini-pill pill-${p.type} ${p.id === activeEmbed ? 'active' : ''}`;
-                btn.innerHTML = p.label;
-                btn.onclick = function() { selectGeminiEmbedModel(p.id, this); };
-                embedContainer.appendChild(btn);
-                renderedEmbed++;
-            }
-        });
-
-        if (renderedEmbed === 0) {
-            data.embed_models.slice(0, 3).forEach((m, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.setAttribute('data-model', m.id);
-                btn.className = `gemini-pill pill-rec ${m.id === activeEmbed ? 'active' : ''}`;
-                btn.innerHTML = '⭐ ' + m.id;
-                btn.onclick = function() { selectGeminiEmbedModel(m.id, this); };
-                embedContainer.appendChild(btn);
-            });
-        }
-    }
-}
-
-function populateGeminiModelsUI(data) {
-    const tbody = document.getElementById('geminiModelsTableBody');
-    if (tbody) tbody.innerHTML = '';
-
-    const chatDatalist = document.getElementById('gemini_chat_models_datalist');
-    const embedDatalist = document.getElementById('gemini_embed_models_datalist');
-    const chatDropdown = document.getElementById('gemini_chat_dropdown');
-    const embedDropdown = document.getElementById('gemini_embed_dropdown');
-
-    if (chatDatalist) chatDatalist.innerHTML = '';
-    if (embedDatalist) embedDatalist.innerHTML = '';
-    if (chatDropdown) chatDropdown.innerHTML = '<li><h6 class="dropdown-header">โมเดลที่พบบน API ของคุณ</h6></li>';
-    if (embedDropdown) embedDropdown.innerHTML = '<li><h6 class="dropdown-header">โมเดล Embedding ที่พบ</h6></li>';
-
-    let total = 0;
-
-    // 1. Chat Models
-    if (data.chat_models && data.chat_models.length > 0) {
-        data.chat_models.forEach(m => {
-            total++;
-            if (tbody) {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td><code class="fw-bold text-primary">${m.id}</code></td>
-                    <td>
-                        <div class="fw-bold text-dark">${m.name || m.id}</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">${m.description || ''}</div>
-                    </td>
-                    <td><span class="badge bg-primary-subtle text-primary rounded-pill">Chat / Generation</span></td>
-                    <td class="text-end">
-                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1" onclick="selectGeminiChatModel('${m.id}')" data-bs-dismiss="modal">
-                            เลือกใช้
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            }
-
-            if (chatDatalist) {
-                const opt = document.createElement('option');
-                opt.value = m.id;
-                opt.innerText = m.name || m.id;
-                chatDatalist.appendChild(opt);
-            }
-
-            if (chatDropdown) {
-                const li = document.createElement('li');
-                li.innerHTML = `<a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiChatModel('${m.id}')"><strong>${m.id}</strong> <small class="text-muted">(${m.name || ''})</small></a>`;
-                chatDropdown.appendChild(li);
-            }
-        });
-    }
-
-    // 2. Embed Models
-    if (data.embed_models && data.embed_models.length > 0) {
-        data.embed_models.forEach(m => {
-            total++;
-            if (tbody) {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td><code class="fw-bold text-info">${m.id}</code></td>
-                    <td>
-                        <div class="fw-bold text-dark">${m.name || m.id}</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">${m.description || ''}</div>
-                    </td>
-                    <td><span class="badge bg-info-subtle text-info rounded-pill">Vector Embedding</span></td>
-                    <td class="text-end">
-                        <button type="button" class="btn btn-sm btn-info text-white rounded-pill px-3 py-1" onclick="selectGeminiEmbedModel('${m.id}')" data-bs-dismiss="modal">
-                            เลือกใช้
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            }
-
-            if (embedDatalist) {
-                const opt = document.createElement('option');
-                opt.value = m.id;
-                embedDatalist.appendChild(opt);
-            }
-
-            if (embedDropdown) {
-                const li = document.createElement('li');
-                li.innerHTML = `<a class="dropdown-item" href="javascript:void(0)" onclick="selectGeminiEmbedModel('${m.id}')"><strong>${m.id}</strong></a>`;
-                embedDropdown.appendChild(li);
-            }
-        });
-    }
-
-    const countLabel = document.getElementById('modalTotalModelsCount');
-    if (countLabel) countLabel.innerText = `${total} รุ่นที่รองรับ`;
-}
-
-function filterGeminiModelsTable() {
-    const filter = document.getElementById('modelFilterInput').value.toLowerCase();
-    const rows = document.querySelectorAll('#geminiModelsTableBody tr');
-    rows.forEach(r => {
-        const text = r.innerText.toLowerCase();
-        r.style.display = text.includes(filter) ? '' : 'none';
-    });
-}
-
 
 function testConnection(provider) {
     const resultBox = document.getElementById('active-test-result') || document.getElementById(provider + '-test-result');
@@ -1724,10 +1153,6 @@ function testConnection(provider) {
         gb10_model_fast: document.getElementById('gb10_model_fast') ? document.getElementById('gb10_model_fast').value : '',
         gb10_model_deep: document.getElementById('gb10_model_deep') ? document.getElementById('gb10_model_deep').value : '',
         gb10_embed_model: document.getElementById('gb10_embed_model') ? document.getElementById('gb10_embed_model').value : '',
-        gemini_api_key: document.getElementById('gemini_api_key') ? document.getElementById('gemini_api_key').value : '',
-        gemini_model: document.getElementById('gemini_model') ? document.getElementById('gemini_model').value : '',
-        gemini_deep_model: document.getElementById('gemini_deep_model') ? document.getElementById('gemini_deep_model').value : '',
-        gemini_embed_model: document.getElementById('gemini_embed_model') ? document.getElementById('gemini_embed_model').value : '',
     };
 
     fetch('{{ route('admin.ai.settings.test') }}', {
@@ -1748,8 +1173,8 @@ function testConnection(provider) {
 
             let modelName = data.model;
             if (!modelName) {
-                if (provider === 'gb10') modelName = document.getElementById('gb10_model')?.value || 'qwen2.5:32b';
-                else modelName = document.getElementById('gemini_model')?.value || 'gemini-2.0-flash';
+                if (provider === 'gb10') modelName = document.getElementById('gb10_model_fast')?.value || 'hospital-fast';
+                else modelName = 'gemma4';
             }
 
             let replyText = (data.response || 'การเชื่อมต่อระบบ AI สำเร็จ').toString().trim();
@@ -1813,40 +1238,8 @@ function testConnection(provider) {
 
 // Initial synchronization on page load
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. Initial provider display switch
-    const curProvider = document.getElementById('active_provider_select')?.value || 'gemini';
+    const curProvider = document.getElementById('active_provider_select')?.value || 'gb10';
     switchProvider(curProvider);
-
-    // 2. Sync Gemini Chat Pill
-    const curChat = document.getElementById('gemini_model')?.value.trim();
-    if (curChat) {
-        const p = document.querySelector(`#gemini-chat-pills .gemini-pill[data-model="${curChat}"]`);
-        if (p) p.classList.add('active');
-    }
-
-    // 3. Sync Gemini Embed Pill
-    const curEmbed = document.getElementById('gemini_embed_model')?.value.trim();
-    if (curEmbed) {
-        const p = document.querySelector(`#gemini-embed-pills .gemini-pill[data-model="${curEmbed}"]`);
-        if (p) p.classList.add('active');
-    }
-
-    // 4. Input live listeners for pill highlights
-    document.getElementById('gemini_model')?.addEventListener('input', function() {
-        const val = this.value.trim();
-        document.querySelectorAll('#gemini-chat-pills .gemini-pill').forEach(el => {
-            if (el.getAttribute('data-model') === val) el.classList.add('active');
-            else el.classList.remove('active');
-        });
-    });
-
-    document.getElementById('gemini_embed_model')?.addEventListener('input', function() {
-        const val = this.value.trim();
-        document.querySelectorAll('#gemini-embed-pills .gemini-pill').forEach(el => {
-            if (el.getAttribute('data-model') === val) el.classList.add('active');
-            else el.classList.remove('active');
-        });
-    });
 });
 </script>
 @endpush

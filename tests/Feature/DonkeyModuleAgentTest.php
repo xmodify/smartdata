@@ -220,7 +220,7 @@ class DonkeyModuleAgentTest extends TestCase
         $this->assertStringContainsString('On-Premise AI', $goClient->activeProviderLabel());
         $this->assertStringContainsString('hospital-fast', $goClient->activeProviderLabel());
 
-        // Verify Admin AI Settings page renders Go Engine, 3-model GB10/GX10 & Gemini cleanly
+        // Verify Admin AI Settings page renders Go Engine, 3-model On-Premise AI & BMS Session cleanly (no Gemini)
         $admin = User::factory()->create([
             'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
@@ -231,7 +231,8 @@ class DonkeyModuleAgentTest extends TestCase
             ->get(route('admin.ai.settings'))
             ->assertOk()
             ->assertSee('On-Premise AI Server (Local LLM / Offline 100%)')
-            ->assertSee('Google Gemini')
+            ->assertSee('BMS Session')
+            ->assertDontSee('Google Gemini')
             ->assertSee('Go AI Microservice Engine')
             ->assertSee('hospital-fast')
             ->assertSee('hospital-deep')

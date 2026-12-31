@@ -94,7 +94,7 @@ var (
 	individualPatientQRe = regexp.MustCompile(`(?i)(\b(hn|an|vn)\s*[:#-]?\s*\d{4,}|รายชื่อ\s*(ผู้ป่วย|คนไข้|ผู้รับบริการ)|คนไข้.*มีใครบ้าง|ผู้ป่วย.*มีใครบ้าง|ประวัติ\s*(ผู้ป่วย|คนไข้|การรักษา|แล็บ|ยา)\s*(ราย|คน|hn|an)|วิเคราะห์\s*(ผู้ป่วย|คนไข้)\s*(ราย|hn|an)|ผลแล็บ\s*(hn|an|ผู้ป่วย|คนไข้))`)
 	sqlPatientIdentityRe = regexp.MustCompile(`(?i)(\bfname\b|\blname\b|\bptname\b|\bpname\b|ชื่อ.?สกุล|ชื่อผู้ป่วย|ชื่อคนไข้|\bhn\b|\ban\b)`)
 	sqlAggregateRe       = regexp.MustCompile(`(?i)\b(count|sum|avg|group\s+by)\b`)
-	cloudPDPARefusalMsg  = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud (Gemini) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (On-Premise AI) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
+	cloudPDPARefusalMsg  = "🔒 ขออภัยครับ ขณะนี้ระบบกำลังใช้งานโมเดล Cloud ภายนอก (เช่น BMS Cloud AI) ซึ่งไม่มีสิทธิ์เข้าถึงข้อมูลผู้ป่วยรายบุคคล (HN/AN/รายชื่อ/ประวัติการรักษา) ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของโรงพยาบาลครับ\n\n💡 *หากต้องการดูประวัติหรือวิเคราะห์ข้อมูลผู้ป่วยราย HN/AN กรุณาให้ผู้ดูแลระบบสลับไปใช้เครื่อง AI ภายในโรงพยาบาล (On-Premise AI) หรือสามารถสอบถามเป็นสถิติภาพรวมแทนได้ครับ*"
 	deepKeywords         = []string{
 		"แนวโน้ม", "คาดการณ์", "พยากรณ์", "วิเคราะห์เชิงลึก", "วิเคราะห์",
 		"ความเสี่ยงทางคลินิก", "surveillance", "pre-audit", "pre audit",
@@ -116,14 +116,14 @@ func IsDirectPIIRequest(q string) bool {
 	return true
 }
 
-// IsCloudProvider returns true when requests leave the hospital network to an external cloud LLM (e.g. Gemini).
+// IsCloudProvider returns true when requests leave the hospital network to an external cloud LLM (e.g. BMS Cloud AI).
 func IsCloudProvider(cfg api.LLMConfig) bool {
 	p := strings.ToLower(strings.TrimSpace(cfg.Provider))
-	if p == "gemini" || p == "openai" || p == "cloud" || p == "bms" {
+	if p == "openai" || p == "cloud" || p == "bms" {
 		return true
 	}
 	u := strings.ToLower(strings.TrimSpace(cfg.BaseURL))
-	return strings.Contains(u, "googleapis.com") || strings.Contains(u, "api.openai.com")
+	return strings.Contains(u, "api.openai.com") || strings.Contains(u, "bmscloud.in.th")
 }
 
 // IsIndividualPatientRequest returns true when the question asks for a specific patient (HN/AN) or patient roster.
@@ -217,7 +217,7 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 		return finish(api.ChatResult{Success: true, Mode: "general", Content: msg})
 	}
 
-	// Cloud PDPA Gate: External Cloud LLM (Gemini) is strictly forbidden from accessing individual patient records (HN/AN/names).
+	// Cloud PDPA Gate: External Cloud LLM (e.g. BMS Cloud AI) is strictly forbidden from accessing individual patient records (HN/AN/names).
 	// Individual patient clinical history & analysis require the hospital's on-premise AI server.
 	isClinicalModule := req.Agent.TargetDB == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra"
 	if IsCloudProvider(req.LLM) && isClinicalModule && IsIndividualPatientRequest(req.Question) {
@@ -370,10 +370,10 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 		}
 	}
 
-	// Cloud PDPA SQL Gate: when running on Cloud (Gemini) against HOSxP/MRA clinical tables, never allow individual patient rows (HN/AN/name).
+	// Cloud PDPA SQL Gate: when running on Cloud against HOSxP/MRA clinical tables, never allow individual patient rows (HN/AN/name).
 	cloudClinical := IsCloudProvider(req.LLM) && (resolvedConn == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra")
 	if cloudClinical && sqlSelectsPatientIdentity(cleanSQL) {
-		if repaired, rErr := p.repairSQL(ctx, req, fastModel, resolvedConn, schemaText, liveText, cleanSQL, "โหมด Cloud (Gemini) ไม่มีสิทธิ์ดึงรายชื่อ/HN/AN ผู้ป่วยรายบุคคลตาม PDPA กรุณาเปลี่ยนเป็นคำสั่งสรุปสถิติภาพรวม (COUNT / GROUP BY เช่น แยกตามชื่อโรคหรือสิทธิการรักษา) เท่านั้น"); rErr == nil && repaired != "" {
+		if repaired, rErr := p.repairSQL(ctx, req, fastModel, resolvedConn, schemaText, liveText, cleanSQL, "โหมด Cloud ไม่มีสิทธิ์ดึงรายชื่อ/HN/AN ผู้ป่วยรายบุคคลตาม PDPA กรุณาเปลี่ยนเป็นคำสั่งสรุปสถิติภาพรวม (COUNT / GROUP BY เช่น แยกตามชื่อโรคหรือสิทธิการรักษา) เท่านั้น"); rErr == nil && repaired != "" {
 			repaired = sqlguard.OptimizeDates(repaired)
 			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
 			if !mix2 {

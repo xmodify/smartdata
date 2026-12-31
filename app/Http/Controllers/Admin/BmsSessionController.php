@@ -113,7 +113,6 @@ class BmsSessionController extends Controller
             'provider' => $ai['provider'],
             'fast' => $ai['fast_model'],
             'deep' => $ai['deep_model'],
-            'fallback' => \App\Models\AiSetting::get('ai_fallback_bms', 'Y') !== 'N',
         ];
         $launchUrl = url('/bms/launch');
 

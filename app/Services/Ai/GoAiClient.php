@@ -68,22 +68,6 @@ class GoAiClient
     {
         $provider = strtolower(trim((string) ($overrides['provider'] ?? AiSetting::get('active_provider', 'gb10'))));
 
-        if ($provider === 'gemini') {
-            $fast = trim((string) ($overrides['gemini_model'] ?? AiSetting::get('gemini_model', 'gemini-2.0-flash')));
-            $deep = trim((string) ($overrides['gemini_deep_model'] ?? AiSetting::get('gemini_deep_model', ''))) ?: $fast;
-            $embed = trim((string) ($overrides['gemini_embed_model'] ?? AiSetting::get('gemini_embed_model', 'text-embedding-004')));
-            $apiKey = trim((string) ($overrides['gemini_api_key'] ?? AiSetting::get('gemini_api_key', '')));
-
-            return [
-                'provider' => 'gemini',
-                'base_url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
-                'api_key' => $apiKey,
-                'fast_model' => $fast,
-                'deep_model' => $deep,
-                'embed_model' => $embed,
-            ];
-        }
-
         if ($provider === 'bms') {
             // BMS Cloud AI Gateway (OpenAI-compatible) — Bearer = bms-session-id ที่เก็บไว้ใน bms_sessions
             $session = \Illuminate\Support\Facades\Schema::hasTable('bms_sessions')
@@ -137,10 +121,6 @@ class GoAiClient
     {
         $provider = strtolower(trim((string) AiSetting::get('active_provider', 'gb10')));
         $cfg = $this->buildLlmConfig();
-
-        if ($provider === 'gemini') {
-            return "Go AI → Gemini ({$cfg['fast_model']})";
-        }
 
         if ($provider === 'bms') {
             return "Go AI → BMS Session ({$cfg['fast_model']})";
@@ -253,34 +233,6 @@ class GoAiClient
         $payload['llm']['api_key'] = $next->session_id;
 
         return true;
-    }
-
-    /**
-     * สำรองอัตโนมัติ: Gemini โควตาเต็ม/หนาแน่น → สลับ payload ไปตอบผ่าน BMS (ถ้าเปิดไว้และมี Session ที่ใช้ได้)
-     * BMS ไม่มี embedding จึงตอบแบบไม่ค้นฐานความรู้ (Go ข้าม RAG เมื่อ embed_model ว่าง) — คืน true เมื่อสลับสำเร็จ
-     */
-    public function fallbackToBms(array &$payload): bool
-    {
-        if (($payload['llm']['provider'] ?? '') !== 'gemini') {
-            return false;
-        }
-        if (AiSetting::get('ai_fallback_bms', 'Y') === 'N' || !\Illuminate\Support\Facades\Schema::hasTable('bms_sessions')) {
-            return false;
-        }
-        $llm = $this->buildLlmConfig(['provider' => 'bms', '_rotate' => true]);
-        if (($llm['api_key'] ?? '') === '') {
-            return false;
-        }
-        $payload['llm'] = $llm;
-
-        return true;
-    }
-
-    /** ผลลัพธ์จาก Gemini ที่ควรสลับไปใช้ BMS สำรอง (โควตาเต็ม/หนาแน่น) */
-    public function geminiQuotaFailed(array $payload, ?array $result): bool
-    {
-        return ($payload['llm']['provider'] ?? '') === 'gemini'
-            && is_array($result) && ($result['success'] ?? true) === false && !empty($result['quota_hit']);
     }
 
     /**
@@ -413,7 +365,7 @@ class GoAiClient
     {
         $llm = $this->buildLlmConfig($llmOverrides);
         if (trim((string) $llm['embed_model']) === '') {
-            throw new Exception('ผู้ให้บริการ AI ที่เลือกอยู่ (BMS Session) ไม่รองรับการสร้าง Embedding — สลับไปใช้ GX10/Gemini เพื่อทำ RAG');
+            throw new Exception('ผู้ให้บริการ AI ที่เลือกอยู่ (BMS Session) ไม่รองรับการสร้าง Embedding — สลับไปใช้ On-Premise AI เพื่อทำ RAG');
         }
         $body = ['llm' => $llm];
         if (is_array($input)) {
@@ -423,10 +375,6 @@ class GoAiClient
         }
 
         $resp = $this->http(90)->post($this->baseUrl() . '/v1/embed', $body);
-        // Go ตอบกลับ = คำขอถึง Gemini แล้ว (รวมที่ถูกปฏิเสธ) — แชตนับแยกจาก llm_calls จึงไม่นับซ้ำ
-        if (($llm['provider'] ?? '') === 'gemini') {
-            app(GeminiQuota::class)->recordCalls((string) $llm['embed_model'], is_array($input) ? count($input) : 1);
-        }
         if (!$resp->successful() || !$resp->json('success')) {
             $msg = $resp->json('message') ?? ('HTTP ' . $resp->status());
             throw new Exception('Go AI Embed Failed: ' . $msg);

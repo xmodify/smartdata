@@ -43,9 +43,6 @@ class AiSettingController extends Controller
             ->map(fn ($agent) => ['code' => $agent->code(), 'name' => $agent->displayName()])
             ->values();
 
-        $gcfg = $this->goClient->buildLlmConfig(['provider' => 'gemini']);
-        $geminiQuota = app(\App\Services\Ai\GeminiQuota::class)->status([$gcfg['fast_model'], $gcfg['deep_model'], $gcfg['embed_model']]);
-
         $alertNames = array_values(array_filter(array_map('trim', explode(',', (string) ($settings['ai_alert_usernames'] ?? '')))));
         $lineMatched = 0;
         if ($alertNames && Schema::hasTable('ai_line_users')) {
@@ -68,7 +65,7 @@ class AiSettingController extends Controller
             'telegram_ready' => $telegramReady,
         ];
 
-        return view('admin.ai.settings', compact('settings', 'goStatus', 'lineGroups', 'lineUsers', 'donkeyModules', 'geminiQuota', 'alertStatus'));
+        return view('admin.ai.settings', compact('settings', 'goStatus', 'lineGroups', 'lineUsers', 'donkeyModules', 'alertStatus'));
     }
 
     public function goStatus()
@@ -138,14 +135,9 @@ class AiSettingController extends Controller
             'gb10_model_deep',
             'gb10_embed_model',
             'gb10_embed_dim',
-            'gemini_api_key',
-            'gemini_model',
-            'gemini_deep_model',
-            'gemini_embed_model',
             'bms_model_fast',
             'bms_model_deep',
             'bms_hospital_code',
-            'gemini_limits',
             'ai_alert_usernames',
             'openai_api_key',
             'openai_model',
@@ -168,7 +160,6 @@ class AiSettingController extends Controller
         $embedModelBefore = $this->currentEmbedModel();
 
         AiSetting::set('copilot_enabled', $request->has('copilot_enabled') ? 'Y' : 'N', 'เปิด/ปิดการใช้งาน SmartData Copilot ทั่วทั้งระบบ');
-        AiSetting::set('ai_fallback_bms', $request->has('ai_fallback_bms') ? 'Y' : 'N', 'Gemini โควตาเต็ม → สลับไปตอบผ่าน BMS Session อัตโนมัติ (ไม่ค้นฐานความรู้)');
         AiSetting::set('go_ai_deep_fallback', $request->has('go_ai_deep_fallback') ? 'Y' : 'N', 'สลับไปใช้ hospital-fast อัตโนมัติเมื่อ hospital-deep คิวเต็มหรือไม่พร้อม');
         AiSetting::set('go_ai_enable_analysis', $request->has('go_ai_enable_analysis') ? 'Y' : 'N', 'ให้โมเดลช่วยวิเคราะห์คำอธิบายเพิ่มหลังสืบค้น SQL ทุกครั้ง');
         if ($section === 'all') {
@@ -232,10 +223,6 @@ class AiSettingController extends Controller
                     'gb10_model_fast',
                     'gb10_model_deep',
                     'gb10_embed_model',
-                    'gemini_api_key',
-                    'gemini_model',
-                    'gemini_deep_model',
-                    'gemini_embed_model',
                     'bms_model_fast',
                     'bms_model_deep',
                 ]);
@@ -259,34 +246,6 @@ class AiSettingController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'ข้อผิดพลาด (Go AI Service): ' . $e->getMessage(),
-            ]);
-        }
-    }
-
-    public function getGeminiModels(Request $request)
-    {
-        if (auth()->user()->role !== 'admin') {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
-
-        $key = $request->input('gemini_api_key') ?: AiSetting::get('gemini_api_key', '');
-        if (empty($key)) {
-            return response()->json(['success' => false, 'message' => 'กรุณาระบุ Gemini API Key ก่อนดึงรายชื่อ Model']);
-        }
-
-        try {
-            if (!($this->goClient->health(2)['ok'] ?? false)) {
-                $this->goProcessManager->ensureRunning();
-            }
-
-            return response()->json($this->goClient->listModels([
-                'provider' => 'gemini',
-                'gemini_api_key' => $key,
-            ]));
-        } catch (Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
             ]);
         }
     }

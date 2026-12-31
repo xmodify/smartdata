@@ -42,9 +42,9 @@ class AiFailureLogTest extends TestCase
     {
         app(AiFailureLogger::class)->recordFromResult([
             'success' => true, 'mode' => 'sql', 'count' => 2, 'repair_rounds' => 1,
-            'first_sql' => 'SELECT bad FROM t', 'sql' => 'SELECT good FROM t', 'model' => 'gemini-3.5-flash-lite',
+            'first_sql' => 'SELECT bad FROM t', 'sql' => 'SELECT good FROM t', 'model' => 'hospital-fast',
             'rows' => [['cid' => '1234567890123']],
-        ], ['message_id' => 9, 'user_id' => 1, 'module_code' => 'complain', 'provider' => 'gemini',
+        ], ['message_id' => 9, 'user_id' => 1, 'module_code' => 'complain', 'provider' => 'gb10',
             'question' => 'ผู้ป่วยเลขบัตร 1-2345-67890-12-3 โทร 081-234-5678 มีกี่ราย']);
 
         $log = AiFailureLog::first();
