@@ -263,7 +263,7 @@ class ChatOrchestrator
 
         $recentMessages = $session->messages()
             ->reorder('id', 'desc') // relation เรียง asc ไว้แล้ว ต้องล้างก่อน ไม่งั้นได้ข้อความแรกสุดของเซสชัน
-            ->take(6)
+            ->take(12)
             ->get()
             ->reverse()
             ->values();
@@ -305,7 +305,7 @@ class ChatOrchestrator
         foreach ($recentMessages as $m) {
             $history[] = [
                 'role' => (string) $m->role,
-                'content' => (string) $m->content,
+                'content' => mb_substr((string) $m->content, 0, 800),
                 'sql' => (string) ($m->generated_sql ?? ''),
                 'target_db' => (string) ($m->target_db ?? ''),
                 'message_type' => (string) ($m->message_type ?? 'text'),

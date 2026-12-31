@@ -773,7 +773,22 @@ func (p *Pipeline) runAnalysis(
 	rowsJSON, _ := json.Marshal(sample)
 
 	var userPrompt strings.Builder
-	fmt.Fprintf(&userPrompt, "คำถามผู้ใช้: %s\n", req.Question)
+	if len(req.History) > 0 {
+		histStart := 0
+		if len(req.History) > 4 {
+			histStart = len(req.History) - 4
+		}
+		userPrompt.WriteString("บริบทการสนทนาก่อนหน้า (ใช้อ้างอิงบริบทคำถามเท่านั้น ห้ามนำตัวเลขเก่ามาปนกับผลลัพธ์ JSON ล่าสุด):\n")
+		for _, h := range req.History[histStart:] {
+			role := "ดองกี้"
+			if h.Role == "user" {
+				role = "ผู้ใช้"
+			}
+			fmt.Fprintf(&userPrompt, "- %s: %s\n", role, truncateRunes(h.Content, 350))
+		}
+		userPrompt.WriteString("\n")
+	}
+	fmt.Fprintf(&userPrompt, "คำถามผู้ใช้ล่าสุด: %s\n", req.Question)
 	fmt.Fprintf(&userPrompt, "จำนวนแถวทั้งหมด: %d (แสดงตัวอย่าง %d แถวแรก)\n", len(rows), len(sample))
 	fmt.Fprintf(&userPrompt, "คอลัมน์: %s\n", strings.Join(cols, ", "))
 	fmt.Fprintf(&userPrompt, "ผลลัพธ์ JSON:\n%s\n", string(rowsJSON))
@@ -924,8 +939,8 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 	}
 	// Include short conversation history so follow-up RAG questions keep context.
 	histStart := 0
-	if len(req.History) > 6 {
-		histStart = len(req.History) - 6
+	if len(req.History) > 8 {
+		histStart = len(req.History) - 8
 	}
 	for _, h := range req.History[histStart:] {
 		if h.Role == "user" || h.Role == "assistant" {

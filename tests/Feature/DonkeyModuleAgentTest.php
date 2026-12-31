@@ -330,7 +330,7 @@ class DonkeyModuleAgentTest extends TestCase
     {
         $user = User::factory()->create(['username' => 'history_order', 'role' => 'admin']);
         $session = \App\Models\AiChatSession::create(['session_uuid' => 'history-order', 'user_id' => $user->id, 'title' => 't']);
-        foreach (range(1, 10) as $i) {
+        foreach (range(1, 14) as $i) {
             $session->messages()->create(['role' => 'user', 'content' => "ข้อความ {$i}", 'message_type' => 'text']);
         }
 
@@ -338,7 +338,7 @@ class DonkeyModuleAgentTest extends TestCase
         $prep = $prepare->invoke(app(\App\Services\Ai\ChatOrchestrator::class), $user, 'history-order', 'ต่อ', 'hr_payroll', 'smart', null, null, null, false);
 
         $history = array_column($prep['payload']['history'], 'content');
-        $this->assertSame(array_map(fn ($i) => "ข้อความ {$i}", range(5, 10)), $history);
+        $this->assertSame(array_map(fn ($i) => "ข้อความ {$i}", range(3, 14)), $history);
     }
 
     public function test_agent_without_tables_sends_json_objects_the_go_service_accepts(): void

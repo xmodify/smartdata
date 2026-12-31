@@ -112,7 +112,7 @@ func sqlUserPrompt(question string, history []api.HistoryMsg) string {
 		if h.Role == "user" {
 			role = "ผู้ใช้"
 		}
-		fmt.Fprintf(&b, "- %s: %s\n", role, h.Content)
+		fmt.Fprintf(&b, "- %s: %s\n", role, truncateRunes(h.Content, 400))
 		if h.SQL != "" {
 			fmt.Fprintf(&b, "  [SQL ก่อนหน้า]: %s\n", h.SQL)
 		}
