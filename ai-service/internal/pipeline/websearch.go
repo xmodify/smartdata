@@ -41,7 +41,7 @@ func isWebSearchConfigured(opt api.WebSearchOptions) bool {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(opt.Provider)) {
-	case "tavily", "brave":
+	case "tavily":
 		return strings.TrimSpace(opt.APIKey) != ""
 	default: // searxng
 		return strings.TrimSpace(opt.BaseURL) != ""
@@ -87,7 +87,7 @@ func domainAllowed(rawURL string, allow []string) bool {
 	return false
 }
 
-// runWebSearch queries the configured search provider (SearXNG JSON API / Tavily / Brave) cleanly with zero scraping.
+// runWebSearch queries the configured search provider (SearXNG JSON API / Tavily) cleanly with zero scraping.
 func runWebSearch(ctx context.Context, opt api.WebSearchOptions, query string, maxResults int) ([]api.WebSource, error) {
 	if !isWebSearchConfigured(opt) {
 		return nil, errors.New("ระบบยังไม่ได้เปิดใช้งานหรือยังไม่ได้ตั้งค่า Web Search")
@@ -103,8 +103,6 @@ func runWebSearch(ctx context.Context, opt api.WebSearchOptions, query string, m
 	switch provider {
 	case "tavily":
 		out, err = searchTavily(ctx, client, opt, query, maxResults)
-	case "brave":
-		out, err = searchBrave(ctx, client, opt, query, maxResults)
 	default:
 		out, err = searchSearXNG(ctx, client, opt, query, maxResults)
 	}
@@ -216,55 +214,6 @@ func searchTavily(ctx context.Context, client *http.Client, opt api.WebSearchOpt
 			Title:   strings.TrimSpace(r.Title),
 			URL:     strings.TrimSpace(r.URL),
 			Snippet: truncateRunes(strings.TrimSpace(r.Content), 240),
-		})
-	}
-	return out, nil
-}
-
-func searchBrave(ctx context.Context, client *http.Client, opt api.WebSearchOptions, query string, maxResults int) ([]api.WebSource, error) {
-	fetchCount := maxResults
-	if len(opt.AllowDomains) > 0 && fetchCount < 15 {
-		fetchCount = maxResults * 3
-		if fetchCount > 20 {
-			fetchCount = 20
-		}
-	}
-	endpoint := fmt.Sprintf("https://api.search.brave.com/res/v1/web/search?q=%s&count=%d", url.QueryEscape(query), fetchCount)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-Subscription-Token", strings.TrimSpace(opt.APIKey))
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("Brave Search HTTP %d", resp.StatusCode)
-	}
-	var payload struct {
-		Web struct {
-			Results []struct {
-				Title       string `json:"title"`
-				URL         string `json:"url"`
-				Description string `json:"description"`
-			} `json:"results"`
-		} `json:"web"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload); err != nil {
-		return nil, err
-	}
-	var out []api.WebSource
-	for _, r := range payload.Web.Results {
-		if strings.TrimSpace(r.URL) == "" {
-			continue
-		}
-		out = append(out, api.WebSource{
-			Title:   strings.TrimSpace(r.Title),
-			URL:     strings.TrimSpace(r.URL),
-			Snippet: truncateRunes(strings.TrimSpace(r.Description), 240),
 		})
 	}
 	return out, nil

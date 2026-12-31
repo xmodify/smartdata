@@ -262,7 +262,7 @@ class AiSettingController extends Controller
         }
 
         $provider = strtolower(trim((string) $request->input('web_search_provider', 'tavily')));
-        if (!in_array($provider, ['tavily', 'brave', 'searxng'], true)) {
+        if (!in_array($provider, ['tavily', 'searxng'], true)) {
             return response()->json(['success' => false, 'message' => 'ผู้ให้บริการ Web Search ไม่ถูกต้อง'], 422);
         }
 

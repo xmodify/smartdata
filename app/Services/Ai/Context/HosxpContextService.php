@@ -372,6 +372,13 @@ class HosxpContextService
 - ovstdiag: การวินิจฉัยโรค OPD (vn, hn, icd10, diagtype [1=Principle Dx, 2=Co-morbidity, 3=Complication], vstdate)
 - kskdepartment: แผนกตรวจ (depcode, department)
   * รหัสแผนกหลัก main_dep: '002'=OPD ทั่วไป, '011'=NCD คลินิกเรื้อรัง, '032'=ARI ทางเดินหายใจ, '033'=ไตเทียม รพ., '024'=ไตเทียมนอก
+- ovst_service_time: ตารางหลักสำหรับวัด **ระยะเวลารอคอย OPD** (vn, depcode, doctor, service_date, service_begin_datetime, service_end_datetime, ovst_service_time_type_code, service_time_minute_total)
+  * ค่า ovst_service_time_type_code จริง: 'OPD-SCREEN' (คัดกรอง), 'OPD-DOCTOR' (พบแพทย์), 'OPD-RX-ENTRY' (คีย์ยา), 'OPD-RX-DISPENSE' (จ่ายยา), 'OPD-FINANCE' (การเงิน), 'OPD-NEW-VISIT', 'OPD-ER', 'OPD-PCU', 'OPD-DENTAL', 'OPD-NCD'
+  * กรองวันที่ด้วย `service_date BETWEEN ... AND ...` เสมอ ห้ามใช้ DATE()/YEAR() และตัดเคส ER ออก (`NOT EXISTS (SELECT 1 FROM er_regist er WHERE er.vn = o.vn)`)
+  * OPD-SCREEN กับ OPD-DOCTOR มักอยู่คนละ `depcode` ดังนั้นให้ `GROUP BY vn` ใน subquery แล้วดึง `MAX(CASE WHEN ovst_service_time_type_code = 'OPD-DOCTOR' THEN depcode END)` เป็นแผนกตรวจ
+- rx_stat: เวลาจ่ายยา/ทบทวนใบสั่งยาเสร็จ (`vn`, `review_finish_datetime`) ใช้คู่กับ `ovst_service_time` เพื่อหาเวลารับยาเสร็จ
+- opd_dep_queue: คิวผู้ป่วยที่กำลังรออยู่รายแผนกในวันปัจจุบัน (ดูคิวรอเรียลไทม์)
+- ovstost / ovstist: ตารางชื่อสถานะการจำหน่าย/ประเภทการมา OPD (`ovst.ovstost`, `ovst.ovstist`)
 
 3. ผู้ป่วยใน (IPD):
 - ipt: การรับไว้รักษา (an, hn, vn, regdate [วันที่รับไว้], regtime, dchdate [วันที่จำหน่าย], dchtime, dchstts, dchtype ['04'=Refer], dch_doctor, ward, pttype, spclty, adjrw, confirm_discharge ['N'=ครองเตียงอยู่ หรือ dchdate IS NULL], prediag [อาการแรกรับ], provision_dx [การวินิจฉัยแรกรับก่อน Admit ที่แพทย์สั่ง เช่น 'Sepsis c UTI', 'Pneumonia'], provision_dx_icd [รหัส ICD-10 แรกรับ เช่น 'A419', 'J189'])

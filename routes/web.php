@@ -837,6 +837,10 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
                 Route::get('/failures', [App\Http\Controllers\Admin\AiFailureController::class, 'index'])->name('admin.ai.failures');
                 Route::put('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'update'])->name('admin.ai.failures.update');
                 Route::delete('/failures/{id}', [App\Http\Controllers\Admin\AiFailureController::class, 'destroy'])->name('admin.ai.failures.destroy');
+                Route::get('/schema-explorer', [App\Http\Controllers\Admin\SchemaExplorerController::class, 'index'])->name('admin.ai.schema_explorer');
+                Route::get('/schema-explorer/tables', [App\Http\Controllers\Admin\SchemaExplorerController::class, 'tables'])->name('admin.ai.schema_explorer.tables');
+                Route::get('/schema-explorer/columns', [App\Http\Controllers\Admin\SchemaExplorerController::class, 'columns'])->name('admin.ai.schema_explorer.columns');
+                Route::post('/schema-explorer/ask', [App\Http\Controllers\Admin\SchemaExplorerController::class, 'ask'])->name('admin.ai.schema_explorer.ask');
                 Route::post('/settings', [App\Http\Controllers\Admin\AiSettingController::class, 'update'])->name('admin.ai.settings.update');
                 Route::post('/settings/test', [App\Http\Controllers\Admin\AiSettingController::class, 'testConnection'])->name('admin.ai.settings.test');
                 Route::post('/settings/test-web-search', [App\Http\Controllers\Admin\AiSettingController::class, 'testWebSearch'])->name('admin.ai.settings.test_web_search');

@@ -331,7 +331,8 @@ class ModuleRegistrySeeder extends Seeder
                     ['code' => 'admin.ai_settings', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'ตั้งค่า AI Engine (On-Premise)', 'icon' => 'fas fa-robot', 'route_name' => 'admin.ai.settings', 'active_pattern' => 'admin.ai.settings*', 'sort_order' => 12],
                     ['code' => 'admin.ai_bms_sessions', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'BMS Session (HOSxP)', 'icon' => 'fas fa-shield-alt', 'route_name' => 'admin.ai.bms_sessions', 'active_pattern' => 'admin.ai.bms_sessions*', 'sort_order' => 13],
                     ['code' => 'admin.ai_failures', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'คำถามที่ดองกี้ตอบพลาด', 'icon' => 'fas fa-bug', 'route_name' => 'admin.ai.failures', 'active_pattern' => 'admin.ai.failures*', 'sort_order' => 14],
-                    ['code' => 'admin.licenses', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 15],
+                    ['code' => 'admin.ai_schema_explorer', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'Schema Explorer (3 DB)', 'icon' => 'fas fa-database', 'route_name' => 'admin.ai.schema_explorer', 'active_pattern' => 'admin.ai.schema_explorer*', 'sort_order' => 15],
+                    ['code' => 'admin.licenses', 'group_label' => 'ผู้ดูแลโปรแกรม', 'name' => 'License System', 'icon' => 'fas fa-key', 'route_name' => 'license.index', 'active_pattern' => 'license.*', 'sort_order' => 16],
                 ],
             ],
         ];

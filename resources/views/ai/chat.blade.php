@@ -9,6 +9,7 @@
     $accessibleAgents = $accessibleAgents ?? [];
     $prefillQuery = $prefillQuery ?? '';
     $chatAccent = $agentConfig['accent'] ?? '#094a88';
+    $webSearchEnabled = \App\Models\AiSetting::get('web_search_enabled', 'N') === 'Y';
 @endphp
 <div class="container-fluid px-1 px-md-3 py-1 py-md-3 ai-chat-shell">
     <div class="row h-100 g-3">
@@ -279,9 +280,17 @@
                                     <div class="small fw-bold text-muted mb-2"><i class="fas fa-globe me-1 text-primary"></i> แหล่งอ้างอิงจากเว็บ (ผ่าน Privacy Gate):</div>
                                     <div class="d-flex flex-column gap-1">
                                         @foreach($msg->sources['web_sources'] as $wsIdx => $ws)
-                                        <a href="{{ $ws['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate">
-                                            [{{ $wsIdx + 1 }}] {{ $ws['title'] ?? $ws['url'] ?? '' }}
+                                        @php
+                                            $wsUrl = (string) ($ws['url'] ?? '');
+                                            $wsSafe = preg_match('#^https?://#i', $wsUrl) === 1;
+                                        @endphp
+                                        @if($wsSafe)
+                                        <a href="{{ $wsUrl }}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate">
+                                            [{{ $wsIdx + 1 }}] {{ $ws['title'] ?? $wsUrl }}
                                         </a>
+                                        @else
+                                        <span class="small text-muted text-truncate">[{{ $wsIdx + 1 }}] {{ $ws['title'] ?? '' }}</span>
+                                        @endif
                                         @endforeach
                                     </div>
                                 </div>
@@ -305,6 +314,12 @@
                             <button type="button" class="btn btn-light border-0 px-3 text-secondary d-flex align-items-center justify-content-center" onclick="document.getElementById('chatImageInput').click()" title="แนบหรือวางรูปภาพ (Ctrl+V) สูงสุด 3 รูป">
                                 <i class="fas fa-image"></i>
                             </button>
+                            @if($webSearchEnabled)
+                            <button type="button" id="chatWebSearchBtn" class="btn btn-light border-0 px-2 px-sm-3 text-secondary d-flex align-items-center justify-content-center gap-1" onclick="toggleChatWebSearch()" aria-pressed="false" title="ค้นหาข้อมูลสาธารณะจากเว็บ (ผ่าน Privacy Gate • ห้ามใส่ข้อมูลคนไข้)">
+                                <i class="fas fa-globe"></i>
+                                <span class="d-none d-sm-inline small fw-semibold">ค้นเว็บ</span>
+                            </button>
+                            @endif
                             <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-2 px-md-3 bg-light" rows="1" placeholder="{{ $agentConfig['placeholder'] ?? 'พิมพ์คำถาม หรือวางรูปภาพ (Ctrl+V)...' }}" style="resize: none;"></textarea>
                             <button type="button" id="sendBtn" class="btn btn-primary px-3 px-md-4 border-0 d-flex align-items-center justify-content-center" onclick="handleChatSubmit(event)">
                                 <i class="fas fa-paper-plane fa-lg"></i>
@@ -587,8 +602,40 @@ function resizeChatImage(file, maxSide = 1600) {
     });
 }
 
+window.chatWebSearchOn = false;
+const defaultChatPlaceholder = document.getElementById('messageInput')?.getAttribute('placeholder') || '';
+
+function setChatWebSearch(on) {
+    window.chatWebSearchOn = Boolean(on);
+    const btn = document.getElementById('chatWebSearchBtn');
+    const input = document.getElementById('messageInput');
+    if (btn) {
+        btn.setAttribute('aria-pressed', window.chatWebSearchOn ? 'true' : 'false');
+        btn.classList.toggle('btn-primary', window.chatWebSearchOn);
+        btn.classList.toggle('text-white', window.chatWebSearchOn);
+        btn.classList.toggle('btn-light', !window.chatWebSearchOn);
+        btn.classList.toggle('text-secondary', !window.chatWebSearchOn);
+    }
+    if (input) {
+        input.placeholder = window.chatWebSearchOn
+            ? 'ค้นหาข้อมูลสาธารณะจากเว็บ (ห้ามใส่ข้อมูลคนไข้ / HN / CID)...'
+            : defaultChatPlaceholder;
+    }
+}
+
+function toggleChatWebSearch() {
+    if (!window.chatWebSearchOn && pendingChatImages.length > 0) {
+        alert('ไม่สามารถค้นหาเว็บพร้อมรูปภาพแนบได้ (PDPA) กรุณาลบรูปภาพก่อนครับ');
+        return;
+    }
+    setChatWebSearch(!window.chatWebSearchOn);
+}
+
 async function addChatImages(fileList) {
     const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+    if (files.length && window.chatWebSearchOn) {
+        setChatWebSearch(false);
+    }
     for (const f of files) {
         if (pendingChatImages.length >= 3) break;
         const item = await resizeChatImage(f);
@@ -676,7 +723,7 @@ function handleChatSubmit(e) {
 
     appendUserMessage(displayMsg, imagesToSend.map(it => it.preview));
 
-    const mode = window.nextChatMode || (document.querySelector('input[name="chat_mode"]:checked') || document.querySelector('input[name="chat_mode"]'))?.value || 'smart';
+    const mode = window.nextChatMode || (window.chatWebSearchOn && !imagesToSend.length ? 'web' : ((document.querySelector('input[name="chat_mode"]:checked') || document.querySelector('input[name="chat_mode"]'))?.value || 'smart'));
     window.nextChatMode = null;
     const targetDb = document.getElementById('target_db')?.value || 'auto';
     const activeModuleCode = @json($activeModuleCode);
@@ -814,7 +861,7 @@ function handleChatSubmit(e) {
 
 function sendQuickPrompt(promptText, modeOrDbChoice = null) {
     // ฐานข้อมูลถูกล็อกตามดองกี้ของโมดูล — รับเฉพาะโหมดคำตอบ
-    if (modeOrDbChoice && ['smart', 'sql', 'rag', 'general'].includes(modeOrDbChoice)) {
+    if (modeOrDbChoice && ['smart', 'sql', 'rag', 'general', 'web'].includes(modeOrDbChoice)) {
         window.nextChatMode = modeOrDbChoice;
     }
     document.getElementById('messageInput').value = promptText;
@@ -964,7 +1011,12 @@ function appendAssistantMessage(data) {
             <div class="small fw-bold text-muted mb-2"><i class="fas fa-globe me-1 text-primary"></i> แหล่งอ้างอิงจากเว็บ (ผ่าน Privacy Gate):</div>
             <div class="d-flex flex-column gap-1">`;
         data.web_sources.forEach((ws, i) => {
-            extraHtml += `<a href="${escapeHtml(ws.url || '#')}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate">[${i + 1}] ${escapeHtml(ws.title || ws.url || '')}</a>`;
+            const href = String(ws.url || '');
+            if (/^https?:\/\//i.test(href)) {
+                extraHtml += `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate">[${i + 1}] ${escapeHtml(ws.title || href)}</a>`;
+            } else {
+                extraHtml += `<span class="small text-muted text-truncate">[${i + 1}] ${escapeHtml(ws.title || '')}</span>`;
+            }
         });
         extraHtml += `</div></div>`;
     }

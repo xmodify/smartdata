@@ -68,7 +68,7 @@ type ImageAttachment struct {
 // WebSearchOptions enables strictly opt-in, privacy-gated web search inside the agent loop.
 type WebSearchOptions struct {
 	Enabled      bool     `json:"enabled,omitempty"`
-	Provider     string   `json:"provider,omitempty"` // searxng | tavily | brave
+	Provider     string   `json:"provider,omitempty"` // searxng | tavily
 	BaseURL      string   `json:"base_url,omitempty"`
 	APIKey       string   `json:"api_key,omitempty"`
 	AllowDomains []string `json:"allow_domains,omitempty"`

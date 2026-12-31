@@ -336,6 +336,48 @@ class ChatOrchestrator
             }
         }
 
+        $llmConfig = $this->goClient->buildLlmConfig(['_rotate' => true]);
+        $llmProvider = (string) ($llmConfig['provider'] ?? '');
+        $systemPrompt = $agent->systemPrompt();
+
+        if (in_array($moduleCode, ['hosxp', 'mra'], true)) {
+            $clinicalAccess = app(ClinicalAccessService::class);
+            $emrAccess = $clinicalAccess->evaluate($user, $channel, $llmProvider);
+            $isEmrLookup = $clinicalAccess->isIndividualEmrQuery($messageText);
+
+            if ($isEmrLookup && !$emrAccess['allowed']) {
+                \Illuminate\Support\Facades\Log::info('ai.emr.denied', [
+                    'user_id' => $user->id,
+                    'module' => $moduleCode,
+                    'channel' => $channel,
+                    'provider' => $llmProvider,
+                    'reason' => $emrAccess['reason'],
+                    'profession' => $emrAccess['profession_code'],
+                ]);
+
+                return [
+                    'early_response' => [
+                        'success' => false,
+                        'mode' => 'general',
+                        'module_code' => $moduleCode,
+                        'content' => (string) $emrAccess['message'],
+                    ],
+                ];
+            }
+
+            if ($isEmrLookup && $emrAccess['allowed']) {
+                \Illuminate\Support\Facades\Log::info('ai.emr.allowed', [
+                    'user_id' => $user->id,
+                    'module' => $moduleCode,
+                    'channel' => $channel,
+                    'profession' => $emrAccess['profession_code'],
+                    'has_doctor_code' => !empty($emrAccess['doctor_code']),
+                ]);
+            }
+
+            $systemPrompt .= $clinicalAccess->promptContext($emrAccess);
+        }
+
         $payload = [
             'module_code' => $moduleCode,
             'question' => $taggedQuestion,
@@ -352,13 +394,13 @@ class ChatOrchestrator
                 'allowed_tables_by_db' => $agent->allowedTablesByDb() ?: new \stdClass(),
                 'sql_keywords' => array_values($agent->sqlKeywords()),
                 'domain_keywords' => $this->normalizeKeywordWeights($agent->domainKeywords()),
-                'system_prompt' => $agent->systemPrompt(),
+                'system_prompt' => $systemPrompt,
             ],
             'directory' => $directory,
             'allowed_module_codes' => array_values($allowedModuleCodes),
             'history' => $history,
             'doc_id' => $docId,
-            'llm' => $this->goClient->buildLlmConfig(['_rotate' => true]),
+            'llm' => $llmConfig,
             'rag' => array_merge([
                 'top_k' => (int) AiSetting::get('rag_top_k', 4),
                 'min_score' => (float) AiSetting::get('rag_min_score', 0.55),

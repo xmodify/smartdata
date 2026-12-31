@@ -19,7 +19,7 @@ class PermissionService
     /** เมนูของโมดูลผู้ดูแลระบบที่เฉพาะผู้ดูแลโปรแกรมเข้าได้ (ผู้ดูแลระบบ = จัดการผู้ใช้ + ฐานความรู้ AI + ทุกโมดูลงาน) */
     public const SUPER_ADMIN_SUB_MODULES = [
         'admin.system', 'admin.monitor', 'admin.ai_settings',
-        'admin.ai_bms_sessions', 'admin.ai_failures', 'admin.licenses',
+        'admin.ai_bms_sessions', 'admin.ai_failures', 'admin.ai_schema_explorer', 'admin.licenses',
     ];
 
     /** เมนูที่เจ้าหน้าที่ที่เปิดใช้งานทุกคนได้อัตโนมัติ — ไม่ต้องแสดงให้เลือกในหน้ากำหนดสิทธิ์ */

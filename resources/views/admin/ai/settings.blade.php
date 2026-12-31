@@ -364,7 +364,6 @@
                                                     <label class="form-label small fw-bold text-muted mb-1" for="web_search_provider">ผู้ให้บริการค้นหา</label>
                                                     <select id="web_search_provider" name="web_search_provider" class="form-select form-select-sm bg-light" onchange="updateWebSearchFields()">
                                                         <option value="tavily" {{ $webSearchProvider === 'tavily' ? 'selected' : '' }}>Tavily API (แนะนำ)</option>
-                                                        <option value="brave" {{ $webSearchProvider === 'brave' ? 'selected' : '' }}>Brave Search</option>
                                                         <option value="searxng" {{ $webSearchProvider === 'searxng' ? 'selected' : '' }}>SearXNG (JSON)</option>
                                                     </select>
                                                 </div>
@@ -375,7 +374,7 @@
                                                 <div class="col-md-7" id="web_search_key_group">
                                                     <label class="form-label small fw-bold text-muted mb-1" for="web_search_api_key">API Key</label>
                                                     <div class="input-group input-group-sm">
-                                                        <input type="password" id="web_search_api_key" name="web_search_api_key" value="{{ $webSearchApiKey }}" class="form-control bg-light font-monospace" placeholder="วางคีย์ tvly-... หรือ Brave key">
+                                                        <input type="password" id="web_search_api_key" name="web_search_api_key" value="{{ $webSearchApiKey }}" class="form-control bg-light font-monospace" placeholder="วางคีย์ tvly-...">
                                                         <button class="btn btn-light border" type="button" onclick="togglePassword('web_search_api_key', this)"><i class="fas fa-eye"></i></button>
                                                     </div>
                                                 </div>
@@ -1275,14 +1274,8 @@ function updateWebSearchFields() {
     const provider = document.getElementById('web_search_provider')?.value || 'tavily';
     const urlGroup = document.getElementById('web_search_url_group');
     const keyGroup = document.getElementById('web_search_key_group');
-    const keyInput = document.getElementById('web_search_api_key');
     if (urlGroup) urlGroup.style.display = provider === 'searxng' ? '' : 'none';
     if (keyGroup) keyGroup.style.display = provider === 'searxng' ? 'none' : '';
-    if (keyInput) {
-        keyInput.placeholder = provider === 'tavily'
-            ? 'วางคีย์ tvly-...'
-            : 'วางคีย์ Brave Search API';
-    }
 }
 
 function testWebSearch() {

@@ -422,7 +422,7 @@ class GoAiClient
     }
 
     /**
-     * Test safe Web Search (Tavily / Brave / SearXNG) through Go /v1/web-search.
+     * Test safe Web Search (Tavily / SearXNG) through Go /v1/web-search.
      */
     public function testWebSearch(array $webSearch, string $query = 'เกณฑ์ MRA สปสช.'): array
     {

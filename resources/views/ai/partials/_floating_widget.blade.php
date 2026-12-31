@@ -9,6 +9,7 @@
     $aiModuleName = $aiModuleName ?? $aiAgentConfig['short_name'];
     $aiHeaderColor = $aiAgentConfig['accent'] ?? '#094a88';
     $aiQuickPrompts = $aiAgentConfig['quick_prompts'] ?? [];
+    $widgetWebSearchEnabled = \App\Models\AiSetting::get('web_search_enabled', 'N') === 'Y';
 @endphp
 <div id="smartdata-copilot-widget" style="position: fixed; bottom: 25px; right: 25px; z-index: 1060; font-family: inherit;">
     <!-- Floating Trigger Button with AI Badge (Desktop >= 992px; Mobile/Tablet uses Bottom Nav Bar) -->
@@ -105,6 +106,11 @@
                     <button type="button" class="btn btn-light border rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 text-secondary" style="width: 38px; height: 38px;" onclick="document.getElementById('widgetImageInput').click()" title="แนบหรือวางรูปภาพ (Ctrl+V)">
                         <i class="fas fa-image" style="font-size: 0.9rem;"></i>
                     </button>
+                    @if($widgetWebSearchEnabled)
+                    <button type="button" id="widgetWebSearchBtn" class="btn btn-light border rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 text-secondary" style="width: 38px; height: 38px;" onclick="toggleWidgetWebSearch()" aria-pressed="false" title="ค้นหาข้อมูลสาธารณะจากเว็บ (ผ่าน Privacy Gate)">
+                        <i class="fas fa-globe" style="font-size: 0.9rem;"></i>
+                    </button>
+                    @endif
                     <input type="text" id="widgetMessageInput" class="form-control rounded-pill border py-2 px-3 shadow-none flex-grow-1" placeholder="{{ $aiAgentConfig['placeholder'] ?? 'พิมพ์คำถาม หรือวางรูปภาพ...' }}" style="font-size: 0.85rem; border-color: #d1d5db; background: #ffffff;" autocomplete="off">
                     <button type="submit" class="btn rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 42px; height: 42px; background: {{ $aiHeaderColor }}; color: #ffffff; border: none; transition: transform 0.2s ease;">
                         <i class="fas fa-paper-plane" style="font-size: 0.9rem;"></i>
@@ -186,7 +192,9 @@ const widgetAgentConfig = @json($aiAgentConfig);
 const widgetModuleCode = @json($aiModuleCode);
 const widgetAccentColor = @json($aiHeaderColor);
 let widgetSessionUuid = 'widget-' + widgetModuleCode + '-' + Math.random().toString(36).substr(2, 9);
-let widgetNextMode = 'smart';
+let widgetNextMode = null;
+let widgetWebSearchOn = false;
+const defaultWidgetPlaceholder = @json($aiAgentConfig['placeholder'] ?? 'พิมพ์คำถาม หรือวางรูปภาพ...');
 window.smartdataLogoUrl = "{{ $donkeyImgUrl }}";
 var smartdataLogoUrl = window.smartdataLogoUrl;
 const isWidgetAdmin = {{ (auth()->check() && auth()->user()->role === 'admin') ? 'true' : 'false' }};
@@ -373,8 +381,38 @@ function resizeWidgetImage(file, maxSide = 1400) {
     });
 }
 
+function setWidgetWebSearch(on) {
+    widgetWebSearchOn = Boolean(on);
+    const btn = document.getElementById('widgetWebSearchBtn');
+    const input = document.getElementById('widgetMessageInput');
+    if (btn) {
+        btn.setAttribute('aria-pressed', widgetWebSearchOn ? 'true' : 'false');
+        btn.classList.toggle('btn-primary', widgetWebSearchOn);
+        btn.classList.toggle('text-white', widgetWebSearchOn);
+        btn.classList.toggle('btn-light', !widgetWebSearchOn);
+        btn.classList.toggle('text-secondary', !widgetWebSearchOn);
+    }
+    if (input) {
+        input.placeholder = widgetWebSearchOn
+            ? 'ค้นหาเว็บสาธารณะ (ห้ามข้อมูลคนไข้)...'
+            : defaultWidgetPlaceholder;
+    }
+}
+
+function toggleWidgetWebSearch() {
+    if (!widgetWebSearchOn && pendingWidgetImages.length > 0) {
+        alert('ไม่สามารถค้นหาเว็บพร้อมรูปภาพแนบได้ (PDPA) กรุณาลบรูปภาพก่อนครับ');
+        return;
+    }
+    setWidgetWebSearch(!widgetWebSearchOn);
+}
+
 async function addWidgetImages(fileList) {
-    for (const f of Array.from(fileList || []).filter(x => x && x.type && x.type.startsWith('image/'))) {
+    const imgs = Array.from(fileList || []).filter(x => x && x.type && x.type.startsWith('image/'));
+    if (imgs.length && widgetWebSearchOn) {
+        setWidgetWebSearch(false);
+    }
+    for (const f of imgs) {
         if (pendingWidgetImages.length >= 3) break;
         const item = await resizeWidgetImage(f);
         if (item) pendingWidgetImages.push(item);
@@ -435,8 +473,8 @@ function handleWidgetSubmit(e) {
     input.value = '';
     pendingWidgetImages = [];
     renderWidgetImagePreview();
-    const modeToSend = widgetNextMode || 'smart';
-    widgetNextMode = 'smart';
+    const modeToSend = widgetNextMode || (widgetWebSearchOn && !imagesToSend.length ? 'web' : 'smart');
+    widgetNextMode = null;
 
     appendWidgetMessage('user', displayText, '', imagesToSend.map(it => it.preview));
     const loading = appendWidgetLoading();
@@ -559,6 +597,16 @@ function handleWidgetSubmit(e) {
                 `<span class="badge bg-info-subtle text-info border px-2 py-1" style="font-size: 0.68rem;"><i class="fas fa-file-alt me-1"></i>${escapeHtmlWidget(src.title || 'เอกสาร')}</span>`
             ).join(' ');
             extraHtml += `<div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1">${badges}</div>`;
+        }
+        if (Array.isArray(data.web_sources) && data.web_sources.length > 0) {
+            const links = data.web_sources.map((ws, i) => {
+                const href = String(ws.url || '');
+                if (/^https?:\/\//i.test(href)) {
+                    return `<a href="${escapeHtmlWidget(href)}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate" style="font-size: 0.72rem;">[${i + 1}] ${escapeHtmlWidget(ws.title || href)}</a>`;
+                }
+                return `<span class="small text-muted text-truncate" style="font-size: 0.72rem;">[${i + 1}] ${escapeHtmlWidget(ws.title || '')}</span>`;
+            }).join('');
+            extraHtml += `<div class="mt-2 pt-2 border-top"><div class="small fw-bold text-muted mb-1" style="font-size: 0.7rem;"><i class="fas fa-globe me-1 text-primary"></i>แหล่งอ้างอิงจากเว็บ (ผ่าน Privacy Gate):</div><div class="d-flex flex-column gap-1">${links}</div></div>`;
         }
 
         appendWidgetMessage('assistant', reply, extraHtml);
