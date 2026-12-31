@@ -78,7 +78,11 @@ func Build(in Input) Output {
 			if isNumeric(v) && !codeColRe.MatchString(k) && measureColRe.MatchString(k) {
 				parts = append(parts, fmt.Sprintf("%s: **%s**", label, formatNumber(v)))
 			} else {
-				parts = append(parts, fmt.Sprintf("%s: **%s**", label, str(v)))
+				val := strings.TrimSpace(str(v))
+				if val == "" {
+					val = "-"
+				}
+				parts = append(parts, fmt.Sprintf("%s: **%s**", label, val))
 			}
 		}
 		return Output{Text: fmt.Sprintf("📊 สรุปข้อมูล%s: %s%s", scopePrefix, strings.Join(parts, " | "), chart), AppendHints: true}

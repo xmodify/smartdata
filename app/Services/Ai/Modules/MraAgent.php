@@ -52,7 +52,7 @@ class MraAgent extends AbstractModuleAgent
         return [
             'mysql' => [
                 'mra_audits', 'mra_audit_sections', 'mra_audit_details',
-                'mra_audit_codes', 'mra_sections', 'mra_criteria',
+                'mra_audit_codes', 'mra_sections', 'mra_criteria', 'mra_queue',
             ],
             'hosxp' => [
                 'ovst', 'vn_stat', 'opdscreen', 'opdscreen_audit', 'ovstdiag', 'kskdepartment',

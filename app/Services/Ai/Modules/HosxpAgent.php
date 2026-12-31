@@ -85,7 +85,9 @@ class HosxpAgent extends AbstractModuleAgent
             // รายงานกลุ่มโรคและตาราง Lookup มาตรฐาน
             'rpt_504_code', 'rpt_504_name', 'rpt_505_code', 'rpt_505_name',
             'doctor_position', 'drinking_type', 'holiday', 'marrystatus', 'nationality',
-            'occupation', 'religion', 'sex', 'smoking_type',
+            'occupation', 'religion', 'sex', 'smoking_type', 'thaiaddress',
+            // การเงิน ใบเสร็จรับเงิน และลูกหนี้
+            'rcpt_print', 'rcpt_print_detail', 'rcpt_debt', 'rcpt_arrear', 'paidst',
         ];
     }
 

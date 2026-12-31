@@ -49,6 +49,7 @@ class WelfareAgent extends AbstractModuleAgent
             'welfare_transactions',
             'welfare_claims',
             'welfare_loans',
+            'welfare_loan_queues',
             'welfare_loan_installments',
         ];
     }

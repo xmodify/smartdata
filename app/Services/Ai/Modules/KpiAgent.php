@@ -51,6 +51,7 @@ class KpiAgent extends AbstractModuleAgent
     {
         return [
             'kpi_items',
+            'kpi_item_users',
             'kpi_templates',
             'kpi_results',
             'kpi_teams',

@@ -50,6 +50,17 @@ var ragKeywords = []string{
 	"ทำยังไง", "ทำอย่างไร", "ต้องทำยังไง", "กดตรงไหน", "กรอกตรงไหน", "เข้าเมนูไหน",
 }
 
+// strictRagKeywords exclude "ขั้นตอน" so analytical SQL queries like "แยกตามขั้นตอน" stay in IntentSQL.
+var strictRagKeywords = func() []string {
+	out := make([]string, 0, len(ragKeywords))
+	for _, k := range ragKeywords {
+		if k != "ขั้นตอน" {
+			out = append(out, k)
+		}
+	}
+	return out
+}()
+
 // howToRe matches UI/usage questions (even when an entity name sits between the verb and ยังไง/อย่างไร, e.g. "กรอก KPI ยังไง").
 var howToRe = regexp.MustCompile(`(?i)(กรอก|บันทึก|ใช้งาน|ทำ|แก้|แก้ไข|ลบ|ส่ง|เปิด|ตั้งค่า|คีย์|รายงาน).{0,24}(ยังไง|อย่างไร)|วิธี(กรอก|ใช้งาน|บันทึก|ส่ง|ทำ|ตั้งค่า)|กดตรงไหน|กรอกตรงไหน|เข้าเมนูไหน|\bhow\s+to\b`)
 
@@ -82,6 +93,49 @@ func containsAny(q string, words []string) bool {
 	return false
 }
 
+func isPureASCIIWord(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAlphaNum := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'
+		if !isAlphaNum {
+			return false
+		}
+	}
+	return true
+}
+
+func isASCIIWordChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func containsKeyword(q, k string) bool {
+	if k == "" {
+		return false
+	}
+	if !isPureASCIIWord(k) {
+		return strings.Contains(q, k)
+	}
+	// Match ASCII word tokens with ASCII boundaries so "er" does NOT match inside "kpi_item_users" or "transfer".
+	offset := 0
+	for {
+		idx := strings.Index(q[offset:], k)
+		if idx < 0 {
+			return false
+		}
+		start := offset + idx
+		end := start + len(k)
+		leftOK := start == 0 || !isASCIIWordChar(q[start-1])
+		rightOK := end == len(q) || !isASCIIWordChar(q[end])
+		if leftOK && rightOK {
+			return true
+		}
+		offset = start + 1
+	}
+}
+
 // MatchScore scores how well a question belongs to a module (weighted keyword hits).
 func MatchScore(question string, keywords map[string]int) int {
 	q := strings.ToLower(strings.TrimSpace(question))
@@ -91,7 +145,7 @@ func MatchScore(question string, keywords map[string]int) int {
 	score := 0
 	for kw, w := range keywords {
 		k := strings.ToLower(kw)
-		if k != "" && strings.Contains(q, k) {
+		if containsKeyword(q, k) {
 			score += w
 		}
 	}
@@ -178,13 +232,12 @@ func Route(text string, agent api.AgentInfo, dir []api.DirectoryEntry, history [
 	if containsAny(q, draftPatterns) {
 		return Decision{Intent: IntentGeneral, SkipRAG: true}
 	}
-	if containsAny(q, ragKeywords) || howToRe.MatchString(q) {
+	isAnalytical := agent.SQLCapable && (patientIDRe.MatchString(q) || containsAny(q, lower(agent.SQLKeywords)) || containsAny(q, analyticalKeywords) || followUp)
+	if containsAny(q, strictRagKeywords) || howToRe.MatchString(q) || (strings.Contains(q, "ขั้นตอน") && !isAnalytical) {
 		return Decision{Intent: IntentRAG}
 	}
-	if agent.SQLCapable {
-		if patientIDRe.MatchString(q) || containsAny(q, lower(agent.SQLKeywords)) || containsAny(q, analyticalKeywords) || followUp {
-			return Decision{Intent: IntentSQL}
-		}
+	if isAnalytical {
+		return Decision{Intent: IntentSQL}
 	}
 	return Decision{Intent: IntentGeneral}
 }

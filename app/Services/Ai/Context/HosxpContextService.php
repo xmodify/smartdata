@@ -477,6 +477,14 @@ class HosxpContextService
 - person_vaccine: ข้อมูลประวัติการรับวัคซีนระดับบุคคล แฟ้ม EPI (person_id, vaccine_code, vaccine_date)
 - village: ข้อมูลหมู่บ้าน (village_id, village_moo, village_name)
 - house: ข้อมูลหลังคาเรือน (house_id, village_id)
+- thaiaddress: ชื่อจังหวัด/อำเภอ/ตำบล (addressid, chwpart, amppart, tmbpart, name, full_name, codetype [1=จังหวัด, 2=อำเภอ, 3=ตำบล]) — ใช้สรุปสถิติพื้นที่ ไม่แสดงบ้านเลขที่รายคน
+
+การเงิน ใบเสร็จรับเงิน และลูกหนี้ (Billing & Receipts):
+- rcpt_print: หัวใบเสร็จรับเงิน (finance_number, rcpno, vn, hn, bill_date_time, bill_amount, total_amount, discount, remain_money, pttype, department, status)
+- rcpt_print_detail: รายละเอียดใบเสร็จแยกหมวดรายได้ (finance_number, rcpno, vn, income, paidst, rcptamt, discount, total_amount)
+- rcpt_debt: ตั้งหนี้/ใบแจ้งหนี้ (debt_id, vn, hn, debt_date, debt_date_time, amount, paid, discount_amount, total_amount, pttype, department, ar_transfer)
+- rcpt_arrear: ลูกหนี้ค้างชำระ (arrear_id, vn, an, hn, arrear_date, amount, paid, rcpno, receive_money_date)
+- paidst: ชื่อสถานะการชำระเงินของ `opitemrece.paidst` / `rcpt_print_detail.paidst` (paidst, name)
 
 ---------------------------------------------------------
 * กฎสำคัญ Hospital Domain Rules & Best Practices:
@@ -524,8 +532,21 @@ class HosxpContextService
    - ชาร์ตรอ Audit: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '' AND (idd.audit_ok IS NULL OR idd.audit_ok <> 'Y'))`
 5. ผู้ป่วยหนัก ICU: ค้นหาจาก `iptbedmove.nbedno LIKE 'ICU%'` หรือ `i.ward = '10'` หรือ `w.name LIKE '%ICU%' OR w.name LIKE '%วิกฤต%'`
 6. รหัสโรคสำคัญ: Stroke (I64, I619, I639) | Sepsis (A419, A415) | Septic Shock (R572) | Pneumonia (J189, J180) | MI (I219) | CHF (I500, I509) | COPD (J449) | Asthma (J459) | Head Injury (S099, S060)
-7. การสืบค้นติดตามผู้ป่วยรายบุคคลด้วย HN หรือ AN (Patient Follow-up & PDPA Privacy):
-   - การสื่อสารด้วย HN หรือ AN เป็นมาตรการตามหลัก Pseudonymization (ข้อมูลรหัสเทียมภายนอกไม่สามารถระบุตัวตนบุคคลได้ ปลอดภัยตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล PDPA)
+7. การสืบค้นติดตามผู้ป่วยรายบุคคลด้วย HN หรือ AN (Patient Follow-up, แผนการรักษา & PDPA Privacy):
+   - การสื่อสารด้วย HN หรือ AN เป็นมาตรการตามหลัก Pseudonymization (ใช้ได้เฉพาะบุคลากรสายวิชาชีพผ่านเว็บ SmartData + Local AI — มาตรการ PDPA: ห้าม SELECT `cid`, `patient_cid`, เบอร์โทร, อีเมล, passport หรือที่อยู่เด็ดขาด!)
+   - **บังคับเวลาวิเคราะห์เคสผู้ป่วยราย AN/HN (กันเดาเพศ/อายุ/การวินิจฉัยผิด!):**
+     (ก) ดึงข้อมูลพื้นฐาน + เพศ + อายุ + การวินิจฉัยแรกรับ เสมอ:
+         SELECT i.an, i.hn, i.vn, CASE p.sex WHEN '1' THEN 'ชาย' WHEN '2' THEN 'หญิง' ELSE 'ไม่ระบุ' END AS sex, TIMESTAMPDIFF(YEAR, p.birthday, CURDATE()) AS age_y, i.regdate, i.dchdate, w.name AS ward_name, i.provision_dx, i.provision_dx_icd, i.prediag, i.confirm_discharge
+         FROM ipt i JOIN patient p ON p.hn = i.hn LEFT JOIN ward w ON w.ward = i.ward WHERE i.an = ? LIMIT 1
+     (ข) ดึงประวัติแพ้ยา (`opd_allergy`): SELECT agent, symptom, note, report_date FROM opd_allergy WHERE hn = ? ORDER BY report_date DESC LIMIT 20 (ห้าม SELECT patient_cid!)
+     (ค) ดึงประวัติการนอน/OPD ย้อนหลังเพื่อดูโรคประจำตัวและแนวโน้ม (จาก `ipt` + `an_stat.pdx` และ `vn_stat.pdx` LIMIT 10 ล่าสุด)
+   - **ตารางแผนการรักษาและการดูแล (Treatment Plan / Progress Note / V/S Trend):**
+     * `ipd_doctor_order`: Progress Note แบบ SOAP ของแพทย์ (`an`, `order_date`, `order_time`, `pn_s` [อาการ], `pn_o` [ตรวจร่างกาย], `pn_a` [ประเมิน], `pn_risk` [ความเสี่ยง], `pn_p` [แผนการรักษา!], `pn_note`, `order_type_list_text`) — ใช้ติดตามแผนการรักษาล่าสุดของแพทย์
+     * `ipd_doctor_order_summary`: สรุปจำนวน/ข้อความคำสั่งแพทย์ One-day และ Continue (`an`, `order_date`, `order_oneday_text`, `order_continue_text`, `total_order_count`, `total_order_med_count`)
+     * `ipd_nurse_note`: แนวโน้มสัญญาณชีพ, น้ำตาล และสมดุลน้ำ I/O (`an`, `note_date`, `note_time`, `temperature`, `pulse`, `respiratory_rate`, `bp_systolic`, `bp_diastolic`, `weight`, `fasting_blood_sugar`, `heart_rate`, `fluid_intake_oral`, `fluid_intake_parenteral`, `fluid_output_urine`, `fluid_output_emesis`, `ipd_nurse_note_diet_text`, `note`)
+     * `ipd_nurse_diagnosis`: ปัญหา/เป้าหมาย/แผนการพยาบาล/การประเมินผล (`an`, `diag_start_datetime`, `diag_finish_datetime`, `diagnosis_text`, `target_text`, `plan_text`, `evaluation_text`, `problem_solved`)
+     * `ipd_do_nurse_plan`: การปฏิบัติตามแผนคำสั่ง (`an`, `plan_date`, `plan_time`, `process_ok`, `is_skip`, `process_note`)
+     * `patient_visit_doctor_note` / `opdscreen_doctor_pe`: บันทึกแพทย์และผลตรวจร่างกาย OPD (`vn`, `doctor_note_text`, `pe`, `pe_ga_text`, `pe_heart_text`, `pe_chest_text`, `pe_ab_text`)
    - ติดตามผลแล็บคนไข้ราย HN หรือ AN (ตาราง lab_head ไม่มีคอลัมน์ an เด็ดขาด! ค้นหาด้วย AN ให้ใช้ WHERE lh.vn = :an OR lh.vn IN (SELECT vn FROM ipt WHERE an = :an)):
      SELECT lh.order_date, lh.order_time, li.lab_items_name, lo.lab_order_result, li.lab_items_unit, li.lab_items_normal_value
      FROM lab_head lh
@@ -545,7 +566,7 @@ class HosxpContextService
      JOIN income i ON i.income = o.income
      WHERE o.hn = ? OR o.an = ?
      GROUP BY i.name ORDER BY total_amount DESC
-   - มาตรการ PDPA: ห้าม SELECT เลขบัตรประชาชน (cid), เบอร์โทร, อีเมล, passport หรือที่อยู่เด็ดขาด (ไม่มีข้อยกเว้น)
+   - มาตรการ PDPA: ห้าม SELECT เลขบัตรประชาชน (cid / patient_cid), เบอร์โทร, อีเมล, passport หรือที่อยู่เด็ดขาด (ไม่มีข้อยกเว้น)
 ";
     }
 }

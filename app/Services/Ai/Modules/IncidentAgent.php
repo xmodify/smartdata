@@ -55,7 +55,8 @@ class IncidentAgent extends AbstractModuleAgent
             'backoffice' => [
                 'risk_rep', 'risk_rep_level', 'risk_rep_program', 'risk_rep_program_sub',
                 'risk_rep_program_subsub', 'risk_rep_location', 'risk_rep_typereason',
-                'risk_rep_typereason_sys', 'risk_status', 'risk_recheck',
+                'risk_rep_typereason_sys', 'risk_rep_department_sub', 'risk_rep_items',
+                'risk_setupincidence_usereffect', 'risk_status', 'risk_recheck',
                 'hrd_department_sub_sub', 'budget_year',
             ],
             // RCA เก็บใน SmartData

@@ -1,7 +1,7 @@
 # โครงสร้างตาราง Backoffice ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=backoffice` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 23 ธ.ค. 2569 16:42 · 91 จาก 1234 ตาราง
+> ฐาน `backoffice` (connection `backoffice`) · สร้างเมื่อ 31 ธ.ค. 2569 23:53 · 92 จาก 1234 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `backoffice_relations.md`
@@ -11,97 +11,98 @@
 
 | ตาราง | ที่มา | แถว (ประมาณ) | ข้อมูลล่าสุด | คำอธิบาย |
 |---|---|--:|---|---|
-| [`asset_article`](#asset_article) | 💻🫏 | 2,977 | 17 พ.ย. 2569 | เก็บข้อมูลครุภัณฑ์โรงพยาบาล |
-| [`asset_care_list`](#asset_care_list) | 💻🫏 | 1,395 | - | วิธีปฏิบัติต่อเครื่องแต่ละเครื่อง |
-| [`asset_care_repair`](#asset_care_repair) | 🫏 | 69 | - | การซ่อมบำรุง |
-| [`asset_depreciate`](#asset_depreciate) | 🫏 | 166,536 | - |  |
-| [`asset_dispose`](#asset_dispose) | 🫏 | 310 | - |  |
+| [`asset_article`](#asset_article) | 💻🫏 | 3,404 | 17 พ.ย. 2569 | เก็บข้อมูลครุภัณฑ์โรงพยาบาล |
+| [`asset_care_list`](#asset_care_list) | 💻🫏 | 1,098 | - | วิธีปฏิบัติต่อเครื่องแต่ละเครื่อง |
+| [`asset_care_repair`](#asset_care_repair) | 🫏 | 107 | - | การซ่อมบำรุง |
+| [`asset_depreciate`](#asset_depreciate) | 🫏 | 157,932 | - |  |
+| [`asset_dispose`](#asset_dispose) | 🫏 | 355 | - |  |
 | [`asset_status`](#asset_status) | 💻🫏 | 8 | - | สถานะ |
 | [`budget_year`](#budget_year) | 💻🫏 | 37 | - |  |
 | [`checkin_device_setting`](#checkin_device_setting) | 💻 | 4 | - |  |
-| [`checkin_device_time_attendance`](#checkin_device_time_attendance) | 💻🫏 | 350,531 | - |  |
-| [`checkin_shift_summary`](#checkin_shift_summary) | 💻🫏 | 260,564 | 20 ธ.ค. 2569 |  |
-| [`gleave_over`](#gleave_over) | 🫏 | 1,347 | - |  |
-| [`gleave_register`](#gleave_register) | 🫏 | 8,486 | - |  |
+| [`checkin_device_time_attendance`](#checkin_device_time_attendance) | 💻🫏 | 352,865 | - |  |
+| [`checkin_shift_summary`](#checkin_shift_summary) | 💻🫏 | 262,036 | 28 ธ.ค. 2569 |  |
+| [`gleave_over`](#gleave_over) | 🫏 | 1,570 | - |  |
+| [`gleave_register`](#gleave_register) | 🫏 | 8,731 | - |  |
 | [`gleave_status`](#gleave_status) | 🫏 | 27 | - | ผู้อำนวยการเลือกอนุมัติ |
 | [`gleave_type`](#gleave_type) | 🫏 | 14 | - |  |
 | [`hrd_department`](#hrd_department) | 💻🫏 | 14 | - | กลุ่มงาน |
 | [`hrd_department_sub`](#hrd_department_sub) | 💻🫏 | 25 | - | หน่วยงาน/ฝ่าย |
 | [`hrd_department_sub_sub`](#hrd_department_sub_sub) | 💻🫏 | 55 | - | ข้อมูลหน่วยงานซึ่งจะใช้เป็นหน่วยเบิกของงานพัสดุด้วย |
-| [`hrd_person`](#hrd_person) | 💻🫏 | 331 | - | ข้อมูลบุคลากร |
+| [`hrd_person`](#hrd_person) | 💻🫏 | 332 | - | ข้อมูลบุคลากร |
 | [`hrd_person_type`](#hrd_person_type) | 💻🫏 | 7 | - | ประเภทบุคลากร ลูกจ้าง ข้าราชการ |
 | [`hrd_position`](#hrd_position) | 💻🫏 | 112 | - | เก็บข้อมูลตำแหน่งบุคลากร |
 | [`hrd_prefix`](#hrd_prefix) | 💻🫏 | 9 | - | เก็บข้อมูลคำนำหน้าชื่อ |
 | [`hrd_status`](#hrd_status) | 💻🫏 | 8 | - | สถานะการทำงาน |
 | [`hrd_tr_train_spacial`](#hrd_tr_train_spacial) | 🫏 | 46 | - | ประวัติการอบรม ความสามารถพิเศษ |
-| [`informcom_repair`](#informcom_repair) | 🫏 | 96 | - |  |
+| [`informcom_repair`](#informcom_repair) | 🫏 | 67 | - |  |
 | [`informcom_service`](#informcom_service) | 🫏 | 71 | - |  |
-| [`informrepair_index`](#informrepair_index) | 🫏 | 2,142 | - | ยี่ห้อยานพาหนะ |
+| [`informrepair_index`](#informrepair_index) | 🫏 | 2,152 | - | ยี่ห้อยานพาหนะ |
 | [`informrepair_service`](#informrepair_service) | 🫏 | 1,418 | - |  |
 | [`informrepair_status`](#informrepair_status) | 🫏 | 8 | - |  |
-| [`map_user_hr_scan`](#map_user_hr_scan) | 💻 | 330 | - |  |
-| [`medicine_distributor`](#medicine_distributor) | 💻🫏 | 266 | - |  |
-| [`medicine_drug`](#medicine_drug) | 💻🫏 | 1,351 | - |  |
-| [`medicine_purchase_order`](#medicine_purchase_order) | 🫏 | 591 | - |  |
-| [`medicine_purchase_order_list`](#medicine_purchase_order_list) | 🫏 | 1,764 | - |  |
-| [`medicine_unit`](#medicine_unit) | 💻 | 1,704 | - |  |
-| [`medicine_unit_name`](#medicine_unit_name) | 💻 | 91 | - |  |
+| [`map_user_hr_scan`](#map_user_hr_scan) | 💻 | 331 | - |  |
+| [`medicine_distributor`](#medicine_distributor) | 💻🫏 | 268 | - |  |
+| [`medicine_drug`](#medicine_drug) | 💻🫏 | 1,352 | - |  |
+| [`medicine_inventory`](#medicine_inventory) | 💻 | 70 | - |  |
+| [`medicine_purchase_order`](#medicine_purchase_order) | 🫏 | 597 | - |  |
+| [`medicine_purchase_order_list`](#medicine_purchase_order_list) | 🫏 | 1,795 | - |  |
+| [`medicine_unit`](#medicine_unit) | 💻🫏 | 1,705 | - |  |
+| [`medicine_unit_name`](#medicine_unit_name) | 💻🫏 | 91 | - |  |
 | [`medicine_warehouse`](#medicine_warehouse) | 💻🫏 | 5 | - |  |
-| [`medicine_warehouse_export`](#medicine_warehouse_export) | 💻🫏 | 11,048 | - |  |
-| [`medicine_warehouse_items`](#medicine_warehouse_items) | 💻🫏 | 2,406 | - |  |
-| [`medicine_warehouse_receive`](#medicine_warehouse_receive) | 💻🫏 | 776 | - |  |
-| [`medicine_warehouse_receive_list`](#medicine_warehouse_receive_list) | 💻🫏 | 3,037 | - |  |
-| [`medicine_warehouse_request`](#medicine_warehouse_request) | 💻🫏 | 1,690 | - |  |
-| [`medicine_warehouse_request_list`](#medicine_warehouse_request_list) | 💻🫏 | 23,646 | - |  |
-| [`meetingroom_service`](#meetingroom_service) | 🫏 | 1,357 | - |  |
+| [`medicine_warehouse_export`](#medicine_warehouse_export) | 💻🫏 | 11,165 | - |  |
+| [`medicine_warehouse_items`](#medicine_warehouse_items) | 💻🫏 | 2,448 | - |  |
+| [`medicine_warehouse_receive`](#medicine_warehouse_receive) | 💻🫏 | 786 | - |  |
+| [`medicine_warehouse_receive_list`](#medicine_warehouse_receive_list) | 💻🫏 | 3,075 | - |  |
+| [`medicine_warehouse_request`](#medicine_warehouse_request) | 💻🫏 | 1,708 | - |  |
+| [`medicine_warehouse_request_list`](#medicine_warehouse_request_list) | 💻🫏 | 23,932 | - |  |
+| [`meetingroom_service`](#meetingroom_service) | 🫏 | 1,362 | - |  |
 | [`operate_job`](#operate_job) | 💻🫏 | 155 | - |  |
-| [`risk_recheck`](#risk_recheck) | 💻🫏 | 494 | - |  |
-| [`risk_rep`](#risk_rep) | 💻🫏 | 2,082 | - |  |
+| [`risk_recheck`](#risk_recheck) | 💻🫏 | 417 | - |  |
+| [`risk_rep`](#risk_rep) | 💻🫏 | 1,230 | - |  |
 | [`risk_rep_department_sub`](#risk_rep_department_sub) | 💻🫏 | 91 | - |  |
-| [`risk_rep_items`](#risk_rep_items) | 💻 | 259 | - |  |
+| [`risk_rep_items`](#risk_rep_items) | 💻🫏 | 403 | - |  |
 | [`risk_rep_level`](#risk_rep_level) | 💻🫏 | 14 | - |  |
 | [`risk_rep_location`](#risk_rep_location) | 💻🫏 | 14 | - |  |
 | [`risk_rep_program`](#risk_rep_program) | 💻🫏 | 9 | - |  |
 | [`risk_rep_program_sub`](#risk_rep_program_sub) | 💻🫏 | 104 | - |  |
-| [`risk_rep_program_subsub`](#risk_rep_program_subsub) | 💻🫏 | 209 | - |  |
+| [`risk_rep_program_subsub`](#risk_rep_program_subsub) | 💻🫏 | 245 | - |  |
 | [`risk_rep_typereason`](#risk_rep_typereason) | 💻🫏 | 8 | - |  |
 | [`risk_rep_typereason_sys`](#risk_rep_typereason_sys) | 🫏 | 10 | - |  |
-| [`risk_setupincidence_usereffect`](#risk_setupincidence_usereffect) | 💻 | 3 | - |  |
+| [`risk_setupincidence_usereffect`](#risk_setupincidence_usereffect) | 💻🫏 | 3 | - |  |
 | [`risk_status`](#risk_status) | 💻🫏 | 5 | - |  |
 | [`salary_all`](#salary_all) | 💻🫏 | 13,784 | - | รายการรับตามประเภทบุคลากร |
 | [`salary_all_pay`](#salary_all_pay) | 💻🫏 | 15,337 | - | รายการรับตามประเภทบุคลากร |
 | [`salary_all_receive`](#salary_all_receive) | 💻🫏 | 24,007 | - | รายการรับตามประเภทบุคลากร |
-| [`shift_schedule`](#shift_schedule) | 🫏 | 1,205 | - |  |
-| [`shift_schedule_allocate`](#shift_schedule_allocate) | 🫏 | 178,729 | - |  |
-| [`shift_schedule_exchange`](#shift_schedule_exchange) | 🫏 | 2,223 | - |  |
+| [`shift_schedule`](#shift_schedule) | 🫏 | 1,221 | - |  |
+| [`shift_schedule_allocate`](#shift_schedule_allocate) | 🫏 | 180,125 | - |  |
+| [`shift_schedule_exchange`](#shift_schedule_exchange) | 🫏 | 2,227 | - |  |
 | [`shift_schedule_exchange_status`](#shift_schedule_exchange_status) | 🫏 | 10 | - |  |
-| [`shift_schedule_summary`](#shift_schedule_summary) | 🫏 | 184,301 | - |  |
-| [`supplies`](#supplies) | 💻🫏 | 1,947 | - | ข้อมูลพัสดุหลักทั้งหมดเป็นตัวต้นหลัก |
+| [`shift_schedule_summary`](#shift_schedule_summary) | 🫏 | 184,848 | - |  |
+| [`supplies`](#supplies) | 💻🫏 | 1,966 | - | ข้อมูลพัสดุหลักทั้งหมดเป็นตัวต้นหลัก |
 | [`supplies_brand`](#supplies_brand) | 💻🫏 | 276 | - | เก็บข้อมูลยี่ห้อ |
 | [`supplies_budget`](#supplies_budget) | 💻🫏 | 6 | - | งบประมาณที่ใช้ |
 | [`supplies_buy`](#supplies_buy) | 💻🫏 | 21 | - | ประเภทการซื้อจ้าง |
-| [`supplies_con`](#supplies_con) | 🫏 | 263 | - | ทะเบียนคุมพัสดุ |
-| [`supplies_con_list`](#supplies_con_list) | 🫏 | 1,313 | - | รายการขอซื้อขอจ้าง |
+| [`supplies_con`](#supplies_con) | 🫏 | 278 | - | ทะเบียนคุมพัสดุ |
+| [`supplies_con_list`](#supplies_con_list) | 🫏 | 1,452 | - | รายการขอซื้อขอจ้าง |
 | [`supplies_decline`](#supplies_decline) | 💻🫏 | 25 | - | อัตราค่าเสื่อมราคา |
 | [`supplies_location`](#supplies_location) | 💻🫏 | 93 | - | สถานที่จัดเก็บ |
 | [`supplies_model`](#supplies_model) | 💻🫏 | 385 | - | ข้อมูลรุ่นของครุภัณฑ์ |
 | [`supplies_type`](#supplies_type) | 💻🫏 | 48 | - | ประเภทพัสดุ |
 | [`supplies_unit`](#supplies_unit) | 💻🫏 | 91 | - |  |
-| [`supplies_vendor`](#supplies_vendor) | 💻🫏 | 293 | - |  |
-| [`users`](#users) | 💻 | 341 | - |  |
-| [`vehicle_car_refer`](#vehicle_car_refer) | 🫏 | 7,752 | - | ยี่ห้อยานพาหนะ |
-| [`vehicle_car_reserve`](#vehicle_car_reserve) | 🫏 | 6,592 | 21 ธ.ค. 2569 | การขอใช้รถ |
-| [`warehouse_check_receive`](#warehouse_check_receive) | 💻🫏 | 2,212 | - |  |
-| [`warehouse_check_receive_sub`](#warehouse_check_receive_sub) | 💻🫏 | 9,048 | - |  |
-| [`warehouse_request`](#warehouse_request) | 💻🫏 | 5,629 | 23 ธ.ค. 2569 | การขอซื้อขอจ้างส่วนหัว |
-| [`warehouse_request_sub`](#warehouse_request_sub) | 💻🫏 | 43,341 | - |  |
-| [`warehouse_smallhos`](#warehouse_smallhos) | 💻 | 13 | - |  |
-| [`warehouse_store`](#warehouse_store) | 💻🫏 | 1,335 | - |  |
-| [`warehouse_store_export_sub`](#warehouse_store_export_sub) | 💻🫏 | 40,445 | - |  |
-| [`warehouse_store_receive_sub`](#warehouse_store_receive_sub) | 💻🫏 | 8,858 | - |  |
-| [`warehouse_treasury`](#warehouse_treasury) | 💻🫏 | 3,831 | - |  |
-| [`warehouse_treasury_pay`](#warehouse_treasury_pay) | 🫏 | 2,826 | - | การขอซื้อขอจ้างส่วนหัว |
-| [`warehouse_treasury_receive_sub`](#warehouse_treasury_receive_sub) | 💻 | 36,769 | - |  |
+| [`supplies_vendor`](#supplies_vendor) | 💻🫏 | 265 | - |  |
+| [`users`](#users) | 💻 | 260 | - |  |
+| [`vehicle_car_refer`](#vehicle_car_refer) | 🫏 | 8,270 | - | ยี่ห้อยานพาหนะ |
+| [`vehicle_car_reserve`](#vehicle_car_reserve) | 🫏 | 7,060 | 30 ธ.ค. 2569 | การขอใช้รถ |
+| [`warehouse_check_receive`](#warehouse_check_receive) | 💻🫏 | 2,186 | - |  |
+| [`warehouse_check_receive_sub`](#warehouse_check_receive_sub) | 💻🫏 | 8,841 | - |  |
+| [`warehouse_request`](#warehouse_request) | 💻🫏 | 5,659 | 28 ธ.ค. 2569 | การขอซื้อขอจ้างส่วนหัว |
+| [`warehouse_request_sub`](#warehouse_request_sub) | 💻🫏 | 43,185 | - |  |
+| [`warehouse_smallhos`](#warehouse_smallhos) | 💻🫏 | 13 | - |  |
+| [`warehouse_store`](#warehouse_store) | 💻🫏 | 1,390 | - |  |
+| [`warehouse_store_export_sub`](#warehouse_store_export_sub) | 💻🫏 | 41,203 | - |  |
+| [`warehouse_store_receive_sub`](#warehouse_store_receive_sub) | 💻🫏 | 8,943 | - |  |
+| [`warehouse_treasury`](#warehouse_treasury) | 💻🫏 | 3,655 | - |  |
+| [`warehouse_treasury_pay`](#warehouse_treasury_pay) | 🫏 | 2,920 | - | การขอซื้อขอจ้างส่วนหัว |
+| [`warehouse_treasury_receive_sub`](#warehouse_treasury_receive_sub) | 💻🫏 | 38,256 | - |  |
 
 ---
 
@@ -109,7 +110,7 @@
 
 เก็บข้อมูลครุภัณฑ์โรงพยาบาล
 
-* แถว ~2,977 · ข้อมูลล่าสุด (RECEIVE_DATE) 17 พ.ย. 2569 · 🫏 asset
+* แถว ~3,404 · ข้อมูลล่าสุด (RECEIVE_DATE) 17 พ.ย. 2569 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Services/Ai/Context/BackofficeContextService.php`
 * Index: UNIQUE (ASSET_ID) · (BUDGET_ID, STATUS_ID, STATUS_DELETE, RECEIVE_DATE) · (RECEIVE_DATE, PRICE_PER_UNIT)
 
@@ -220,7 +221,7 @@
 
 วิธีปฏิบัติต่อเครื่องแต่ละเครื่อง
 
-* แถว ~1,395 · 🫏 asset
+* แถว ~1,098 · 🫏 asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`
 * Index: (ASSET_TYPE)
 
@@ -239,7 +240,7 @@
 
 การซ่อมบำรุง
 
-* แถว ~69 · 🫏 asset
+* แถว ~107 · 🫏 asset
 * Index: (ARTICLE_ID) · (ASSET_TYPE)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -332,7 +333,7 @@
 
 ### asset_depreciate
 
-* แถว ~166,536 · 🫏 asset
+* แถว ~157,932 · 🫏 asset
 * Index: (DEP_ASSET_ID, DEP_YEAR, DEP_MONTH, DEP_VALUE) · (DEP_YEAR, DEP_MONTH, DEP_ASSET_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -354,7 +355,7 @@
 
 ### asset_dispose
 
-* แถว ~310 · 🫏 asset
+* แถว ~355 · 🫏 asset
 * Index: UNIQUE (asset_id)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -435,7 +436,7 @@
 
 ### checkin_device_time_attendance
 
-* แถว ~350,531 · 🫏 hr_payroll
+* แถว ~352,865 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
 * Index: UNIQUE (device_id, user_id, time_attendance) · (sn) · UNIQUE (device_id, user_id, time_attendance) · (user_id)
 
@@ -454,7 +455,7 @@
 
 ### checkin_shift_summary
 
-* แถว ~260,564 · ข้อมูลล่าสุด (SHIFT_DATE) 20 ธ.ค. 2569 · 🫏 hr_payroll
+* แถว ~262,036 · ข้อมูลล่าสุด (SHIFT_DATE) 28 ธ.ค. 2569 · 🫏 hr_payroll
 * ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
 * Index: (USER_ID) · (SHIFT_DATE)
 
@@ -474,7 +475,7 @@
 
 ### gleave_over
 
-* แถว ~1,347 · 🫏 hr_payroll
+* แถว ~1,570 · 🫏 hr_payroll
 * Index: UNIQUE (PERSON_ID, OVER_YEAR_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -497,7 +498,7 @@
 
 ### gleave_register
 
-* แถว ~8,486 · 🫏 hr_payroll
+* แถว ~8,731 · 🫏 hr_payroll
 * Index: (LEAVE_YEAR_ID, LEAVE_DATE_BEGIN)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -743,7 +744,7 @@
 ข้อมูลหน่วยงานซึ่งจะใช้เป็นหน่วยเบิกของงานพัสดุด้วย
 
 * แถว ~55 · 🫏 hr_payroll, asset, incident
-* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Services/Ai/Context/BackofficeContextService.php` และอีก 4 ไฟล์
+* ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/IncidentController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php`, `Models/WelfareLoanQueue.php` และอีก 5 ไฟล์
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -766,8 +767,8 @@
 
 ข้อมูลบุคลากร
 
-* แถว ~331 · 🫏 hr_payroll
-* ใช้ใน: `Http/Controllers/Admin/StructureController.php`, `Http/Controllers/Auth/RegisterController.php`, `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php` และอีก 3 ไฟล์
+* แถว ~332 · 🫏 hr_payroll
+* ใช้ใน: `Http/Controllers/Admin/StructureController.php`, `Http/Controllers/Auth/RegisterController.php`, `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/HrdController.php`, `Http/Controllers/Backoffice/SalaryController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Http/Controllers/MophAlert/HrdAlertController.php`, `Http/Controllers/Smartdata/WelfareLoanController.php` และอีก 4 ไฟล์
 * Index: (book_bank_id, book_bank_ot_id) · (HR_STATUS_ID, HR_POSITION_ID) · UNIQUE (ID) · (HR_CID, HR_FNAME, HR_LNAME)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -991,7 +992,7 @@
 
 ### informcom_repair
 
-* แถว ~96 · 🫏 asset
+* แถว ~67 · 🫏 asset
 * Index: (ARTICLE_ID) · (ASSET_TYPE)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1116,7 +1117,7 @@
 
 ยี่ห้อยานพาหนะ
 
-* แถว ~2,142 · 🫏 asset
+* แถว ~2,152 · 🫏 asset
 * Index: (ARTICLE_ID) · (ASSET_TYPE)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1241,7 +1242,7 @@
 
 ### map_user_hr_scan
 
-* แถว ~330
+* แถว ~331
 * ใช้ใน: `Http/Controllers/Backoffice/HrdController.php`
 * Index: UNIQUE (PERSON_ID)
 
@@ -1266,7 +1267,7 @@
 
 ### medicine_distributor
 
-* แถว ~266 · 🫏 warehouse
+* แถว ~268 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1294,7 +1295,7 @@
 
 ### medicine_drug
 
-* แถว ~1,351 · 🫏 warehouse
+* แถว ~1,352 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1351,9 +1352,28 @@
 
 ---
 
+### medicine_inventory
+
+* แถว ~70
+* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `id` | int(10) unsigned NOT NULL | PRI AI |  |
+| `name` | varchar(255) NOT NULL |  |  |
+| `type` | enum('H','S','O') NOT NULL |  | H=รพ, S=รพสต, O=อื่นๆ |
+| `dmsic_distribution_id` | int(11) |  |  |
+| `active` | enum('Y','N') NOT NULL |  | Y=ใช้งาน, N=ไม่ใช้งาน |
+| `show_all` | enum('Y','N') NOT NULL |  |  |
+| `ref_id` | int(10) unsigned |  | id ของตารางที่เกี่ยวข้อง |
+| `created_at` | timestamp |  |  |
+| `updated_at` | timestamp |  |  |
+
+---
+
 ### medicine_purchase_order
 
-* แถว ~591 · 🫏 warehouse
+* แถว ~597 · 🫏 warehouse
 * Index: (distributor_id) · (docs_code) · (supply_type_id)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1390,7 +1410,7 @@
 
 ### medicine_purchase_order_list
 
-* แถว ~1,764 · 🫏 warehouse
+* แถว ~1,795 · 🫏 warehouse
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -1411,7 +1431,7 @@
 
 ### medicine_unit
 
-* แถว ~1,704
+* แถว ~1,705 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1432,7 +1452,7 @@
 
 ### medicine_unit_name
 
-* แถว ~91
+* แถว ~91 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1463,7 +1483,7 @@
 
 ### medicine_warehouse_export
 
-* แถว ~11,048 · 🫏 warehouse
+* แถว ~11,165 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1484,7 +1504,7 @@
 
 ### medicine_warehouse_items
 
-* แถว ~2,406 · 🫏 warehouse
+* แถว ~2,448 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1503,7 +1523,7 @@
 
 ### medicine_warehouse_receive
 
-* แถว ~776 · 🫏 warehouse
+* แถว ~786 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1532,7 +1552,7 @@
 
 ### medicine_warehouse_receive_list
 
-* แถว ~3,037 · 🫏 warehouse
+* แถว ~3,075 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1559,7 +1579,7 @@
 
 ### medicine_warehouse_request
 
-* แถว ~1,690 · 🫏 warehouse
+* แถว ~1,708 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1594,7 +1614,7 @@
 
 ### medicine_warehouse_request_list
 
-* แถว ~23,646 · 🫏 warehouse
+* แถว ~23,932 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1620,7 +1640,7 @@
 
 ### meetingroom_service
 
-* แถว ~1,357
+* แถว ~1,362
 * Index: (MEETING_INSIDE_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1704,7 +1724,7 @@
 
 ### risk_recheck
 
-* แถว ~494 · 🫏 incident
+* แถว ~417 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1729,7 +1749,7 @@
 
 ### risk_rep
 
-* แถว ~2,082 · 🫏 incident
+* แถว ~1,230 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/IncidentAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1806,7 +1826,7 @@
 
 ### risk_rep_department_sub
 
-* แถว ~91
+* แถว ~91 · 🫏 incident
 * ใช้ใน: `Services/Ai/Context/BackofficeContextService.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1822,7 +1842,7 @@
 
 ### risk_rep_items
 
-* แถว ~259
+* แถว ~403 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1909,7 +1929,7 @@
 
 ### risk_rep_program_subsub
 
-* แถว ~209 · 🫏 incident
+* แถว ~245 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -1953,7 +1973,7 @@
 
 ### risk_setupincidence_usereffect
 
-* แถว ~3
+* แถว ~3 · 🫏 incident
 * ใช้ใน: `Http/Controllers/Backoffice/IncidentController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2061,7 +2081,7 @@
 
 ### shift_schedule
 
-* แถว ~1,205 · 🫏 hr_payroll
+* แถว ~1,221 · 🫏 hr_payroll
 * Index: (schedule_year, schedule_month, status)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2086,7 +2106,7 @@
 
 ### shift_schedule_allocate
 
-* แถว ~178,729 · 🫏 hr_payroll
+* แถว ~180,125 · 🫏 hr_payroll
 * Index: (schedule_id, person_id)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2103,7 +2123,7 @@
 
 ### shift_schedule_exchange
 
-* แถว ~2,223 · 🫏 hr_payroll
+* แถว ~2,227 · 🫏 hr_payroll
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -2144,7 +2164,7 @@
 
 ### shift_schedule_summary
 
-* แถว ~184,301 · 🫏 hr_payroll
+* แถว ~184,848 · 🫏 hr_payroll
 * Index: (person_id, shift_date, ref_id, exchanging, type)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2163,7 +2183,7 @@
 
 ข้อมูลพัสดุหลักทั้งหมดเป็นตัวต้นหลัก
 
-* แถว ~1,947 · 🫏 warehouse
+* แถว ~1,966 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (ID) · (SUP_BARCODE) · (SUP_NAME) · (SUP_TYPE_ID) · (SUP_TYPE_SUP_ID) · (SUP_UNIT_ID) · (SUP_FSN_NUM) · (SUP_TYPE_MASTER_ID)
 
@@ -2284,7 +2304,7 @@
 
 ทะเบียนคุมพัสดุ
 
-* แถว ~263 · 🫏 warehouse
+* แถว ~278 · 🫏 warehouse
 * Index: (CON_YEAR_ID, DATE_REGIS, REGIS_STATUS_ID) · (BUDGET_ID) · (CON_NUM) · (INVOICE_NUM) · (REQUEST_ID) · (SUP_TYPE_ID) · (vendor_id)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2397,7 +2417,7 @@
 
 รายการขอซื้อขอจ้าง
 
-* แถว ~1,313 · 🫏 warehouse
+* แถว ~1,452 · 🫏 warehouse
 * Index: (CON_ID) · (ID) · (SUP_ID) · (SUP_UNIT_ID)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2516,7 +2536,7 @@
 
 ### supplies_vendor
 
-* แถว ~293 · 🫏 warehouse, asset
+* แถว ~265 · 🫏 warehouse, asset
 * ใช้ใน: `Http/Controllers/Backoffice/AssetController.php`, `Services/Ai/Context/BackofficeContextService.php`
 * Index: (VENDOR_ID) · (VENDOR_NAME) · (VENDOR_NUM)
 
@@ -2556,8 +2576,8 @@
 
 ### users
 
-* แถว ~341
-* ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
+* แถว ~260
+* ใช้ใน: `Models/WelfareLoanQueue.php`
 * Index: UNIQUE (email)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2586,7 +2606,7 @@
 
 ยี่ห้อยานพาหนะ
 
-* แถว ~7,752
+* แถว ~8,270
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -2652,7 +2672,7 @@
 
 การขอใช้รถ
 
-* แถว ~6,592 · ข้อมูลล่าสุด (RESERVE_BEGIN_DATE) 21 ธ.ค. 2569
+* แถว ~7,060 · ข้อมูลล่าสุด (RESERVE_BEGIN_DATE) 30 ธ.ค. 2569
 * Index: (RESERVE_BEGIN_DATE) · (RESERVE_ID) · (RESERVE_NAME)
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2730,7 +2750,7 @@
 
 ### warehouse_check_receive
 
-* แถว ~2,212 · 🫏 warehouse
+* แถว ~2,186 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2758,7 +2778,7 @@
 
 ### warehouse_check_receive_sub
 
-* แถว ~9,048 · 🫏 warehouse
+* แถว ~8,841 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2784,7 +2804,7 @@
 
 การขอซื้อขอจ้างส่วนหัว
 
-* แถว ~5,629 · ข้อมูลล่าสุด (WAREHOUSE_DATE_WANT) 23 ธ.ค. 2569 · 🫏 warehouse
+* แถว ~5,659 · ข้อมูลล่าสุด (WAREHOUSE_DATE_WANT) 28 ธ.ค. 2569 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (WAREHOUSE_DATE_WANT) · (WAREHOUSE_STATUS, WAREHOUSE_PAYDAY) · (WAREHOUSE_PAYDAY, WAREHOUSE_STATUS) · (WAREHOUSE_REQUEST_CODE) · (WAREHOUSE_PAYDAY) · (WAREHOUSE_SMALLHOS)
 
@@ -2855,7 +2875,7 @@
 
 ### warehouse_request_sub
 
-* แถว ~43,341 · 🫏 warehouse
+* แถว ~43,185 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Context/BackofficeContextService.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (WAREHOUSE_REQUEST_ID)
 
@@ -2882,7 +2902,7 @@
 
 ### warehouse_smallhos
 
-* แถว ~13
+* แถว ~13 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2897,7 +2917,7 @@
 
 ### warehouse_store
 
-* แถว ~1,335 · 🫏 warehouse
+* แถว ~1,390 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (STORE_CODE) · (STORE_SUP_ID)
 
@@ -2919,7 +2939,7 @@
 
 ### warehouse_store_export_sub
 
-* แถว ~40,445 · 🫏 warehouse
+* แถว ~41,203 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (RECEIVE_SUB_ID) · (WAREHOUSE_REQUEST_CODE)
 
@@ -2949,7 +2969,7 @@
 
 ### warehouse_store_receive_sub
 
-* แถว ~8,858 · 🫏 warehouse
+* แถว ~8,943 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`, `Services/Ai/Modules/WarehouseAgent.php`
 * Index: (RECEIVE_ID) · (STORE_ID)
 
@@ -2974,7 +2994,7 @@
 
 ### warehouse_treasury
 
-* แถว ~3,831 · 🫏 warehouse
+* แถว ~3,655 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
@@ -2995,7 +3015,7 @@
 
 การขอซื้อขอจ้างส่วนหัว
 
-* แถว ~2,826
+* แถว ~2,920 · 🫏 warehouse
 
 | คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
 |---|---|---|---|
@@ -3021,7 +3041,7 @@
 
 ### warehouse_treasury_receive_sub
 
-* แถว ~36,769
+* แถว ~38,256 · 🫏 warehouse
 * ใช้ใน: `Http/Controllers/Backoffice/WarehouseController.php`
 * Index: (TREASURY_RECEIVE_SUB_ID) · (TREASURY_ID)
 

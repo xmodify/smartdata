@@ -85,3 +85,34 @@ func TestRouteSQLFollowUp(t *testing.T) {
 		t.Fatalf("how-to question must route to rag, got %+v", d)
 	}
 }
+
+func TestASCIIBoundaryAndStepBreakdownSQL(t *testing.T) {
+	kpi := api.AgentInfo{
+		Code:           "kpi",
+		SQLCapable:     true,
+		SQLKeywords:    []string{"kpi", "จำนวน"},
+		DomainKeywords: map[string]int{"smart kpi": 5},
+	}
+	hosxp := api.AgentInfo{
+		Code:           "hosxp",
+		SQLCapable:     true,
+		SQLKeywords:    []string{"รอคอย", "opd"},
+		DomainKeywords: map[string]int{"er": 3, "opd": 3, "ผู้ป่วยนอก": 4},
+	}
+	dir := []api.DirectoryEntry{
+		{Code: "kpi", DomainKeywords: kpi.DomainKeywords},
+		{Code: "hosxp", DomainKeywords: hosxp.DomainKeywords},
+	}
+	// "er" inside "kpi_item_users" must NOT redirect kpi -> hosxp
+	if d := Route("มีข้อมูลผู้รับผิดชอบ KPI ในตาราง kpi_item_users กี่รายการ", kpi, dir, nil, "smart"); d.Intent != IntentSQL {
+		t.Fatalf("kpi_item_users must not trigger er redirect, got %+v", d)
+	}
+	// "ER" as standalone token still redirects to hosxp
+	if d := Route("ผู้ป่วย ER วันนี้กี่คน", kpi, dir, nil, "smart"); d.Intent != IntentOutOfScope || d.TargetModule != "hosxp" {
+		t.Fatalf("standalone ER should still redirect to hosxp, got %+v", d)
+	}
+	// Analytical query with "แยกตามขั้นตอน" must route to SQL, not RAG
+	if d := Route("ระยะเวลารอคอยผู้ป่วยนอก (OPD ทั่วไป) เฉลี่ยเดือนนี้ แยกตามขั้นตอน", hosxp, dir, nil, "smart"); d.Intent != IntentSQL {
+		t.Fatalf("analytical breakdown by step must route to sql, got %+v", d)
+	}
+}

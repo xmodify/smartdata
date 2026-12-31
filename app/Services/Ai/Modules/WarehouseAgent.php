@@ -194,13 +194,16 @@ class WarehouseAgent extends AbstractModuleAgent
             // คลังยา (ข้อมูล MOPH F5 ที่ดึงมาเก็บใน SmartData)
             'mysql' => [
                 'moph_f5_inventory', 'moph_f5_receipt', 'moph_f5_distribution', 'moph_f5_druglist',
+                'moph_f5_purchaseplan',
             ],
             // คลังพัสดุ + คลังวัสดุ 4 คลัง (Backoffice)
             'backoffice' => [
-                'warehouse_store', 'warehouse_treasury', 'warehouse_request', 'warehouse_request_sub',
+                'warehouse_store', 'warehouse_treasury', 'warehouse_treasury_pay', 'warehouse_treasury_receive_sub',
+                'warehouse_smallhos', 'warehouse_request', 'warehouse_request_sub',
                 'warehouse_check_receive', 'warehouse_check_receive_sub',
                 'warehouse_store_receive_sub', 'warehouse_store_export_sub',
                 'medicine_warehouse', 'medicine_drug', 'medicine_distributor',
+                'medicine_unit', 'medicine_unit_name',
                 'medicine_warehouse_items', 'medicine_warehouse_request', 'medicine_warehouse_request_list',
                 'medicine_warehouse_receive', 'medicine_warehouse_receive_list', 'medicine_warehouse_export',
                 'medicine_purchase_order', 'medicine_purchase_order_list',
