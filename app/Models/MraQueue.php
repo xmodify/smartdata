@@ -14,13 +14,17 @@ class MraQueue extends Model
         'regdate', 'dchdate', 'los', 'ward', 'ward_name', 'doctor_code', 'doctor_name',
         'pttype', 'pttype_name', 'pdx', 'adjrw', 'status', 'audit_id',
         'queued_by', 'queued_by_name', 'queued_at',
+        'ai_risk', 'ai_est_percent', 'ai_summary', 'ai_result', 'ai_scanned_at',
     ];
 
     protected $casts = [
-        'regdate'   => 'date',
-        'dchdate'   => 'date',
-        'queued_at' => 'datetime',
-        'adjrw'     => 'float',
+        'regdate'        => 'date',
+        'dchdate'        => 'date',
+        'queued_at'      => 'datetime',
+        'ai_scanned_at'  => 'datetime',
+        'adjrw'          => 'float',
+        'ai_est_percent' => 'float',
+        'ai_result'      => 'array',
     ];
 
     public function scopeIpd($query)

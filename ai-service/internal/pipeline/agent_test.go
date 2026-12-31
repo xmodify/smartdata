@@ -173,3 +173,43 @@ func TestVisionBlocksCloudAndRunsOnPrem(t *testing.T) {
 		t.Fatalf("expected on-prem vision success with image payload, got %+v sawImage=%v", resLocal, sawImage)
 	}
 }
+
+func TestVisionChainsIntoAgentLoopForDBCheck(t *testing.T) {
+	step := 0
+	fl := &fakeLLM{chatFn: func(model string, msgs []llm.Message, opt llm.Options) (string, error) {
+		step++
+		switch step {
+		case 1:
+			// Step 1: Vision triage extracts drug label and asks for DB check
+			return `{"summary":"พบฉลากยา Paracetamol 500 mg","needs_db_check":true,"db_question":"เช็กสต็อกคงเหลือยา Paracetamol ในคลัง","entities":["Paracetamol"]}`, nil
+		case 2:
+			// Step 2: Agent loop runs SQL on mysql
+			return `{"thought":"check stock in moph_f5_inventory","action":"query_sql","db":"mysql","sql":"SELECT trade_name, qty_onhand FROM moph_f5_inventory WHERE trade_name LIKE '%Paracetamol%' LIMIT 5","purpose":"เช็กสต็อก"}`, nil
+		case 3:
+			// Step 3: Agent finishes
+			return `{"thought":"done","action":"finish","answer":"พบสต็อก Paracetamol 500 mg คงเหลือ 1,200 เม็ด"}`, nil
+		default:
+			// Step 4: Plain-text synthesis
+			return "จากรูปภาพพบฉลากยา Paracetamol 500 mg และจากการตรวจสอบฐานข้อมูลคงเหลือ **1,200 เม็ด** ครับ", nil
+		}
+	}}
+	db := &multiDBFake{queryFn: func(conn, q string) ([]string, []api.Row, error) {
+		cols := []string{"trade_name", "qty_onhand"}
+		return cols, []api.Row{{Keys: cols, Vals: []any{"Paracetamol 500 mg", int64(1200)}}}, nil
+	}}
+	req := baseReq("warehouse")
+	req.LLM.Provider = "gb10"
+	req.Agent.TargetDB = "mysql"
+	req.Agent.AllowedTables = []string{"moph_f5_inventory"}
+	req.Agent.AllowedTablesByDB = map[string][]string{"mysql": {"moph_f5_inventory"}}
+	req.Question = "เช็กสต็อกยาในรูปให้หน่อย"
+	req.Images = []api.ImageAttachment{{MimeType: "image/png", DataBase64: "iVBORw0KGgo="}}
+
+	res := New(fl, db, nil, nil, fakeCtx{schema: "moph_f5_inventory(trade_name, qty_onhand)"}, Config{}).Handle(context.Background(), req, nil)
+	if !res.Success || res.Tier != "vision+agent" {
+		t.Fatalf("expected vision+agent result, got %+v", res)
+	}
+	if len(db.calls) != 1 || !strings.Contains(res.Content, "1,200") {
+		t.Fatalf("expected DB lookup + stock count in answer, calls=%v content=%q", db.calls, res.Content)
+	}
+}

@@ -12,6 +12,9 @@
       @php $canSave = auth()->user()->canModule('mra.ipd', (!empty($isPostCreate) || !$audit) ? 'create' : 'edit'); @endphp
       @unless($canSave) data-readonly="1" @endunless>
     @csrf
+    @if (!empty($aiPrefill))
+        <script type="application/json" class="ai-prefill-json">@json($aiPrefill)</script>
+    @endif
     @if (($formMethod ?? ($audit ? 'PUT' : 'POST')) === 'PUT') @method('PUT') @endif
     <input type="hidden" name="an" value="{{ $case->an }}">
 

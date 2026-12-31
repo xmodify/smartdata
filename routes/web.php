@@ -623,6 +623,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/random', [$c, 'random'])->middleware('module.access:mra.opd,create')->name('mra.opd.random');
         Route::post('/queue', [$c, 'storeQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.store');
         Route::post('/queue/clear-audited', [$c, 'clearAuditedQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.clear_audited');
+        Route::post('/queue/{queue}/ai-scan', [$c, 'aiScanQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.ai_scan');
         Route::delete('/queue/{queue}', [$c, 'destroyQueue'])->middleware('module.access:mra.opd,create')->name('mra.opd.queue.destroy');
         Route::get('/form/{vn}', [$c, 'form'])->middleware('module.access:mra.opd,view')->name('mra.opd.form');
         Route::get('/card/{vn}', [$c, 'card'])->middleware(['module.access:mra.opd,create', 'throttle:20,1,mracard', 'throttle:200,1440,mracardday'])->whereNumber('vn')->name('mra.opd.card');
@@ -641,6 +642,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/random', [$c, 'random'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.random');
         Route::post('/queue', [$c, 'storeQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.store');
         Route::post('/queue/clear-audited', [$c, 'clearAuditedQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.clear_audited');
+        Route::post('/queue/{queue}/ai-scan', [$c, 'aiScanQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.ai_scan');
         Route::delete('/queue/{queue}', [$c, 'destroyQueue'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.queue.destroy');
         Route::get('/form/{an}', [$c, 'form'])->middleware('module.access:mra.ipd,view')->name('mra.ipd.form');
         Route::get('/post-form/{audit}', [$c, 'postForm'])->middleware('module.access:mra.ipd,create')->name('mra.ipd.post_form');

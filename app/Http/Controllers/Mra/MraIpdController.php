@@ -308,6 +308,9 @@ class MraIpdController extends Controller
             'aiAvail'           => $this->aiAssist->availability(),
             'aiSections'        => MraAiAssistService::IPD_SECTIONS,
             'aiAssistUrl'       => route('mra.ipd.ai_assist', $data['case']->an),
+            'aiPrefill'         => (!$isPostCreate && !$audit && Schema::hasColumn('mra_queue', 'ai_result'))
+                ? \App\Models\MraQueue::ipd()->pending()->where('an', $data['case']->an)->value('ai_result')
+                : null,
         ];
 
         if ($request->boolean('modal') || $request->ajax()) {
@@ -335,6 +338,24 @@ class MraIpdController extends Controller
         }
 
         return view('smartdata.mra.ipd.form', $viewData);
+    }
+
+    public function aiScanQueue(Request $request, MraQueue $queue)
+    {
+        abort_if($queue->audit_type !== 'ipd', 404);
+        abort_unless($request->user()->canModule('mra.ipd', 'create'), 403, 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยใน (IPD)');
+        if (!Schema::hasColumn('mra_queue', 'ai_result')) {
+            return response()->json(['ok' => false, 'message' => 'กรุณากดอัปเกรดโครงสร้างระบบก่อนใช้งาน AI สแกนคิว'], 422);
+        }
+
+        try {
+            return response()->json($this->aiAssist->prescreenQueue($queue));
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('MRA IPD AI queue scan failed: ' . $e->getMessage());
+            return response()->json(['ok' => false, 'message' => 'ไม่สามารถสแกนคิวด้วย AI ได้: ' . $e->getMessage()], 500);
+        }
     }
 
     public function aiAssist(Request $request, string $an)

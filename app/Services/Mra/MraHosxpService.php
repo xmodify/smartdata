@@ -750,7 +750,9 @@ class MraHosxpService
                    (p.informname IS NOT NULL AND p.informname <> ''
                     AND p.informrelation IS NOT NULL AND p.informrelation <> '') AS prof_has_contact,
                    (p.drugallergy IS NOT NULL AND p.drugallergy <> '') AS prof_has_allergy_field,
-                   (p.bloodgrp IS NOT NULL AND p.bloodgrp <> '') AS prof_has_bloodgrp
+                   (p.bloodgrp IS NOT NULL AND p.bloodgrp <> '') AS prof_has_bloodgrp,
+                   (p.fname IS NOT NULL AND p.fname <> '' AND p.lname IS NOT NULL AND p.lname <> ''
+                    AND o.hn IS NOT NULL AND o.hn <> '') AS prof_has_name_hn
             FROM ovst o
             LEFT JOIN vn_stat vs ON vs.vn = o.vn
             LEFT JOIN patient p ON p.hn = o.hn
@@ -831,6 +833,8 @@ class MraHosxpService
                 'has_emergency_contact' => (bool) $base->prof_has_contact,
                 'has_allergy_record' => (bool) $base->prof_has_allergy_field || $allergyCount > 0,
                 'has_bloodgrp' => (bool) $base->prof_has_bloodgrp,
+                'has_date_and_recorder' => !empty($base->vstdate) && (bool) $base->has_doctor,
+                'opd_card_has_name_hn_every_page' => (bool) $base->prof_has_name_hn,
             ],
             'opdscreen' => $screen ? [
                 'cc' => mb_substr((string) ($screen->cc ?? ''), 0, 300),

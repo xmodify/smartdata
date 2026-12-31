@@ -292,6 +292,9 @@ class MraOpdController extends Controller
             'aiAvail'           => $this->aiAssist->availability(),
             'aiSections'        => MraAiAssistService::OPD_SECTIONS,
             'aiAssistUrl'       => route('mra.opd.ai_assist', $data['case']->vn),
+            'aiPrefill'         => (!$isPostCreate && !$audit && Schema::hasColumn('mra_queue', 'ai_result'))
+                ? \App\Models\MraQueue::opd()->pending()->where('vn', $data['case']->vn)->value('ai_result')
+                : null,
         ];
 
         if ($request->boolean('modal') || $request->ajax()) {
@@ -346,6 +349,24 @@ class MraOpdController extends Controller
         ]);
 
         return response()->view('smartdata.mra.opd.card', $data)->header('Cache-Control', 'no-store');
+    }
+
+    public function aiScanQueue(Request $request, MraQueue $queue)
+    {
+        abort_if($queue->audit_type !== 'opd', 404);
+        abort_unless($request->user()->canModule('mra.opd', 'create'), 403, 'คุณไม่ได้รับสิทธิ์ประเมินผู้ป่วยนอก (OPD)');
+        if (!Schema::hasColumn('mra_queue', 'ai_result')) {
+            return response()->json(['ok' => false, 'message' => 'กรุณากดอัปเกรดโครงสร้างระบบก่อนใช้งาน AI สแกนคิว'], 422);
+        }
+
+        try {
+            return response()->json($this->aiAssist->prescreenQueue($queue));
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('MRA OPD AI queue scan failed: ' . $e->getMessage());
+            return response()->json(['ok' => false, 'message' => 'ไม่สามารถสแกนคิวด้วย AI ได้: ' . $e->getMessage()], 500);
+        }
     }
 
     public function aiAssist(Request $request, string $vn)

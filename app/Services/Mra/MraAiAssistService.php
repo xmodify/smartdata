@@ -164,6 +164,82 @@ class MraAiAssistService
         return $this->runAssessment('opd', $target, $sectionCodes, $includeCoding, $context, $avail);
     }
 
+    /**
+     * สรุปความเสี่ยงและร้อยละความสมบูรณ์ที่คาดการณ์ (~%) จากผล MraAiAssistService (deterministic ไม่ใช้ LLM)
+     *
+     * @return array{risk: string, est_percent: ?float, summary: string}
+     */
+    public function summarizePrescreen(array $result): array
+    {
+        $pass = 0;
+        $fail = 0;
+        foreach (($result['sections'] ?? []) as $sec) {
+            foreach (($sec['items'] ?? []) as $item) {
+                $r = strtolower((string) ($item['result'] ?? ''));
+                if ($r === 'pass') {
+                    $pass++;
+                } elseif ($r === 'fail') {
+                    $fail++;
+                }
+            }
+        }
+        $est = ($pass + $fail) > 0 ? round(($pass / ($pass + $fail)) * 100, 1) : null;
+
+        $hasCodingIssue = false;
+        foreach (($result['coding'] ?? []) as $c) {
+            if (in_array(strtolower((string) ($c['result'] ?? '')), ['wrong', 'over'], true)) {
+                $hasCodingIssue = true;
+                break;
+            }
+        }
+        $hasMissingCode = !empty($result['missing_codes']);
+
+        if ($hasCodingIssue || $hasMissingCode || ($est !== null && $est < 65)) {
+            $risk = 'high';
+        } elseif ($fail > 0 || ($est !== null && $est < 85)) {
+            $risk = 'medium';
+        } else {
+            $risk = 'low';
+        }
+
+        return [
+            'risk'        => $risk,
+            'est_percent' => $est,
+            'summary'     => mb_substr(trim((string) ($result['summary'] ?? '')), 0, 480),
+        ];
+    }
+
+    /**
+     * AI Pre-Screen เคสในคิวรอตรวจ (De-identified, Human-in-the-Loop) แล้วเก็บผลร่างลง mra_queue
+     */
+    public function prescreenQueue(\App\Models\MraQueue $queue): array
+    {
+        $res = $queue->audit_type === 'ipd'
+            ? $this->assistIpd((string) $queue->an, 'MRA')
+            : $this->assistOpd((string) $queue->vn, 'all');
+
+        $meta = $this->summarizePrescreen($res);
+        $now = now();
+        $queue->update([
+            'ai_risk'        => $meta['risk'],
+            'ai_est_percent' => $meta['est_percent'],
+            'ai_summary'     => $meta['summary'],
+            'ai_result'      => $res,
+            'ai_scanned_at'  => $now,
+        ]);
+
+        return [
+            'ok'                 => true,
+            'id'                 => $queue->id,
+            'ai_risk'            => $meta['risk'],
+            'ai_est_percent'     => $meta['est_percent'],
+            'ai_summary'         => $meta['summary'],
+            'ai_scanned_at_thai' => DateThai($now->format('Y-m-d')) . ' ' . $now->format('H:i'),
+            'model'              => $res['model'] ?? '',
+            'fallback'           => (bool) ($res['fallback'] ?? false),
+        ];
+    }
+
     private function ensureAvailable(): array
     {
         $avail = $this->availability();
@@ -449,6 +525,13 @@ class MraAiAssistService
         $lines[] = '';
         $lines[] = '=== ข้อมูลคลินิกจาก HOSxP (ตัดข้อมูลส่วนบุคคลแล้ว) ===';
         $lines[] = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        if ($auditType === 'opd' && isset($context['profile_checks'])) {
+            $lines[] = '';
+            $lines[] = 'หมายเหตุ PROFILE ข้อ 6–7 (OPD อิเล็กทรอนิกส์จาก HOSxP / OPD Card ของ SmartData):';
+            $lines[] = '- ข้อ 6: ถ้า profile_checks.has_date_and_recorder = true ให้แนะนำ pass พร้อมเหตุผล "พบวันที่และชื่อแพทย์ใน HOSxP — หากมีใบกระดาษให้ตรวจลายเซ็นจริง" (ถ้า false ให้แนะนำ fail)';
+            $lines[] = '- ข้อ 7: ถ้า profile_checks.opd_card_has_name_hn_every_page = true ให้แนะนำ pass พร้อมเหตุผล "ระบบ OPD Card พิมพ์ชื่อ-สกุลและ HN บนหัวกระดาษทุกหน้า" (ถ้า false ให้แนะนำ fail)';
+        }
 
         if ($criteria->isNotEmpty()) {
             $lines[] = '';

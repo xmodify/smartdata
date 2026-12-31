@@ -192,6 +192,11 @@ return new class extends Migration
                 $table->unsignedBigInteger('queued_by')->nullable()->comment('ผู้เลือกเข้าคิว');
                 $table->string('queued_by_name')->nullable()->comment('ชื่อผู้เลือกเข้าคิว');
                 $table->timestamp('queued_at')->nullable()->comment('วันที่เลือกเข้าคิว');
+                $table->string('ai_risk', 16)->nullable()->comment('ผล AI Pre-Screen: low / medium / high');
+                $table->decimal('ai_est_percent', 5, 2)->nullable()->comment('ร้อยละความสมบูรณ์ที่ AI คาดการณ์ (~%)');
+                $table->string('ai_summary', 500)->nullable()->comment('สรุปสั้น ๆ จาก AI Pre-Screen (De-identified)');
+                $table->longText('ai_result')->nullable()->comment('JSON ผลร่าง AI สำหรับ prefill ในแบบประเมิน (De-identified)');
+                $table->timestamp('ai_scanned_at')->nullable()->comment('วันเวลาที่ AI สแกนล่าสุด');
                 $table->timestamps();
 
                 $table->index(['audit_type', 'status']);

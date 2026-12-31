@@ -8753,6 +8753,41 @@
                 "default": null,
                 "extra": ""
             },
+            "ai_risk": {
+                "type": "varchar",
+                "length": 16,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_est_percent": {
+                "type": "decimal",
+                "length": "5,2",
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_summary": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_result": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_scanned_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "created_at": {
                 "type": "timestamp",
                 "length": null,

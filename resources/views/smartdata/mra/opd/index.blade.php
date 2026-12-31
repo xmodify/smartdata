@@ -223,25 +223,43 @@
                         <option value="รอตรวจ" selected>เฉพาะรอตรวจ</option>
                         <option value="ตรวจแล้ว">เฉพาะตรวจแล้ว</option>
                     </select>
+                    <select id="filterQueueAiRisk" class="form-select form-select-sm" style="width:auto">
+                        <option value="">ผลสแกน AI ทั้งหมด</option>
+                        <option value="เสี่ยง">🔴 เสี่ยงสูง</option>
+                        <option value="สงสัย">🟡 พบจุดสงสัย</option>
+                        <option value="ครบ">🟢 น่าจะครบ</option>
+                        <option value="ยังไม่สแกน">ยังไม่สแกน</option>
+                    </select>
                     <span class="small text-muted">
                         รอตรวจ <strong class="text-primary">{{ $queuePendingCount ?? 0 }}</strong> เคส
                         · ตรวจแล้ว <strong class="text-success">{{ $queueAuditedCount ?? 0 }}</strong> / {{ ($queueItems ?? collect())->count() }} เคส
                     </span>
                 </div>
-                @if (($queueAuditedCount ?? 0) > 0 && $canCreate)
-                    <form method="POST" action="{{ route('mra.opd.queue.clear_audited') }}" class="d-inline form-clear-queue">
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">
-                            <i class="fa-solid fa-broom me-1"></i>ล้างเคสที่ตรวจแล้วออกจากคิว ({{ $queueAuditedCount }})
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if ($canCreate && ($queuePendingCount ?? 0) > 0)
+                        <button type="button" id="btnAiScanQueue" class="btn btn-sm btn-outline-primary">
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI สแกนคิว (รอตรวจ)
                         </button>
-                    </form>
-                @endif
+                        <button type="button" id="btnAiScanStop" class="btn btn-sm btn-outline-danger d-none">
+                            <i class="fa-solid fa-stop me-1"></i>หยุด
+                        </button>
+                        <span id="aiScanProgress" class="small text-muted d-none"></span>
+                    @endif
+                    @if (($queueAuditedCount ?? 0) > 0 && $canCreate)
+                        <form method="POST" action="{{ route('mra.opd.queue.clear_audited') }}" class="d-inline form-clear-queue">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                <i class="fa-solid fa-broom me-1"></i>ล้างเคสที่ตรวจแล้วออกจากคิว ({{ $queueAuditedCount }})
+                            </button>
+                        </form>
+                    @endif
+                </div>
             </div>
             <div class="table-responsive">
                 <table id="tableQueue" class="table table-hover align-middle table-mra mb-0" style="width: 100%">
                     <thead><tr>
                         <th>ชุด/รอบ</th><th>VN</th><th>HN</th><th>ชื่อผู้ป่วย</th><th>วันที่รับบริการ</th>
-                        <th>แผนก/ห้องตรวจ</th><th>แพทย์</th><th>PDX</th><th>สิทธิ</th><th>สถานะ</th><th>เลือกเข้าคิว</th><th class="no-export"></th>
+                        <th>แผนก/ห้องตรวจ</th><th>แพทย์</th><th>PDX</th><th>สิทธิ</th><th>สถานะ</th><th>AI คาดการณ์</th><th>เลือกเข้าคิว</th><th class="no-export"></th>
                     </tr></thead>
                     <tbody>
                     @foreach ($queueItems ?? [] as $q)
@@ -263,6 +281,24 @@
                                     @endif
                                 @else
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle">รอตรวจ</span>
+                                @endif
+                            </td>
+                            <td class="text-nowrap ai-scan-cell" data-queue-id="{{ $q->id }}" data-status="{{ $q->status }}" data-scanned="{{ $q->ai_scanned_at ? '1' : '0' }}" data-order="{{ $q->ai_est_percent !== null ? $q->ai_est_percent : -1 }}">
+                                @if ($q->ai_scanned_at)
+                                    @php
+                                        $riskMap = [
+                                            'high'   => ['cls' => 'bg-danger-subtle text-danger border border-danger-subtle', 'lbl' => 'เสี่ยง'],
+                                            'medium' => ['cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle', 'lbl' => 'สงสัย'],
+                                            'low'    => ['cls' => 'bg-success-subtle text-success border border-success-subtle', 'lbl' => 'ครบ'],
+                                        ];
+                                        $rm = $riskMap[$q->ai_risk] ?? $riskMap['low'];
+                                    @endphp
+                                    <span class="badge {{ $rm['cls'] }}" title="{{ $q->ai_summary }}">{{ $rm['lbl'] }}</span>
+                                    @if ($q->ai_est_percent !== null)
+                                        <span class="small fw-semibold ms-1" title="ความสมบูรณ์ที่ AI คาดการณ์ (ยังไม่เป็นคะแนนจริง)">~{{ number_format((float) $q->ai_est_percent, 0) }}%</span>
+                                    @endif
+                                @else
+                                    <span class="text-muted small">ยังไม่สแกน</span>
                                 @endif
                             </td>
                             <td data-order="{{ $q->queued_at ? $q->queued_at->format('Y-m-d H:i:s') : '' }}" class="small">
@@ -432,7 +468,7 @@ const csrfToken = `{{ csrf_token() }}`;
 $(function () {
     $('#tableAudited').DataTable({ dom: dtDom, order: [[0, 'desc']], language: dtLang,
         buttons: excelBtn('ผล Audit เวชระเบียน OPD {{ $period_label }}') });
-    const queueTable = $('#tableQueue').DataTable({ dom: dtDom, order: [[10, 'desc']], language: { ...dtLang, emptyTable: 'ยังไม่มีเคสในคิวรอตรวจ — ไปที่แท็บ "สุ่ม / ค้นหาเคส" เพื่อเลือกเก็บเข้าคิว' },
+    const queueTable = $('#tableQueue').DataTable({ dom: dtDom, order: [[11, 'desc']], language: { ...dtLang, emptyTable: 'ยังไม่มีเคสในคิวรอตรวจ — ไปที่แท็บ "สุ่ม / ค้นหาเคส" เพื่อเลือกเก็บเข้าคิว' },
         buttons: excelBtn('รายการเวชระเบียน OPD รอตรวจ (คิวที่เลือกไว้)') });
     $('#tableReturned').DataTable({ dom: dtDom, order: [[0, 'asc']], language: dtLang,
         buttons: excelBtn('รายการเวชระเบียน OPD รอแก้ไข') });
@@ -440,12 +476,87 @@ $(function () {
     function applyQueueFilters() {
         const batch = $('#filterQueueBatch').val();
         const status = $('#filterQueueStatus').val();
+        const aiRisk = $('#filterQueueAiRisk').val();
         queueTable.column(0).search(batch ? '^' + $.fn.dataTable.util.escapeRegex(batch) + '$' : '', true, false);
         queueTable.column(9).search(status || '', false, false);
+        queueTable.column(10).search(aiRisk || '', false, false);
         queueTable.draw();
     }
-    $('#filterQueueBatch, #filterQueueStatus').on('change', applyQueueFilters);
+    $('#filterQueueBatch, #filterQueueStatus, #filterQueueAiRisk').on('change', applyQueueFilters);
     applyQueueFilters();
+
+    // ─── AI สแกนคิวรอตรวจทีละเคส (ไม่บล็อกหน้าจอ & หยุดได้ทันทีด้วย AbortController) ───
+    let aiScanStopped = false;
+    let aiScanAbort = null;
+    const aiRiskBadgeHtml = (risk, est, summary) => {
+        const map = {
+            high:   ['bg-danger-subtle text-danger border border-danger-subtle', 'เสี่ยง'],
+            medium: ['bg-warning-subtle text-warning-emphasis border border-warning-subtle', 'สงสัย'],
+            low:    ['bg-success-subtle text-success border border-success-subtle', 'ครบ'],
+        };
+        const [cls, lbl] = map[risk] || map.low;
+        const pct = (est !== null && est !== undefined && !isNaN(Number(est)))
+            ? ` <span class="small fw-semibold ms-1" title="ความสมบูรณ์ที่ AI คาดการณ์ (ยังไม่เป็นคะแนนจริง)">~${Math.round(Number(est))}%</span>`
+            : '';
+        return `<span class="badge ${cls}" title="${esc(summary || '')}">${lbl}</span>${pct}`;
+    };
+    $('#btnAiScanStop').on('click', () => {
+        aiScanStopped = true;
+        if (aiScanAbort) {
+            aiScanAbort.abort();
+        }
+        $('#btnAiScanStop').prop('disabled', true);
+        $('#aiScanProgress').text('กำลังหยุด...');
+    });
+    $('#btnAiScanQueue').on('click', async function () {
+        const nodes = queueTable.rows({ search: 'applied' }).nodes().toArray();
+        const targets = nodes
+            .map(tr => tr.querySelector('.ai-scan-cell[data-status="pending"][data-scanned="0"]'))
+            .filter(Boolean);
+        if (!targets.length) {
+            Swal.fire({ icon: 'info', title: 'สแกนครบแล้ว', text: 'ไม่มีเคสรอตรวจที่ยังไม่ได้สแกนในรายการที่กรองอยู่ครับ' });
+            return;
+        }
+        aiScanStopped = false;
+        const $btn = $(this).prop('disabled', true);
+        const $stop = $('#btnAiScanStop').prop('disabled', false).removeClass('d-none');
+        const $prog = $('#aiScanProgress').removeClass('d-none');
+        const scanUrlTpl = @json(route('mra.opd.queue.ai_scan', ':id'));
+        let done = 0;
+        for (const td of targets) {
+            if (aiScanStopped) break;
+            const id = td.dataset.queueId;
+            $prog.text(`กำลังสแกน ${done + 1}/${targets.length}...`);
+            td.innerHTML = '<span class="spinner-border spinner-border-sm text-primary"></span> <span class="small text-muted">กำลังตรวจ...</span>';
+            aiScanAbort = new AbortController();
+            try {
+                const res = await fetch(scanUrlTpl.replace(':id', encodeURIComponent(id)), {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    signal: aiScanAbort.signal,
+                });
+                const j = await res.json().catch(() => ({}));
+                if (!res.ok || !j.ok) throw new Error(j.message || `HTTP ${res.status}`);
+                td.dataset.scanned = '1';
+                td.dataset.order = (j.ai_est_percent !== null && j.ai_est_percent !== undefined) ? String(j.ai_est_percent) : '-1';
+                td.innerHTML = aiRiskBadgeHtml(j.ai_risk, j.ai_est_percent, j.ai_summary);
+                queueTable.cell(td).invalidate();
+            } catch (err) {
+                if (err.name === 'AbortError' || aiScanStopped) {
+                    td.dataset.scanned = '0';
+                    td.innerHTML = '<span class="text-muted small">ยังไม่สแกน</span>';
+                    break;
+                }
+                td.innerHTML = `<span class="badge bg-light text-danger border" title="${esc(err.message)}">ผิดพลาด</span>`;
+            }
+            done++;
+        }
+        aiScanAbort = null;
+        queueTable.draw(false);
+        $btn.prop('disabled', false);
+        $stop.prop('disabled', false).addClass('d-none');
+        $prog.text(aiScanStopped ? `หยุดแล้ว (${done}/${targets.length})` : `สแกนเสร็จ ${done} เคส`);
+    });
 
     let queueNeedsReload = false;
     $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
@@ -496,8 +607,10 @@ $(function () {
                   if (r.audit_id) {
                       return `${card}<a class="btn btn-sm btn-outline-success btn-open-audit" href="${url}"><i class="fa-solid fa-check me-1"></i>ตรวจแล้ว</a>`;
                   }
-                  const qBadge = r.queue_id ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">อยู่ในคิว</span>' : '';
-                  return `${qBadge}${card}<a class="btn btn-sm btn-primary btn-open-audit @unless($canCreate) opacity-50 @endunless" @unless($canCreate) data-mra-deny="ประเมิน" @endunless href="${url}"><i class="fa-solid fa-clipboard-list me-1"></i>ประเมิน</a>`;
+                  const qBadge = r.queue_id
+                      ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">อยู่ในคิว</span>'
+                      : '<span class="badge bg-light text-muted border">รอเลือกเข้าคิว</span>';
+                  return `${card}${qBadge}`;
               } },
         ],
     });

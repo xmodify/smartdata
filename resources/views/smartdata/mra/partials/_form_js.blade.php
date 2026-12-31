@@ -464,6 +464,28 @@ window.initMraAuditForm = function (root, opts = {}) {
         }
     }));
 
+    // Prefill จากผล AI สแกนคิว (ถ้ามี) — แสดงทันทีไม่ต้องรอเรียก AI ซ้ำ
+    const prefillEl = form.querySelector('.ai-prefill-json');
+    if (prefillEl) {
+        try {
+            const pf = JSON.parse(prefillEl.textContent || '{}');
+            if (pf && typeof pf === 'object' && (pf.sections || pf.coding || pf.missing_codes)) {
+                Object.assign(aiDraft.sections, pf.sections || {});
+                if (Array.isArray(pf.coding) && pf.coding.length) aiDraft.coding = pf.coding;
+                if (Array.isArray(pf.missing_codes) && pf.missing_codes.length) aiDraft.missing_codes = pf.missing_codes;
+                const banner = q('#aiResultBanner');
+                if (banner) {
+                    const badgeParts = [pf.provider_label || 'ผลสแกนคิว AI', pf.model || ''].filter(Boolean);
+                    q('#aiModelBadge').textContent = badgeParts.join(' · ');
+                    q('#aiSummaryText').textContent = pf.summary || 'ดึงผลร่างจาก AI สแกนคิวแล้ว — ตรวจสอบและกดยืนยันเองได้เลย (หรือกดปุ่ม AI เพื่อประเมินใหม่)';
+                    banner.classList.remove('d-none');
+                }
+                q('#aiStickyActions')?.classList.remove('d-none');
+                renderAiDraft();
+            }
+        } catch (e) {}
+    }
+
     qa('.btn-ai-apply').forEach(btn => btn.addEventListener('click', () => {
         let applied = 0;
         Object.entries(aiDraft.sections).forEach(([code, sec]) => {
