@@ -35,7 +35,6 @@ class User extends Authenticatable
         'allow_lend',
         'allow_mra',
         'allow_moph_alert',
-        'allow_copilot',
         'hr_person_id',
         'position_name',
         'department_id',
@@ -185,7 +184,7 @@ class User extends Authenticatable
 
     public function hasAccessCopilot(): bool
     {
-        return $this->role === 'admin' || ($this->allow_copilot ?? 'N') === 'Y';
+        return $this->role === 'admin' || ($this->active ?? 'Y') === 'Y';
     }
 
     public function hasAccessRole(string $role): bool

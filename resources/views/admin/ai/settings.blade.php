@@ -131,7 +131,12 @@
     $gb10ModelFast = !empty($settings['gb10_model_fast']) ? $settings['gb10_model_fast'] : (!empty($settings['gb10_model']) ? $settings['gb10_model'] : config('ai.models.fast', 'hospital-fast'));
     $gb10ModelDeep = !empty($settings['gb10_model_deep']) ? $settings['gb10_model_deep'] : config('ai.models.deep', 'hospital-deep');
     $gb10EmbedModel = !empty($settings['gb10_embed_model']) ? $settings['gb10_embed_model'] : config('ai.models.embed', 'hospital-embed');
-    $gb10EmbedDim = !empty($settings['gb10_embed_dim']) ? $settings['gb10_embed_dim'] : '1024';
+    $gb10EmbedDim = !empty($settings['gb10_embed_dim']) ? $settings['gb10_embed_dim'] : '4096';
+    $webSearchEnabled = ($settings['web_search_enabled'] ?? 'N') === 'Y';
+    $webSearchProvider = $settings['web_search_provider'] ?? 'searxng';
+    $webSearchBaseUrl = $settings['web_search_base_url'] ?? '';
+    $webSearchApiKey = $settings['web_search_api_key'] ?? '';
+    $webSearchAllowDomains = $settings['web_search_allow_domains'] ?? 'go.th, moph.go.th, nhso.go.th, who.int';
     $goAiUrl = !empty($settings['go_ai_url']) ? $settings['go_ai_url'] : config('ai.go_url', 'http://127.0.0.1:8090');
     $goAiToken = $settings['go_ai_token'] ?? '';
     $goDeepConcurrent = $settings['go_ai_deep_concurrent'] ?? config('ai.go_max_deep_concurrent', 4);
@@ -351,6 +356,31 @@
                                                 <input class="form-check-input" type="checkbox" name="go_ai_enable_analysis" id="go_ai_enable_analysis" value="Y" {{ $goEnableAnalysis ? 'checked' : '' }}>
                                                 <label class="form-check-label" for="go_ai_enable_analysis">วิเคราะห์ SQL ทุกครั้ง (ปกติเฉพาะคำถามเชิงลึก)</label>
                                             </div>
+                                        </div>
+                                        <div class="col-12 mt-3 pt-2 border-top">
+                                            <div class="form-check form-switch small mb-2">
+                                                <input class="form-check-input" type="checkbox" name="web_search_enabled" id="web_search_enabled" value="Y" {{ $webSearchEnabled ? 'checked' : '' }}>
+                                                <label class="form-check-label fw-bold" for="web_search_enabled"><i class="fas fa-globe text-primary me-1"></i>เปิด Web Search (ค่าเริ่มต้นปิด • มี Privacy Gate)</label>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-4">
+                                                    <select name="web_search_provider" class="form-select form-select-sm bg-light">
+                                                        <option value="searxng" {{ $webSearchProvider === 'searxng' ? 'selected' : '' }}>SearXNG (JSON)</option>
+                                                        <option value="tavily" {{ $webSearchProvider === 'tavily' ? 'selected' : '' }}>Tavily API</option>
+                                                        <option value="brave" {{ $webSearchProvider === 'brave' ? 'selected' : '' }}>Brave Search</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-8">
+                                                    <input type="text" name="web_search_base_url" value="{{ $webSearchBaseUrl }}" class="form-control form-control-sm bg-light font-monospace" placeholder="SearXNG URL เช่น http://192.168.1.10:8080">
+                                                </div>
+                                                <div class="col-6">
+                                                    <input type="password" name="web_search_api_key" value="{{ $webSearchApiKey }}" class="form-control form-control-sm bg-light font-monospace" placeholder="API Key (Tavily/Brave)">
+                                                </div>
+                                                <div class="col-6">
+                                                    <input type="text" name="web_search_allow_domains" value="{{ $webSearchAllowDomains }}" class="form-control form-control-sm bg-light font-monospace" placeholder="โดเมนอนุญาต เช่น go.th, who.int">
+                                                </div>
+                                            </div>
+                                            <div class="text-muted mt-1" style="font-size: 0.7rem;">บล็อกอัตโนมัติหากมี HN/AN/VN/CID/เบอร์โทร/อีเมล หรือมีรูปภาพแนบ (PDPA)</div>
                                         </div>
                                     </div>
                                 </div>

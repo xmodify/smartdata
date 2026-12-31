@@ -155,6 +155,10 @@ class AiSettingController extends Controller
             'rag_top_k',
             'rag_min_score',
             'sql_default_db',
+            'web_search_provider',
+            'web_search_base_url',
+            'web_search_api_key',
+            'web_search_allow_domains',
         ];
 
         $embedModelBefore = $this->currentEmbedModel();
@@ -162,6 +166,7 @@ class AiSettingController extends Controller
         AiSetting::set('copilot_enabled', $request->has('copilot_enabled') ? 'Y' : 'N', 'เปิด/ปิดการใช้งาน SmartData Copilot ทั่วทั้งระบบ');
         AiSetting::set('go_ai_deep_fallback', $request->has('go_ai_deep_fallback') ? 'Y' : 'N', 'สลับไปใช้ hospital-fast อัตโนมัติเมื่อ hospital-deep คิวเต็มหรือไม่พร้อม');
         AiSetting::set('go_ai_enable_analysis', $request->has('go_ai_enable_analysis') ? 'Y' : 'N', 'ให้โมเดลช่วยวิเคราะห์คำอธิบายเพิ่มหลังสืบค้น SQL ทุกครั้ง');
+        AiSetting::set('web_search_enabled', $request->has('web_search_enabled') ? 'Y' : 'N', 'เปิด/ปิด Web Search แบบมี Privacy Gate (ค่าเริ่มต้นปิด)');
         if ($section === 'all') {
             AiSetting::set('line_oa_enabled', $request->has('line_oa_enabled') ? 'Y' : 'N', 'เปิด/ปิดให้ดองกี้ตอบคำถามในกลุ่ม LINE OA');
         }

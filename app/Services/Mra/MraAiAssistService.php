@@ -279,9 +279,13 @@ class MraAiAssistService
             ],
             ['role' => 'user', 'content' => $prompt],
         ];
+        // IPD Coding Audit (ICD-10 / ICD-9 / CC / MCC / AdjRW มูลค่าสูง) ใช้ deep_model ก่อน (พร้อม fallback fast)
+        // ส่วน OPD Coding และ MRA checklist ใช้ fast_model เพื่อความรวดเร็วในการใช้งานหน้างาน
+        $preferDeep = ($auditType === 'ipd' && $target === 'CODING');
         $options = [
             'temperature' => 0.1,
-            'max_tokens'  => 3200,
+            'max_tokens'  => 4096,
+            'prefer_deep' => $preferDeep,
         ];
 
         $call = $this->completeWithFailover($messages, $options, $avail);
@@ -311,15 +315,53 @@ class MraAiAssistService
     {
         if (($avail['provider'] ?? '') === 'gb10') {
             $gb10Cfg = $this->ai->buildLlmConfig(['provider' => 'gb10']);
+            $fastModel = (string) (($gb10Cfg['fast_model'] ?? '') ?: ($avail['model'] ?: 'hospital-fast'));
+            $deepModel = (string) (($gb10Cfg['deep_model'] ?? '') ?: $fastModel);
+            $preferDeep = (bool) ($options['prefer_deep'] ?? false) && $deepModel !== '' && $deepModel !== $fastModel;
+            unset($options['prefer_deep']);
+
+            // ลอง deep_model ก่อนสำหรับ Coding Audit; หากตอบไม่ครบ/JSON พังจาก reasoning_content → fallback fast
+            // หากเกิด error เชื่อมต่อ/timeout กับ GB10 → ส่งต่อไปสลับ BMS AI ตามเดิม
+            if ($preferDeep) {
+                try {
+                    $deepOpts = array_merge($options, [
+                        'model'      => $deepModel,
+                        'max_tokens' => max(4096, (int) ($options['max_tokens'] ?? 4096)),
+                    ]);
+                    $raw = $this->ai->complete($messages, $deepOpts, ['provider' => 'gb10']);
+                    $this->decodeJson($raw);
+
+                    return [
+                        'raw'            => $raw,
+                        'provider'       => 'gb10',
+                        'model'          => $deepModel,
+                        'provider_label' => 'On-Premise GB10 (Deep)',
+                        'fallback'       => false,
+                    ];
+                } catch (\Throwable $deepErr) {
+                    $msg = $deepErr->getMessage();
+                    $isOutputLimit = str_contains($msg, 'reasoning_content') || str_contains($msg, 'JSON');
+                    if (!$isOutputLimit) {
+                        $this->markGb10Unreachable($gb10Cfg);
+                        $bmsResult = $this->tryCompleteViaBms($messages, $options, $deepErr);
+                        if ($bmsResult !== null) {
+                            return $bmsResult;
+                        }
+                        throw new RuntimeException('เชื่อมต่อ On-Premise AI (GB10) ไม่สำเร็จ และไม่มี BMS Session สำรอง: ' . $msg, 0, $deepErr);
+                    }
+                    \Illuminate\Support\Facades\Log::warning('MRA Coding deep model fallback to fast: ' . $msg);
+                }
+            }
+
             try {
                 $raw = $this->ai->complete($messages, $options, ['provider' => 'gb10']);
 
                 return [
                     'raw'            => $raw,
                     'provider'       => 'gb10',
-                    'model'          => (string) ($gb10Cfg['fast_model'] ?: ($avail['model'] ?: 'hospital-fast')),
-                    'provider_label' => 'On-Premise GB10',
-                    'fallback'       => false,
+                    'model'          => $fastModel,
+                    'provider_label' => $preferDeep ? 'On-Premise GB10 (Fast fallback)' : 'On-Premise GB10',
+                    'fallback'       => $preferDeep,
                 ];
             } catch (\Throwable $gb10Err) {
                 $this->markGb10Unreachable($gb10Cfg);
@@ -333,6 +375,7 @@ class MraAiAssistService
             }
         }
 
+        unset($options['prefer_deep']);
         $bmsResult = $this->tryCompleteViaBms($messages, $options);
         if ($bmsResult !== null) {
             return $bmsResult;
@@ -437,16 +480,16 @@ class MraAiAssistService
         }
 
         $lines[] = '';
-        $lines[] = '=== รูปแบบคำตอบ (JSON เท่านั้น ห้ามมีข้อความอื่นนอก JSON) ===';
+        $lines[] = '=== รูปแบบคำตอบ (JSON กระชับบรรทัดเดียวเท่านั้น ห้ามมีข้อความอื่นนอก JSON ห้ามใส่วงเล็บ [] ใน key ของ sections เช่น ใช้ "PROFILE" ไม่ใช่ "[PROFILE]") ===';
         $lines[] = json_encode([
             'summary' => 'สรุปข้อสังเกตสำคัญ 1-2 ประโยคภาษาไทย',
             'sections' => [
-                '<SECTION_CODE>' => [
+                'PROFILE' => [
                     'bonus' => false,
                     'deduct' => false,
-                    'note' => 'ข้อสังเกตของเรื่องนี้ (สั้น ๆ)',
+                    'note' => 'ข้อสังเกตสั้น ๆ',
                     'items' => [
-                        '1' => ['result' => 'pass|fail|na|unknown', 'reason' => 'เหตุผลสั้น ๆ ภาษาไทย (ไม่เกิน 1 ประโยค)'],
+                        '1' => ['result' => 'pass|fail|na|unknown', 'reason' => 'เหตุผลสั้น ๆ ไม่เกิน 12 คำ'],
                     ],
                 ],
             ],
@@ -456,7 +499,7 @@ class MraAiAssistService
             'missing_codes' => [
                 ['code_type' => 'sdx', 'expected_code' => 'E119', 'reason' => 'เหตุผลสั้น ๆ'],
             ],
-        ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        ], JSON_UNESCAPED_UNICODE);
 
         return implode("\n", $lines);
     }
@@ -500,11 +543,18 @@ class MraAiAssistService
         array $context,
     ): array {
         $sectionsOut = [];
-        $rawSections = is_array($parsed['sections'] ?? null) ? $parsed['sections'] : [];
+        $rawSectionsNormalized = [];
+        foreach ((is_array($parsed['sections'] ?? null) ? $parsed['sections'] : []) as $k => $v) {
+            if (!is_array($v)) {
+                continue;
+            }
+            $normKey = strtoupper(trim((string) $k, "[] \t\n\r"));
+            $rawSectionsNormalized[$normKey] = $v;
+        }
 
         foreach ($criteria->groupBy('section_code') as $code => $items) {
             $meta = $sectionsMeta->get($code);
-            $rawSec = is_array($rawSections[$code] ?? null) ? $rawSections[$code] : [];
+            $rawSec = $rawSectionsNormalized[strtoupper((string) $code)] ?? [];
             $rawItems = is_array($rawSec['items'] ?? null) ? $rawSec['items'] : [];
 
             $cleanItems = [];

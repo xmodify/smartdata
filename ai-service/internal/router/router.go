@@ -46,7 +46,12 @@ var ragKeywords = []string{
 	"มาตรฐาน", "วิธีปฏิบัติ", "คำสั่ง", "ข้อกำหนด", "นิยาม", "หนังสือสั่งการ",
 	"วิสัยทัศน์", "พันธกิจ", "ค่านิยม", "ยุทธศาสตร์", "เป้าประสงค์", "ปรัชญา", "คำขวัญ", "อัตลักษณ์",
 	"วัฒนธรรมองค์กร", "โครงสร้างองค์กร", "ประวัติโรงพยาบาล", "ประวัติ รพ", "vision", "mission",
+	"วิธีกรอก", "กรอกยังไง", "กรอกอย่างไร", "บันทึกยังไง", "บันทึกอย่างไร", "ใช้งานยังไง", "ใช้งานอย่างไร",
+	"ทำยังไง", "ทำอย่างไร", "ต้องทำยังไง", "กดตรงไหน", "กรอกตรงไหน", "เข้าเมนูไหน",
 }
+
+// howToRe matches UI/usage questions (even when an entity name sits between the verb and ยังไง/อย่างไร, e.g. "กรอก KPI ยังไง").
+var howToRe = regexp.MustCompile(`(?i)(กรอก|บันทึก|ใช้งาน|ทำ|แก้|แก้ไข|ลบ|ส่ง|เปิด|ตั้งค่า|คีย์|รายงาน).{0,24}(ยังไง|อย่างไร)|วิธี(กรอก|ใช้งาน|บันทึก|ส่ง|ทำ|ตั้งค่า)|กดตรงไหน|กรอกตรงไหน|เข้าเมนูไหน|\bhow\s+to\b`)
 
 // planKeywords mark questions about the hospital's own documents, asked to the knowledge-only Donkey.
 var planKeywords = []string{
@@ -135,6 +140,9 @@ func isSQLFollowUp(q string, history []api.HistoryMsg) bool {
 	if last == nil || last.MessageType != "sql_query" {
 		return false
 	}
+	if howToRe.MatchString(q) {
+		return false
+	}
 	if containsAny(q, followUpPatterns) {
 		return true
 	}
@@ -170,7 +178,7 @@ func Route(text string, agent api.AgentInfo, dir []api.DirectoryEntry, history [
 	if containsAny(q, draftPatterns) {
 		return Decision{Intent: IntentGeneral, SkipRAG: true}
 	}
-	if containsAny(q, ragKeywords) {
+	if containsAny(q, ragKeywords) || howToRe.MatchString(q) {
 		return Decision{Intent: IntentRAG}
 	}
 	if agent.SQLCapable {

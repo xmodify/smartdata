@@ -42,7 +42,7 @@ class DonkeyKnowledgeTest extends TestCase
 
     private function userWith(array $codes): User
     {
-        $user = User::factory()->create(['username' => 'kb_' . implode('_', $codes), 'role' => 'user', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $user = User::factory()->create(['username' => 'kb_' . implode('_', $codes), 'role' => 'user', 'active' => 'Y']);
         foreach ($codes as $code) {
             DB::table('sys_user_modules')->insert(['user_id' => $user->id, 'module_id' => SysModule::where('code', $code)->value('id')]);
         }

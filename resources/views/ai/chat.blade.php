@@ -164,6 +164,15 @@
                         @if($msg->role === 'user')
                         <div class="d-flex justify-content-end mb-4">
                             <div class="user-bubble p-3 rounded-4 shadow-sm text-white" style="max-width: 75%; background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%);">
+                                @if(!empty($msg->attachments) && is_array($msg->attachments))
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    @foreach($msg->attachments as $attIdx => $att)
+                                    <a href="{{ route('ai.attachments.show', ['message' => $msg->id, 'index' => $attIdx]) }}" target="_blank" rel="noopener">
+                                        <img src="{{ route('ai.attachments.show', ['message' => $msg->id, 'index' => $attIdx]) }}" alt="{{ $att['filename'] ?? 'รูปแนบ' }}" class="rounded-3 border border-white border-opacity-50" style="max-width: 160px; max-height: 120px; object-fit: cover;">
+                                    </a>
+                                    @endforeach
+                                </div>
+                                @endif
                                 <div class="message-text" style="white-space: pre-wrap;">{{ $msg->content }}</div>
                             </div>
                         </div>
@@ -265,6 +274,18 @@
                                     </div>
                                 </div>
                                 @endif
+                                @if($msg->message_type === 'web_result' && !empty($msg->sources['web_sources']))
+                                <div class="mt-3 pt-2 border-top">
+                                    <div class="small fw-bold text-muted mb-2"><i class="fas fa-globe me-1 text-primary"></i> แหล่งอ้างอิงจากเว็บ (ผ่าน Privacy Gate):</div>
+                                    <div class="d-flex flex-column gap-1">
+                                        @foreach($msg->sources['web_sources'] as $wsIdx => $ws)
+                                        <a href="{{ $ws['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate">
+                                            [{{ $wsIdx + 1 }}] {{ $ws['title'] ?? $ws['url'] ?? '' }}
+                                        </a>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                @endif
                             </div>
                         </div>
                         @endif
@@ -278,15 +299,20 @@
                         @include('ai.partials._warehouse_picker')
                     @endif
                     <form id="chatForm" onsubmit="handleChatSubmit(event); return false;" action="javascript:void(0);">
+                        <div id="chatImagePreview" class="d-none flex-wrap gap-2 mb-2 px-1"></div>
+                        <input type="file" id="chatImageInput" accept="image/png,image/jpeg,image/webp" multiple class="d-none" onchange="addChatImages(this.files); this.value='';">
                         <div class="input-group shadow-sm rounded-4 overflow-hidden border">
-                            <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-3 px-md-4 bg-light" rows="1" placeholder="{{ $agentConfig['placeholder'] ?? 'พิมพ์คำถามภาษาไทย...' }}" style="resize: none;"></textarea>
+                            <button type="button" class="btn btn-light border-0 px-3 text-secondary d-flex align-items-center justify-content-center" onclick="document.getElementById('chatImageInput').click()" title="แนบหรือวางรูปภาพ (Ctrl+V) สูงสุด 3 รูป">
+                                <i class="fas fa-image"></i>
+                            </button>
+                            <textarea id="messageInput" class="form-control border-0 py-2 py-md-3 px-2 px-md-3 bg-light" rows="1" placeholder="{{ $agentConfig['placeholder'] ?? 'พิมพ์คำถาม หรือวางรูปภาพ (Ctrl+V)...' }}" style="resize: none;"></textarea>
                             <button type="button" id="sendBtn" class="btn btn-primary px-3 px-md-4 border-0 d-flex align-items-center justify-content-center" onclick="handleChatSubmit(event)">
                                 <i class="fas fa-paper-plane fa-lg"></i>
                             </button>
                         </div>
                     </form>
                     <div class="d-none d-sm-flex justify-content-between align-items-center mt-2 px-2 text-muted" style="font-size: 0.75rem;">
-                        <span><i class="fas fa-shield-alt text-success me-1"></i> ปลอดภัย 100%: รันเฉพาะ SELECT และจำกัด 100 รายการเสมอ</span>
+                        <span><i class="fas fa-shield-alt text-success me-1"></i> ปลอดภัย 100%: SELECT เท่านั้น • รูปแนบเก็บแบบส่วนตัวและส่งเฉพาะ On-Premise AI</span>
                         <span>SmartData Copilot AI Hospital Assistant</span>
                     </div>
                 </div>
@@ -526,6 +552,98 @@ function renderWarehouseHeroPrompts() {
 }
 document.addEventListener('donkey-warehouse-change', renderWarehouseHeroPrompts);
 
+let pendingChatImages = [];
+
+function resizeChatImage(file, maxSide = 1600) {
+    return new Promise((resolve) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) return resolve(null);
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > maxSide || h > maxSide) {
+                    const ratio = Math.min(maxSide / w, maxSide / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                canvas.toBlob(blob => {
+                    if (!blob) return resolve({ file, preview: reader.result });
+                    const ext = outMime === 'image/png' ? 'png' : 'jpg';
+                    const resized = new File([blob], (file.name || ('pasted.' + ext)).replace(/\.[^.]+$/, '.' + ext), { type: outMime });
+                    resolve({ file: resized, preview: canvas.toDataURL(outMime, 0.85) });
+                }, outMime, 0.85);
+            };
+            img.onerror = () => resolve({ file, preview: reader.result });
+            img.src = reader.result;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function addChatImages(fileList) {
+    const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+    for (const f of files) {
+        if (pendingChatImages.length >= 3) break;
+        const item = await resizeChatImage(f);
+        if (item) pendingChatImages.push(item);
+    }
+    renderChatImagePreview();
+}
+
+function removeChatImage(idx) {
+    pendingChatImages.splice(idx, 1);
+    renderChatImagePreview();
+}
+
+function renderChatImagePreview() {
+    const box = document.getElementById('chatImagePreview');
+    if (!box) return;
+    if (!pendingChatImages.length) {
+        box.classList.add('d-none');
+        box.classList.remove('d-flex');
+        box.innerHTML = '';
+        return;
+    }
+    box.classList.remove('d-none');
+    box.classList.add('d-flex');
+    box.innerHTML = pendingChatImages.map((it, idx) => `
+        <div class="position-relative">
+            <img src="${it.preview}" alt="preview" class="rounded-3 border shadow-xs" style="width: 68px; height: 68px; object-fit: cover;">
+            <button type="button" class="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 translate-middle p-0 d-flex align-items-center justify-content-center" style="width: 20px; height: 20px; font-size: 0.65rem;" onclick="removeChatImage(${idx})" title="ลบรูป">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    `).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const inp = document.getElementById('messageInput');
+    if (inp) {
+        inp.addEventListener('paste', (e) => {
+            const items = Array.from(e.clipboardData?.items || []);
+            const imgs = items.filter(it => it.type && it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
+            if (imgs.length) {
+                addChatImages(imgs);
+            }
+        });
+        inp.addEventListener('dragover', (e) => { e.preventDefault(); });
+        inp.addEventListener('drop', (e) => {
+            const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type && f.type.startsWith('image/'));
+            if (files.length) {
+                e.preventDefault();
+                addChatImages(files);
+            }
+        });
+    }
+});
+
 function handleChatSubmit(e) {
     if (e) {
         e.preventDefault();
@@ -534,25 +652,29 @@ function handleChatSubmit(e) {
 
     const input = document.getElementById('messageInput');
     const message = input.value.trim();
-    if (!message) return false;
+    const imagesToSend = pendingChatImages.slice();
+    if (!message && !imagesToSend.length) return false;
 
     // ระบบคลัง: ต้องเลือกคลังก่อนถาม
     const activeWarehouse = (@json($activeModuleCode) === 'warehouse' && window.DonkeyWarehouse) ? window.DonkeyWarehouse.get() : null;
-    if (@json($activeModuleCode) === 'warehouse' && !activeWarehouse) {
+    if (@json($activeModuleCode) === 'warehouse' && !activeWarehouse && !imagesToSend.length) {
         window.DonkeyWarehouse.require();
         return false;
     }
 
-    window.lastUserQuestion = message;
+    const displayMsg = message || 'ช่วยอ่านและสรุปรายละเอียดสำคัญจากภาพนี้ให้ชัดเจน';
+    window.lastUserQuestion = displayMsg;
 
     input.value = '';
     input.style.height = 'auto';
+    pendingChatImages = [];
+    renderChatImagePreview();
 
     // Remove welcome hero if present
     const hero = document.getElementById('welcomeHero');
     if (hero) hero.remove();
 
-    appendUserMessage(message);
+    appendUserMessage(displayMsg, imagesToSend.map(it => it.preview));
 
     const mode = window.nextChatMode || (document.querySelector('input[name="chat_mode"]:checked') || document.querySelector('input[name="chat_mode"]'))?.value || 'smart';
     window.nextChatMode = null;
@@ -566,23 +688,45 @@ function handleChatSubmit(e) {
         currentSessionUuid = 'sess-' + Math.random().toString(36).substr(2, 9);
     }
 
+    let reqOptions;
+    if (imagesToSend.length) {
+        const fd = new FormData();
+        fd.append('message', displayMsg);
+        fd.append('session_uuid', currentSessionUuid);
+        fd.append('mode', mode);
+        fd.append('target_db', targetDb);
+        fd.append('module_code', activeModuleCode);
+        if (activeWarehouse) fd.append('warehouse', activeWarehouse);
+        imagesToSend.forEach(it => fd.append('images[]', it.file));
+        reqOptions = {
+            method: 'POST',
+            headers: {
+                'Accept': 'text/event-stream, application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: fd
+        };
+    } else {
+        reqOptions = {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'text/event-stream, application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                message: displayMsg,
+                session_uuid: currentSessionUuid,
+                mode: mode,
+                target_db: targetDb,
+                module_code: activeModuleCode,
+                warehouse: activeWarehouse
+            })
+        };
+    }
+
     // Stream SSE from Laravel -> Go AI Microservice (falls back cleanly if JSON response)
-    fetch('{{ route('ai.chat.stream') }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'text/event-stream, application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-        },
-        body: JSON.stringify({
-            message: message,
-            session_uuid: currentSessionUuid,
-            mode: mode,
-            target_db: targetDb,
-            module_code: activeModuleCode,
-            warehouse: activeWarehouse
-        })
-    })
+    fetch('{{ route('ai.chat.stream') }}', reqOptions)
     .then(async res => {
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         if (!ct.includes('text/event-stream') || !res.body) {
@@ -677,12 +821,16 @@ function sendQuickPrompt(promptText, modeOrDbChoice = null) {
     document.getElementById('chatForm').dispatchEvent(new Event('submit'));
 }
 
-function appendUserMessage(text) {
+function appendUserMessage(text, imagePreviews = []) {
     const container = document.getElementById('chatContainer');
     const div = document.createElement('div');
     div.className = 'd-flex justify-content-end mb-4';
+    const imgsHtml = (imagePreviews && imagePreviews.length)
+        ? `<div class="d-flex flex-wrap gap-2 mb-2">${imagePreviews.map(src => `<img src="${src}" alt="รูปแนบ" class="rounded-3 border border-white border-opacity-50" style="max-width: 160px; max-height: 120px; object-fit: cover;">`).join('')}</div>`
+        : '';
     div.innerHTML = `
         <div class="user-bubble p-3 rounded-4 shadow-sm text-white" style="max-width: 75%; background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%);">
+            ${imgsHtml}
             <div class="message-text" style="white-space: pre-wrap;">${escapeHtml(text)}</div>
         </div>
     `;
@@ -808,6 +956,15 @@ function appendAssistantMessage(data) {
             extraHtml += `<span class="badge bg-info-subtle text-info border px-2 py-1 small" title="${escapeHtml(src.snippet || '')}">
                 <i class="fas fa-file-alt me-1"></i> ${escapeHtml(src.title || 'เอกสาร')} (Chunk #${src.chunk_index || 1})
             </span>`;
+        });
+        extraHtml += `</div></div>`;
+    }
+    if (data.web_sources && data.web_sources.length > 0) {
+        extraHtml += `<div class="mt-3 pt-2 border-top">
+            <div class="small fw-bold text-muted mb-2"><i class="fas fa-globe me-1 text-primary"></i> แหล่งอ้างอิงจากเว็บ (ผ่าน Privacy Gate):</div>
+            <div class="d-flex flex-column gap-1">`;
+        data.web_sources.forEach((ws, i) => {
+            extraHtml += `<a href="${escapeHtml(ws.url || '#')}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate">[${i + 1}] ${escapeHtml(ws.title || ws.url || '')}</a>`;
         });
         extraHtml += `</div></div>`;
     }

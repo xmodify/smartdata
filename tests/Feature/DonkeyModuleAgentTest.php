@@ -114,7 +114,6 @@ class DonkeyModuleAgentTest extends TestCase
             'username' => 'donkey_user_a',
             'role' => 'user',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert([
             ['user_id' => $userWithAccess->id, 'module_id' => $lendMod->id],
@@ -147,7 +146,6 @@ class DonkeyModuleAgentTest extends TestCase
             'username' => 'donkey_user_b',
             'role' => 'user',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert([
             ['user_id' => $userWithoutAccess->id, 'module_id' => $lendMod->id],
@@ -176,7 +174,6 @@ class DonkeyModuleAgentTest extends TestCase
             'username' => 'donkey_user_c',
             'role' => 'user',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert([['user_id' => $user->id, 'module_id' => $lendMod->id]]);
 
@@ -225,7 +222,6 @@ class DonkeyModuleAgentTest extends TestCase
             'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
         $this->actingAs($admin)
             ->get(route('admin.ai.settings'))
@@ -364,7 +360,7 @@ class DonkeyModuleAgentTest extends TestCase
     public function test_chat_stream_endpoint_runs_without_server_error(): void
     {
         AiSetting::set('copilot_enabled', 'Y');
-        $user = User::factory()->create(['username' => 'stream_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $user = User::factory()->create(['username' => 'stream_admin', 'role' => 'admin', 'active' => 'Y']);
 
         // คลังที่ยังไม่เลือกจะตอบกลับก่อนเรียก Go — ใช้ทดสอบเส้นทาง SSE ของ controller ได้โดยไม่ต้องมีบริการ AI
         $response = $this->actingAs($user)->post(route('ai.chat.stream'), [

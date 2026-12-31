@@ -180,7 +180,6 @@ class LineOaDonkeyTest extends TestCase
             'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
 
         Http::fake([
@@ -251,7 +250,6 @@ class LineOaDonkeyTest extends TestCase
             'name' => 'พยาบาล สมหญิง',
             'role' => 'user',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert([
             ['user_id' => $staff->id, 'module_id' => $complainMod->id],
@@ -350,8 +348,8 @@ class LineOaDonkeyTest extends TestCase
         $this->actingAs($staff)->get(route('hub.index'))->assertOk()->assertSee('ข้อมูล รพ.');
         $this->actingAs($staff)->get(route('ai.chat', ['module' => 'hospital_info']))->assertOk()->assertSee('ข้อมูล รพ.');
 
-        // 7. Revoke allow_copilot on SmartData -> LINE access is blocked immediately!
-        $staff->update(['allow_copilot' => 'N']);
+        // 7. Deactivate user account on SmartData -> LINE access is blocked immediately!
+        $staff->update(['active' => 'N']);
         $send1to1('มีอุปกรณ์อะไรให้ยืมบ้าง');
         $this->assertStringContainsString('ถูกปิดใช้งาน', $replies[6][0]['text']);
     }

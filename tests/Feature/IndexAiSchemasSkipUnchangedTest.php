@@ -29,7 +29,7 @@ class IndexAiSchemasSkipUnchangedTest extends TestCase
 
     public function test_reindex_endpoint_returns_real_failure_reason(): void
     {
-        $admin = \App\Models\User::factory()->create(['username' => 'rx_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $admin = \App\Models\User::factory()->create(['username' => 'rx_admin', 'role' => 'admin', 'active' => 'Y']);
         Http::fake(['*' => Http::response(['success' => false, 'message' => 'quota exceeded'], 429)]);
 
         $res = $this->actingAs($admin)->postJson(route('admin.ai.knowledge.schema_reindex', ['module' => 'hosxp']))->assertOk();

@@ -44,6 +44,7 @@ return new class extends Migration
                 $table->longText('query_result')->nullable();
                 $table->string('target_db', 50)->nullable();
                 $table->text('sources')->nullable();
+                $table->text('attachments')->nullable()->comment('รูปภาพแนบที่เก็บใน storage/app/private/ai_attachments (JSON)');
                 $table->timestamps();
             });
         }

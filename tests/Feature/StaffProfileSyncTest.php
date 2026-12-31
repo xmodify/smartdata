@@ -72,7 +72,7 @@ class StaffProfileSyncTest extends TestCase
 
     public function test_sync_one_user_copies_profile_without_touching_permissions(): void
     {
-        $staff = $this->staff(['allow_copilot' => 'N']);
+        $staff = $this->staff();
 
         $response = $this->actingAs($this->admin())->postJson(route('admin.users.hr_sync', $staff));
 
@@ -86,7 +86,6 @@ class StaffProfileSyncTest extends TestCase
         $this->assertSame('nurse', $staff->profession_code);
         $this->assertNotNull($staff->hr_synced_at);
         $this->assertSame('user', $staff->role);
-        $this->assertSame('N', $staff->allow_copilot);
         $this->assertSame(0, $staff->sysModules()->count());
     }
 

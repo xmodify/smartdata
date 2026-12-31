@@ -86,7 +86,14 @@ func Cosine(a, b []float32) float64 {
 // TopK ranks chunks by similarity to query, keeps those >= minScore and returns at most topK.
 // Chunks embedded with a model of another dimension are skipped.
 func TopK(query []float32, chunks []Chunk, topK int, minScore float64) []Match {
+	return TopKHybrid("", query, chunks, topK, minScore)
+}
+
+// TopKHybrid blends cosine similarity with lightweight keyword matching (great for Thai codes, ICD-10, regulation numbers).
+// When queryText is empty it behaves identically to TopK.
+func TopKHybrid(queryText string, query []float32, chunks []Chunk, topK int, minScore float64) []Match {
 	qn := norm(query)
+	terms := extractTerms(queryText)
 	var out []Match
 	for _, c := range chunks {
 		if len(c.Vec) != len(query) || len(c.Vec) == 0 {
@@ -103,8 +110,13 @@ func TopK(query []float32, chunks []Chunk, topK int, minScore float64) []Match {
 		for i := range query {
 			dot += float64(query[i]) * float64(c.Vec[i])
 		}
-		score := dot / (qn * cn)
-		if score >= minScore {
+		cos := dot / (qn * cn)
+		kw := keywordScore(terms, c.Title+" "+c.Text)
+		score := cos
+		if len(terms) > 0 && kw > 0 {
+			score = 0.78*cos + 0.22*kw
+		}
+		if cos >= minScore || (len(terms) > 0 && kw >= 0.6 && score >= minScore*0.85) {
 			out = append(out, Match{Chunk: c, Score: math.Round(score*10000) / 10000})
 		}
 	}
@@ -113,6 +125,40 @@ func TopK(query []float32, chunks []Chunk, topK int, minScore float64) []Match {
 		out = out[:topK]
 	}
 	return out
+}
+
+func extractTerms(q string) []string {
+	q = strings.ToLower(strings.TrimSpace(q))
+	if q == "" {
+		return nil
+	}
+	f := strings.FieldsFunc(q, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\n' || r == ',' || r == '?' || r == '!' || r == '(' || r == ')' || r == '/' || r == '"' || r == '\''
+	})
+	seen := map[string]bool{}
+	var out []string
+	for _, t := range f {
+		if len([]rune(t)) < 2 || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
+}
+
+func keywordScore(terms []string, text string) float64 {
+	if len(terms) == 0 {
+		return 0
+	}
+	hay := strings.ToLower(text)
+	hits := 0
+	for _, t := range terms {
+		if strings.Contains(hay, t) {
+			hits++
+		}
+	}
+	return float64(hits) / float64(len(terms))
 }
 
 // MySQLStore reads chunks from the SmartData database (read-only) and caches them per scope.

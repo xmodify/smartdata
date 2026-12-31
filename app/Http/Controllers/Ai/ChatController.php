@@ -146,9 +146,15 @@ class ChatController extends Controller
     public function sendMessage(Request $request)
     {
         $request->validate([
-            'message' => 'required|string',
+            'message' => 'nullable|string',
             'session_uuid' => 'required|string',
+            'images' => 'nullable|array|max:3',
+            'images.*' => 'file|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
+        $images = $this->storeUploadedImages($request);
+        if (trim((string) $request->input('message', '')) === '' && empty($images)) {
+            return response()->json(['success' => false, 'content' => 'กรุณาพิมพ์คำถามหรือแนบรูปภาพอย่างน้อย 1 รูป'], 422);
+        }
 
         if (!AiSetting::isCopilotEnabled()) {
             return response()->json([
@@ -166,7 +172,10 @@ class ChatController extends Controller
 
         $user = auth()->user();
         $userId = $user->id;
-        $messageText = trim((string) $request->input('message'));
+        $messageText = trim((string) $request->input('message', ''));
+        if ($messageText === '' && !empty($images)) {
+            $messageText = 'ช่วยอ่านและสรุปรายละเอียดสำคัญจากภาพนี้ให้ชัดเจน';
+        }
         $sessionUuid = (string) $request->input('session_uuid');
         $mode = (string) $request->input('mode', 'smart');
         $targetDb = (string) $request->input('target_db', 'auto');
@@ -208,7 +217,8 @@ class ChatController extends Controller
                 $predefinedSql,
                 $forceTier,
                 'web',
-                $warehouse
+                $warehouse,
+                $images
             );
 
             return response()->json($result);
@@ -230,9 +240,15 @@ class ChatController extends Controller
     public function streamMessage(Request $request)
     {
         $request->validate([
-            'message' => 'required|string',
+            'message' => 'nullable|string',
             'session_uuid' => 'required|string',
+            'images' => 'nullable|array|max:3',
+            'images.*' => 'file|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
+        $images = $this->storeUploadedImages($request);
+        if (trim((string) $request->input('message', '')) === '' && empty($images)) {
+            return response()->json(['success' => false, 'content' => 'กรุณาพิมพ์คำถามหรือแนบรูปภาพอย่างน้อย 1 รูป'], 422);
+        }
 
         if (!AiSetting::isCopilotEnabled() || !auth()->check() || !auth()->user()->hasAccessCopilot()) {
             return response()->json([
@@ -242,7 +258,10 @@ class ChatController extends Controller
         }
 
         $user = auth()->user();
-        $messageText = trim((string) $request->input('message'));
+        $messageText = trim((string) $request->input('message', ''));
+        if ($messageText === '' && !empty($images)) {
+            $messageText = 'ช่วยอ่านและสรุปรายละเอียดสำคัญจากภาพนี้ให้ชัดเจน';
+        }
         $sessionUuid = (string) $request->input('session_uuid');
         $mode = (string) $request->input('mode', 'smart');
         $docId = $request->filled('doc_id') ? (int) $request->input('doc_id') : null;
@@ -261,7 +280,8 @@ class ChatController extends Controller
             $docId,
             $predefinedSql,
             $forceTier,
-            $warehouse
+            $warehouse,
+            $images
         ) {
             @set_time_limit(180);
             if (function_exists('apache_setenv')) {
@@ -306,7 +326,8 @@ class ChatController extends Controller
                     $predefinedSql,
                     $forceTier,
                     $emit,
-                    $warehouse
+                    $warehouse,
+                    $images
                 );
             } finally {
                 $slotLock->release();
@@ -402,6 +423,90 @@ class ChatController extends Controller
     }
 
     /**
+     * Serve an uploaded private chat attachment strictly to the session owner.
+     */
+    public function showAttachment(int $messageId, int $index)
+    {
+        if (!auth()->check() || !auth()->user()->hasAccessCopilot()) {
+            abort(403);
+        }
+        $msg = \App\Models\AiChatMessage::where('id', $messageId)
+            ->whereHas('session', fn ($q) => $q->where('user_id', auth()->id()))
+            ->firstOrFail();
+        $attachments = is_array($msg->attachments) ? $msg->attachments : [];
+        $item = $attachments[$index] ?? null;
+        if (!$item || empty($item['path'])) {
+            abort(404);
+        }
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        if (!$disk->exists($item['path'])) {
+            abort(404);
+        }
+        return response($disk->get($item['path']), 200, [
+            'Content-Type' => $item['mime_type'] ?? 'image/jpeg',
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Validate and save up to 3 chat images on the private disk (never public!).
+     *
+     * @return array<int, array{path: string, mime_type: string, filename: string, data_base64: string}>
+     */
+    protected function storeUploadedImages(Request $request): array
+    {
+        if (!$request->hasFile('images')) {
+            return [];
+        }
+        $files = $request->file('images');
+        if (!is_array($files)) {
+            $files = [$files];
+        }
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $out = [];
+        foreach (array_slice($files, 0, 3) as $file) {
+            if (!$file || !$file->isValid()) {
+                continue;
+            }
+            $mime = (string) ($file->getMimeType() ?: 'image/jpeg');
+            $ext = match ($mime) {
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                default => 'jpg',
+            };
+            $relPath = 'ai_attachments/' . auth()->id() . '/' . Str::uuid() . '.' . $ext;
+            $bytes = file_get_contents($file->getRealPath());
+            if ($bytes === false || $bytes === '') {
+                continue;
+            }
+            $disk->put($relPath, $bytes);
+            $out[] = [
+                'path' => $relPath,
+                'mime_type' => $mime,
+                'filename' => mb_substr((string) $file->getClientOriginalName(), 0, 120),
+                'data_base64' => base64_encode($bytes),
+            ];
+        }
+        return $out;
+    }
+
+    protected function deleteSessionAttachments(AiChatSession $session): void
+    {
+        if (!Schema::hasColumn('ai_chat_messages', 'attachments')) {
+            return;
+        }
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        foreach ($session->messages()->whereNotNull('attachments')->get(['id', 'attachments']) as $msg) {
+            foreach ((array) $msg->attachments as $att) {
+                if (!empty($att['path'])) {
+                    $disk->delete($att['path']);
+                }
+            }
+        }
+    }
+
+    /**
      * Delete a single chat session.
      */
     public function deleteSession(string $uuid)
@@ -415,6 +520,7 @@ class ChatController extends Controller
             ->first();
 
         if ($session) {
+            $this->deleteSessionAttachments($session);
             $session->messages()->delete();
             $session->delete();
         }
@@ -441,6 +547,7 @@ class ChatController extends Controller
 
         $sessions = $query->get();
         foreach ($sessions as $session) {
+            $this->deleteSessionAttachments($session);
             $session->messages()->delete();
             $session->delete();
         }

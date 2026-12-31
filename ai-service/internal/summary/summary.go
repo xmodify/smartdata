@@ -45,7 +45,13 @@ func Build(in Input) Output {
 
 	if count == 0 {
 		hint := ""
-		if strings.Contains(in.Question, "วันนี้") || (strings.Contains(in.SQL, "CURDATE()") && !strings.Contains(strings.ToUpper(in.SQL), "INTERVAL 3 MONTH")) {
+		sqlUpper := strings.ToUpper(in.SQL)
+		isTodayQuery := strings.Contains(in.Question, "วันนี้") ||
+			(strings.Contains(sqlUpper, "CURDATE()") &&
+				!strings.Contains(sqlUpper, "INTERVAL ") &&
+				!strings.Contains(sqlUpper, "DATE_FORMAT(CURDATE()") &&
+				!strings.Contains(sqlUpper, "LAST_DAY(CURDATE()"))
+		if isTodayQuery {
 			hint = "\n\n💡 *คำแนะนำ: เนื่องจากเงื่อนไขสืบค้นระบุเป็น 'วันนี้' หากอยู่นอกเวลาทำการหรือยังไม่มีการบันทึกข้อมูล สามารถลองสอบถามโดยระบุเป็น 'เดือนนี้' หรือ 'ย้อนหลัง 30 วัน' ได้ครับ*"
 		}
 		return Output{Text: fmt.Sprintf("ขออภัยครับ ไม่พบข้อมูล%s ตามเงื่อนไขหรือช่วงเวลาที่ระบุครับ 🙏%s", scopePrefix, hint)}

@@ -111,7 +111,6 @@ class GoAiServiceTest extends TestCase
             'username' => 'go_user',
             'role' => 'user',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
         DB::table('sys_user_modules')->insert(['user_id' => $user->id, 'module_id' => $complainMod->id]);
         \App\Services\PermissionService::clearAllCaches();
@@ -157,7 +156,6 @@ class GoAiServiceTest extends TestCase
             'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
 
         Http::fake([
@@ -219,7 +217,6 @@ class GoAiServiceTest extends TestCase
             'username' => \App\Services\PermissionService::SUPER_ADMIN_USERNAME,
             'role' => 'admin',
             'active' => 'Y',
-            'allow_copilot' => 'Y',
         ]);
 
         $stepIds = array_column(
@@ -248,7 +245,7 @@ class GoAiServiceTest extends TestCase
     }
     public function test_knowledge_page_lists_schema_vectors_per_module_and_reindex_endpoint_is_admin_only(): void
     {
-        $admin = User::factory()->create(['username' => 'kb_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $admin = User::factory()->create(['username' => 'kb_admin', 'role' => 'admin', 'active' => 'Y']);
         $user = User::factory()->create(['username' => 'kb_user', 'role' => 'user', 'active' => 'Y']);
 
         $this->actingAs($admin)
@@ -285,7 +282,7 @@ class GoAiServiceTest extends TestCase
         $this->assertSame(2, \App\Models\AiKnowledgeVector::where('module_code', 'complain')->count());
 
         // ชุดที่มีน้อยกว่าที่โค้ดคาดหวัง ต้องถูกป้ายว่า "สร้างไม่ครบ"
-        $admin = User::factory()->create(['username' => 'inc_admin', 'role' => 'admin', 'active' => 'Y', 'allow_copilot' => 'Y']);
+        $admin = User::factory()->create(['username' => 'inc_admin', 'role' => 'admin', 'active' => 'Y']);
         $this->actingAs($admin)->get(route('admin.ai.knowledge'))->assertOk()->assertSee('สร้างไม่ครบ (0/'); // แถวจำลองไม่ตรงกับเนื้อหาปัจจุบัน
     }
 

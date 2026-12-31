@@ -138,9 +138,6 @@
                     <i class="{{ $mod->icon }}"></i> {{ $mod->short_name ?: $mod->name }} <span class="mod-count"></span>
                 </button>
             @endforeach
-            <button type="button" class="mod-pill mod-filter" style="--mod-color: #0d6efd;" data-filter="copilot">
-                Copilot <span class="mod-count"></span>
-            </button>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-3 mt-2 d-none" id="modFilterOptions">
             <div class="form-check form-switch mb-0">
@@ -194,7 +191,6 @@
                                     'username'      => $user->username,
                                     'role'          => $user->role,
                                     'active'        => $user->active,
-                                    'allow_copilot' => $user->allow_copilot ?? 'N',
                                     'module_ids'    => $user->sysModules->pluck('id')->values()->all(),
                                     'sub_perms'     => $subPermsPayload,
                                     'hr' => [
@@ -209,8 +205,7 @@
                                 ];
                             @endphp
                             <tr data-modules="{{ $user->sysModules->pluck('id')->merge($user->sysSubModules->pluck('module_id'))->unique()->implode(',') }}"
-                                data-admin="{{ $user->role === 'admin' ? 1 : 0 }}"
-                                data-copilot="{{ $user->hasAccessCopilot() ? 1 : 0 }}">
+                                data-admin="{{ $user->role === 'admin' ? 1 : 0 }}">
                                 <td class="px-3">{{ $i++ }}</td>
                                 <td>
                                     <div class="fw-bold">{{ $user->name }}</div>
@@ -258,12 +253,6 @@
                                             @empty
                                                 <span class="text-muted small">ยังไม่ได้กำหนดโมดูล</span>
                                             @endforelse
-                                        @endif
-
-                                        @if($user->hasAccessCopilot())
-                                            <span class="mod-pill bg-info-subtle text-primary border border-info-subtle">
-                                                <img src="{{ asset('images/logo.png') }}" class="rounded-circle" style="width: 13px; height: 13px; object-fit: contain;"> Copilot
-                                            </span>
                                         @endif
                                     </div>
                                 </td>
@@ -648,7 +637,6 @@
             const isAdmin = tr.dataset.admin === '1';
             if (!filter) return true;
             if (isAdmin && !includeAdmins()) return false;
-            if (filter === 'copilot') return tr.dataset.copilot === '1';
             return isAdmin || tr.dataset.modules.split(',').includes(filter);
         }
 
@@ -809,7 +797,6 @@
             document.getElementById('edit_username').value = user.username;
             document.getElementById('edit_role').value = user.role;
             document.getElementById('edit_active').checked = user.active === 'Y';
-            document.getElementById('edit_allow_copilot').checked = user.allow_copilot === 'Y';
 
             const assignedIds = (user.module_ids || []).map(Number);
             document.querySelectorAll('#editModulesWrap input.mod-checkbox').forEach(cb => {

@@ -71,7 +71,8 @@ class ChatOrchestrator
         ?string $predefinedSql = null,
         ?string $forceTier = null,
         string $channel = 'web',
-        ?string $warehouse = null
+        ?string $warehouse = null,
+        array $images = []
     ): array {
         $prep = $this->prepareSessionAndPayload(
             $user,
@@ -84,7 +85,8 @@ class ChatOrchestrator
             $forceTier,
             false,
             $channel,
-            $warehouse
+            $warehouse,
+            $images
         );
 
         if (isset($prep['early_response'])) {
@@ -126,7 +128,8 @@ class ChatOrchestrator
         ?string $predefinedSql,
         ?string $forceTier,
         callable $onEvent,
-        ?string $warehouse = null
+        ?string $warehouse = null,
+        array $images = []
     ): array {
         $prep = $this->prepareSessionAndPayload(
             $user,
@@ -139,7 +142,8 @@ class ChatOrchestrator
             $forceTier,
             true,
             'web',
-            $warehouse
+            $warehouse,
+            $images
         );
 
         if (isset($prep['early_response'])) {
@@ -204,7 +208,8 @@ class ChatOrchestrator
         ?string $forceTier,
         bool $stream,
         string $channel = 'web',
-        ?string $warehouse = null
+        ?string $warehouse = null,
+        array $images = []
     ): array {
         $allowedModuleCodes = PermissionService::getAccessibleModuleCodes($user);
         $agent = $this->resolveAgentForUser($user, $requestedModuleCode);
@@ -274,13 +279,27 @@ class ChatOrchestrator
             $session->update($updateData);
         }
 
-        AiChatMessage::create([
+        $attachmentMeta = [];
+        foreach ($images as $img) {
+            if (!empty($img['path'])) {
+                $attachmentMeta[] = [
+                    'path' => (string) $img['path'],
+                    'mime_type' => (string) ($img['mime_type'] ?? 'image/jpeg'),
+                    'filename' => (string) ($img['filename'] ?? 'image.jpg'),
+                ];
+            }
+        }
+        $userMsgData = [
             'session_id' => $session->id,
             'role' => 'user',
             'content' => $messageText,
-            'message_type' => 'text',
+            'message_type' => !empty($attachmentMeta) ? 'image' : 'text',
             'target_db' => $effectiveRequestedDb,
-        ]);
+        ];
+        if (!empty($attachmentMeta) && Schema::hasColumn('ai_chat_messages', 'attachments')) {
+            $userMsgData['attachments'] = $attachmentMeta;
+        }
+        AiChatMessage::create($userMsgData);
 
         $history = [];
         foreach ($recentMessages as $m) {
@@ -302,6 +321,19 @@ class ChatOrchestrator
                 'subtitle' => $modAgent->uiConfig()['subtitle'] ?? '',
                 'domain_keywords' => $this->normalizeKeywordWeights($modAgent->domainKeywords()),
             ];
+        }
+
+        $allowDomainsRaw = (string) AiSetting::get('web_search_allow_domains', '');
+        $allowDomains = array_values(array_filter(array_map('trim', preg_split('/[,\s]+/', $allowDomainsRaw) ?: [])));
+        $goImages = [];
+        foreach ($images as $img) {
+            if (!empty($img['data_base64'])) {
+                $goImages[] = [
+                    'mime_type' => (string) ($img['mime_type'] ?? 'image/jpeg'),
+                    'data_base64' => (string) $img['data_base64'],
+                    'filename' => (string) ($img['filename'] ?? ''),
+                ];
+            }
         }
 
         $payload = [
@@ -331,6 +363,14 @@ class ChatOrchestrator
                 'top_k' => (int) AiSetting::get('rag_top_k', 4),
                 'min_score' => (float) AiSetting::get('rag_min_score', 0.55),
             ], $agent->ragOptions()),
+            'images' => $goImages,
+            'web_search' => [
+                'enabled' => AiSetting::get('web_search_enabled', 'N') === 'Y',
+                'provider' => (string) AiSetting::get('web_search_provider', 'searxng'),
+                'base_url' => (string) AiSetting::get('web_search_base_url', ''),
+                'api_key' => (string) AiSetting::get('web_search_api_key', ''),
+                'allow_domains' => $allowDomains,
+            ],
             'sensitive_pattern' => $this->goSensitivePattern(),
             'sql_denied' => $this->sqlDeniedMessage($user, $effectiveRequestedDb),
             'predefined_sql' => $predefinedSql ?: '',
@@ -407,7 +447,31 @@ class ChatOrchestrator
         }
 
         if ($mode === 'sql') {
+            if ($mode === 'vision' || $mode === 'web') {
             $content = (string) ($go['content'] ?? '');
+            $webSources = (array) ($go['web_sources'] ?? []);
+            AiChatMessage::create([
+                'session_id' => $session->id,
+                'role' => 'assistant',
+                'content' => $content,
+                'message_type' => $mode === 'web' ? 'web_result' : 'text',
+                'sources' => !empty($webSources) ? ['web_sources' => $webSources] : null,
+            ]);
+            $session->touch();
+
+            return [
+                'success' => (bool) ($go['success'] ?? true),
+                'mode' => $mode,
+                'module_code' => $agent->code(),
+                'content' => $content,
+                'web_sources' => $webSources,
+                'model' => $go['model'] ?? null,
+                'tier' => $go['tier'] ?? null,
+                'timings_ms' => $go['timings_ms'] ?? null,
+            ];
+        }
+
+        $content = (string) ($go['content'] ?? '');
             $sql = $go['sql'] ?? null;
 
             if (!empty($go['success'])) {
@@ -445,6 +509,7 @@ class ChatOrchestrator
                     'count' => (int) ($go['count'] ?? 0),
                     'execution_ms' => (int) ($go['execution_ms'] ?? 0),
                     'user_prompt' => $messageText,
+                    'web_sources' => $go['web_sources'] ?? [],
                     'model' => $go['model'] ?? null,
                     'tier' => $go['tier'] ?? null,
                     'timings_ms' => $go['timings_ms'] ?? null,
@@ -473,7 +538,31 @@ class ChatOrchestrator
         }
 
         if ($mode === 'rag') {
+            if ($mode === 'vision' || $mode === 'web') {
             $content = (string) ($go['content'] ?? '');
+            $webSources = (array) ($go['web_sources'] ?? []);
+            AiChatMessage::create([
+                'session_id' => $session->id,
+                'role' => 'assistant',
+                'content' => $content,
+                'message_type' => $mode === 'web' ? 'web_result' : 'text',
+                'sources' => !empty($webSources) ? ['web_sources' => $webSources] : null,
+            ]);
+            $session->touch();
+
+            return [
+                'success' => (bool) ($go['success'] ?? true),
+                'mode' => $mode,
+                'module_code' => $agent->code(),
+                'content' => $content,
+                'web_sources' => $webSources,
+                'model' => $go['model'] ?? null,
+                'tier' => $go['tier'] ?? null,
+                'timings_ms' => $go['timings_ms'] ?? null,
+            ];
+        }
+
+        $content = (string) ($go['content'] ?? '');
             $sources = (array) ($go['sources'] ?? []);
 
             AiChatMessage::create([
@@ -491,6 +580,30 @@ class ChatOrchestrator
                 'module_code' => $agent->code(),
                 'content' => $content,
                 'sources' => $sources,
+                'model' => $go['model'] ?? null,
+                'tier' => $go['tier'] ?? null,
+                'timings_ms' => $go['timings_ms'] ?? null,
+            ];
+        }
+
+        if ($mode === 'vision' || $mode === 'web') {
+            $content = (string) ($go['content'] ?? '');
+            $webSources = (array) ($go['web_sources'] ?? []);
+            AiChatMessage::create([
+                'session_id' => $session->id,
+                'role' => 'assistant',
+                'content' => $content,
+                'message_type' => $mode === 'web' ? 'web_result' : 'text',
+                'sources' => !empty($webSources) ? ['web_sources' => $webSources] : null,
+            ]);
+            $session->touch();
+
+            return [
+                'success' => (bool) ($go['success'] ?? true),
+                'mode' => $mode,
+                'module_code' => $agent->code(),
+                'content' => $content,
+                'web_sources' => $webSources,
                 'model' => $go['model'] ?? null,
                 'tier' => $go['tier'] ?? null,
                 'timings_ms' => $go['timings_ms'] ?? null,

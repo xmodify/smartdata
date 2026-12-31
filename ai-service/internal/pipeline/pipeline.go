@@ -217,6 +217,11 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 		return finish(api.ChatResult{Success: true, Mode: "general", Content: msg})
 	}
 
+	// Vision path: handle pasted/uploaded images on On-Premise AI (blocked on Cloud providers inside handleVision).
+	if len(req.Images) > 0 {
+		return finish(p.handleVision(ctx, req, timings, notify))
+	}
+
 	// Cloud PDPA Gate: External Cloud LLM (e.g. BMS Cloud AI) is strictly forbidden from accessing individual patient records (HN/AN/names).
 	// Individual patient clinical history & analysis require the hospital's on-premise AI server.
 	isClinicalModule := req.Agent.TargetDB == "hosxp" || req.ModuleCode == "hosxp" || req.ModuleCode == "mra"
@@ -228,6 +233,56 @@ func (p *Pipeline) Handle(ctx context.Context, req api.ChatRequest, emit func(ap
 	// Deterministic One-Click Action Button path: skip Step 1 & Step 2 LLM SQL generation.
 	if strings.TrimSpace(req.PredefinedSQL) != "" {
 		return finish(p.handlePredefinedSQL(ctx, req, timings, notify))
+	}
+
+	// Explicit Agent Mode (or explicit web-search mode): jump straight into the bounded JSON-Action agent loop.
+	if strings.EqualFold(strings.TrimSpace(req.Mode), "agent") && req.Agent.SQLCapable && req.SQLDenied == "" {
+		guard, gErr := sqlguard.New(req.SensitivePattern)
+		if gErr == nil {
+			schemaText, liveText := p.retrieveSchemaAndLiveContext(ctx, req, timings)
+			if agentRes, ok := p.runAgentLoop(ctx, req, guard, schemaText, liveText, "", timings, notify); ok {
+				return finish(agentRes)
+			}
+		}
+	}
+
+	// Safe opt-in web search when explicitly requested by mode="web".
+	if strings.EqualFold(strings.TrimSpace(req.Mode), "web") {
+		if safe, reason := isWebSearchQuerySafe(req.Question, len(req.Images) > 0); !safe {
+			return finish(api.ChatResult{Success: false, Mode: "web", Content: "🔒 " + reason})
+		}
+		if !isWebSearchConfigured(req.WebSearch) {
+			return finish(api.ChatResult{Success: false, Mode: "web", Content: "ระบบยังไม่ได้เปิดใช้งาน Web Search (ผู้ดูแลโปรแกรมเปิดได้ที่หน้าตั้งค่า AI)"})
+		}
+		notify(api.Event{Type: "status", Text: "กำลังค้นหาข้อมูลสาธารณะจากเว็บอย่างปลอดภัย..."})
+		ws, err := runWebSearch(ctx, req.WebSearch, req.Question, 5)
+		if err != nil {
+			return finish(api.ChatResult{Success: false, Mode: "web", Content: "ค้นหาเว็บไม่สำเร็จ: " + err.Error()})
+		}
+		if len(ws) == 0 {
+			return finish(api.ChatResult{Success: true, Mode: "web", Content: "ไม่พบข้อมูลสาธารณะจากเว็บที่ตรงกับคำค้นครับ"})
+		}
+		var wb strings.Builder
+		for i, item := range ws {
+			fmt.Fprintf(&wb, "[%d] %s (%s)\n%s\n\n", i+1, item.Title, item.URL, item.Snippet)
+		}
+		msgs := []llm.Message{
+			{Role: "system", Content: "คุณคือ ดองกี้ ตอบคำถามเป็นภาษาไทยที่สุภาพ ถูกต้องครบทุกสระและวรรณยุกต์ โดยอ้างอิงเฉพาะข้อมูลจากผลการค้นหาเว็บที่ให้มา พร้อมระบุหมายเลขแหล่งอ้างอิง [1], [2]"},
+			{Role: "user", Content: fmt.Sprintf("ผลการค้นหาเว็บ:\n%s\nคำถาม: %s", wb.String(), req.Question)},
+		}
+		model := resolveFastModel(req.LLM)
+		var reply string
+		if req.Stream {
+			reply, err = p.LLM.Stream(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: 1800}, func(tok string) {
+				notify(api.Event{Type: "token", Text: tok})
+			})
+		} else {
+			reply, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.2, MaxTokens: 1800})
+		}
+		if err != nil {
+			return finish(api.ChatResult{Success: false, Mode: "web", WebSources: ws, Content: llmFailContent("สรุปผลค้นหาเว็บไม่สำเร็จ: ", err)})
+		}
+		return finish(api.ChatResult{Success: true, Mode: "web", Model: model, Tier: "fast", WebSources: ws, Content: reply})
 	}
 
 	decision := router.Route(req.Question, req.Agent, req.Directory, req.History, req.Mode)
@@ -341,6 +396,15 @@ func (p *Pipeline) handleSQL(ctx context.Context, req api.ChatRequest, timings m
 		vRes, cleanSQL = guard.Validate(sqlStr, activeWhitelist)
 	}
 	if !vRes.Safe && vRes.Kind != "pii" {
+		// Cross-DB query attempt (e.g. warehouse spanning mysql + backoffice): let the Agent run separate per-DB queries.
+		if mixedDB {
+			if agentRes, ok := p.runAgentLoop(ctx, req, guard, schemaText, liveText,
+				"คำสั่ง SQL แรกพยายาม JOIN/UNION ข้ามฐานข้อมูล ("+sqlStr+") กรุณาแยกเรียก query_sql ทีละฐานข้อมูล แล้วรวมผลตอน finish",
+				timings, notify); ok {
+				agentRes.FirstSQL = firstSQL
+				return agentRes
+			}
+		}
 		if repaired, rErr := p.repairSQL(ctx, req, fastModel, resolvedConn, schemaText, liveText, sqlStr, vRes.Reason); rErr == nil && repaired != "" {
 			repaired = sqlguard.OptimizeDates(repaired)
 			rc2, wl2, mix2 := resolveAgentDB(req.Agent, repaired, conn)
@@ -406,8 +470,8 @@ func resolveAgentDB(agent api.AgentInfo, sqlStr, fallbackConn string) (string, [
 const maxSQLRepairs = 2
 
 // emptyResultReason is the repair hint used when a valid query returns no rows.
-const emptyResultReason = "คำสั่ง SQL นี้รันได้แต่ไม่พบข้อมูลเลย (0 แถว) กรุณาตรวจสอบว่าเงื่อนไขกรองผิดหรือไม่ เช่น ค่าสถานะ/รหัสที่ไม่มีอยู่จริง รูปแบบวันที่ ช่วงเวลาแคบเกินไป หรือชื่อคอลัมน์ผิด " +
-	"โดยต้องคงความหมายของคำถามเดิมไว้ ห้ามเพิ่มหรือเปลี่ยนเงื่อนไขที่ผู้ใช้ไม่ได้ขอ ถ้าเงื่อนไขถูกต้องแล้วและข้อมูลไม่มีจริง ให้ตอบ SQL เดิมกลับมา"
+const emptyResultReason = "คำสั่ง SQL นี้รันได้แต่ไม่พบข้อมูลเลย (0 แถว) กรุณาตรวจสอบว่าเงื่อนไขกรองผิดหรือไม่ เช่น ค่าสถานะ/รหัสที่ไม่มีอยู่จริง รูปแบบวันที่ ช่วงเวลาผิด หรือชื่อคอลัมน์ผิด " +
+	"สำคัญมาก: ต้องคงทุกเงื่อนไขที่ผู้ใช้ระบุไว้ (เช่น ชื่อหน่วยงาน โรค ประเภทรถ ชนิดยา ช่วงเวลา) ห้ามลบเงื่อนไขเหล่านั้นออกเพื่อให้ได้แถวข้อมูล ถ้าเงื่อนไขถูกต้องแล้วและข้อมูลไม่มีจริง ให้ตอบ SQL เดิมกลับมา"
 
 // repairAndValidate asks the model to fix badSQL and returns a query that already passed the same gates as a fresh one:
 // SQL guard + module whitelist, no cross-DB JOIN, Cloud PDPA identity gate, and LIMIT. ok=false means keep the original.
@@ -483,14 +547,29 @@ func (p *Pipeline) executeAndSummarizeSQL(
 		cols, rows, err = p.DB.Query(ctx, conn, cleanSQL, p.Cfg.SQLTimeout, p.Cfg.MaxLimit)
 	}
 	// One-shot review of an empty result: a query that runs but returns 0 rows is often a wrong filter value or
-	// date format. The revised query is accepted only if it returns real rows; otherwise the original empty result stays.
+	// date format. Refuse revisions that silently strip user filters (e.g. dropping department/disease/vehicle conditions).
 	if err == nil && len(rows) == 0 && canRepair {
-		notify(api.Event{Type: "status", Text: "ไม่พบข้อมูล กำลังตรวจสอบเงื่อนไขการค้นหาอีกครั้ง..."})
+		notify(api.Event{Type: "status", Text: "ไม่พบข้อมูล กำลังตรวจสอบเงื่อนไขและค่าจริงในฐานข้อมูลอีกครั้ง..."})
 		emptyReview = "still_empty"
-		if rc2, c2, ok := p.repairAndValidate(ctx, req, guard, conn, schemaText, liveText, cleanSQL, emptyResultReason); ok && c2 != cleanSQL {
+		if rc2, c2, ok := p.repairAndValidate(ctx, req, guard, conn, schemaText, liveText, cleanSQL, emptyResultReason); ok && c2 != cleanSQL && !whereFilterDropped(cleanSQL, c2) {
 			if cols2, rows2, err2 := p.DB.Query(ctx, rc2, c2, p.Cfg.SQLTimeout, p.Cfg.MaxLimit); err2 == nil && len(rows2) > 0 {
 				conn, cleanSQL, cols, rows = rc2, c2, cols2, rows2
 				emptyReview = "fixed"
+			}
+		}
+		// Still empty (or revision tried to drop filters): escalate to the Agent loop so it can run lookup_values/describe_table
+		// to verify real DB spellings (e.g. ICU vs หอผู้ป่วยหนัก, drug names) without inventing or silently broadening answers.
+		if len(rows) == 0 && emptyReview != "fixed" {
+			if agentRes, ok := p.runAgentLoop(ctx, req, guard, schemaText, liveText,
+				fmt.Sprintf("คำสั่ง SQL รอบแรก (%s) รันได้แต่ได้ 0 แถว กรุณาใช้ lookup_values / describe_table ตรวจค่าจริงในตารางก่อนปรับ SQL หรือสรุปตรง ๆ โดยห้ามลบเงื่อนไขที่ผู้ใช้ระบุ", cleanSQL),
+				timings, notify); ok {
+				agentRes.FirstSQL = cleanSQL
+				agentRes.RepairRounds = repairRounds
+				agentRes.EmptyReview = emptyReview
+				if agentRes.Count > 0 {
+					agentRes.EmptyReview = "fixed"
+				}
+				return agentRes
 			}
 		}
 	}
@@ -582,11 +661,18 @@ func (p *Pipeline) executeAndSummarizeSQL(
 
 func (p *Pipeline) retrieveSchemaAndLiveContext(ctx context.Context, req api.ChatRequest, timings map[string]int64) (schemaText, liveText string) {
 	// 1. Try vector schema retrieval (Step 1: hospital-embed -> ai_knowledge_vectors) strictly scoped to module_code.
+	// Use SearchSchemasHybrid when available so domain rules + top few-shot SQL examples are always pinned alongside table hits.
 	if p.Schemas != nil && p.LLM != nil && strings.TrimSpace(req.LLM.EmbedModel) != "" {
 		tEmb := time.Now()
 		if qVec, err := p.LLM.Embed(ctx, req.LLM, req.Question); err == nil && len(qVec) > 0 {
 			timings["embed"] = time.Since(tEmb).Milliseconds()
-			if hits, err := p.Schemas.SearchSchemas(ctx, req.Agent.Code, req.LLM.EmbedModel, qVec, 5, 0.35); err == nil && len(hits) > 0 {
+			var hits []rag.SchemaVector
+			if hyb, ok := p.Schemas.(rag.HybridSchemaStore); ok {
+				hits, err = hyb.SearchSchemasHybrid(ctx, req.Agent.Code, req.LLM.EmbedModel, req.Question, qVec, 8, 3, 4, 0.30)
+			} else {
+				hits, err = p.Schemas.SearchSchemas(ctx, req.Agent.Code, req.LLM.EmbedModel, qVec, 8, 0.30)
+			}
+			if err == nil && len(hits) > 0 {
 				var parts []string
 				for _, h := range hits {
 					parts = append(parts, fmt.Sprintf("### %s (%s)\n%s", h.Title, h.SourceKey, h.Content))
@@ -616,12 +702,12 @@ func (p *Pipeline) generateSQL(ctx context.Context, req api.ChatRequest, model, 
 		{Role: "system", Content: sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, true, cloudPDPA)},
 		{Role: "user", Content: sqlUserPrompt(req.Question, req.History)},
 	}
-	raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500, JSON: true})
+	raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 2500, JSON: true})
 	if err != nil {
 		var apiErr *llm.APIError
 		if errors.As(err, &apiErr) && (apiErr.Status == 400 || apiErr.Status == 422) {
 			msgs[0].Content = sqlSystemPrompt(req.Agent, conn, schemaText, liveText, now, false, cloudPDPA)
-			raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500, JSON: false})
+			raw, err = p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 2500, JSON: false})
 		}
 	}
 	if err != nil {
@@ -638,7 +724,7 @@ func (p *Pipeline) repairSQL(ctx context.Context, req api.ChatRequest, model, co
 		{Role: "assistant", Content: "```sql\n" + badSQL + "\n```"},
 		{Role: "user", Content: "คำสั่ง SQL ข้างต้นไม่ผ่านการตรวจสอบ: " + reason + "\nกรุณาแก้ไขให้ถูกต้องตามกฎและใช้เฉพาะตารางที่อนุญาต ตอบกลับเฉพาะ ```sql ... ```"},
 	}
-	raw, err := p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 1500})
+	raw, err := p.LLM.Chat(ctx, req.LLM, model, msgs, llm.Options{Temperature: 0.1, MaxTokens: 2500})
 	if err != nil {
 		return "", err
 	}
@@ -699,7 +785,12 @@ func (p *Pipeline) runAnalysis(
 		{Role: "system", Content: analysisSystemPrompt},
 		{Role: "user", Content: userPrompt.String()},
 	}
-	opt := llm.Options{Temperature: 0.2, MaxTokens: 900}
+	maxTok := 900
+	if actualTier == "deep" {
+		// Thinking models (e.g. qwen3.6-35b-a3b-deep) emit reasoning_content before final answer.
+		maxTok = 4096
+	}
+	opt := llm.Options{Temperature: 0.2, MaxTokens: maxTok}
 
 	call := func(m string) (string, error) {
 		if req.Stream {
@@ -773,7 +864,7 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 		}
 	}
 
-	matches := rag.TopK(qVec, chunks, topK, minScore)
+	matches := rag.TopKHybrid(req.Question, qVec, chunks, topK, minScore)
 	if len(matches) == 0 {
 		return api.ChatResult{
 			Success: true,
@@ -830,8 +921,21 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 
 	msgs := []llm.Message{
 		{Role: "system", Content: systemPrompt},
-		{Role: "user", Content: fmt.Sprintf("บริบทเอกสารอ้างอิงจากคลังความรู้:\n%s\n\nคำถาม: %s", ctxBuf.String(), req.Question)},
 	}
+	// Include short conversation history so follow-up RAG questions keep context.
+	histStart := 0
+	if len(req.History) > 6 {
+		histStart = len(req.History) - 6
+	}
+	for _, h := range req.History[histStart:] {
+		if h.Role == "user" || h.Role == "assistant" {
+			msgs = append(msgs, llm.Message{Role: h.Role, Content: truncateRunes(h.Content, 400)})
+		}
+	}
+	msgs = append(msgs, llm.Message{
+		Role:    "user",
+		Content: fmt.Sprintf("บริบทเอกสารอ้างอิงจากคลังความรู้:\n%s\n\nคำถาม: %s", ctxBuf.String(), req.Question),
+	})
 
 	tier := ChooseTier(req.Question, req.ForceTier)
 	model := resolveFastModel(req.LLM)
@@ -839,6 +943,9 @@ func (p *Pipeline) handleRAG(ctx context.Context, req api.ChatRequest, timings m
 		if rel, ok := p.acquireDeepSlot(ctx); ok {
 			defer rel()
 			model = resolveDeepModel(req.LLM)
+			if maxTokens < 4096 {
+				maxTokens = 4096
+			}
 		} else {
 			tier = "fast"
 		}

@@ -16,12 +16,14 @@ class AiChatMessage extends Model
         'generated_sql',
         'query_result',
         'target_db',
-        'sources'
+        'sources',
+        'attachments',
     ];
 
     protected $casts = [
         'query_result' => 'array',
-        'sources' => 'array'
+        'sources' => 'array',
+        'attachments' => 'array',
     ];
 
     public function session(): BelongsTo

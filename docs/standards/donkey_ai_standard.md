@@ -30,7 +30,7 @@
 | โมดูล | Agent | ฐาน | หมายเหตุ |
 |---|---|---|---|
 | **ทุก 13 โมดูลหลักใน `sys_modules`** | **✓ ครบ 100%** | hosxp / backoffice / mysql | รวม `WelfareAgent` แล้ว · `php artisan schema:docs` ไม่มีชื่อตารางที่ไม่มีในฐาน |
-| `hospital_info` (**ข้อมูล รพ.**) | ✓ | ไม่มี SQL (RAG ล้วน) | อ่านเอกสารกลาง (`global`) เท่านั้น ใช้ได้ทุก จนท. ที่เปิด `allow_copilot` (Hub / Web / LINE) · อ่านกว้างและวิเคราะห์ได้ (ข้อ 7) |
+| `hospital_info` (**ข้อมูล รพ.**) | ✓ | ไม่มี SQL (RAG ล้วน) | อ่านเอกสารกลาง (`global`) เท่านั้น ใช้ได้ทุก จนท. ที่เปิดใช้งานบัญชี (`active = 'Y'`) (Hub / Web / LINE) · อ่านกว้างและวิเคราะห์ได้ (ข้อ 7) |
 | `kpi` (Smart KPI, เพิ่ม 7 ธ.ค. 2569) | ✓ | `mysql` | อ่านเฉพาะ `kpi_*` (ไม่มีชื่อผู้รับผิดชอบ) · ยังไม่ได้ทดสอบถามจริงกับ LLM |
 | `mra` | ✓ | `mysql` + `hosxp` | รองรับ 2 ฐานแล้ว: อ่านผลตรวจ `mra_*` ใน SmartData และคิวชาร์ตรอสรุปใน HOSxP |
 | คลังความรู้ (RAG) | — | mysql | รออัปโหลดเอกสารคู่มือ/นโยบาย รพ. เข้าแต่ละโมดูล + `ข้อมูล รพ.` |
@@ -59,7 +59,7 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 - **3 โมเดลมาตรฐาน (Alias ใน LiteLLM — เปลี่ยนรุ่นจริงทีหลังโดยไม่แก้โค้ด):** `hospital-embed` (`AI_MODEL_EMBED`), `hospital-fast` (`AI_MODEL_FAST`), `hospital-deep` (`AI_MODEL_DEEP`)
 - **Build & Deploy (Windows Dev → AlmaLinux Production):**
   - บน Windows รัน `powershell -ExecutionPolicy Bypass -File ai-service\build.ps1` เพื่อคอมไพล์ `bin/smartdata-ai-linux-amd64` (ไม่ต้องลง Go บนเครื่อง Production)
-  - **ทุกครั้งที่แก้ Go ต้องเลื่อนเลขเวอร์ชัน** 3 ที่ให้ตรงกัน: `config/ai.php` (`go_version`), `ai-service/build.ps1`, `cmd/ai-service/main.go` แล้ว commit `bin/` — production รีสตาร์ตเฉพาะเมื่อเวอร์ชันต่างจากที่รันอยู่ (ไม่อ่านจาก `.env`)
+  - **ทุกครั้งที่แก้ Go ต้องเลื่อนเลขเวอร์ชัน** 3 ที่ให้ตรงกัน: `config/ai.php` (`go_version`), `ai-service/build.ps1`, `cmd/ai-service/main.go` (**เลื่อนเลขท้ายก่อนเสมอ เช่น `1.3.0` → `1.3.1` → `1.3.2`**) แล้ว commit `bin/` — production รีสตาร์ตเฉพาะเมื่อเวอร์ชันต่างจากที่รันอยู่ (ไม่อ่านจาก `.env`)
   - บน AlmaLinux ระบบจะ **เปิด/รีสตาร์ต `bin/smartdata-ai-linux-amd64` ตรงจากโฟลเดอร์ smartdata อัตโนมัติ** หลัง `git pull`, ในปุ่มอัปเกรดโครงสร้าง (`StructureController::upgrade`), กดปุ่มในหน้าตั้งค่า AI, และมี Watchdog `php artisan ai:ensure-running` ใน `routes/console.php` ทุก 1 นาที (หากติด SELinux ให้รัน `sudo bash deploy/install-ai-service.sh` ครั้งเดียว)
   - บน Windows เปิดจากโฟลเดอร์ smartdata แบบซ่อนหน้าต่าง (log ที่ `storage/logs/smartdata-ai.log`) · ถ้ามีบริการเบื้องหลังอื่น (HostLite, Windows Service) รันอยู่ที่พอร์ตเดียวกัน `GoAiProcessManager` จะไม่เปิดซ้อน และให้รีสตาร์ตจากโปรแกรมนั้น
 - **สร้าง Schema Vectors (เมื่อเชื่อมต่อ GX10 แล้ว):** รัน `php artisan ai:index-schemas`
@@ -192,3 +192,5 @@ Go AI Microservice (ai-service/ → bin/smartdata-ai-linux-amd64)
 | P2 | เติม Module Brain Pack (Schema Catalog + Few-Shot SQL + กฎเฉพาะงาน) ครบทุก 13 โมดูลหลัก | ✓ ทำแล้ว 5 ธ.ค. 2569 |
 | P3 | ปุ่ม 👍/👎 ใต้คำตอบ (เพิ่มคอลัมน์ใน `ai_chat_messages`) → SQL ที่ได้ 👍 ซ้ำ ๆ เลื่อนเป็นตัวอย่าง few-shot | ยังไม่ทำ |
 | P3 | อัปโหลดคู่มือโมดูลเข้าคลังความรู้ (ข้อ 7) และรัน `php artisan ai:index-schemas` เมื่อต่อ GX10 | รอต่อ GX10 / เอกสาร |
+| P2 | **Agent v1.2.0:** JSON-Action Agent Loop (`agent.go`: `describe_table`/`lookup_values`/`query_sql`/`search_knowledge`/`finish`, รองรับ vLLM ที่ยังไม่เปิด `--enable-auto-tool-choice`), Hybrid RAG (Vector + keyword) + Pin Rules/Few-Shot, กัน `empty_review` ลบ filter, จัดการ `reasoning_content` ของ `deep` | ✓ ทำแล้ว 31 ธ.ค. 2569 |
+| P2 | **Vision & Safe Web Search v1.3.0:** สรุปผล `finish` เป็น plain text นอก JSON (สระ/วรรณยุกต์ไทยครบ), แนบ/วางรูปภาพ `Ctrl+V` ในแชท + Floating Widget (เก็บ `storage/app/private/ai_attachments`, บล็อก Cloud Provider, คอลัมน์ `ai_chat_messages.attachments`), Web Search แบบปิดเป็นค่าเริ่มต้น (SearXNG/Tavily/Brave + Privacy Gate ใน Go), อัปเดตหมายเหตุปีงบ `ipt_doctor_diag` และ `referin` | ✓ ทำแล้ว 31 ธ.ค. 2569 (รีสตาร์ตบริการ Go AI บน HostLite/Prod เป็น `1.3.0`) |

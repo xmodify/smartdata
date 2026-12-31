@@ -99,8 +99,13 @@
                 @include('ai.partials._warehouse_picker')
             @endif
             <form id="widgetChatForm" onsubmit="handleWidgetSubmit(event)">
+                <div id="widgetImagePreview" class="d-none flex-wrap gap-2 mb-2"></div>
+                <input type="file" id="widgetImageInput" accept="image/png,image/jpeg,image/webp" multiple class="d-none" onchange="addWidgetImages(this.files); this.value='';">
                 <div class="d-flex align-items-center gap-2">
-                    <input type="text" id="widgetMessageInput" class="form-control rounded-pill border py-2 px-3 shadow-none flex-grow-1" placeholder="{{ $aiAgentConfig['placeholder'] ?? 'พิมพ์คำถามที่นี่... (กด Enter เพื่อส่ง)' }}" style="font-size: 0.85rem; border-color: #d1d5db; background: #ffffff;" autocomplete="off">
+                    <button type="button" class="btn btn-light border rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 text-secondary" style="width: 38px; height: 38px;" onclick="document.getElementById('widgetImageInput').click()" title="แนบหรือวางรูปภาพ (Ctrl+V)">
+                        <i class="fas fa-image" style="font-size: 0.9rem;"></i>
+                    </button>
+                    <input type="text" id="widgetMessageInput" class="form-control rounded-pill border py-2 px-3 shadow-none flex-grow-1" placeholder="{{ $aiAgentConfig['placeholder'] ?? 'พิมพ์คำถาม หรือวางรูปภาพ...' }}" style="font-size: 0.85rem; border-color: #d1d5db; background: #ffffff;" autocomplete="off">
                     <button type="submit" class="btn rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 42px; height: 42px; background: {{ $aiHeaderColor }}; color: #ffffff; border: none; transition: transform 0.2s ease;">
                         <i class="fas fa-paper-plane" style="font-size: 0.9rem;"></i>
                     </button>
@@ -334,46 +339,139 @@ function buildWidgetRedirectCard(rec) {
     `;
 }
 
+let pendingWidgetImages = [];
+
+function resizeWidgetImage(file, maxSide = 1400) {
+    return new Promise((resolve) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) return resolve(null);
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > maxSide || h > maxSide) {
+                    const r = Math.min(maxSide / w, maxSide / h);
+                    w = Math.round(w * r);
+                    h = Math.round(h * r);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                canvas.toBlob(blob => {
+                    if (!blob) return resolve({ file, preview: reader.result });
+                    const ext = outMime === 'image/png' ? 'png' : 'jpg';
+                    resolve({ file: new File([blob], (file.name || ('pasted.' + ext)).replace(/\.[^.]+$/, '.' + ext), { type: outMime }), preview: canvas.toDataURL(outMime, 0.82) });
+                }, outMime, 0.82);
+            };
+            img.onerror = () => resolve({ file, preview: reader.result });
+            img.src = reader.result;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function addWidgetImages(fileList) {
+    for (const f of Array.from(fileList || []).filter(x => x && x.type && x.type.startsWith('image/'))) {
+        if (pendingWidgetImages.length >= 3) break;
+        const item = await resizeWidgetImage(f);
+        if (item) pendingWidgetImages.push(item);
+    }
+    renderWidgetImagePreview();
+}
+
+function removeWidgetImage(idx) {
+    pendingWidgetImages.splice(idx, 1);
+    renderWidgetImagePreview();
+}
+
+function renderWidgetImagePreview() {
+    const box = document.getElementById('widgetImagePreview');
+    if (!box) return;
+    if (!pendingWidgetImages.length) {
+        box.classList.add('d-none');
+        box.classList.remove('d-flex');
+        box.innerHTML = '';
+        return;
+    }
+    box.classList.remove('d-none');
+    box.classList.add('d-flex');
+    box.innerHTML = pendingWidgetImages.map((it, i) => `
+        <div class="position-relative">
+            <img src="${it.preview}" class="rounded-3 border" style="width: 52px; height: 52px; object-fit: cover;" alt="preview">
+            <button type="button" class="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 translate-middle p-0 d-flex align-items-center justify-content-center" style="width: 18px; height: 18px; font-size: 0.6rem;" onclick="removeWidgetImage(${i})"><i class="fas fa-times"></i></button>
+        </div>
+    `).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const inp = document.getElementById('widgetMessageInput');
+    if (inp) {
+        inp.addEventListener('paste', (e) => {
+            const imgs = Array.from(e.clipboardData?.items || []).filter(it => it.type && it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
+            if (imgs.length) addWidgetImages(imgs);
+        });
+    }
+});
+
 function handleWidgetSubmit(e) {
     if (e && e.preventDefault) e.preventDefault();
     const input = document.getElementById('widgetMessageInput');
     if (!input) return;
     const text = input.value.trim();
-    if (!text) return;
+    const imagesToSend = pendingWidgetImages.slice();
+    if (!text && !imagesToSend.length) return;
 
     // ระบบคลัง: ต้องเลือกคลังก่อนถาม
     const widgetWarehouse = (widgetModuleCode === 'warehouse' && window.DonkeyWarehouse) ? window.DonkeyWarehouse.get() : null;
-    if (widgetModuleCode === 'warehouse' && !widgetWarehouse) {
+    if (widgetModuleCode === 'warehouse' && !widgetWarehouse && !imagesToSend.length) {
         window.DonkeyWarehouse.require();
         return;
     }
 
+    const displayText = text || 'ช่วยอ่านและสรุปรายละเอียดสำคัญจากภาพนี้ให้ชัดเจน';
     input.value = '';
+    pendingWidgetImages = [];
+    renderWidgetImagePreview();
     const modeToSend = widgetNextMode || 'smart';
     widgetNextMode = 'smart';
 
-    appendWidgetMessage('user', text);
+    appendWidgetMessage('user', displayText, '', imagesToSend.map(it => it.preview));
     const loading = appendWidgetLoading();
 
     const targetDbEl = document.getElementById('widget_target_db');
     const targetDb = targetDbEl ? targetDbEl.value : 'auto';
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
 
-    fetch('{{ route('ai.chat.message') }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}'
-        },
-        body: JSON.stringify({
-            message: text,
-            session_uuid: widgetSessionUuid,
-            mode: modeToSend,
-            target_db: targetDb,
-            module_code: widgetModuleCode,
-            warehouse: widgetWarehouse
-        })
-    })
+    let reqOpts;
+    if (imagesToSend.length) {
+        const fd = new FormData();
+        fd.append('message', displayText);
+        fd.append('session_uuid', widgetSessionUuid);
+        fd.append('mode', modeToSend);
+        fd.append('target_db', targetDb);
+        fd.append('module_code', widgetModuleCode);
+        if (widgetWarehouse) fd.append('warehouse', widgetWarehouse);
+        imagesToSend.forEach(it => fd.append('images[]', it.file));
+        reqOpts = { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }, body: fd };
+    } else {
+        reqOpts = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify({
+                message: displayText,
+                session_uuid: widgetSessionUuid,
+                mode: modeToSend,
+                target_db: targetDb,
+                module_code: widgetModuleCode,
+                warehouse: widgetWarehouse
+            })
+        };
+    }
+
+    fetch('{{ route('ai.chat.message') }}', reqOpts)
     .then(async response => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -496,14 +594,17 @@ function sendWidgetQuickPrompt(text, mode = 'smart') {
     }
 }
 
-function appendWidgetMessage(role, text, extraHtml = '') {
+function appendWidgetMessage(role, text, extraHtml = '', imagePreviews = []) {
     const container = document.getElementById('widgetChatContainer');
     if (!container) return;
     const div = document.createElement('div');
 
     if (role === 'user') {
+        const imgs = (imagePreviews && imagePreviews.length)
+            ? `<div class="d-flex flex-wrap gap-1 mb-1">${imagePreviews.map(s => `<img src="${s}" class="rounded-2 border border-white border-opacity-50" style="max-width: 110px; max-height: 90px; object-fit: cover;" alt="preview">`).join('')}</div>`
+            : '';
         div.className = 'd-flex justify-content-end mb-3';
-        div.innerHTML = `<div class="px-3 py-2 rounded-4 text-white shadow-sm" style="max-width: 82%; background: ${widgetAccentColor}; line-height: 1.45; word-break: break-word; white-space: pre-wrap; border-bottom-right-radius: 4px !important;">${escapeHtmlWidget(text)}</div>`;
+        div.innerHTML = `<div class="px-3 py-2 rounded-4 text-white shadow-sm" style="max-width: 82%; background: ${widgetAccentColor}; line-height: 1.45; word-break: break-word; white-space: pre-wrap; border-bottom-right-radius: 4px !important;">${imgs}${escapeHtmlWidget(text)}</div>`;
     } else {
         let formattedText = escapeHtmlWidget(text)
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')

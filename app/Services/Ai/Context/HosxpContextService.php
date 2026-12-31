@@ -332,7 +332,7 @@ class HosxpContextService
 - an_stat: สถิติจำหน่าย IPD (an, hn, regdate, dchdate, pdx, dx0, dx1, dx2, admdate, adjrw, drg, rw, income)
 - iptdiag: รหัสโรค IPD (an, icd10, diagtype [1=Principal Dx, 2=Comorbidity, 3=Complication])
 - ipt_doctor_diag: การสรุปชาร์ตและการ Audit (an, diag_text, audit_ok ['Y'/'N'])
-  * รอแพทย์สรุปชาร์ต: `NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '')`
+  * รอแพทย์สรุปชาร์ต: `NOT EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '')` (สำคัญ: ให้กรอง `i.dchdate` ในเดือนนี้หรือปีงบประมาณปัจจุบันเสมอ เว้นแต่ผู้ใช้ระบุ 'ทั้งหมด/ทุกปี')
   * สรุปแล้วรอ Audit: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.diag_text <> '' AND (idd.audit_ok IS NULL OR idd.audit_ok <> 'Y'))`
   * Audit ผ่านแล้ว: `EXISTS (SELECT 1 FROM ipt_doctor_diag idd WHERE idd.an = i.an AND idd.audit_ok = 'Y')`
 - iptoprt: หัตถการ IPD (an, icd9)
@@ -434,7 +434,7 @@ class HosxpContextService
 
 9. การส่งต่อ และ ระบาดวิทยา:
 - referout: ส่งต่อไป รพ. อื่น (vn, hn, refer_date, refer_time, refer_hospcode, refer_point ['OPD','ER','IPD'], department, pdx, with_ambulance)
-- referin: รับส่งต่อจาก รพ. อื่น (vn, hn, refer_date, refer_time, refer_hospcode, pre_diagnosis, icd10 [as pdx_refer], refer_point)
+- referin: รับส่งต่อจาก รพ. อื่น (vn, hn, refer_date, refer_time, refer_hospcode, pre_diagnosis, icd10 [as pdx_refer], refer_point ['OPD','ER','IPD','LR'], refer_type, ac_type, ac_emtype, f43_causein_id) — หมายเหตุ: ตาราง referin ไม่มีคอลัมน์ with_ambulance หรือชื่อประเภทรถ รพ. (ถ้าผู้ใช้ถาม 'รถโรงพยาบาล' ให้แจ้งตรง ๆ ว่า referin เก็บเฉพาะ refer_point/ac_type/f43_causein_id)
 - death: การเสียชีวิต (hn, an, death_date, death_time, death_cause, death_diag_1 [รหัสโรค ICD10 ที่เสียชีวิต], death_place ['1'=เสียชีวิตใน รพ.])
 - surveil_member: ผู้ป่วยโรคเฝ้าระวังทางระบาดวิทยา 506 (hn, vn, an, code506, report_date, begin_date)
 - name506: พจนานุกรมโรคเฝ้าระวัง 506 (code, name)

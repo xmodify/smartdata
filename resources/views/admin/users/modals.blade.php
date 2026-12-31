@@ -160,15 +160,6 @@
                                 </div>
                             </div>
 
-                            <div class="mt-3 pt-2 border-top">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="allow_copilot" value="Y" id="add_allow_copilot">
-                                    <label class="form-check-label small fw-semibold text-primary" for="add_allow_copilot">
-                                        <img src="{{ asset('images/logo.png') }}" class="rounded-circle me-1" style="width: 16px; height: 16px; object-fit: contain; vertical-align: -2px;" alt="SmartData">
-                                        เปิดใช้งาน SmartData Copilot (AI)
-                                    </label>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -369,15 +360,6 @@
                                 </div>
                             </div>
 
-                            <div class="mt-3 pt-2 border-top">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="allow_copilot" value="Y" id="edit_allow_copilot">
-                                    <label class="form-check-label small fw-semibold text-primary" for="edit_allow_copilot">
-                                        <img src="{{ asset('images/logo.png') }}" class="rounded-circle me-1" style="width: 16px; height: 16px; object-fit: contain; vertical-align: -2px;" alt="SmartData">
-                                        เปิดใช้งาน SmartData Copilot (AI)
-                                    </label>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>

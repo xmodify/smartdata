@@ -17,10 +17,36 @@ import (
 	"smartdata/ai-service/internal/api"
 )
 
-// Message is one chat message.
+// Message is one chat message. When ImageURLs is non-empty it serializes as an OpenAI multimodal content array.
 type Message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role      string
+	Content   string
+	ImageURLs []string // data:image/...;base64,... or HTTPS URL
+}
+
+// MarshalJSON writes plain string content for text-only messages and multimodal array content when images exist.
+func (m Message) MarshalJSON() ([]byte, error) {
+	if len(m.ImageURLs) == 0 {
+		return json.Marshal(struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		}{Role: m.Role, Content: m.Content})
+	}
+	parts := make([]map[string]any, 0, 1+len(m.ImageURLs))
+	parts = append(parts, map[string]any{"type": "text", "text": m.Content})
+	for _, u := range m.ImageURLs {
+		if strings.TrimSpace(u) == "" {
+			continue
+		}
+		parts = append(parts, map[string]any{
+			"type":      "image_url",
+			"image_url": map[string]string{"url": u},
+		})
+	}
+	return json.Marshal(struct {
+		Role    string           `json:"role"`
+		Content []map[string]any `json:"content"`
+	}{Role: m.Role, Content: parts})
 }
 
 // Options tune a completion call.
@@ -176,8 +202,10 @@ func (c *Client) Chat(ctx context.Context, cfg api.LLMConfig, model string, msgs
 	defer resp.Body.Close()
 	var out struct {
 		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
+			FinishReason string `json:"finish_reason"`
+			Message      struct {
+				Content          string `json:"content"`
+				ReasoningContent string `json:"reasoning_content"`
 			} `json:"message"`
 		} `json:"choices"`
 	}
@@ -187,7 +215,11 @@ func (c *Client) Chat(ctx context.Context, cfg api.LLMConfig, model string, msgs
 	if len(out.Choices) == 0 {
 		return "", errors.New("LLM ไม่ส่งคำตอบกลับมา")
 	}
-	return StripThinking(out.Choices[0].Message.Content), nil
+	content := StripThinking(out.Choices[0].Message.Content)
+	if content == "" && out.Choices[0].FinishReason == "length" && strings.TrimSpace(out.Choices[0].Message.ReasoningContent) != "" {
+		return "", errors.New("LLM ใช้ token หมดระหว่างการคิด (reasoning_content ถูกตัดก่อนตอบ) กรุณาเพิ่ม max_tokens หรือใช้โหมดเร็ว")
+	}
+	return content, nil
 }
 
 // Stream runs a streaming completion, calling onToken for every visible text piece, and returns the full text.
@@ -222,14 +254,17 @@ func (c *Client) Stream(ctx context.Context, cfg api.LLMConfig, model string, ms
 		}
 		var ev struct {
 			Choices []struct {
-				Delta struct {
-					Content string `json:"content"`
+				FinishReason string `json:"finish_reason"`
+				Delta        struct {
+					Content          string `json:"content"`
+					ReasoningContent string `json:"reasoning_content"`
 				} `json:"delta"`
 			} `json:"choices"`
 		}
 		if json.Unmarshal([]byte(data), &ev) != nil || len(ev.Choices) == 0 {
 			continue
 		}
+		// Never leak internal reasoning_content into visible answer stream.
 		emit(filter.Feed(ev.Choices[0].Delta.Content))
 	}
 	if err := sc.Err(); err != nil && ctx.Err() == nil {

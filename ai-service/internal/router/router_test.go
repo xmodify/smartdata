@@ -78,4 +78,10 @@ func TestRouteSQLFollowUp(t *testing.T) {
 	if d := Route("แยกตามสถานะ", moph, dir, hist, "smart"); d.Intent != IntentSQL {
 		t.Fatalf("follow-up should inherit sql, got %+v", d)
 	}
+	if d := Route("ฉันจะกรอกยังไง", moph, dir, hist, "smart"); d.Intent != IntentRAG {
+		t.Fatalf("how-to question after SQL turn must route to rag, not sql, got %+v", d)
+	}
+	if d := Route("เธอฉันจะกรอก KPI ยังไง ของสุขภาพจิต", moph, dir, nil, "smart"); d.Intent != IntentRAG {
+		t.Fatalf("how-to question must route to rag, got %+v", d)
+	}
 }

@@ -58,6 +58,29 @@ type RAGOptions struct {
 	Advisory bool `json:"advisory,omitempty"`
 }
 
+// ImageAttachment carries one resized image sent from the browser (On-Premise AI only).
+type ImageAttachment struct {
+	MimeType   string `json:"mime_type"`
+	DataBase64 string `json:"data_base64"`
+	Filename   string `json:"filename,omitempty"`
+}
+
+// WebSearchOptions enables strictly opt-in, privacy-gated web search inside the agent loop.
+type WebSearchOptions struct {
+	Enabled      bool     `json:"enabled,omitempty"`
+	Provider     string   `json:"provider,omitempty"` // searxng | tavily | brave
+	BaseURL      string   `json:"base_url,omitempty"`
+	APIKey       string   `json:"api_key,omitempty"`
+	AllowDomains []string `json:"allow_domains,omitempty"`
+}
+
+// WebSource is a cited public web link returned by safe web search.
+type WebSource struct {
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Snippet string `json:"snippet,omitempty"`
+}
+
 // ChatRequest is what Laravel posts to /v1/chat.
 type ChatRequest struct {
 	ModuleCode         string           `json:"module_code"`
@@ -70,6 +93,8 @@ type ChatRequest struct {
 	DocID              *int64           `json:"doc_id"`
 	LLM                LLMConfig        `json:"llm"`
 	RAG                RAGOptions       `json:"rag"`
+	Images             []ImageAttachment `json:"images,omitempty"`
+	WebSearch          WebSearchOptions  `json:"web_search,omitempty"`
 	SensitivePattern   string           `json:"sensitive_pattern"`
 	// SQLDenied is a non-empty Thai message when the user's RBAC forbids SQL on the module's database.
 	SQLDenied string `json:"sql_denied"`
@@ -111,6 +136,7 @@ type ChatResult struct {
 	ExecutionMS      int64            `json:"execution_ms,omitempty"`
 	UserPrompt       string           `json:"user_prompt,omitempty"`
 	Sources          []Source         `json:"sources,omitempty"`
+	WebSources       []WebSource      `json:"web_sources,omitempty"`
 	TargetModuleCode string           `json:"target_module_code,omitempty"`
 	RawError         string           `json:"raw_error,omitempty"`
 	FallbackHints    []string         `json:"fallback_hints,omitempty"`

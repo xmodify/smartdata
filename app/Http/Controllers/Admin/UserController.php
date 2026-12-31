@@ -104,7 +104,6 @@ class UserController extends Controller
             'sub_module_ids.*'        => 'integer|exists:sys_sub_modules,id',
             'sub_perms'               => 'nullable|array',
             'sub_perms.*.sub_module_id' => 'required|integer|exists:sys_sub_modules,id',
-            'allow_copilot'           => 'nullable|string|in:Y,N',
         ]);
 
         [$selectedIds, $subPivotData] = $this->resolveModuleAndSubSync(
@@ -121,7 +120,6 @@ class UserController extends Controller
             'password'      => Hash::make($request->password),
             'role'          => $request->role,
             'active'        => $request->active == '1' ? 'Y' : 'N',
-            'allow_copilot' => $request->has('allow_copilot') ? 'Y' : 'N',
         ], $this->buildLegacyAllowFlags($selectedCodes, $request->role === 'admin'));
 
         $userData = $this->filterExistingUserColumns($userData);
@@ -162,7 +160,6 @@ class UserController extends Controller
             'sub_module_ids.*'        => 'integer|exists:sys_sub_modules,id',
             'sub_perms'               => 'nullable|array',
             'sub_perms.*.sub_module_id' => 'required|integer|exists:sys_sub_modules,id',
-            'allow_copilot'           => 'nullable|string|in:Y,N',
             'profession_code'         => ['nullable', 'string', Rule::in(array_keys(config('professions')))],
         ]);
 
@@ -179,7 +176,6 @@ class UserController extends Controller
             'username'      => $request->username,
             'role'          => $request->role,
             'active'        => $request->active == '1' ? 'Y' : 'N',
-            'allow_copilot' => $request->has('allow_copilot') ? 'Y' : 'N',
         ], $this->buildLegacyAllowFlags($selectedCodes, $request->role === 'admin'));
 
         if ($request->filled('password')) {

@@ -134,13 +134,6 @@
                 "default": "N",
                 "extra": ""
             },
-            "allow_copilot": {
-                "type": "char",
-                "length": 1,
-                "nullable": false,
-                "default": "N",
-                "extra": ""
-            },
             "allow_warehouse": {
                 "type": "char",
                 "length": 1,
@@ -164,7 +157,7 @@
             },
             "department_id": {
                 "type": "int",
-                "length": 10,
+                "length": 11,
                 "nullable": true,
                 "default": null,
                 "extra": ""
@@ -199,7 +192,7 @@
             },
             "profession_is_manual": {
                 "type": "tinyint",
-                "length": 1,
+                "length": 4,
                 "nullable": false,
                 "default": "0",
                 "extra": ""
@@ -1943,6 +1936,13 @@
                 "extra": ""
             },
             "sources": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "attachments": {
                 "type": "text",
                 "length": null,
                 "nullable": true,
