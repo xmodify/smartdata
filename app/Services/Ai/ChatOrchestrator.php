@@ -517,17 +517,6 @@ class ChatOrchestrator
             $sql = $go['sql'] ?? null;
 
             if (!empty($go['success'])) {
-                if (!empty($go['append_hints']) && is_string($sql)) {
-                    $hints = $agent->followUpHints($messageText, $sql);
-                    if (empty($hints) && !empty($go['fallback_hints'])) {
-                        $hints = (array) $go['fallback_hints'];
-                    }
-                    if (!empty($hints)) {
-                        $hintItems = array_map(fn ($h) => "  • *\"{$h}\"*", $hints);
-                        $content .= "\n\n💡 **คำถามแนะนำเพื่อเจาะลึกข้อมูลต่อ:**\n" . implode("\n", $hintItems);
-                    }
-                }
-
                 AiChatMessage::create([
                     'session_id' => $session->id,
                     'role' => 'assistant',
