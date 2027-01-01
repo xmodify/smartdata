@@ -1166,13 +1166,6 @@
                 "default": "go",
                 "extra": ""
             },
-            "github_token": {
-                "type": "varchar",
-                "length": 255,
-                "nullable": true,
-                "default": null,
-                "extra": ""
-            },
             "created_at": {
                 "type": "timestamp",
                 "length": null,
@@ -1183,6 +1176,48 @@
             "updated_at": {
                 "type": "timestamp",
                 "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "github_token": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_provider": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_api_url": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_api_key": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_model_fast": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_model_deep": {
+                "type": "varchar",
+                "length": 120,
                 "nullable": true,
                 "default": null,
                 "extra": ""
@@ -1249,13 +1284,6 @@
                 "default": null,
                 "extra": ""
             },
-            "license_type": {
-                "type": "varchar",
-                "length": 20,
-                "nullable": false,
-                "default": "full",
-                "extra": ""
-            },
             "status": {
                 "type": "varchar",
                 "length": 20,
@@ -1284,6 +1312,20 @@
                 "default": null,
                 "extra": ""
             },
+            "ai_provider": {
+                "type": "varchar",
+                "length": 40,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "ai_api_key": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
             "created_at": {
                 "type": "timestamp",
                 "length": null,
@@ -1296,6 +1338,13 @@
                 "length": null,
                 "nullable": true,
                 "default": null,
+                "extra": ""
+            },
+            "license_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "full",
                 "extra": ""
             }
         },
@@ -10566,6 +10615,251 @@
             "welfare_loan_queues_loan_id_index": {
                 "columns": [
                     "loan_id"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "license_ai_docs": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "program_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "title": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "filename": {
+                "type": "varchar",
+                "length": 255,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "file_path": {
+                "type": "varchar",
+                "length": 500,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "file_type": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "file_size": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "status": {
+                "type": "varchar",
+                "length": 20,
+                "nullable": false,
+                "default": "pending",
+                "extra": ""
+            },
+            "chunk_count": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "embed_model": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "error_message": {
+                "type": "text",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "uploaded_by": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "license_ai_docs_program_id_status_index": {
+                "columns": [
+                    "program_id",
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "license_ai_docs_status_index": {
+                "columns": [
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            }
+        }
+    },
+    "license_ai_chunks": {
+        "columns": {
+            "id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": "auto_increment"
+            },
+            "doc_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "program_id": {
+                "type": "bigint",
+                "length": 20,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "chunk_index": {
+                "type": "int",
+                "length": 10,
+                "nullable": false,
+                "default": "0",
+                "extra": ""
+            },
+            "page_number": {
+                "type": "int",
+                "length": 10,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "content": {
+                "type": "mediumtext",
+                "length": null,
+                "nullable": false,
+                "default": null,
+                "extra": ""
+            },
+            "embedding": {
+                "type": "longtext",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "embedding_dim": {
+                "type": "int",
+                "length": 10,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "embed_model": {
+                "type": "varchar",
+                "length": 120,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "created_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            },
+            "updated_at": {
+                "type": "timestamp",
+                "length": null,
+                "nullable": true,
+                "default": null,
+                "extra": ""
+            }
+        },
+        "indexes": {
+            "PRIMARY": {
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            },
+            "license_ai_chunks_doc_id_foreign": {
+                "columns": [
+                    "doc_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "license_ai_chunks_program_id_embed_model_index": {
+                "columns": [
+                    "program_id",
+                    "embed_model"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "license_ai_chunks_program_id_index": {
+                "columns": [
+                    "program_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            "license_ai_chunks_embed_model_index": {
+                "columns": [
+                    "embed_model"
                 ],
                 "unique": false,
                 "primary": false

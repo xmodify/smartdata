@@ -234,12 +234,17 @@
             <ul class="nav nav-pills gap-2" id="licenseTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active fw-bold rounded-pill px-3" id="licenses-tab" data-bs-toggle="tab" data-bs-target="#licenses-tab-pane" type="button" role="tab" aria-controls="licenses-tab-pane" aria-selected="true">
-                        <i class="fas fa-key me-1"></i>รายการสิทธิ์ใช้งาน <span class="badge bg-white bg-opacity-25 ms-1">{{ $stats['total'] }}</span>
+                        <i class="fas fa-key me-1"></i>รายการสิทธิ์ใช้งาน <span class="badge bg-secondary-subtle text-secondary ms-1">{{ $stats['total'] }}</span>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-bold rounded-pill px-3 text-secondary" id="programs-tab" data-bs-toggle="tab" data-bs-target="#programs-tab-pane" type="button" role="tab" aria-controls="programs-tab-pane" aria-selected="false">
+                    <button class="nav-link fw-bold rounded-pill px-3" id="programs-tab" data-bs-toggle="tab" data-bs-target="#programs-tab-pane" type="button" role="tab" aria-controls="programs-tab-pane" aria-selected="false">
                         <i class="fas fa-cubes me-1"></i>ระบบ/โปรแกรมทั้งหมด <span class="badge bg-secondary-subtle text-secondary ms-1">{{ $programs->count() }}</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-bold rounded-pill px-3" id="ai-hub-tab" data-bs-toggle="tab" data-bs-target="#ai-hub-tab-pane" type="button" role="tab" aria-controls="ai-hub-tab-pane" aria-selected="false">
+                        <i class="fas fa-robot me-1"></i>ตั้งค่า AI &amp; Key
                     </button>
                 </li>
             </ul>
@@ -521,6 +526,11 @@
                     </div>
                 </div>
 
+                <!-- AI Hub & Vector Tab Pane -->
+                <div class="tab-pane fade" id="ai-hub-tab-pane" role="tabpanel" aria-labelledby="ai-hub-tab" tabindex="0">
+                    @include('admin.licenses.partials._ai_hub_tab')
+                </div>
+
             </div>
         </div>
     </div>
@@ -762,6 +772,7 @@
                 <div class="modal-footer border-0 p-4 pt-0">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">ปิดหน้าจอ</button>
                 </div>
+
             </div>
         </div>
     </div>
@@ -890,6 +901,7 @@
                         <button type="submit" class="btn btn-success px-4 fw-bold">บันทึกข้อมูล</button>
                     </div>
                 </form>
+
             </div>
         </div>
     </div>
@@ -971,6 +983,7 @@
                         </div>
                     </form>
                 </div>
+
             </div>
         </div>
     </div>
@@ -1026,6 +1039,7 @@
                         <button type="submit" class="btn btn-success px-4 fw-bold">อัปเดตข้อมูล</button>
                     </div>
                 </form>
+
             </div>
         </div>
     </div>
@@ -1156,6 +1170,7 @@
                 <div class="modal-footer border-0 p-4 pt-0">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">ปิดคู่มือ</button>
                 </div>
+
             </div>
         </div>
     </div>
@@ -1397,7 +1412,173 @@
             }
             flatpickr(input, config);
         });
+
+        // Auto-open AI Hub tab when navigated with #ai-hub or ?ai_program_id=
+        if (window.location.hash === '#ai-hub' || new URLSearchParams(window.location.search).has('ai_program_id')) {
+            const aiTabBtn = document.getElementById('ai-hub-tab');
+            if (aiTabBtn && window.bootstrap) {
+                new bootstrap.Tab(aiTabBtn).show();
+            }
+        }
     });
+
+    const licCsrf = document.querySelector('meta[name="csrf-token"]')?.content || @json(csrf_token());
+    const escLic = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function testProgramAi(programId, btn) {
+        const box = document.getElementById('testProgAiResult');
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังทดสอบ...';
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/programs') }}/${programId}/test`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': licCsrf }
+            });
+            const d = await r.json();
+            box.className = 'mt-3 alert py-2 px-3 small mb-0 ' + (d.success ? 'alert-success' : 'alert-danger');
+            let extra = '';
+            if (d.details) {
+                const f = d.details.fast, dp = d.details.deep;
+                if (f) extra += ` · Fast: ${f.ok ? 'OK' : 'FAIL'} (${f.latency_ms ?? '-'} ms)`;
+                if (dp) extra += ` · Deep: ${dp.ok ? 'OK' : 'FAIL'} (${dp.latency_ms ?? '-'} ms)${!dp.ok && dp.error ? ' [' + dp.error + ']' : ''}`;
+            }
+            box.textContent = (d.message || (d.success ? 'เชื่อมต่อสำเร็จ' : 'ไม่สำเร็จ')) + extra;
+        } catch (e) {
+            box.className = 'mt-3 alert alert-danger py-2 px-3 small mb-0';
+            box.textContent = 'ทดสอบไม่สำเร็จ: ' + e.message;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = old;
+        }
+    }
+
+    async function saveLicenseAi(licenseId, btn) {
+        const provider = document.getElementById('licProvider' + licenseId)?.value || '';
+        const keyInput = document.getElementById('licKey' + licenseId);
+        const clearEl = document.getElementById('licClear' + licenseId);
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/licenses') }}/${licenseId}`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': licCsrf },
+                body: JSON.stringify({
+                    ai_provider: provider,
+                    ai_api_key: keyInput?.value || '',
+                    clear_ai_key: clearEl?.checked ? '1' : ''
+                })
+            });
+            const d = await r.json();
+            if (d.success) {
+                if (keyInput) {
+                    keyInput.value = '';
+                    keyInput.placeholder = d.masked_key ? `คงเดิม (${d.masked_key})` : 'เว้นว่าง = ใช้คีย์กลาง';
+                }
+                const badge = document.getElementById('licKeyBadge' + licenseId);
+                if (badge) badge.textContent = d.masked_key ? `ใช้คีย์เฉพาะ: ${d.masked_key}` : 'ใช้คีย์กลางของโปรแกรม';
+                if (clearEl) clearEl.checked = false;
+                alert(d.message || 'บันทึกสำเร็จ');
+            } else {
+                alert(d.message || 'บันทึกไม่สำเร็จ');
+            }
+        } catch (e) {
+            alert('บันทึกไม่สำเร็จ: ' + e.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = old;
+        }
+    }
+
+    async function uploadLicenseAiDoc(e, programId) {
+        e.preventDefault();
+        const form = e.target;
+        const btn = document.getElementById('btnLicDocUpload');
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังประมวลผล...';
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/programs') }}/${programId}/docs`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': licCsrf },
+                body: new FormData(form)
+            });
+            const d = await r.json();
+            alert(d.message || (d.success ? 'สำเร็จ' : 'ไม่สำเร็จ'));
+            if (d.success) window.location.href = `{{ route('license.index') }}?ai_program_id=${programId}#ai-hub`;
+        } catch (err) {
+            alert('อัปโหลดไม่สำเร็จ: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = old;
+        }
+    }
+
+    async function reindexLicenseAiDoc(docId, btn) {
+        btn.disabled = true;
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/docs') }}/${docId}/reindex`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': licCsrf }
+            });
+            const d = await r.json();
+            alert(d.message || (d.success ? 'สร้าง Vector ใหม่สำเร็จ' : 'ไม่สำเร็จ'));
+            if (d.success) window.location.reload();
+        } finally { btn.disabled = false; }
+    }
+
+    async function deleteLicenseAiDoc(docId, btn) {
+        if (!confirm('ยืนยันลบเอกสารและ Vector นี้ออกจากระบบกลาง?')) return;
+        btn.disabled = true;
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/docs') }}/${docId}`, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': licCsrf }
+            });
+            const d = await r.json();
+            if (d.success) window.location.reload(); else alert(d.message || 'ลบไม่สำเร็จ');
+        } finally { btn.disabled = false; }
+    }
+
+    async function testLicenseAiSearch(programId) {
+        const q = document.getElementById('licAiSearchQuery')?.value.trim() || '';
+        const box = document.getElementById('licAiSearchResults');
+        if (!q) return;
+        box.className = 'mb-3 small text-muted';
+        box.textContent = 'กำลังค้นหา...';
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/programs') }}/${programId}/test-search`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': licCsrf },
+                body: JSON.stringify({ query: q })
+            });
+            const d = await r.json();
+            if (!d.success) {
+                box.className = 'mb-3 alert alert-warning py-2 px-3 small';
+                box.textContent = d.message || 'ค้นหาไม่สำเร็จ';
+                return;
+            }
+            if (!d.results || !d.results.length) {
+                box.className = 'mb-3 alert alert-light border py-2 px-3 small text-muted';
+                box.textContent = 'ไม่พบท่อนเอกสารที่ตรงกับคำค้น';
+                return;
+            }
+            box.className = 'mb-3 list-group';
+            box.innerHTML = d.results.map(it => `
+                <div class="list-group-item py-2 px-3">
+                    <div class="d-flex justify-content-between small fw-bold">
+                        <span>${escLic(it.title)}</span>
+                        <span class="badge bg-info-subtle text-info-emphasis">${escLic(it.mode)} · ${escLic(it.score)}</span>
+                    </div>
+                    <div class="small text-muted mt-1">${escLic(it.snippet)}</div>
+                </div>
+            `).join('');
+        } catch (e) {
+            box.className = 'mb-3 alert alert-danger py-2 px-3 small';
+            box.textContent = 'ค้นหาไม่สำเร็จ: ' + e.message;
+        }
+    }
 </script>
 @endpush
 @endsection

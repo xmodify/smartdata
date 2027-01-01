@@ -23,12 +23,32 @@ class License extends Model
         'activated_at',
         'expired_at',
         'notes',
+        'ai_provider',
+        'ai_api_key',
+    ];
+
+    protected $hidden = [
+        'ai_api_key',
     ];
 
     protected $casts = [
         'activated_at' => 'datetime',
         'expired_at' => 'datetime',
+        'ai_api_key' => 'encrypted',
     ];
+
+    public function getMaskedAiKeyAttribute(): string
+    {
+        try {
+            $k = (string) ($this->ai_api_key ?? '');
+        } catch (\Throwable) {
+            return 'ตั้งค่าแล้ว (อ่านไม่ได้)';
+        }
+        if ($k === '') {
+            return '';
+        }
+        return '••••' . mb_substr($k, -4);
+    }
 
     /**
      * Get the program that owns the license.

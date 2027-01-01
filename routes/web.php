@@ -58,9 +58,10 @@ Route::get('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplai
 Route::post('/customer-complain', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'store'])->middleware('throttle:15,1')->name('customer_complain.store');
 Route::get('/customer-complain/qrcode', [App\Http\Controllers\Smartdata\CustomerComplainController::class, 'qrcode'])->middleware('throttle:30,1')->name('customer_complain.qrcode');
 
-// License Verification API (Public endpoint — keep compatible with RiMS/Go/Python/Laravel clients)
+// License Verification & Central AI Vector Search API
 Route::match(['get', 'post'], '/license/verify', [App\Http\Controllers\Admin\LicenseController::class, 'verify'])->middleware('throttle:30,1')->name('license.verify');
 Route::post('/license/request', [App\Http\Controllers\Admin\LicenseController::class, 'requestActivation'])->middleware('throttle:10,1')->name('license.request');
+Route::post('/license/ai/search', [App\Http\Controllers\Admin\LicenseAiController::class, 'publicSearch'])->middleware('throttle:30,1')->name('license.ai.search');
 
 // ─── Authenticated Routes (Protected by RBAC Module Middleware) ───────
 Route::middleware(['auth'])->group(function () {
@@ -877,6 +878,15 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
                 Route::post('/', [App\Http\Controllers\Admin\LicenseController::class, 'storeLicense'])->name('license.store');
                 Route::put('/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'updateLicense'])->name('license.update');
                 Route::delete('/{id}', [App\Http\Controllers\Admin\LicenseController::class, 'destroyLicense'])->name('license.destroy');
+
+                // Central AI & Key + Vector Docs per Program (Phase 1 + Phase 2)
+                Route::post('/ai/programs/{id}', [App\Http\Controllers\Admin\LicenseAiController::class, 'saveProgramAi'])->name('license.ai.program.save');
+                Route::post('/ai/programs/{id}/test', [App\Http\Controllers\Admin\LicenseAiController::class, 'testProgramAi'])->name('license.ai.program.test');
+                Route::post('/ai/programs/{id}/docs', [App\Http\Controllers\Admin\LicenseAiController::class, 'uploadDoc'])->name('license.ai.docs.upload');
+                Route::post('/ai/programs/{id}/test-search', [App\Http\Controllers\Admin\LicenseAiController::class, 'testSearch'])->name('license.ai.docs.test_search');
+                Route::post('/ai/licenses/{id}', [App\Http\Controllers\Admin\LicenseAiController::class, 'saveLicenseAi'])->name('license.ai.license.save');
+                Route::post('/ai/docs/{docId}/reindex', [App\Http\Controllers\Admin\LicenseAiController::class, 'reindexDoc'])->name('license.ai.docs.reindex');
+                Route::delete('/ai/docs/{docId}', [App\Http\Controllers\Admin\LicenseAiController::class, 'deleteDoc'])->name('license.ai.docs.delete');
             });
 
             Route::get('/debug-log', function () {

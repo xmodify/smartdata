@@ -30,7 +30,7 @@ class LicenseController extends Controller
             ->where('expired_at', '<', Carbon::now())
             ->update(['status' => 'expired']);
 
-        $programs = LicenseProgram::withCount('licenses')->with('modules')->get();
+        $programs = LicenseProgram::withCount(['licenses', 'aiDocs'])->with(['modules', 'aiDocs' => fn ($q) => $q->latest()])->get();
 
         // Overall real counts (not affected by pagination/filters)
         $stats = [
@@ -39,6 +39,19 @@ class LicenseController extends Controller
             'expired' => License::where('status', 'expired')->count(),
             'suspended' => License::where('status', 'suspended')->count(),
         ];
+
+        $aiPrograms = LicenseProgram::whereHas('modules', fn ($q) => $q->where('code', 'ai_knowledge'))
+            ->with([
+                'modules:id,program_id,code,name',
+                'licenses' => fn ($q) => $q->with('activatedModules')->orderBy('hcode')->orderBy('customer_name'),
+                'aiDocs' => fn ($q) => $q->latest(),
+            ])
+            ->orderBy('id')
+            ->get();
+        $requestedAiId = (int) $request->input('ai_program_id', 0);
+        $activeAiProgramId = $aiPrograms->contains('id', $requestedAiId)
+            ? $requestedAiId
+            : (int) ($aiPrograms->first()?->id ?? 0);
 
         $licenses = License::with(['program', 'activatedModules'])
             ->when($request->filled('search'), function ($query) use ($request) {
@@ -59,7 +72,7 @@ class LicenseController extends Controller
             ->latest()
             ->paginate(20);
 
-        return view('admin.licenses.index', compact('programs', 'licenses', 'stats'));
+        return view('admin.licenses.index', compact('programs', 'licenses', 'stats', 'aiPrograms', 'activeAiProgramId'));
     }
 
     /**
@@ -471,6 +484,22 @@ class LicenseController extends Controller
             $mophAlert = \DB::table('moph_alert')->where('name', 'RiMS')->first() 
                 ?? \DB::table('moph_alert')->first();
 
+            $activeModuleCodes = collect($moduleDetails)
+                ->filter(fn ($m) => ($m['status'] ?? '') === 'active' && (empty($m['expired_at']) || !Carbon::parse($m['expired_at'])->isPast()))
+                ->pluck('code')
+                ->values()
+                ->all();
+            $configs = array_merge([
+                'provider_id_active' => $provider ? $provider->active : 'N',
+                'provider_id_client_id' => $provider ? $provider->provider_id_client_id : '',
+                'provider_id_secret_key' => $provider ? $provider->provider_id_secret : '',
+                'health_id_client_id' => $provider ? $provider->health_id_client_id : '',
+                'health_id_client_secret' => $provider ? $provider->health_id_secret : '',
+                'moph_alert_active' => $mophAlert ? $mophAlert->active : 'N',
+                'moph_alert_client_id' => $mophAlert ? $mophAlert->client_id : '',
+                'moph_alert_client_secret' => $mophAlert ? $mophAlert->secret : ''
+            ], $this->buildAiConfigs($program, $license, $activeModuleCodes));
+
             return response()->json([
                 'status' => $license->status,
                 'expired_at' => $license->expired_at ? $license->expired_at->toDateString() : null,
@@ -481,16 +510,7 @@ class LicenseController extends Controller
                     'provider_id_login'
                 ],
                 'module_details' => $moduleDetails,
-                'configs' => [
-                    'provider_id_active' => $provider ? $provider->active : 'N',
-                    'provider_id_client_id' => $provider ? $provider->provider_id_client_id : '',
-                    'provider_id_secret_key' => $provider ? $provider->provider_id_secret : '',
-                    'health_id_client_id' => $provider ? $provider->health_id_client_id : '',
-                    'health_id_client_secret' => $provider ? $provider->health_id_secret : '',
-                    'moph_alert_active' => $mophAlert ? $mophAlert->active : 'N',
-                    'moph_alert_client_id' => $mophAlert ? $mophAlert->client_id : '',
-                    'moph_alert_client_secret' => $mophAlert ? $mophAlert->secret : ''
-                ],
+                'configs' => $configs,
                 'github_token' => $program->github_token
             ]);
         }
@@ -658,6 +678,7 @@ class LicenseController extends Controller
             'license_type' => $license->license_type ?? 'full',
             'modules' => $modules,
             'module_details' => $moduleDetails,
+            'configs' => $this->buildAiConfigs($program, $license, $modules),
             'license_key' => $license->license_key,
             'program_name' => $program->name,
             'customer_name' => $license->customer_name,
@@ -670,6 +691,49 @@ class LicenseController extends Controller
             'github_token' => $program->github_token,
             'verified_at' => Carbon::now()->toIso8601String()
         ]);
+    }
+
+    /**
+     * สร้างชุดค่า AI (Fast/Deep + Remote Search URL) ส่งไปพร้อม /license/verify
+     * ใช้ Key เฉพาะหน่วยงานก่อน หากว่างจึงใช้ Key กลางของโปรแกรม (ไม่ส่งเลยหากสิทธิ์ ai_knowledge ไม่ Active)
+     */
+    protected function buildAiConfigs(LicenseProgram $program, License $license, array $activeModules): array
+    {
+        if ($license->status !== 'active' || $license->isExpired()) {
+            return [];
+        }
+        if ($program->modules()->where('code', 'ai_knowledge')->exists() && !in_array('ai_knowledge', $activeModules, true)) {
+            return [];
+        }
+
+        $url = trim((string) ($program->ai_api_url ?? ''));
+        $fast = trim((string) ($program->ai_model_fast ?? ''));
+        if ($url === '' || $fast === '') {
+            return [];
+        }
+
+        try {
+            $perHospitalKey = trim((string) ($license->ai_api_key ?? ''));
+        } catch (\Throwable) {
+            $perHospitalKey = '';
+        }
+        try {
+            $programKey = trim((string) ($program->ai_api_key ?? ''));
+        } catch (\Throwable) {
+            $programKey = '';
+        }
+
+        $effectiveKey = $perHospitalKey !== '' ? $perHospitalKey : $programKey;
+        $effectiveProvider = trim((string) ($license->ai_provider ?: $program->ai_provider ?: 'openai_compatible'));
+
+        return [
+            'ai_provider' => $effectiveProvider,
+            'ai_api_url' => $url,
+            'ai_api_key' => $effectiveKey,
+            'ai_model_name' => $fast,
+            'ai_model_deep' => trim((string) ($program->ai_model_deep ?: $fast)),
+            'ai_rag_api_url' => url('/license/ai/search'),
+        ];
     }
 
     /**
