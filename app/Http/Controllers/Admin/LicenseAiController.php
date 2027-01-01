@@ -290,35 +290,38 @@ class LicenseAiController extends Controller
         $hcode = trim((string) $request->input('hcode', $request->input('hospcode', '')));
         $hardwareId = trim((string) $request->input('hardware_id', ''));
         $question = trim((string) $request->input('question', ''));
-        $topK = (int) $request->input('top_k', 5);
+        $topK = max(1, min((int) $request->input('top_k', 5), 10));
+        $scope = strtolower(trim((string) $request->input('scope', 'docs'))); // docs | hosxp_schema | all
 
-        if ($programCode === '' || $question === '') {
-            return response()->json(['success' => false, 'message' => 'Missing program_code or question.'], 400);
+        if ($programCode === '' || $licenseKey === '') {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
         }
-        if (!$this->knowledge->isSafeQuery($question)) {
-            return response()->json(['success' => false, 'message' => 'PDPA: ห้ามส่งข้อมูลส่วนบุคคล (HN/AN/VN/CID/เบอร์โทร/อีเมล) เพื่อค้นหาเอกสารกลาง'], 422);
+        if ($question === '' || mb_strlen($question) > 500) {
+            return response()->json(['success' => false, 'message' => 'Invalid question.'], 422);
+        }
+        if (!in_array($scope, ['docs', 'hosxp_schema', 'all'], true)) {
+            $scope = 'docs';
         }
 
         $program = LicenseProgram::where('code', $programCode)->first();
         if (!$program) {
-            return response()->json(['success' => false, 'message' => 'Program not found.'], 404);
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
         }
 
-        $license = null;
-        if ($licenseKey !== '') {
-            $license = License::where('program_id', $program->id)->where('license_key', $licenseKey)->first();
-        } elseif ($hcode !== '' && $programCode === 'rims_license') {
-            $license = License::where('program_id', $program->id)->where('hcode', $hcode)->first();
-        }
+        // Strict authentication: NEVER allow hcode-only fallback (prevents CWE-287 auth bypass)
+        $license = License::where('program_id', $program->id)
+            ->where('license_key', $licenseKey)
+            ->first();
 
-        if (!$license || $license->status !== 'active' || $license->isExpired()) {
-            return response()->json(['success' => false, 'message' => 'License is missing, inactive, or expired.'], 403);
+        if (!$license || !hash_equals((string) $license->license_key, $licenseKey) || $license->status !== 'active' || $license->isExpired()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
         }
-        if (!empty($license->hcode) && $hcode !== '' && !hash_equals((string) $license->hcode, $hcode)) {
-            return response()->json(['success' => false, 'message' => 'Hospital code mismatch.'], 403);
+        // When a license is bound to an hcode, require the caller to send the exact matching hcode
+        if (!empty($license->hcode) && ($hcode === '' || !hash_equals((string) $license->hcode, $hcode))) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
         }
         if (!empty($license->hardware_id) && $hardwareId !== '' && !hash_equals((string) $license->hardware_id, $hardwareId)) {
-            return response()->json(['success' => false, 'message' => 'Hardware ID mismatch.'], 403);
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
         }
 
         // ถ้าโปรแกรมนี้มีโมดูล ai_knowledge ต้องตรวจว่าสิทธิ์โมดูลยัง Active อยู่
@@ -329,15 +332,31 @@ class LicenseAiController extends Controller
                 ->get()
                 ->contains(fn ($m) => !$m->pivot->expired_at || !Carbon::parse($m->pivot->expired_at)->isPast());
             if (!$modActive) {
-                return response()->json(['success' => false, 'message' => 'AI module license is not active.'], 403);
+                return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
             }
         }
 
+        if (!$this->knowledge->isSafeQuery($question)) {
+            return response()->json(['success' => false, 'message' => 'PDPA: ห้ามส่งข้อมูลส่วนบุคคล (HN/AN/VN/CID/เบอร์โทร/อีเมล) เพื่อค้นหาเอกสารกลาง'], 422);
+        }
+
         try {
-            $results = $this->knowledge->search($program->id, $question, $topK);
+            $results = match ($scope) {
+                'hosxp_schema' => $this->knowledge->searchHosxpSchema($question, $topK),
+                'all' => (function () use ($program, $question, $topK) {
+                    $merged = array_merge(
+                        $this->knowledge->search($program->id, $question, $topK),
+                        $this->knowledge->searchHosxpSchema($question, $topK)
+                    );
+                    usort($merged, fn ($a, $b) => ($b['score'] ?? 0) <=> ($a['score'] ?? 0));
+                    return array_slice($merged, 0, max(1, min($topK, 10)));
+                })(),
+                default => $this->knowledge->search($program->id, $question, $topK),
+            };
             return response()->json([
                 'success' => true,
                 'program_code' => $program->code,
+                'scope' => $scope,
                 'results' => $results,
             ]);
         } catch (\Throwable $e) {

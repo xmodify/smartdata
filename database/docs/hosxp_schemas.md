@@ -1,7 +1,7 @@
 # โครงสร้างตาราง HOSxP ที่ SmartData ใช้
 
 > **สร้างอัตโนมัติ — ห้ามแก้ด้วยมือ** · `php artisan schema:docs --connection=hosxp` · ตั้งค่า `config/schema_docs.php`
-> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 31 ธ.ค. 2569 23:53 · 160 จาก 7416 ตาราง
+> ฐาน `hosxe` (connection `hosxp`) · สร้างเมื่อ 1 ม.ค. 2570 15:59 · 221 จาก 7416 ตาราง
 > **ที่มาของรายการ:** 💻 โค้ดใน app/ · 🫏 ดองกี้ (allowedTables / Context Service) · ➕ extra_tables ใน config
 > 🔒 = ข้อมูลส่วนบุคคล **ห้าม SELECT ออกมาแสดง** (ใช้ JOIN/WHERE ได้ เช่น `HR_CID`; คัดกรองแบบเผื่อไว้ จึงรวมเบอร์หน่วยงาน/ผู้ขายด้วย) · จำนวนแถวเป็นค่าประมาณจาก information_schema · "ข้อมูลล่าสุด" = MAX ของคอลัมน์วันที่ที่มี index
 > ⚠ = ไม่มีข้อมูล หรือข้อมูลล่าสุดเก่ากว่า 6 เดือน · ความสัมพันธ์ระหว่างตารางดูที่ `hosxp_relations.md`
@@ -16,9 +16,12 @@
 | [`accident_helmet_type`](#accident_helmet_type) | 💻🫏 | 3 | - |  |
 | [`accident_place_type`](#accident_place_type) | 💻🫏 | 13 | - |  |
 | [`accident_transport_type`](#accident_transport_type) | 💻🫏 | 15 | - |  |
+| [`allergy_confirm`](#allergy_confirm) | ➕ | 893 | 28 ธ.ค. 2569 |  |
 | [`allergy_result`](#allergy_result) | 💻🫏 | 5 | - |  |
 | [`allergy_seriousness`](#allergy_seriousness) | 💻🫏 | 8 | - |  |
 | [`an_stat`](#an_stat) | 💻🫏 | 75,436 | 28 ธ.ค. 2569 |  |
+| [`antimicrobial_order`](#antimicrobial_order) | ➕ | 810 | 28 ธ.ค. 2569 |  |
+| [`antimicrobial_review`](#antimicrobial_review) | ➕ | 72 | 27 ธ.ค. 2569 |  |
 | [`assessment_head`](#assessment_head) | 💻🫏 | 58,710 | - |  |
 | [`bedno`](#bedno) | 💻🫏 | 1,151 | - |  |
 | [`clinic`](#clinic) | 💻🫏 | 33 | - |  |
@@ -26,17 +29,23 @@
 | [`clinicmember`](#clinicmember) | 💻🫏 | 17,274 | - |  |
 | [`dchstts`](#dchstts) | 💻🫏 | 9 | - |  |
 | [`dchtype`](#dchtype) | 💻🫏 | 7 | - |  |
+| [`ddi_alert_log`](#ddi_alert_log) | ➕ | 22,694 | 28 ธ.ค. 2569 |  |
 | [`death`](#death) | 💻🫏 | 5,454 | 21 ธ.ค. 2569 |  |
 | [`development_screen_type`](#development_screen_type) | 💻🫏 | 2 | - |  |
 | [`doctor`](#doctor) | 💻🫏 | 370 | - |  |
+| [`doctor_cert`](#doctor_cert) | ➕ | 108,176 | 28 ธ.ค. 2569 |  |
+| [`doctor_consult`](#doctor_consult) | ➕ | 3,571 | 25 ธ.ค. 2569 |  |
 | [`doctor_operation`](#doctor_operation) | 💻🫏 | 979,968 | - |  |
 | [`doctor_position`](#doctor_position) | 💻🫏 | 22 | - |  |
 | [`drinking_type`](#drinking_type) | 💻🫏 | 3 | - |  |
+| [`drp_problem_list`](#drp_problem_list) | ➕ | 142 | 30 พ.ย. 2569 |  |
+| [`drp_problem_list_cloud`](#drp_problem_list_cloud) | ➕ | 131 | 3 พ.ย. 2569 |  |
 | [`drugitems`](#drugitems) | 💻🫏 | 1,485 | - |  |
 | [`drugitems_property`](#drugitems_property) | 💻🫏 | 15 | - |  |
 | [`drugitems_property_list`](#drugitems_property_list) | 💻🫏 | 178 | - |  |
 | [`drugitems_ref_code`](#drugitems_ref_code) | 💻🫏 | 1,449 | - |  |
 | [`drugusage`](#drugusage) | 💻🫏 | 323,370 | - |  |
+| [`dtdn`](#dtdn) | ➕ | 69,106 | 28 ธ.ค. 2569 |  |
 | [`dtmain`](#dtmain) | 💻🫏 | 228,177 | 28 ธ.ค. 2569 |  |
 | [`er_accident_type`](#er_accident_type) | 💻🫏 | 19 | - |  |
 | [`er_emergency_type`](#er_emergency_type) | 💻🫏 | 5 | - |  |
@@ -45,26 +54,39 @@
 | [`er_pt_type`](#er_pt_type) | 💻🫏 | 4 | - |  |
 | [`er_regist`](#er_regist) | 💻🫏 | 538,186 | 28 ธ.ค. 2569 |  |
 | [`er_regist_oper`](#er_regist_oper) | 💻🫏 | 416,287 | - |  |
+| [`eye_organ_donate`](#eye_organ_donate) | ➕ | 71,363 | 28 ธ.ค. 2569 |  |
 | [`found_allergy_type`](#found_allergy_type) | 💻🫏 | 4 | - |  |
+| [`had_idc_event`](#had_idc_event) | ➕ | 258 | 28 ธ.ค. 2569 |  |
 | [`health_med_operation_item`](#health_med_operation_item) | 💻🫏 | 493 | - |  |
 | [`health_med_provider`](#health_med_provider) | 💻🫏 | 8 | - |  |
 | [`health_med_service`](#health_med_service) | 💻🫏 | 72,143 | 28 ธ.ค. 2569 |  |
 | [`health_med_service_operation`](#health_med_service_operation) | 💻🫏 | 117,957 | - |  |
-| [`holiday`](#holiday) | 💻🫏 | 4,681 | 1 ม.ค. 2570 |  |
+| [`holiday`](#holiday) | 💻🫏 | 4,681 | 2 ม.ค. 2570 |  |
 | [`hospcode`](#hospcode) | 💻🫏 | 82,773 | - |  |
 | [`house`](#house) | 🫏 | 1,414 | 24 ธ.ค. 2569 |  |
 | [`icd101`](#icd101) | 💻🫏 | 37,873 | - |  |
 | [`icd9cm1`](#icd9cm1) | 💻🫏 | 6,977 | - |  |
+| [`inc_ipd_stat`](#inc_ipd_stat) | ➕ | 78,355 | 28 ธ.ค. 2569 |  |
+| [`inc_opd_stat`](#inc_opd_stat) | ➕ | 2,054,249 | 28 ธ.ค. 2569 |  |
+| [`incith`](#incith) | ➕ | 553,299 | 28 ธ.ค. 2569 |  |
 | [`income`](#income) | 💻🫏 | 19 | - |  |
+| [`incoth`](#incoth) | ➕ | 4,882,689 | 28 ธ.ค. 2569 |  |
 | [`ipd_do_nurse_plan`](#ipd_do_nurse_plan) | 💻🫏 | 928,439 | - |  |
 | [`ipd_doctor_order`](#ipd_doctor_order) | 💻🫏 | 102,618 | 28 ธ.ค. 2569 |  |
+| [`ipd_doctor_order_detail`](#ipd_doctor_order_detail) | ➕ | 425,076 | 28 ธ.ค. 2569 |  |
 | [`ipd_doctor_order_summary`](#ipd_doctor_order_summary) | 💻🫏 | 48,763 | - |  |
 | [`ipd_nurse_diagnosis`](#ipd_nurse_diagnosis) | 💻🫏 | 307,113 | - |  |
 | [`ipd_nurse_note`](#ipd_nurse_note) | 💻🫏 | 273,100 | 28 ธ.ค. 2569 |  |
+| [`ipd_nurse_note_classify`](#ipd_nurse_note_classify) | ➕ | 50 | 5 ต.ค. 2569 |  |
+| [`ipd_presc_machine_batch`](#ipd_presc_machine_batch) | ➕ | 1,544 | 27 ธ.ค. 2569 |  |
 | [`ipt`](#ipt) | 💻🫏 | 78,360 | 28 ธ.ค. 2569 |  |
+| [`ipt_bed_stat`](#ipt_bed_stat) | ➕ | 186,361 | 28 ธ.ค. 2569 |  |
+| [`ipt_blood_glu_test_list`](#ipt_blood_glu_test_list) | ➕ | 32 | 25 ธ.ค. 2569 |  |
+| [`ipt_chart_add`](#ipt_chart_add) | ➕ | 72,031 | 29 ธ.ค. 2569 |  |
 | [`ipt_discharge`](#ipt_discharge) | 💻🫏 | 54,859 | - |  |
 | [`ipt_doctor_diag`](#ipt_doctor_diag) | 💻🫏 | 20,121 | - |  |
 | [`ipt_doctor_list`](#ipt_doctor_list) | 💻🫏 | 66,296 | - |  |
+| [`ipt_income_auto_charge`](#ipt_income_auto_charge) | ➕ | 487,417 | 27 ธ.ค. 2569 |  |
 | [`ipt_labour`](#ipt_labour) | 💻🫏 | 1,047 | - |  |
 | [`ipt_order_no`](#ipt_order_no) | 💻🫏 | 800,887 | 28 ธ.ค. 2569 |  |
 | [`ipt_pregnancy`](#ipt_pregnancy) | 💻🫏 | 1,151 | - |  |
@@ -75,24 +97,34 @@
 | [`iptdiag`](#iptdiag) | 💻🫏 | 188,769 | - |  |
 | [`iptoprt`](#iptoprt) | 💻🫏 | 98,670 | 25 ธ.ค. 2569 |  |
 | [`kskdepartment`](#kskdepartment) | 💻🫏 | 46 | 28 ธ.ค. 2569 |  |
+| [`lab_app_head`](#lab_app_head) | ➕ | 66,998 | 29 ธ.ค. 2569 |  |
 | [`lab_head`](#lab_head) | 💻🫏 | 755,893 | 28 ธ.ค. 2569 |  |
 | [`lab_items`](#lab_items) | 💻🫏 | 474 | - |  |
+| [`lab_lis_track`](#lab_lis_track) | ➕ | 1,151,259 | 28 ธ.ค. 2569 |  |
 | [`lab_order`](#lab_order) | 💻🫏 | 11,799,231 | 1 พ.ย. 2554 ⚠ |  |
 | [`marrystatus`](#marrystatus) | 💻🫏 | 7 | - |  |
 | [`med_error`](#med_error) | 💻🫏 | 5,187 | - |  |
 | [`med_error_process_type`](#med_error_process_type) | 💻🫏 | 5 | - |  |
 | [`med_error_risk_type`](#med_error_risk_type) | 💻🫏 | 9 | - |  |
+| [`medpay_ipd`](#medpay_ipd) | ➕ | 2,334,844 | 28 ธ.ค. 2569 |  |
+| [`medplan_ipd`](#medplan_ipd) | ➕ | 685,714 | 28 ธ.ค. 2569 |  |
 | [`name506`](#name506) | 💻🫏 | 76 | - |  |
 | [`nationality`](#nationality) | 💻🫏 | 93 | - |  |
 | [`nondrugitems`](#nondrugitems) | 💻🫏 | 2,127 | - |  |
+| [`nutrition_food_notification`](#nutrition_food_notification) | ➕ | 18,363 | 28 ธ.ค. 2569 |  |
+| [`nutrition_food_ord`](#nutrition_food_ord) | ➕ | 128,727 | 28 ธ.ค. 2569 |  |
+| [`nutrition_food_ord_detail`](#nutrition_food_ord_detail) | ➕ | 526,347 | 31 ธ.ค. 2569 |  |
+| [`nutrition_food_pf_detail`](#nutrition_food_pf_detail) | ➕ | 1,071,748 | 2 ม.ค. 2570 |  |
 | [`oapp`](#oapp) | 💻🫏 | 546,610 | 28 ธ.ค. 2569 |  |
 | [`occupation`](#occupation) | 💻🫏 | 126 | - |  |
 | [`opd_allergy`](#opd_allergy) | 💻🫏 | 1,658 | 22 ธ.ค. 2569 |  |
 | [`opd_dep_queue`](#opd_dep_queue) | 💻🫏 | 2,176,426 | 28 ธ.ค. 2569 |  |
 | [`opd_ill_history`](#opd_ill_history) | 💻🫏 | 61,087 | - |  |
+| [`opd_observe`](#opd_observe) | ➕ | 2,224 | 26 ก.ค. 2563 ⚠ |  |
 | [`opd_qs_room_sub_queue`](#opd_qs_room_sub_queue) | 💻🫏 | 639,968 | - |  |
 | [`opd_qs_slot`](#opd_qs_slot) | 💻🫏 | 664,484 | 28 ธ.ค. 2569 |  |
 | [`opdconfig`](#opdconfig) | 💻 | 1 | - |  |
+| [`opdscan`](#opdscan) | ➕ | 120,839 | 28 ธ.ค. 2569 |  |
 | [`opdscreen`](#opdscreen) | 💻🫏 | 2,050,577 | 28 ธ.ค. 2569 |  |
 | [`opdscreen_advice`](#opdscreen_advice) | 💻🫏 | 2,848,526 | - |  |
 | [`opdscreen_advice_item`](#opdscreen_advice_item) | 💻🫏 | 191 | - |  |
@@ -106,6 +138,7 @@
 | [`operation_anes_physical_status`](#operation_anes_physical_status) | 💻🫏 | 10 | - |  |
 | [`operation_anes_technique`](#operation_anes_technique) | 💻🫏 | 5 | - |  |
 | [`operation_anes_type`](#operation_anes_type) | 💻🫏 | 4 | - |  |
+| [`operation_cancel`](#operation_cancel) | ➕ | 14 | 29 ต.ค. 2569 |  |
 | [`operation_detail`](#operation_detail) | 💻🫏 | 2,010 | - |  |
 | [`operation_emergency`](#operation_emergency) | 💻🫏 | 2 | - |  |
 | [`operation_item`](#operation_item) | 💻🫏 | 1,114 | - |  |
@@ -113,18 +146,25 @@
 | [`operation_list_anes_type`](#operation_list_anes_type) | 💻🫏 | 4 | - |  |
 | [`operation_room`](#operation_room) | 💻🫏 | 3 | - |  |
 | [`operation_room_procedure`](#operation_room_procedure) | 💻🫏 | 151 | - |  |
+| [`operation_set`](#operation_set) | ➕ | 1,977 | 25 ธ.ค. 2569 |  |
 | [`operation_status`](#operation_status) | 💻🫏 | 4 | - |  |
 | [`operation_team`](#operation_team) | 💻🫏 | 6,003 | - |  |
 | [`operation_type`](#operation_type) | 💻🫏 | 2 | - |  |
 | [`opitemrece`](#opitemrece) | 💻🫏 | 13,465,631 | 28 ธ.ค. 2569 |  |
+| [`opitemrece_discount`](#opitemrece_discount) | ➕ | 1,492 | 24 ส.ค. 2569 |  |
 | [`ovst`](#ovst) | 💻🫏 | 2,047,002 | 28 ธ.ค. 2569 |  |
 | [`ovst_doctor_diag`](#ovst_doctor_diag) | 💻🫏 | 2,393,337 | - |  |
+| [`ovst_doctor_sign`](#ovst_doctor_sign) | ➕ | 2,743,020 | 28 ธ.ค. 2569 |  |
+| [`ovst_queue_check`](#ovst_queue_check) | ➕ | 841,759 | 28 ธ.ค. 2569 |  |
+| [`ovst_seq`](#ovst_seq) | ➕ | 2,453,042 | 28 ธ.ค. 2569 |  |
 | [`ovst_service_time`](#ovst_service_time) | 💻🫏 | 1,660,923 | - |  |
 | [`ovstdiag`](#ovstdiag) | 💻🫏 | 4,275,559 | 28 ธ.ค. 2569 |  |
 | [`ovstist`](#ovstist) | 💻🫏 | 13 | - |  |
 | [`ovstost`](#ovstost) | 💻🫏 | 27 | - |  |
 | [`paidst`](#paidst) | 🫏 | 5 | - |  |
 | [`patient`](#patient) | 💻🫏 | 77,399 | 28 ธ.ค. 2569 |  |
+| [`patient_arrear`](#patient_arrear) | ➕ | 1,471 | 15 ธ.ค. 2569 |  |
+| [`patient_finance_deposit`](#patient_finance_deposit) | ➕ | 1,513 | 15 พ.ค. 2568 ⚠ |  |
 | [`patient_history`](#patient_history) | 💻🫏 | 59,161 | - |  |
 | [`patient_history_hpi`](#patient_history_hpi) | 💻🫏 | 1,053,205 | - |  |
 | [`patient_log`](#patient_log) | 💻 | 192,239 | - |  |
@@ -132,20 +172,37 @@
 | [`patient_relation_type`](#patient_relation_type) | 💻🫏 | 4 | - |  |
 | [`patient_visit_doctor_note`](#patient_visit_doctor_note) | 💻🫏 | 40,285 | - |  |
 | [`person`](#person) | 💻🫏 | 71,297 | 28 ธ.ค. 2569 |  |
+| [`person_anc`](#person_anc) | ➕ | 2,751 | 19 ธ.ค. 2569 |  |
+| [`person_anc_other_precare`](#person_anc_other_precare) | ➕ | 5,737 | 8 พ.ย. 2569 |  |
 | [`person_anc_service`](#person_anc_service) | 💻🫏 | 12,701 | - |  |
 | [`person_chronic`](#person_chronic) | 🫏 | 6,032 | - |  |
+| [`person_death`](#person_death) | ➕ | 6,620 | 6 ธ.ค. 2569 |  |
+| [`person_epi`](#person_epi) | ➕ | 1,791 | 24 ธ.ค. 2569 |  |
 | [`person_vaccine`](#person_vaccine) | 🫏 | 140 | - |  |
+| [`person_vaccine_list`](#person_vaccine_list) | ➕ | 23,307 | 18 ธ.ค. 2569 |  |
+| [`person_wbc`](#person_wbc) | ➕ | 2,337 | 23 ธ.ค. 2569 |  |
 | [`physic_list`](#physic_list) | 💻🫏 | 244,139 | - |  |
+| [`physic_main_regist`](#physic_main_regist) | ➕ | 5,571 | 28 ธ.ค. 2569 |  |
+| [`physic_plan`](#physic_plan) | ➕ | 58,241 | 28 ธ.ค. 2569 |  |
+| [`physic_plan_detail`](#physic_plan_detail) | ➕ | 101,659 | 28 ธ.ค. 2569 |  |
+| [`physic_plan_doctor`](#physic_plan_doctor) | ➕ | 104,630 | 28 ธ.ค. 2569 |  |
+| [`physic_plan_ipd_detail`](#physic_plan_ipd_detail) | ➕ | 1,015 | 23 ธ.ค. 2569 |  |
+| [`physic_planing`](#physic_planing) | ➕ | 6,627 | 28 ธ.ค. 2569 |  |
 | [`physic_register`](#physic_register) | 💻🫏 | 14,557 | - |  |
 | [`provis_instype`](#provis_instype) | 💻🫏 | 139 | - |  |
 | [`provis_typedis`](#provis_typedis) | 🫏 | 12 | - |  |
 | [`pttype`](#pttype) | 💻🫏 | 167 | - |  |
 | [`pttype_items_price`](#pttype_items_price) | 🫏 | 2,249 | - |  |
 | [`pttype_price_group`](#pttype_price_group) | 💻🫏 | 6 | - |  |
+| [`rad_doctor_confirm`](#rad_doctor_confirm) | ➕ | 64 | 27 ธ.ค. 2569 |  |
 | [`rcpt_arrear`](#rcpt_arrear) | 🫏 | 3,847 | 2 ก.ย. 2563 ⚠ |  |
 | [`rcpt_debt`](#rcpt_debt) | 🫏 | 298,894 | 28 ธ.ค. 2569 |  |
+| [`rcpt_debt_edc_void`](#rcpt_debt_edc_void) | ➕ | 27 | 25 ธ.ค. 2569 |  |
 | [`rcpt_print`](#rcpt_print) | 🫏 | 271,067 | 28 ธ.ค. 2569 |  |
 | [`rcpt_print_detail`](#rcpt_print_detail) | 🫏 | 458,887 | - |  |
+| [`rdu_alert_log`](#rdu_alert_log) | ➕ | 1,262 | 28 ธ.ค. 2569 |  |
+| [`rdu_medrec_task`](#rdu_medrec_task) | ➕ | 133 | 28 ธ.ค. 2569 |  |
+| [`refer_interhosp_event`](#refer_interhosp_event) | ➕ | 97 | 28 ธ.ค. 2569 |  |
 | [`referin`](#referin) | 💻🫏 | 1,628 | 23 ธ.ค. 2569 |  |
 | [`referout`](#referout) | 💻🫏 | 69,765 | 28 ธ.ค. 2569 |  |
 | [`religion`](#religion) | 💻🫏 | 11 | - |  |
@@ -156,6 +213,7 @@
 | [`rpt_505_name`](#rpt_505_name) | 💻🫏 | 75 | - |  |
 | [`rx_stat`](#rx_stat) | 💻🫏 | 425,728 | 28 ธ.ค. 2569 |  |
 | [`s_drugitems`](#s_drugitems) | 💻🫏 | 4,067 | - |  |
+| [`service_time`](#service_time) | ➕ | 1,772,013 | 28 ธ.ค. 2569 |  |
 | [`sex`](#sex) | 💻🫏 | 2 | - |  |
 | [`smoking_type`](#smoking_type) | 💻🫏 | 4 | - |  |
 | [`sp_use`](#sp_use) | 💻🫏 | 300,128 | - |  |
@@ -165,12 +223,15 @@
 | [`thaiaddress`](#thaiaddress) | 💻🫏 | 9,997 | - |  |
 | [`vaccine_screen_type`](#vaccine_screen_type) | 💻🫏 | 2 | - |  |
 | [`village`](#village) | 💻🫏 | 8 | - |  |
+| [`village_student`](#village_student) | ➕ | 7,433 | 28 ธ.ค. 2569 |  |
 | [`visit_pttype`](#visit_pttype) | 💻🫏 | 2,291,137 | - |  |
 | [`vn_stat`](#vn_stat) | 💻🫏 | 2,043,622 | 28 ธ.ค. 2569 |  |
 | [`ward`](#ward) | 💻🫏 | 10 | - |  |
+| [`ward_admit_snapshot`](#ward_admit_snapshot) | ➕ | 274,183 | 31 ธ.ค. 2569 |  |
 | [`xray_head`](#xray_head) | 🫏 | 148,983 | 28 ธ.ค. 2569 |  |
 | [`xray_items`](#xray_items) | 💻🫏 | 281 | - |  |
 | [`xray_report`](#xray_report) | 💻🫏 | 208,115 | 26 ต.ค. 2569 |  |
+| [`xrayxn`](#xrayxn) | ➕ | 93,998 | 28 ธ.ค. 2569 |  |
 
 ---
 
@@ -248,6 +309,27 @@
 | `hos_guid` | varchar(38) | MUL |  |
 | `is_code` | varchar(1) |  |  |
 | `export_code` | varchar(2) |  |  |
+
+---
+
+### allergy_confirm
+
+* แถว ~893 · ข้อมูลล่าสุด (confirm_date_time) 28 ธ.ค. 2569
+* Index: (confirm_date_time) · (hos_guid) · (opi_guid) · (vn) · (vn, opi_guid) · (opi_guid, vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `confirm_id` | int(11) NOT NULL | PRI |  |
+| `confirm_date_time` | datetime | MUL |  |
+| `hn` | varchar(9) |  |  |
+| `agent` | varchar(150) |  |  |
+| `doctor` | varchar(15) |  |  |
+| `staff` | varchar(50) |  |  |
+| `confirm_type` | varchar(10) |  |  |
+| `remark` | text |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `vn` | varchar(12) | MUL |  |
+| `opi_guid` | varchar(38) | MUL |  |
 
 ---
 
@@ -378,6 +460,81 @@
 | `last_sos_score` | int(11) |  |  |
 | `iclaim_list_text` | varchar(50) |  |  |
 | `wtlos` | double(15,3) |  |  |
+
+---
+
+### antimicrobial_order
+
+* แถว ~810 · ข้อมูลล่าสุด (start_datetime) 28 ธ.ค. 2569
+* Index: (an) · (approval_status) · (hn) · UNIQUE (hos_guid) · (order_guid) · (order_status) · (start_datetime) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `antimicrobial_order_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `icode` | varchar(7) |  |  |
+| `drug_name` | varchar(250) |  |  |
+| `atc_code` | varchar(10) |  |  |
+| `aware_class` | varchar(1) |  |  |
+| `antibiotic_tier` | varchar(1) |  |  |
+| `route` | varchar(10) |  |  |
+| `order_source` | varchar(20) |  |  |
+| `order_guid` | varchar(38) | MUL |  |
+| `intent_code` | varchar(1) |  |  |
+| `infection_site_code` | varchar(10) |  |  |
+| `indication_icd10` | varchar(9) |  |  |
+| `indication_text` | varchar(250) |  |  |
+| `planned_days` | int(11) |  |  |
+| `culture_sent` | char(1) |  |  |
+| `start_datetime` | datetime | MUL |  |
+| `planned_stop_datetime` | datetime |  |  |
+| `actual_stop_datetime` | datetime |  |  |
+| `stop_reason` | varchar(20) |  |  |
+| `stop_by` | varchar(25) |  |  |
+| `order_status` | varchar(10) | MUL |  |
+| `approval_status` | varchar(15) | MUL |  |
+| `approver` | varchar(25) |  |  |
+| `approval_datetime` | datetime |  |  |
+| `review_due_datetime` | datetime |  |  |
+| `last_review_datetime` | datetime |  |  |
+| `last_review_result` | varchar(10) |  |  |
+| `ivpo_datetime` | datetime |  |  |
+| `renew_count` | int(11) |  |  |
+| `renew_reason` | varchar(250) |  |  |
+| `renewed_by` | varchar(25) |  |  |
+| `renewed_datetime` | datetime |  |  |
+| `doctor` | varchar(7) |  |  |
+| `staff` | varchar(25) |  |  |
+| `entry_datetime` | datetime |  |  |
+| `update_datetime` | datetime |  |  |
+| `hos_guid` | varchar(38) | UNI |  |
+
+---
+
+### antimicrobial_review
+
+* แถว ~72 · ข้อมูลล่าสุด (review_datetime) 27 ธ.ค. 2569
+* Index: (an) · (antimicrobial_order_id) · UNIQUE (hos_guid) · (review_datetime)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `antimicrobial_review_id` | int(11) NOT NULL | PRI |  |
+| `antimicrobial_order_id` | int(11) NOT NULL | MUL |  |
+| `hn` | varchar(9) |  |  |
+| `an` | varchar(9) | MUL |  |
+| `icode` | varchar(7) |  |  |
+| `review_kind` | varchar(10) |  |  |
+| `review_result_code` | varchar(10) |  |  |
+| `review_note` | varchar(500) |  |  |
+| `suggest_icode` | varchar(7) |  |  |
+| `review_datetime` | datetime | MUL |  |
+| `reviewer` | varchar(25) |  |  |
+| `notify_prescriber` | char(1) |  |  |
+| `ack_datetime` | datetime |  |  |
+| `ack_by` | varchar(25) |  |  |
+| `hos_guid` | varchar(38) | UNI |  |
 
 ---
 
@@ -631,6 +788,49 @@
 
 ---
 
+### ddi_alert_log
+
+* แถว ~22,694 · ข้อมูลล่าสุด (alert_datetime) 28 ธ.ค. 2569
+* Index: (alert_datetime) · (alert_datetime, hn) · (hos_guid) · (opi_guid) · (rule_id) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ddi_alert_log_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) |  |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) |  |  |
+| `icode` | varchar(7) |  |  |
+| `opi_guid` | varchar(38) | MUL |  |
+| `rule_id` | varchar(100) | MUL |  |
+| `match_kind` | varchar(20) |  |  |
+| `severity` | varchar(20) |  |  |
+| `alert_level` | varchar(10) |  |  |
+| `drug_name` | varchar(250) |  |  |
+| `drug_substance` | varchar(150) |  |  |
+| `other_name` | varchar(250) |  |  |
+| `other_substance` | varchar(150) |  |  |
+| `other_icode` | varchar(7) |  |  |
+| `other_origin` | varchar(20) |  |  |
+| `other_days_ago` | int(11) |  |  |
+| `lab_text` | varchar(250) |  |  |
+| `message_th` | text |  |  |
+| `context_text` | text |  |  |
+| `action` | varchar(10) |  |  |
+| `reason_code` | varchar(10) |  |  |
+| `reason_text` | varchar(250) |  |  |
+| `doctor` | varchar(10) |  |  |
+| `staff` | varchar(25) |  |  |
+| `depcode` | char(3) |  |  |
+| `alert_datetime` | datetime | MUL |  |
+| `answer_datetime` | datetime |  |  |
+| `verify_staff` | varchar(25) |  |  |
+| `verify_datetime` | datetime |  |  |
+| `verify_result` | varchar(20) |  |  |
+| `verify_note` | varchar(250) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+
+---
+
 ### death
 
 * แถว ~5,454 · ข้อมูลล่าสุด (death_date) 21 ธ.ค. 2569 · 🫏 hosxp
@@ -772,6 +972,87 @@
 
 ---
 
+### doctor_cert
+
+* แถว ~108,176 · ข้อมูลล่าสุด (doctor_cert_date) 28 ธ.ค. 2569
+* Index: (doctor_code) · (hn) · (doctor_cert_date) · (hos_guid) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `doctor_cert_id` | int(11) NOT NULL | PRI |  |
+| `doctor_code` | varchar(15) | MUL |  |
+| `hn` | varchar(9) | MUL |  |
+| `ptname` | varchar(250) |  |  |
+| `doctor_name` | varchar(150) |  |  |
+| 🔒 `cid` | varchar(25) |  |  |
+| `doctor_license_no` | varchar(25) |  |  |
+| 🔒 `hospital_address` | varchar(250) |  |  |
+| `hospital_name` | varchar(150) |  |  |
+| `note1` | text |  |  |
+| `note2` | text |  |  |
+| `date1` | date |  |  |
+| `date2` | date |  |  |
+| 🔒 `pt_address` | varchar(250) |  |  |
+| `staff` | varchar(15) |  |  |
+| `vn` | varchar(13) | MUL |  |
+| `confirm` | char(1) |  |  |
+| `confirm_date` | date |  |  |
+| `confirm_note` | varchar(250) |  |  |
+| `print_count` | int(11) |  |  |
+| `approve` | char(1) |  |  |
+| `symptom` | varchar(250) |  |  |
+| `ill_date_count` | int(11) |  |  |
+| `an` | varchar(9) |  |  |
+| `last_print_datetime` | datetime |  |  |
+| `doctor_cert_type_id` | int(11) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `create_datetime` | datetime |  |  |
+| `update_datetime` | datetime |  |  |
+| `doctor_cert_number` | varchar(20) |  |  |
+| `doctor_cert_date` | date | MUL |  |
+| `opi_guid` | varchar(38) |  |  |
+| `diag_text` | text |  |  |
+| `confirm_illness` | char(1) |  |  |
+| `confirm_hospital_visit` | char(1) |  |  |
+| `issue_digital_certificate` | char(1) |  |  |
+| `issue_digital_qrcode` | char(1) |  |  |
+| `use_eng_document` | char(1) |  |  |
+| 🔒 `provider_id_token` | varchar(5000) |  |  |
+
+---
+
+### doctor_consult
+
+* แถว ~3,571 · ข้อมูลล่าสุด (consult_date) 25 ธ.ค. 2569
+* Index: (confirm) · (consult_date) · (consult_to_doctor) · (doctor) · (hn) · (hos_guid) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `consult_id` | int(11) NOT NULL | PRI |  |
+| `vn` | varchar(13) | MUL |  |
+| `hn` | varchar(9) | MUL |  |
+| `consult_date` | date | MUL |  |
+| `consult_time` | time |  |  |
+| `consult_question` | longtext |  |  |
+| `consult_reply` | longtext |  |  |
+| `staff` | varchar(25) |  |  |
+| `reply_date` | date |  |  |
+| `reply_time` | time |  |  |
+| `urgent_flag` | char(1) |  |  |
+| `doctor` | varchar(7) | MUL |  |
+| `confirm` | char(1) | MUL |  |
+| `depcode` | char(3) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `consult_to_doctor` | char(1) | MUL |  |
+| `consult_to_depcode` | char(1) |  |  |
+| `reply_staff` | varchar(50) |  |  |
+| `anonymous_consult` | char(1) |  |  |
+| `doctor_consult_priority_id` | int(11) |  |  |
+| `from_depcode` | char(3) |  |  |
+| `from_doctor` | varchar(25) |  |  |
+
+---
+
 ### doctor_operation
 
 * แถว ~979,968 · 🫏 hosxp, mra
@@ -835,6 +1116,126 @@
 | `drinking_type_name` | varchar(150) | UNI |  |
 | `hos_guid` | char(38) | MUL |  |
 | `nhso_code` | char(1) |  |  |
+
+---
+
+### drp_problem_list
+
+* แถว ~142 · ข้อมูลล่าสุด (drp_datetime) 30 พ.ย. 2569
+* Index: (drp_active, drp_datetime) · (drp_datetime) · (drp_regist_id) · (hn) · (drp_active, hn) · (drp_active, hn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `drp_problem_list_id` | int(11) NOT NULL | PRI |  |
+| `drp_regist_id` | int(11) | MUL |  |
+| `drp_problem_id` | int(11) |  |  |
+| `drp_problem_note` | longtext |  |  |
+| `drp_problem_type_id` | int(11) |  |  |
+| `drp_discover_type_id` | int(11) |  |  |
+| `drp_cause_id` | int(11) |  |  |
+| `drp_intervention_type_id_1` | int(11) |  |  |
+| `drp_intervention_type_id_2` | int(11) |  |  |
+| `drp_intervention_type_id_3` | int(11) |  |  |
+| `intervention_note` | varchar(250) |  |  |
+| `drp_datetime` | datetime | MUL |  |
+| `need_follow_up` | char(1) |  |  |
+| `drp_outcome_type_id` | int(11) |  |  |
+| `staff` | varchar(20) |  |  |
+| `icode` | varchar(7) |  |  |
+| `drp_cause_group_code` | varchar(5) |  |  |
+| `medication_name` | varchar(200) |  |  |
+| `medication_atc_code` | varchar(20) |  |  |
+| `medication_atc_name` | varchar(200) |  |  |
+| `medication_atc_desc` | varchar(250) |  |  |
+| `medication_taken_qty` | decimal(10,0) |  |  |
+| `drp_problem_source_text` | varchar(200) |  |  |
+| `hn` | varchar(9) | MUL |  |
+| `drp_problem_discover_text` | varchar(200) |  |  |
+| `drp_problem_group_code` | varchar(5) |  |  |
+| `intervention_time_min` | int(11) |  |  |
+| `drp_acceptance_type_id` | int(11) |  |  |
+| `doctor_code` | varchar(15) |  |  |
+| `is_potential_problem` | char(1) |  |  |
+| `is_manifest_problem` | char(1) |  |  |
+| `drp_problem_text` | varchar(250) |  |  |
+| `drp_acceptance_text` | varchar(250) |  |  |
+| `drp_outcome_text` | varchar(250) |  |  |
+| `officer_name_text` | varchar(50) |  |  |
+| `drp_active` | char(1) | MUL |  |
+| `drp_cause_text` | text |  |  |
+| `drp_intervention_text` | text |  |  |
+| `drp_acceptance_note` | varchar(200) |  |  |
+| `drp_outcome_note` | varchar(200) |  |  |
+| `drp_delete_staff` | varchar(25) |  |  |
+| `drp_delete_datetime` | datetime |  |  |
+| `drp_delete_reason` | varchar(250) |  |  |
+| `pcc_codeset_id` | int(11) |  |  |
+| `clinical_status` | char(1) |  |  |
+| `implementation_status` | char(1) |  |  |
+| `work_status` | varchar(10) |  |  |
+| `work_status_staff` | varchar(25) |  |  |
+| `work_status_datetime` | datetime |  |  |
+| `harm_level_id` | int(11) |  |  |
+| `risk_level` | char(1) |  |  |
+| `urgency_level` | char(1) |  |  |
+| `outcome_assess_staff` | varchar(25) |  |  |
+| `outcome_assess_datetime` | datetime |  |  |
+| `pcc_record_id` | int(11) |  |  |
+| `update_staff` | varchar(25) |  |  |
+| `update_datetime` | datetime |  |  |
+
+---
+
+### drp_problem_list_cloud
+
+* แถว ~131 · ข้อมูลล่าสุด (drp_datetime) 3 พ.ย. 2569
+* Index: (cid) · (drp_datetime) · (drp_regist_id) · (hn, hospital_code) · (drp_active, hn, hospital_code) · (drp_active, hn, hospital_code) · (hn, hospital_code) · (hospital_code) · UNIQUE (drp_problem_list_id, hospital_code)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `drp_guid` | varchar(38) NOT NULL | PRI |  |
+| `hospital_code` | varchar(9) | MUL |  |
+| 🔒 `cid` | varchar(13) NOT NULL | MUL |  |
+| `drp_problem_list_id` | int(11) NOT NULL | MUL |  |
+| `drp_regist_id` | int(11) NOT NULL | MUL |  |
+| `drp_problem_id` | int(11) NOT NULL |  |  |
+| `drp_problem_note` | text |  |  |
+| `drp_problem_type_id` | int(11) |  |  |
+| `drp_discover_type_id` | int(11) |  |  |
+| `drp_cause_id` | int(11) |  |  |
+| `drp_intervention_type_id_1` | int(11) |  |  |
+| `drp_intervention_type_id_2` | int(11) |  |  |
+| `drp_intervention_type_id_3` | int(11) |  |  |
+| `intervention_note` | varchar(250) |  |  |
+| `drp_datetime` | datetime | MUL |  |
+| `need_follow_up` | char(1) |  |  |
+| `drp_outcome_type_id` | int(11) |  |  |
+| `staff` | varchar(20) |  |  |
+| `icode` | varchar(7) |  |  |
+| `drp_cause_group_code` | varchar(5) |  |  |
+| `medication_name` | varchar(200) |  |  |
+| `medication_atc_code` | varchar(20) |  |  |
+| `medication_atc_name` | varchar(200) |  |  |
+| `medication_atc_desc` | varchar(250) |  |  |
+| `medication_taken_qty` | double(22,3) |  |  |
+| `drp_problem_source_text` | varchar(200) |  |  |
+| `hn` | varchar(9) | MUL |  |
+| `drp_problem_discover_text` | varchar(200) |  |  |
+| `drp_problem_group_code` | varchar(5) |  |  |
+| `intervention_time_min` | int(11) |  |  |
+| `drp_acceptance_type_id` | int(11) |  |  |
+| `doctor_code` | varchar(15) |  |  |
+| `is_potential_problem` | char(1) |  |  |
+| `is_manifest_problem` | char(1) |  |  |
+| `drp_problem_text` | varchar(250) |  |  |
+| `drp_acceptance_text` | varchar(250) |  |  |
+| `drp_outcome_text` | varchar(250) |  |  |
+| `officer_name_text` | varchar(50) |  |  |
+| `drp_active` | char(1) | MUL |  |
+| `drp_cause_text` | varchar(2000) |  |  |
+| `drp_intervention_text` | varchar(2000) |  |  |
+| `update_flag` | int(11) |  |  |
+| `hospital_name` | varchar(200) |  |  |
 
 ---
 
@@ -1143,6 +1544,23 @@
 | `use_opi_mode2` | char(1) |  |  |
 | `display_order` | int(11) |  |  |
 | `doctor_use` | char(1) |  |  |
+
+---
+
+### dtdn
+
+* แถว ~69,106 · ข้อมูลล่าสุด (regdate) 28 ธ.ค. 2569
+* Index: (hn) · (hos_guid) · (hos_guid_ext) · (regdate)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `dn` | varchar(7) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `regdate` | date | MUL |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |
+| `dental_patient_type_id` | int(11) |  |  |
+| `dental_pt_follow_type_id` | int(11) |  |  |
 
 ---
 
@@ -1456,6 +1874,27 @@
 
 ---
 
+### eye_organ_donate
+
+* แถว ~71,363 · ข้อมูลล่าสุด (last_update) 28 ธ.ค. 2569
+* Index: (doctor_code) · (last_update) · (sync_locked_at) · (sync_locked_by)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `hn` | varchar(9) NOT NULL | PRI |  |
+| `eye_organ_donated_organ` | char(1) |  |  |
+| `eye_organ_donated_eye` | char(1) |  |  |
+| `eye_organ_donated_body` | char(1) |  |  |
+| `eye_organ_donate_leye_operate` | char(1) |  |  |
+| `eye_organ_donate_reye_operate` | char(1) |  |  |
+| `eye_organ_donate_remark` | text |  |  |
+| `doctor_code` | varchar(15) | MUL |  |
+| `last_update` | datetime | MUL |  |
+| `sync_locked_at` | datetime | MUL |  |
+| `sync_locked_by` | varchar(255) | MUL |  |
+
+---
+
 ### found_allergy_type
 
 * แถว ~4 · 🫏 hosxp
@@ -1468,6 +1907,39 @@
 | `found_allergy_type_name` | varchar(200) | UNI |  |
 | `hos_guid` | char(38) | MUL |  |
 | `hos_guid_ext` | varchar(64) | MUL |  |
+
+---
+
+### had_idc_event
+
+* แถว ~258 · ข้อมูลล่าสุด (event_datetime) 28 ธ.ค. 2569
+* Index: (an) · (order_ref_type, order_ref_id) · (event_datetime) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `had_idc_event_id` | int(11) NOT NULL | PRI |  |
+| `hos_guid` | varchar(38) |  |  |
+| `hn` | varchar(9) |  |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `order_ref_type` | varchar(20) | MUL |  |
+| `order_ref_id` | varchar(40) |  |  |
+| `icode` | varchar(7) |  |  |
+| `had_class_code` | varchar(20) |  |  |
+| `idc_step` | varchar(15) NOT NULL |  |  |
+| `giver_loginname` | varchar(25) |  |  |
+| `checker_loginname` | varchar(25) |  |  |
+| `auth_method` | varchar(10) |  |  |
+| `result` | varchar(20) NOT NULL |  |  |
+| `skip_reason_code` | varchar(20) |  |  |
+| `skip_reason_text` | varchar(250) |  |  |
+| `checklist_answers` | text |  |  |
+| `giver_value` | varchar(100) |  |  |
+| `checker_value` | varchar(100) |  |  |
+| `pump_rate` | varchar(50) |  |  |
+| `concentration` | varchar(100) |  |  |
+| `event_datetime` | datetime | MUL |  |
+| `recorded_datetime` | datetime |  |  |
 
 ---
 
@@ -1576,7 +2048,7 @@
 
 ### holiday
 
-* แถว ~4,681 · ข้อมูลล่าสุด (holiday_date) 1 ม.ค. 2570 · 🫏 hosxp
+* แถว ~4,681 · ข้อมูลล่าสุด (holiday_date) 2 ม.ค. 2570 · 🫏 hosxp
 * ใช้ใน: `Http/Controllers/Hosxp/DentController.php`, `Http/Controllers/Hosxp/HmedController.php`, `Http/Controllers/Hosxp/PhysicController.php`
 * Index: (day_name) · (hos_guid) · (hos_guid_ext)
 
@@ -1716,6 +2188,146 @@
 
 ---
 
+### inc_ipd_stat
+
+* แถว ~78,355 · ข้อมูลล่าสุด (dchdate) 28 ธ.ค. 2569
+* Index: (dchdate) · (hn) · (hos_guid) · (hos_guid_ext) · (pttype)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `an` | varchar(9) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `dchdate` | date | MUL |  |
+| `pttype` | char(2) | MUL |  |
+| `pcode` | char(2) |  |  |
+| `inc01` | double(15,3) |  |  |
+| `inc02` | double(15,3) |  |  |
+| `inc03` | double(15,3) |  |  |
+| `inc04` | double(15,3) |  |  |
+| `inc05` | double(15,3) |  |  |
+| `inc06` | double(15,3) |  |  |
+| `inc07` | double(15,3) |  |  |
+| `inc08` | double(15,3) |  |  |
+| `inc09` | double(15,3) |  |  |
+| `inc10` | double(15,3) |  |  |
+| `inc11` | double(15,3) |  |  |
+| `inc12` | double(15,3) |  |  |
+| `inc13` | double(15,3) |  |  |
+| `inc14` | double(15,3) |  |  |
+| `inc15` | double(15,3) |  |  |
+| `inc16` | double(15,3) |  |  |
+| `inc17` | double(15,3) |  |  |
+| `income` | double(15,3) |  |  |
+| `inc_drug` | double(15,3) |  |  |
+| `inc_nondrug` | double(15,3) |  |  |
+| `uinc01` | double(15,3) |  |  |
+| `uinc02` | double(15,3) |  |  |
+| `uinc03` | double(15,3) |  |  |
+| `uinc04` | double(15,3) |  |  |
+| `uinc05` | double(15,3) |  |  |
+| `uinc06` | double(15,3) |  |  |
+| `uinc07` | double(15,3) |  |  |
+| `uinc08` | double(15,3) |  |  |
+| `uinc09` | double(15,3) |  |  |
+| `uinc10` | double(15,3) |  |  |
+| `uinc11` | double(15,3) |  |  |
+| `uinc12` | double(15,3) |  |  |
+| `uinc13` | double(15,3) |  |  |
+| `uinc14` | double(15,3) |  |  |
+| `uinc15` | double(15,3) |  |  |
+| `uinc16` | double(15,3) |  |  |
+| `uinc17` | double(15,3) |  |  |
+| `uincome` | double(15,3) |  |  |
+| `uinc_drug` | double(15,3) |  |  |
+| `uinc_nondrug` | double(15,3) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |
+
+---
+
+### inc_opd_stat
+
+* แถว ~2,054,249 · ข้อมูลล่าสุด (vstdate) 28 ธ.ค. 2569
+* Index: (hn) · (hos_guid) · (pttype) · (vstdate)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `vn` | varchar(13) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `vstdate` | date | MUL |  |
+| `pttype` | char(2) | MUL |  |
+| `pcode` | char(2) |  |  |
+| `inc01` | double(15,3) |  |  |
+| `inc02` | double(15,3) |  |  |
+| `inc03` | double(15,3) |  |  |
+| `inc04` | double(15,3) |  |  |
+| `inc05` | double(15,3) |  |  |
+| `inc06` | double(15,3) |  |  |
+| `inc07` | double(15,3) |  |  |
+| `inc08` | double(15,3) |  |  |
+| `inc09` | double(15,3) |  |  |
+| `inc10` | double(15,3) |  |  |
+| `inc11` | double(15,3) |  |  |
+| `inc12` | double(15,3) |  |  |
+| `inc13` | double(15,3) |  |  |
+| `inc14` | double(15,3) |  |  |
+| `inc15` | double(15,3) |  |  |
+| `inc16` | double(15,3) |  |  |
+| `inc17` | double(15,3) |  |  |
+| `income` | double(15,3) |  |  |
+| `inc_drug` | double(15,3) |  |  |
+| `inc_nondrug` | double(15,3) |  |  |
+| `uinc01` | double(15,3) |  |  |
+| `uinc02` | double(15,3) |  |  |
+| `uinc03` | double(15,3) |  |  |
+| `uinc04` | double(15,3) |  |  |
+| `uinc05` | double(15,3) |  |  |
+| `uinc06` | double(15,3) |  |  |
+| `uinc07` | double(15,3) |  |  |
+| `uinc08` | double(15,3) |  |  |
+| `uinc09` | double(15,3) |  |  |
+| `uinc10` | double(15,3) |  |  |
+| `uinc11` | double(15,3) |  |  |
+| `uinc12` | double(15,3) |  |  |
+| `uinc13` | double(15,3) |  |  |
+| `uinc14` | double(15,3) |  |  |
+| `uinc15` | double(15,3) |  |  |
+| `uinc16` | double(15,3) |  |  |
+| `uinc17` | double(15,3) |  |  |
+| `uincome` | double(15,3) |  |  |
+| `uinc_drug` | double(15,3) |  |  |
+| `uinc_nondrug` | double(15,3) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+
+---
+
+### incith
+
+* แถว ~553,299 · ข้อมูลล่าสุด (billdate) 28 ธ.ค. 2569
+* Index: (an) · (billdate) · (finance_number) · (incdate) · (income) · (income, an, rcpno, paidst) · (inctime) · (an, paidst) · (an, paidst) · (hos_guid) · (hos_guid_ext) · (an, income, paidst, rcpno) · (paidst, rcpno, an, income) · (an, rcptamt) · (rcptamt, an) · (rcptamt, an) · (verify)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `an` | varchar(9) NOT NULL | PRI |  |
+| `billdate` | date | MUL |  |
+| `billtime` | time |  |  |
+| `incdate` | date | MUL |  |
+| `inctime` | time | MUL |  |
+| `income` | char(2) NOT NULL | PRI |  |
+| `paidst` | char(2) NOT NULL | PRI |  |
+| `rcpno` | varchar(20) |  |  |
+| `rcptamt` | double(22,3) | MUL |  |
+| `user` | varchar(15) |  |  |
+| `computer` | varchar(15) |  |  |
+| `finance_number` | varchar(7) | MUL |  |
+| `porder` | int(11) |  |  |
+| `verify` | char(1) | MUL |  |
+| `pttype` | char(2) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |
+
+---
+
 ### income
 
 * แถว ~19 · 🫏 hosxp
@@ -1757,6 +2369,35 @@
 | `income_csmbs_code` | varchar(2) |  |  |
 | `dc1_acc_chart_code` | varchar(20) |  |  |
 | `sr2_acc_chart_code` | varchar(20) |  |  |
+
+---
+
+### incoth
+
+* แถว ~4,882,689 · ข้อมูลล่าสุด (billdate) 28 ธ.ค. 2569
+* Index: (billdate) · (billdate, billtime) · (finance_number) · (hn) · (incdate) · (income) · (income, paidst, vn) · (inctime) · (inctime, incdate, hn, paidst) · (billdate, billtime) · (billdate, billtime) · (hos_guid) · (hos_guid_ext) · (income, paidst, vn) · (income, paidst, vn) · (hn, incdate, inctime, paidst) · (paidst, hn, inctime, incdate) · (vn, paidst) · (paidst, vn) · (paidst) · (rcpno) · (user) · (verify) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `vn` | varchar(13) NOT NULL | PRI |  |
+| `billdate` | date | MUL |  |
+| `billtime` | time |  |  |
+| `hn` | varchar(9) | MUL |  |
+| `incdate` | date | MUL |  |
+| `inctime` | time | MUL |  |
+| `income` | char(2) NOT NULL | PRI |  |
+| `paidst` | char(2) NOT NULL | PRI |  |
+| `rcpno` | varchar(20) | MUL |  |
+| `rcptamt` | double(22,3) |  |  |
+| `user` | varchar(15) | MUL |  |
+| `computer` | varchar(15) |  |  |
+| `finance_number` | varchar(7) | MUL |  |
+| `porder` | int(11) |  |  |
+| `discount` | double(15,3) |  |  |
+| `verify` | char(1) | MUL |  |
+| `pttype` | char(2) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |
 
 ---
 
@@ -1826,6 +2467,76 @@
 | `verbal_readback_datetime` | datetime |  |  |
 | `ref_pre_admission_order_id` | int(11) |  |  |
 | `ref_pre_admission_an` | varchar(9) |  |  |
+
+---
+
+### ipd_doctor_order_detail
+
+* แถว ~425,076 · ข้อมูลล่าสุด (ack_datetime) 28 ธ.ค. 2569
+* Index: (ack_datetime, ipd_doctor_order_id) · (ipd_doctor_order_id, ipd_doctor_order_type_id, is_continue, is_off) · (ipd_doctor_order_id, ipd_doctor_order_type_id, is_continue, is_off) · (ipd_doctor_order_id, ipd_doctor_order_batch_ack_id) · (ipd_doctor_order_batch_ack_id) · (ipd_doctor_order_batch_ack_id, ipd_doctor_order_id) · (ipd_doctor_order_id) · (off_ipd_doctor_order_detail_id) · (rx_ack, ipd_doctor_order_id) · (ipd_doctor_order_id, rx_ack) · (update_datetime)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipd_doctor_order_detail_id` | int(11) NOT NULL | PRI |  |
+| `ipd_doctor_order_id` | int(11) | MUL |  |
+| `ipd_doctor_order_type_id` | int(11) |  |  |
+| `order_text` | text |  |  |
+| `is_continue` | char(1) |  |  |
+| `is_immediate` | char(1) |  |  |
+| `is_stop` | char(1) |  |  |
+| `is_med_interval` | char(1) |  |  |
+| `med_interval_type_id` | int(11) |  |  |
+| `start_date` | date |  |  |
+| `start_time` | time |  |  |
+| `stop_date` | date |  |  |
+| `stop_time` | time |  |  |
+| `is_start` | char(1) |  |  |
+| `off_ipd_doctor_order_detail_id` | int(11) | MUL |  |
+| `short_order_text` | varchar(250) |  |  |
+| `is_off` | char(1) |  |  |
+| `ack_datetime` | datetime | MUL |  |
+| `ack_doctor_code` | varchar(15) |  |  |
+| `interval_list_text` | varchar(200) |  |  |
+| `hr10` | char(1) |  |  |
+| `hr11` | char(1) |  |  |
+| `hr12` | char(1) |  |  |
+| `hr13` | char(1) |  |  |
+| `hr14` | char(1) |  |  |
+| `hr15` | char(1) |  |  |
+| `hr16` | char(1) |  |  |
+| `hr17` | char(1) |  |  |
+| `hr18` | char(1) |  |  |
+| `hr19` | char(1) |  |  |
+| `hr20` | char(1) |  |  |
+| `hr21` | char(1) |  |  |
+| `hr22` | char(1) |  |  |
+| `hr23` | char(1) |  |  |
+| `hr24` | char(1) |  |  |
+| `hr01` | char(1) |  |  |
+| `hr02` | char(1) |  |  |
+| `hr03` | char(1) |  |  |
+| `hr04` | char(1) |  |  |
+| `hr05` | char(1) |  |  |
+| `hr06` | char(1) |  |  |
+| `hr07` | char(1) |  |  |
+| `hr08` | char(1) |  |  |
+| `hr09` | char(1) |  |  |
+| `hr00` | char(1) |  |  |
+| `update_datetime` | datetime | MUL |  |
+| `staff` | varchar(25) |  |  |
+| `mini_order_text` | varchar(200) |  |  |
+| `is_dch_order` | char(1) |  |  |
+| `ipd_do_schedule_type_id` | int(11) |  |  |
+| `schedule_text` | varchar(200) |  |  |
+| `rx_ack` | char(1) | MUL |  |
+| `rx_ack_datetime` | datetime |  |  |
+| `approve_text` | varchar(250) |  |  |
+| `order_detail_approved` | char(1) |  |  |
+| `order_detail_approved_datetime` | datetime |  |  |
+| `ipd_doctor_order_batch_ack_id` | int(11) | MUL |  |
+| `disp_order` | int(11) |  |  |
+| `ipd_doctor_order_item_type_id` | int(11) |  |  |
+| `is_apply` | char(1) |  |  |
 
 ---
 
@@ -2000,6 +2711,66 @@
 
 ---
 
+### ipd_nurse_note_classify
+
+* แถว ~50 · ข้อมูลล่าสุด (note_date) 5 ต.ค. 2569
+* Index: (hn) · (note_date) · (ward)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `an` | varchar(9) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `ward` | varchar(4) | MUL |  |
+| `regdate` | date |  |  |
+| `admdate` | int(11) |  |  |
+| `patient_name` | varchar(200) |  |  |
+| `bedno` | varchar(6) |  |  |
+| `age_y` | tinyint(4) |  |  |
+| `age_m` | tinyint(4) |  |  |
+| `age_d` | tinyint(4) |  |  |
+| `roomno` | varchar(4) |  |  |
+| `note_date` | date | MUL |  |
+| `note_time` | time |  |  |
+| `note1` | text |  |  |
+| `note2` | text |  |  |
+| `note3` | text |  |  |
+| `temp` | double(15,3) |  |  |
+| `spo2_o2` | int(11) |  |  |
+| `respiratory_rate` | int(11) |  |  |
+| `bp_diastolic` | int(11) |  |  |
+| `bp_systolic` | int(11) |  |  |
+| `pulse` | int(11) |  |  |
+| `range_code1` | char(2) |  |  |
+| `range_code2` | char(2) |  |  |
+| `range_code3` | char(2) |  |  |
+| `sos_score` | int(11) |  |  |
+| `nurse_code1` | varchar(10) |  |  |
+| `nurse_code2` | varchar(10) |  |  |
+| `nurse_code3` | varchar(10) |  |  |
+| `map` | int(11) |  |  |
+| `update_datetime` | datetime |  |  |
+
+---
+
+### ipd_presc_machine_batch
+
+* แถว ~1,544 · ข้อมูลล่าสุด (ref_date) 27 ธ.ค. 2569
+* Index: (batch_status) · (ref_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipd_presc_machine_batch_id` | int(11) NOT NULL | PRI |  |
+| `ref_date` | date | MUL |  |
+| `start_datetime` | datetime |  |  |
+| `finish_datetime` | datetime |  |  |
+| `total_presc` | int(11) |  |  |
+| `batch_status` | char(1) | MUL |  |
+| `machine_status_id` | int(11) |  |  |
+| `computer_name` | varchar(100) |  |  |
+| `total_an` | int(11) |  |  |
+
+---
+
 ### ipt
 
 * แถว ~78,360 · ข้อมูลล่าสุด (regdate) 28 ธ.ค. 2569 · 🫏 hosxp, mra
@@ -2114,6 +2885,61 @@
 
 ---
 
+### ipt_bed_stat
+
+* แถว ~186,361 · ข้อมูลล่าสุด (adm_date) 28 ธ.ค. 2569
+* Index: (an) · UNIQUE (an, adm_date) · UNIQUE (adm_date, an) · (bedno) · (adm_date, bedno)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipt_bed_stat_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | MUL |  |
+| `adm_date` | date | MUL |  |
+| `bedno` | varchar(6) | MUL |  |
+| `service_charge` | char(1) |  |  |
+
+---
+
+### ipt_blood_glu_test_list
+
+* แถว ~32 · ข้อมูลล่าสุด (ipt_blood_glu_test_date) 25 ธ.ค. 2569
+* Index: (an) · (ipt_blood_glu_test_date) · (hn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipt_blood_glu_test_list_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `ipt_blood_glu_test_date` | date | MUL |  |
+| `ipt_blood_glu_test_time` | time |  |  |
+| `ipt_blood_glu_test_dtx` | float |  |  |
+| `icode` | varchar(7) |  |  |
+| `ipt_blood_glu_test_unit` | int(11) |  |  |
+| `ipt_blood_glu_test_text` | text |  |  |
+| `doctor_check` | varchar(7) |  |  |
+| `doctor_injector` | varchar(7) |  |  |
+| `doctor_auditor` | varchar(7) |  |  |
+| `lastupdate` | datetime |  |  |
+| `staff` | varchar(7) |  |  |
+| `hos_guid` | varchar(38) |  |  |
+| `hos_guid_dtx` | varchar(38) |  |  |
+
+---
+
+### ipt_chart_add
+
+* แถว ~72,031 · ข้อมูลล่าสุด (chart_date) 29 ธ.ค. 2569
+* Index: (an) · UNIQUE (chart_date, an) · UNIQUE (chart_date, an)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ipt_chart_add_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) NOT NULL | MUL |  |
+| `chart_date` | date NOT NULL | MUL |  |
+| `add_chart_datetime` | datetime NOT NULL |  |  |
+
+---
+
 ### ipt_discharge
 
 * แถว ~54,859 · 🫏 hosxp
@@ -2178,6 +3004,25 @@
 | `finish_time` | time |  |  |
 | `ipt_doctor_type_id` | int(11) |  |  |
 | `active_doctor` | char(1) | MUL |  |
+
+---
+
+### ipt_income_auto_charge
+
+* แถว ~487,417 · ข้อมูลล่าสุด (charge_date) 27 ธ.ค. 2569
+* Index: (an) · (charge_date) · (icode) · (an, charge_date, icode) · (hos_guid) · (hos_guid_ext) · (an, icode, charge_date) · (opi_guid) · (an, service_type, charge_date) · (an, charge_date, service_type)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `an` | varchar(9) | MUL |  |
+| `icode` | varchar(7) | MUL |  |
+| `charge_date` | date | MUL |  |
+| `charge` | char(1) |  |  |
+| `opi_guid` | varchar(38) | MUL |  |
+| `service_type` | varchar(10) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |
+| `charge_ok` | char(1) |  |  |
 
 ---
 
@@ -2568,6 +3413,62 @@
 
 ---
 
+### lab_app_head
+
+* แถว ~66,998 · ข้อมูลล่าสุด (order_date) 29 ธ.ค. 2569
+* Index: (confirm_specimen) · (hn) · (hos_guid) · (link_lab_order_number) · (nextdate) · (oapp_id) · (order_date) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `lab_app_order_number` | int(11) NOT NULL | PRI |  |
+| `doctor_code` | varchar(7) |  |  |
+| `lab_items_group_code` | int(11) |  |  |
+| `vn` | varchar(13) | MUL |  |
+| `lab_head_remark` | varchar(250) |  |  |
+| `hn` | varchar(9) | MUL |  |
+| `order_date` | date | MUL |  |
+| `report_date` | date |  |  |
+| `reporter_name` | varchar(100) |  |  |
+| `report_time` | time |  |  |
+| `confirm_specimen` | char(1) | MUL |  |
+| `confirm_report` | char(1) |  |  |
+| `department` | varchar(5) |  |  |
+| `form_name` | varchar(200) |  |  |
+| `sub_group_list` | varchar(200) |  |  |
+| `order_time` | time |  |  |
+| `receive_date` | date |  |  |
+| `receive_time` | time |  |  |
+| `ward` | char(2) |  |  |
+| `result_note` | text |  |  |
+| `lock_result` | char(1) |  |  |
+| `result_rtf` | longtext |  |  |
+| `order_note` | text |  |  |
+| `lab_receive_number` | int(11) |  |  |
+| `approve_staff` | varchar(25) |  |  |
+| `oapp_id` | int(11) | MUL |  |
+| `nextdate` | date | MUL |  |
+| `confirm_order` | char(1) |  |  |
+| `order_computer_name` | varchar(50) |  |  |
+| `order_department` | varchar(3) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `lab_perform_status_id` | int(11) |  |  |
+| `confirm_charge_money` | char(1) |  |  |
+| `finance_lab_confirm` | char(1) |  |  |
+| `hospital_department_id` | int(11) |  |  |
+| `lab_priority_id` | int(11) |  |  |
+| `lab_receive` | char(1) |  |  |
+| `finance_lab_clear` | char(1) |  |  |
+| `notify_depcode` | char(3) |  |  |
+| `entry_datetime` | datetime |  |  |
+| `update_datetime` | datetime |  |  |
+| `link_lab_order_number` | int(11) | MUL |  |
+| `lab_request_type_id` | int(11) |  |  |
+| `order_staff` | varchar(25) |  |  |
+| `confirm_vn` | varchar(13) |  |  |
+| `confirm_lab_order_number` | int(11) |  |  |
+
+---
+
 ### lab_head
 
 * แถว ~755,893 · ข้อมูลล่าสุด (order_date) 28 ธ.ค. 2569 · 🫏 hosxp
@@ -2747,6 +3648,23 @@
 
 ---
 
+### lab_lis_track
+
+* แถว ~1,151,259 · ข้อมูลล่าสุด (lab_lis_track_datetime) 28 ธ.ค. 2569
+* Index: (gateway_flag) · (gateway_flag, lab_lis_company_id) · (gateway_flag, lab_lis_company_id) · (hos_guid) · (lab_lis_track_datetime)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `lab_lis_track_id` | int(11) NOT NULL | PRI |  |
+| `lab_lis_track_datetime` | datetime | MUL |  |
+| `lab_order_number` | text |  |  |
+| `lab_lis_track_type` | text |  |  |
+| `gateway_flag` | int(11) | MUL |  |
+| `hos_guid` | char(38) | MUL |  |
+| `lab_lis_company_id` | int(11) |  |  |
+
+---
+
 ### lab_order
 
 * แถว ~11,799,231 · ข้อมูลล่าสุด (laborder_date) 1 พ.ย. 2554 · 🫏 hosxp
@@ -2847,6 +3765,113 @@
 |---|---|---|---|
 | `med_error_risk_type_id` | int(11) NOT NULL | PRI |  |
 | `med_error_risk_type_name` | varchar(200) | UNI |  |
+
+---
+
+### medpay_ipd
+
+* แถว ~2,334,844 · ข้อมูลล่าสุด (order_date) 28 ธ.ค. 2569
+* Index: (an) · (an, med_rx_number) · (an, med_rx_number) · (hos_guid) · (med_plan_number) · (opi_guid) · (med_rx_number) · (order_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `med_order_number` | int(11) NOT NULL | PRI |  |
+| `med_plan_number` | int(11) | MUL |  |
+| `med_rx_number` | int(11) | MUL |  |
+| `med_order_qty` | int(11) |  |  |
+| `med_pay_qty` | int(11) |  |  |
+| `pay_flag` | char(1) |  |  |
+| `order_flag` | char(1) |  |  |
+| `order_date` | date | MUL |  |
+| `order_date_time` | datetime |  |  |
+| `pay_date_time` | datetime |  |  |
+| `unitprice` | double(15,3) |  |  |
+| `an` | varchar(9) | MUL |  |
+| `med_type` | char(1) |  |  |
+| `ipt_medication_type` | int(11) |  |  |
+| `icode` | varchar(7) |  |  |
+| `med_interval_type_id` | int(11) |  |  |
+| `drugusage` | varchar(9) |  |  |
+| `sp_use` | varchar(9) |  |  |
+| `med_real_pay_qty` | int(11) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `orderstatus` | char(1) |  |  |
+| `ipd_rx_pattern_id` | int(11) |  |  |
+| `day_number` | int(11) |  |  |
+| `use_rx_pattern` | char(1) |  |  |
+| `pay_number` | int(11) |  |  |
+| `opi_guid` | varchar(38) | MUL |  |
+| `sticker_count` | int(11) |  |  |
+
+---
+
+### medplan_ipd
+
+* แถว ~685,714 · ข้อมูลล่าสุด (orderdate) 28 ธ.ค. 2569
+* Index: (an) · (drugusage) · (icode) · (hos_guid) · (ipd_doctor_order_detail_id) · (orderdate)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `med_plan_number` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | MUL |  |
+| `doctor` | varchar(7) |  |  |
+| `icode` | varchar(7) | MUL |  |
+| `qty` | int(11) |  |  |
+| `offdate` | datetime |  |  |
+| `orderdate` | datetime | MUL |  |
+| `orderstatus` | char(1) |  |  |
+| `drugusage` | varchar(7) | MUL |  |
+| `sp_use` | varchar(7) |  |  |
+| `frequency` | tinyint(4) |  |  |
+| `first_dose_date_time` | datetime |  |  |
+| `icode_type` | char(1) |  |  |
+| `med_interval_type_id` | int(11) |  |  |
+| `off_staff` | varchar(25) |  |  |
+| `first_qty` | int(11) |  |  |
+| `qty_2` | int(11) |  |  |
+| `frequency_2` | int(11) |  |  |
+| `usage_code` | varchar(10) |  |  |
+| `dose` | double(15,3) |  |  |
+| `unit_name` | varchar(25) |  |  |
+| `frequency_code` | varchar(10) |  |  |
+| `time_code` | varchar(10) |  |  |
+| `usage_unit_code` | varchar(10) |  |  |
+| `usage_lock` | char(1) |  |  |
+| `usage_line1` | varchar(150) |  |  |
+| `usage_line2` | varchar(150) |  |  |
+| `usage_line3` | varchar(150) |  |  |
+| `usage_line4` | varchar(150) |  |  |
+| `usage_shortlist` | varchar(150) |  |  |
+| `drug_hint_text` | varchar(150) |  |  |
+| `price` | double(15,3) |  |  |
+| `use_rx_pattern` | char(1) |  |  |
+| `rx_pattern_first_date` | date |  |  |
+| `firstdate` | date |  |  |
+| `firstdate_check` | char(1) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `last_update` | datetime |  |  |
+| `first_update` | datetime |  |  |
+| `note` | varchar(200) |  |  |
+| `week_day_check` | char(1) |  |  |
+| `opi_acpc_id` | int(11) |  |  |
+| `shortlist` | varchar(200) |  |  |
+| `lang` | char(2) |  |  |
+| `week_day_list` | varchar(200) |  |  |
+| `is_refill` | char(1) |  |  |
+| `need_refill` | char(1) |  |  |
+| `auto_calc_first_dose` | char(1) |  |  |
+| `auto_first_dose_time` | time |  |  |
+| `first_dose_cover` | varchar(200) |  |  |
+| `off_time` | time |  |  |
+| `staff` | varchar(25) |  |  |
+| `update_datetime` | datetime |  |  |
+| `is_mode3` | char(1) |  |  |
+| `ipd_doctor_order_detail_id` | int(11) | MUL |  |
+| `is_stat` | char(1) |  |  |
+| `doctor_note` | varchar(200) |  |  |
+| `is_review_item` | char(1) |  |  |
+| `review_date` | date |  |  |
+| `review_staff` | varchar(25) |  |  |
 
 ---
 
@@ -2991,6 +4016,142 @@
 | `income_phdb_code` | varchar(15) |  |  |
 | `moph_price_item_code` | varchar(10) |  |  |
 | `hide_in_prescription` | char(1) |  |  |
+
+---
+
+### nutrition_food_notification
+
+* แถว ~18,363 · ข้อมูลล่าสุด (nutrition_food_noti_date) 28 ธ.ค. 2569
+* Index: (an) · (bed) · (nutrition_food_noti_date) · (type_id) · (ward)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `nutrition_food_noti_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) | MUL |  |
+| `ward` | varchar(4) | MUL |  |
+| `bed` | varchar(6) | MUL |  |
+| `type_id` | int(11) | MUL |  |
+| `nutrition_food_noti_date` | datetime | MUL |  |
+| `staff_confirm` | varchar(50) |  |  |
+
+---
+
+### nutrition_food_ord
+
+* แถว ~128,727 · ข้อมูลล่าสุด (nutrition_food_ord_date) 28 ธ.ค. 2569
+* Index: (an) · (hn) · (nutrition_food_ord_date) · (nutrition_food_pf_id) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `nutrition_food_ord_id` | int(11) NOT NULL | PRI |  |
+| `nutrition_food_ord_date` | date | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `vn` | varchar(12) | MUL |  |
+| `hn` | varchar(9) | MUL |  |
+| `staff` | varchar(100) |  |  |
+| `dietician_confirm` | char(1) |  |  |
+| `dietician_staff_confirm` | varchar(50) |  |  |
+| `last_update` | datetime |  |  |
+| `entry_type` | varchar(3) |  |  |
+| `ward` | varchar(4) |  |  |
+| `depcode` | char(3) |  |  |
+| `nutrition_food_pf_id` | int(11) | MUL |  |
+
+---
+
+### nutrition_food_ord_detail
+
+* แถว ~526,347 · ข้อมูลล่าสุด (nutrition_food_ord_detail_date) 31 ธ.ค. 2569
+* Index: (cancel_status) · (change_id) · (ipd_doctor_order_detail_id) · (nutrition_food_day_id) · (nutrition_food_id) · (nutrition_food_ord_detail_date) · (nutrition_food_ord_id) · (nutrition_food_sub_day_id) · (nutrition_food_sub_type_id) · (nutrition_food_supply_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `nutrition_food_ord_detail_id` | int(11) NOT NULL | PRI |  |
+| `nutrition_food_ord_detail_date` | date | MUL |  |
+| `nutrition_food_ord_detail` | varchar(100) |  |  |
+| `nutrition_food_water_chk` | char(1) |  |  |
+| `nutrition_food_food_chk` | char(1) |  |  |
+| `qty` | int(11) |  |  |
+| `calorie` | double(15,2) |  |  |
+| `confirm` | char(1) |  |  |
+| `dietician_confirm` | char(1) |  |  |
+| `dietician_staff_confirm` | varchar(50) |  |  |
+| `change_status` | char(1) |  |  |
+| `change_id` | int(11) | MUL |  |
+| `food_supply_qty` | int(11) |  |  |
+| `nutrition_food_day_id` | int(11) | MUL |  |
+| `nutrition_food_id` | int(11) | MUL |  |
+| `nutrition_food_supply_id` | int(11) | MUL |  |
+| `nutrition_food_ord_id` | int(11) | MUL |  |
+| `food_allergy` | varchar(100) |  |  |
+| `nutrition_food_ord_detail_time` | time |  |  |
+| `staff_entry` | varchar(250) |  |  |
+| `dietician_staff_confirm_date` | datetime |  |  |
+| `nutrition_food_sub_type_id` | int(11) | MUL |  |
+| `nutrition_food_sub_day_id` | int(11) | MUL |  |
+| `food_qty` | double(15,2) |  |  |
+| `food_disease` | varchar(255) |  |  |
+| `food_special` | varchar(255) |  |  |
+| `send_status` | char(1) |  |  |
+| `send_staff` | varchar(50) |  |  |
+| `send_datetime` | datetime |  |  |
+| `opi_guid` | varchar(38) |  |  |
+| `order_date` | date |  |  |
+| `order_time` | time |  |  |
+| `cancel_status` | char(1) | MUL |  |
+| `cancel_reason` | varchar(250) |  |  |
+| `cancel_staff` | varchar(25) |  |  |
+| `cancel_datetime` | datetime |  |  |
+| `late_order` | char(1) |  |  |
+| `iddsi_food_level` | int(11) |  |  |
+| `iddsi_drink_level` | int(11) |  |  |
+| `tube_route` | varchar(10) |  |  |
+| `feed_volume_ml` | double(8,2) |  |  |
+| `feed_rate_ml_h` | double(8,2) |  |  |
+| `feed_flush_ml` | double(8,2) |  |  |
+| `protein_g` | double(8,2) |  |  |
+| `allergen_text` | varchar(250) |  |  |
+| `deliver_datetime` | datetime |  |  |
+| `deliver_staff` | varchar(25) |  |  |
+| `intake_percent` | double(5,2) |  |  |
+| `intake_reason` | varchar(100) |  |  |
+| `intake_staff` | varchar(25) |  |  |
+| `intake_datetime` | datetime |  |  |
+| `ipd_doctor_order_detail_id` | int(11) | MUL |  |
+
+---
+
+### nutrition_food_pf_detail
+
+* แถว ~1,071,748 · ข้อมูลล่าสุด (nutrition_food_pf_detail_sdate) 2 ม.ค. 2570
+* Index: (ipd_doctor_order_detail_id) · (nutrition_food_day_id) · (nutrition_food_id) · (nutrition_food_pf_detail_edate) · (nutrition_food_pf_detail_sdate) · (nutrition_food_pf_id) · (nutrition_food_supply_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `nutrition_food_pf_detail_id` | int(11) NOT NULL | PRI |  |
+| `nutrition_food_pf_detail_sdate` | date | MUL |  |
+| `nutrition_food_pf_detail_edate` | date | MUL |  |
+| `qty` | int(11) |  |  |
+| `calorie` | double(15,2) |  |  |
+| `food_supply_qty` | int(11) |  |  |
+| `nutrition_food_day_id` | int(11) | MUL |  |
+| `nutrition_food_id` | int(11) | MUL |  |
+| `nutrition_food_supply_id` | int(11) | MUL |  |
+| `nutrition_food_pf_id` | int(11) | MUL |  |
+| `food_allergy` | varchar(250) |  |  |
+| `nutrition_food_pf_detail` | varchar(250) |  |  |
+| `food_qty` | double(15,2) |  |  |
+| `food_special` | varchar(255) |  |  |
+| `food_disease` | varchar(255) |  |  |
+| `used_status` | char(1) |  |  |
+| `staff_entry` | varchar(50) |  |  |
+| `iddsi_food_level` | int(11) |  |  |
+| `iddsi_drink_level` | int(11) |  |  |
+| `tube_route` | varchar(10) |  |  |
+| `feed_volume_ml` | double(8,2) |  |  |
+| `feed_rate_ml_h` | double(8,2) |  |  |
+| `feed_flush_ml` | double(8,2) |  |  |
+| `ipd_doctor_order_detail_id` | int(11) | MUL |  |
 
 ---
 
@@ -3195,6 +4356,34 @@
 
 ---
 
+### opd_observe
+
+* แถว ~2,224 · ข้อมูลล่าสุด (send_date_time) 26 ก.ค. 2563
+* Index: (hos_guid) · (send_date) · (observe_status) · (send_date_time) · (send_doctor) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `observe_id` | int(11) NOT NULL | PRI |  |
+| `vn` | varchar(13) | MUL |  |
+| `send_doctor` | varchar(7) | MUL |  |
+| `send_date_time` | datetime | MUL |  |
+| `symptom` | text |  |  |
+| `leave_date_time` | datetime |  |  |
+| `note` | text |  |  |
+| `observe_status` | int(11) | MUL |  |
+| `nurse_activity` | text |  |  |
+| `bedno` | varchar(6) |  |  |
+| `roomno` | varchar(6) |  |  |
+| `ward` | varchar(4) |  |  |
+| `hos_guid` | char(38) | MUL |  |
+| `send_date` | date | MUL |  |
+| `send_time` | time |  |  |
+| `leave_date` | date |  |  |
+| `leave_time` | time |  |  |
+| `observe_depcode` | char(3) |  |  |
+
+---
+
 ### opd_qs_room_sub_queue
 
 * แถว ~639,968 · 🫏 hosxp
@@ -3316,6 +4505,27 @@
 | `app_icon_80x80_png` | longblob |  |  |
 | `announce_html` | longtext |  |  |
 | `mainform_glyph_48x48_png` | longblob |  |  |
+
+---
+
+### opdscan
+
+* แถว ~120,839 · ข้อมูลล่าสุด (scan_date_time) 28 ธ.ค. 2569
+* Index: (hn) · (vn) · (scan_date_time)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `scan_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `scan_date_time` | datetime | MUL |  |
+| `pageno` | int(11) |  |  |
+| `scan_image` | longblob |  |  |
+| `image_type` | char(3) |  |  |
+| `vn` | varchar(13) | MUL |  |
+| `scan_type_id` | int(11) |  |  |
+| `officer_id` | int(11) |  |  |
+| `check_right` | char(1) |  |  |
+| `send_datetime` | datetime |  |  |
 
 ---
 
@@ -3823,6 +5033,76 @@
 
 ---
 
+### operation_cancel
+
+* แถว ~14 · ข้อมูลล่าสุด (request_date) 29 ต.ค. 2569
+* Index: (hos_guid) · (request_date) · (request_operation_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `operation_id` | int(11) NOT NULL | PRI |  |
+| `operation_cancel_type_id` | int(11) |  |  |
+| `operation_cancel_note` | text |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `request_date` | date | MUL |  |
+| `request_time` | time |  |  |
+| `request_doctor` | varchar(6) |  |  |
+| `operation_date` | date |  |  |
+| `operation_time` | time |  |  |
+| `note` | text |  |  |
+| `finish` | char(1) |  |  |
+| `department_id` | int(11) |  |  |
+| `room_id` | varchar(5) |  |  |
+| `hn` | varchar(9) |  |  |
+| `vn` | varchar(13) |  |  |
+| `an` | varchar(9) |  |  |
+| `patient_department` | char(3) |  |  |
+| `provision_diagnosis` | varchar(9) |  |  |
+| `provision_diagnosis_text` | varchar(200) |  |  |
+| `operation_name` | varchar(250) |  |  |
+| `operation_position` | varchar(250) |  |  |
+| `operation_side` | varchar(250) |  |  |
+| `require_anes` | char(1) |  |  |
+| `require_icu` | char(1) |  |  |
+| `status_id` | int(11) |  |  |
+| `emergency_id` | int(11) |  |  |
+| `staff` | varchar(25) |  |  |
+| `enter_date` | date |  |  |
+| `enter_time` | time |  |  |
+| `leave_date` | date |  |  |
+| `leave_time` | time |  |  |
+| `spclty` | char(2) |  |  |
+| `age_text` | varchar(50) |  |  |
+| `disease_text` | varchar(100) |  |  |
+| `npo_date_time` | datetime |  |  |
+| `send_spclty` | char(2) |  |  |
+| `operation_type_id` | int(11) |  |  |
+| `operation_time_type_id` | int(11) |  |  |
+| `request_operation_date` | date | MUL |  |
+| `request_operation_time` | time |  |  |
+| `confirm_receive` | char(1) |  |  |
+| `confirm_complete` | char(1) |  |  |
+| `anes_complete` | char(1) |  |  |
+| `send_depcode` | char(3) |  |  |
+| `chronic_disease` | varchar(250) |  |  |
+| `operation_note` | text |  |  |
+| `operation_anes_physical_status_id` | int(11) |  |  |
+| `operation_consciousness_id` | int(11) |  |  |
+| `operation_respiration_id` | int(11) |  |  |
+| `coma_score_e` | int(11) |  |  |
+| `coma_score_m` | int(11) |  |  |
+| `coma_score_v` | int(11) |  |  |
+| `operation_sum_price` | double(15,3) |  |  |
+| `operation_list_anes_type_id` | int(11) |  |  |
+| `patient_type` | char(3) |  |  |
+| `on_call` | char(1) |  |  |
+| `post_diagnosis` | varchar(7) |  |  |
+| `cancel_staff` | varchar(50) |  |  |
+| `cancel_datetime` | datetime |  |  |
+| `cancel_stage` | char(1) |  |  |
+
+---
+
 ### operation_detail
 
 * แถว ~2,010 · 🫏 hosxp
@@ -4084,6 +5364,69 @@
 
 ---
 
+### operation_set
+
+* แถว ~1,977 · ข้อมูลล่าสุด (operation_set_date) 25 ธ.ค. 2569
+* Index: (an) · (hn) · (hos_guid) · (oapp_id) · (operation_list_id) · (room_id) · (room_id, operation_set_date) · (operation_set_date, room_id) · (set_complete) · (operation_set_date) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `operation_set_id` | int(11) NOT NULL | PRI |  |
+| `operation_set_type_id` | int(11) |  |  |
+| `operation_request_date` | date |  |  |
+| `operation_request_time` | time |  |  |
+| `operation_set_doctor_code` | varchar(25) |  |  |
+| `operation_set_date` | date | MUL |  |
+| `operation_set_time` | time |  |  |
+| `operation_time_type_id` | int(11) |  |  |
+| `operation_name` | varchar(250) |  |  |
+| `operation_position` | varchar(100) |  |  |
+| `operation_side` | varchar(100) |  |  |
+| `emergency_id` | int(11) |  |  |
+| `room_id` | int(11) | MUL |  |
+| `operation_type_id` | int(11) |  |  |
+| `operation_list_anes_type_id` | int(11) |  |  |
+| `note` | text |  |  |
+| `provision_diagnosis_text` | text |  |  |
+| `oapp_id` | int(11) | MUL |  |
+| `hn` | varchar(9) | MUL |  |
+| `operation_list_id` | int(11) | MUL |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `operation_set_finish_date` | date |  |  |
+| `operation_set_finish_time` | time |  |  |
+| `vn` | varchar(12) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `set_complete` | char(1) | MUL |  |
+| `duration_hour` | int(11) |  |  |
+| `duration_minute` | int(11) |  |  |
+| `operation_set_cmpn_id` | int(11) |  |  |
+| `anes_doctor_code` | varchar(10) |  |  |
+| `screen_text` | text |  |  |
+| `charge_vn` | varchar(12) |  |  |
+| `operation_set_npo_date` | date |  |  |
+| `operation_set_npo_time` | time |  |  |
+| `set_tf` | char(1) |  |  |
+| `bps` | int(11) |  |  |
+| `bpd` | int(11) |  |  |
+| `bw` | double(15,3) |  |  |
+| `pulse` | int(11) |  |  |
+| `operation_set_pc_type_id` | int(11) |  |  |
+| `gcs_scale_eye_type_id` | int(11) |  |  |
+| `gcs_scale_motor_type_id` | int(11) |  |  |
+| `gcs_scale_verbal_type_id` | int(11) |  |  |
+| `operation_set_depcode` | varchar(3) |  |  |
+| `operation_set_resp_type_id` | int(11) |  |  |
+| `rr` | int(11) |  |  |
+| `temperature` | double(15,2) |  |  |
+| `schedule_ok` | char(1) |  |  |
+| `staff` | varchar(25) |  |  |
+| `height_cm` | double(15,1) |  |  |
+| `bmi` | double(15,2) |  |  |
+| `send_notify` | char(1) |  |  |
+| `day_surgery` | char(1) |  |  |
+
+---
+
 ### operation_status
 
 * แถว ~4 · 🫏 hosxp
@@ -4191,6 +5534,27 @@
 
 ---
 
+### opitemrece_discount
+
+* แถว ~1,492 · ข้อมูลล่าสุด (update_datetime) 24 ส.ค. 2569
+* Index: (reason_code) · UNIQUE (opi_guid) · (update_datetime) · (vn) · (finance_waiver_case_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `opitemrece_discount_id` | int(11) NOT NULL | PRI |  |
+| `opi_guid` | varchar(38) | UNI |  |
+| `vn` | varchar(12) | MUL |  |
+| `discount` | double(15,2) |  |  |
+| `staff` | varchar(25) |  |  |
+| `update_datetime` | datetime | MUL |  |
+| `reason_code` | varchar(10) | MUL |  |
+| `reason_text` | varchar(250) |  |  |
+| `approve_staff_code` | varchar(15) |  |  |
+| `finance_waiver_case_id` | int(11) | MUL |  |
+| `waiver_amount` | decimal(15,2) |  |  |
+
+---
+
 ### ovst
 
 * แถว ~2,047,002 · ข้อมูลล่าสุด (vstdate) 28 ธ.ค. 2569 · 🫏 hosxp, mra
@@ -4276,6 +5640,95 @@
 | `severity_sct_id` | varchar(18) |  |  |
 | `severity_sct_name` | varchar(25) |  |  |
 | `hos_guid` | varchar(38) |  |  |
+
+---
+
+### ovst_doctor_sign
+
+* แถว ~2,743,020 · ข้อมูลล่าสุด (sign_date) 28 ธ.ค. 2569
+* Index: (sign_date, doctor) · (doctor, sign_date) · (vn) · (vn, doctor) · (doctor, vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ovst_doctor_sign_id` | int(11) NOT NULL | PRI |  |
+| `vn` | varchar(12) | MUL |  |
+| `doctor` | varchar(10) | MUL |  |
+| `sign_datetime` | datetime |  |  |
+| `computer_name` | varchar(50) |  |  |
+| `depcode` | char(3) |  |  |
+| `hos_guid` | varchar(38) |  |  |
+| `ovstost` | varchar(2) |  |  |
+| `sign_date` | date | MUL |  |
+| `sign_note` | text |  |  |
+
+---
+
+### ovst_queue_check
+
+* แถว ~841,759 · ข้อมูลล่าสุด (vstdate) 28 ธ.ค. 2569
+* Index: UNIQUE (vstdate, oqueue) · UNIQUE (oqueue, vstdate)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ovst_queue_check_id` | int(11) NOT NULL | PRI |  |
+| `vn` | varchar(12) |  |  |
+| `vstdate` | date | MUL |  |
+| `oqueue` | int(11) | MUL |  |
+
+---
+
+### ovst_seq
+
+* แถว ~2,453,042 · ข้อมูลล่าสุด (update_datetime) 28 ธ.ค. 2569
+* Index: (hos_guid) · (opd_qs_slot_id) · UNIQUE (seq_id) · (update_datetime)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `vn` | varchar(13) NOT NULL | PRI |  |
+| `seq_id` | int(11) | UNI |  |
+| `pttype_check` | char(1) |  |  |
+| `pttype_check_datetime` | datetime |  |  |
+| `pttype_check_staff` | varchar(50) |  |  |
+| `pcu_person_id` | varchar(9) |  |  |
+| `last_opdcard_depcode` | varchar(3) |  |  |
+| `protect_sensitive_data` | char(1) |  |  |
+| `rx_queue_no` | int(11) |  |  |
+| `stock_department_id` | int(11) |  |  |
+| `stock_department_queue_no` | int(11) |  |  |
+| `last_stock_department_id` | int(11) |  |  |
+| `nhso_seq_id` | int(11) |  |  |
+| `update_datetime` | datetime | MUL |  |
+| `promote_visit` | char(1) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `service_cost` | double(15,3) |  |  |
+| `last_rx_operator_staff` | varchar(25) |  |  |
+| `last_check_datetime` | datetime |  |  |
+| `pttype_check_status_id` | int(11) |  |  |
+| `hospital_department_id` | int(11) |  |  |
+| `register_depcode` | varchar(3) |  |  |
+| `register_computer` | varchar(50) |  |  |
+| `doctor_list_text` | varchar(250) |  |  |
+| `er_pt_type` | int(11) |  |  |
+| `er_emergency_type` | int(11) |  |  |
+| `sub_spclty_id` | int(11) |  |  |
+| `doctor_patient_type_id` | int(11) |  |  |
+| `finance_status_flag` | int(11) |  |  |
+| `has_arrear` | char(1) |  |  |
+| `rx_ok` | char(1) |  |  |
+| `has_scan_doc` | char(1) |  |  |
+| `rx_queue_list` | varchar(30) |  |  |
+| `rx_queue_time` | datetime |  |  |
+| `dx_text_list` | varchar(250) |  |  |
+| `opd_qs_slot_id` | int(11) | MUL |  |
+| `rx_transaction_id` | int(11) |  |  |
+| `doctor_dx_list_text` | varchar(250) |  |  |
+| `doctor_rx_list_text` | varchar(250) |  |  |
+| `pttype_list_text` | varchar(250) |  |  |
+| `hospmain_list_text` | varchar(100) |  |  |
+| `edc_approve_list_text` | varchar(200) |  |  |
+| `rx_priority_id` | int(11) |  |  |
+| `ovst_doctor_list_text` | varchar(250) |  |  |
+| `nhso_fee_schedule_list_text` | varchar(250) |  |  |
 
 ---
 
@@ -4504,6 +5957,62 @@
 | `vid` | varchar(8) |  |  |
 | `g6pd` | char(1) |  |  |
 | `full_name` | varchar(150) |  |  |
+
+---
+
+### patient_arrear
+
+* แถว ~1,471 · ข้อมูลล่าสุด (arrear_date) 15 ธ.ค. 2569
+* Index: (arrear_date) · (finance_number) · (hn) · (arrear_status, arrear_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `patient_arrear_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `vn` | varchar(12) |  |  |
+| `an` | varchar(9) |  |  |
+| `pttype` | char(2) |  |  |
+| `arrear_date` | date | MUL |  |
+| `arrear_time` | time |  |  |
+| `staff` | varchar(25) |  |  |
+| `amount` | double(15,3) |  |  |
+| `arrear_datetime` | datetime |  |  |
+| `finance_number` | varchar(7) | MUL |  |
+| `arrear_status` | varchar(10) | MUL |  |
+| `balance_amount` | decimal(15,2) |  |  |
+| `promise_date` | date |  |  |
+
+---
+
+### patient_finance_deposit
+
+* แถว ~1,513 · ข้อมูลล่าสุด (deposit_date) 15 พ.ค. 2568
+* Index: (deposit_date) · (credit_card_id) · (rcpt_deposit_type_id) · (hn) · (rcpt_deposit_trans_head_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `patient_finance_deposit_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `deposit_date` | date | MUL |  |
+| `deposit_time` | time |  |  |
+| `deposit_staff` | varchar(50) |  |  |
+| `deposit_computer` | varchar(50) |  |  |
+| `deposit_amount` | double(15,3) |  |  |
+| `void_status` | char(1) |  |  |
+| `deposit_note` | text |  |  |
+| `rcpt_deposit_type_id` | int(11) | MUL |  |
+| `credit_card_no` | varchar(50) |  |  |
+| `credit_card_id` | int(11) | MUL |  |
+| `money_transmit` | char(1) |  |  |
+| `rcpt_deposit_trans_head_id` | int(11) | MUL |  |
+| `department` | char(3) |  |  |
+| `anvn` | varchar(12) |  |  |
+| `void_reason` | varchar(250) |  |  |
+| `void_staff_code` | varchar(15) |  |  |
+| `void_datetime` | datetime |  |  |
+| `edit_staff_code` | varchar(15) |  |  |
+| `edit_datetime` | datetime |  |  |
+| `finance_shift_id` | int(11) |  |  |
 
 ---
 
@@ -4774,6 +6283,148 @@
 
 ---
 
+### person_anc
+
+* แถว ~2,751 · ข้อมูลล่าสุด (last_update) 19 ธ.ค. 2569
+* Index: (anc_finish) · (discharge) · (force_complete_export) · (force_labor_complete_date) · (force_labor_complete_export, force_labor_complete_date) · (force_labor_complete_export, force_labor_complete_date) · (hos_guid) · (last_update) · (out_region) · (person_id) · (post_labor_service3_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `person_anc_id` | int(11) NOT NULL | PRI |  |
+| `person_id` | int(11) | MUL |  |
+| `person_anc_no` | int(11) |  |  |
+| `anc_register_date` | date |  |  |
+| `anc_register_staff` | varchar(25) |  |  |
+| `vaccine_tt1_date` | date |  |  |
+| `vaccine_tt2_date` | date |  |  |
+| `vaccine_tt3_date` | date |  |  |
+| `vaccine_tt4_date` | date |  |  |
+| `vaccine_tt_complete` | char(1) |  |  |
+| `blood_check1_date` | date |  |  |
+| `blood_check2_date` | date |  |  |
+| `blood_vdrl1_result` | varchar(25) |  |  |
+| `blood_vdrl2_result` | varchar(25) |  |  |
+| `blood_hiv1_result` | varchar(25) |  |  |
+| `blood_hiv2_result` | varchar(25) |  |  |
+| `blood_of_result` | varchar(10) |  |  |
+| `blood_hct_result` | varchar(10) |  |  |
+| `blood_hct_grade` | int(11) |  |  |
+| `pre_labor_service1_date` | date |  |  |
+| `pre_labor_service2_date` | date |  |  |
+| `pre_labor_service3_date` | date |  |  |
+| `pre_labor_service4_date` | date |  |  |
+| `first_doctor_date` | date |  |  |
+| `risk_list` | varchar(250) |  |  |
+| `risk_refer_date` | date |  |  |
+| `psycho_eval_score` | int(11) |  |  |
+| `anc_vc_result_id` | int(11) |  |  |
+| `post_labor_service1_date` | date |  |  |
+| `post_labor_service2_date` | date |  |  |
+| `preg_no` | int(11) |  |  |
+| `preg_begin_date` | date |  |  |
+| `labor_date` | date |  |  |
+| `labor_place_id` | int(11) |  |  |
+| `labor_doctor_type_id` | int(11) |  |  |
+| `alive_child_count` | int(11) |  |  |
+| `dead_child_count` | int(11) |  |  |
+| `current_preg_age` | int(11) |  |  |
+| `anc_finish` | char(1) | MUL |  |
+| `labor_status_id` | int(11) |  |  |
+| `edc` | date |  |  |
+| `lmp` | date |  |  |
+| `post_labor_service3_date` | date | MUL |  |
+| `labour_type_id` | int(11) |  |  |
+| `labour_hospcode` | varchar(9) |  |  |
+| `labor_icd10` | varchar(7) |  |  |
+| `ga` | int(11) |  |  |
+| `discharge` | char(1) | MUL |  |
+| `discharge_date` | date |  |  |
+| `risk_level` | int(11) |  |  |
+| `out_region` | char(1) | MUL |  |
+| `thalassaemia_result_id` | int(11) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `last_update` | datetime | MUL |  |
+| `new_book` | char(1) |  |  |
+| `pre_labor_service_percent` | double(15,3) |  |  |
+| `post_labor_service_percent` | double(15,3) |  |  |
+| `thalasseima_preg_age` | int(11) |  |  |
+| `thalasseima_wife_of_result` | char(1) |  |  |
+| `thalasseima_husband_of_result` | char(1) |  |  |
+| `thalasseima_wife_dcip_result` | char(1) |  |  |
+| `thalasseima_husband_dcip_result` | char(1) |  |  |
+| `thalasseima_wife_hbtyping_result` | char(1) |  |  |
+| `thalasseima_husband_hbtyping_result` | char(1) |  |  |
+| `thalasseima_wife_alpha1_result` | char(1) |  |  |
+| `thalasseima_husband_alpha1_result` | char(1) |  |  |
+| `thalasseima_wife_dx_icd10` | varchar(9) |  |  |
+| `thalasseima_husband_dx_icd10` | varchar(9) |  |  |
+| `husband_pname` | varchar(30) |  |  |
+| `husband_fname` | varchar(60) |  |  |
+| `husband_lname` | varchar(60) |  |  |
+| `husband_person_id` | int(11) |  |  |
+| `dental_tx_date` | date |  |  |
+| `husban_thalassaemia_result_id` | int(11) |  |  |
+| `pre_labor_service5_date` | date |  |  |
+| `thalassemia_screen_date` | date |  |  |
+| `thalassemia_confirm_date` | date |  |  |
+| `thalassemia_prenatal_date` | date |  |  |
+| `thalassemia_prenatal_confirm` | char(1) |  |  |
+| `thalassemia_prenatal_confirm_date` | date |  |  |
+| `lmp_from_us` | char(1) |  |  |
+| `vaccine_dtanc1_date` | date |  |  |
+| `vaccine_dtanc2_date` | date |  |  |
+| `vaccine_dtanc3_date` | date |  |  |
+| `vaccine_dtanc4_date` | date |  |  |
+| `vaccine_dtanc5_date` | date |  |  |
+| `ultrasound_text` | text |  |  |
+| `force_complete_export` | char(1) | MUL |  |
+| `force_complete_date` | date |  |  |
+| `send_nhso` | char(1) |  |  |
+| `nhso_send_date` | date |  |  |
+| `nhso_send_time` | time |  |  |
+| `nhso_send_staff` | varchar(20) |  |  |
+| `nhso_data_ok` | char(1) |  |  |
+| `nhso_reply_error` | char(1) |  |  |
+| `nhso_error_code` | varchar(50) |  |  |
+| `nhso_reply_update_datetime` | datetime |  |  |
+| `thalassaemia_wife_location_type_id` | int(11) |  |  |
+| `service_count` | int(11) |  |  |
+| `wife_thalassaemia_risk_type_id` | int(11) |  |  |
+| `husband_thalassaemia_risk_type_id` | int(11) |  |  |
+| `has_risk` | char(1) |  |  |
+| `force_labor_complete_export` | char(1) | MUL |  |
+| `force_labor_complete_date` | date | MUL |  |
+| `planned_delivery_hospital_code` | varchar(9) |  |  |
+| `planned_delivery_hospital_note` | varchar(2000) |  |  |
+| `edc_source` | char(1) |  |  |
+| `us_date` | date |  |  |
+| `us_ga_day` | int(11) |  |  |
+| `pre_preg_weight` | double(5,1) |  |  |
+| `pre_preg_height` | double(5,1) |  |  |
+| `discharge_action_datetime` | datetime |  |  |
+| `discharge_staff` | varchar(25) |  |  |
+| `discharge_reason_id` | int(11) |  |  |
+
+---
+
+### person_anc_other_precare
+
+* แถว ~5,737 · ข้อมูลล่าสุด (precare_date) 8 พ.ย. 2569
+* Index: (hos_guid) · (person_anc_id) · (precare_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `person_anc_other_precare_id` | int(11) NOT NULL | PRI |  |
+| `person_anc_id` | int(11) | MUL |  |
+| `precare_date` | date | MUL |  |
+| `precare_hospcode` | varchar(9) |  |  |
+| `precare_no` | int(11) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `anc_result` | int(11) |  |  |
+| `precare_note_text` | text |  |  |
+
+---
+
 ### person_anc_service
 
 * แถว ~12,701 · 🫏 hosxp
@@ -4834,6 +6485,85 @@
 
 ---
 
+### person_death
+
+* แถว ~6,620 · ข้อมูลล่าสุด (death_date) 6 ธ.ค. 2569
+* Index: (death_date) · (hos_guid)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `person_id` | int(11) NOT NULL | PRI |  |
+| `hcode` | varchar(9) |  |  |
+| `death_date` | date | MUL |  |
+| `death_diag_1` | varchar(6) |  |  |
+| `death_diag_2` | varchar(6) |  |  |
+| `death_diag_3` | varchar(6) |  |  |
+| `death_diag_4` | varchar(6) |  |  |
+| `death_diag_other` | varchar(6) |  |  |
+| `death_cause` | varchar(6) |  |  |
+| `death_place` | char(1) |  |  |
+| `last_update` | datetime |  |  |
+| `last_pttype` | char(2) |  |  |
+| `nopreg` | char(1) |  |  |
+| `wpreg` | int(11) |  |  |
+| `odisease` | varchar(7) |  |  |
+| `death_time` | time |  |  |
+| `death_diag_date_1` | date |  |  |
+| `death_diag_date_2` | date |  |  |
+| `death_diag_date_3` | date |  |  |
+| `death_diag_date_4` | date |  |  |
+| `death_cause_text` | varchar(250) |  |  |
+| `death_cert_id` | int(11) |  |  |
+| `death_cert_date` | date |  |  |
+| `death_cert_doctor` | varchar(7) |  |  |
+| `death_source` | int(11) |  |  |
+| `death_code504` | int(11) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `death_hospcode` | varchar(9) |  |  |
+| `death_preg_42_day` | char(1) |  |  |
+| `no_detail` | char(1) |  |  |
+| `death_number` | varchar(25) |  |  |
+
+---
+
+### person_epi
+
+* แถว ~1,791 · ข้อมูลล่าสุด (last_update) 24 ธ.ค. 2569
+* Index: (discharge) · (hos_guid) · (last_update) · (out_region) · (person_epi_regdate) · UNIQUE (person_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `person_epi_id` | int(11) NOT NULL | PRI |  |
+| `person_id` | int(11) | UNI |  |
+| `age_y` | int(11) |  |  |
+| `age_m` | int(11) |  |  |
+| `age_d` | int(11) |  |  |
+| `discharge` | char(1) | MUL |  |
+| `discharge_date` | date |  |  |
+| `vaccine_percent` | int(11) |  |  |
+| `out_region` | char(1) | MUL |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `person_epi_regdate` | date | MUL |  |
+| `person_epi_no` | varchar(20) |  |  |
+| `nutrition_level` | int(11) |  |  |
+| `height_level` | int(11) |  |  |
+| `bmi_level` | int(11) |  |  |
+| `vaccine_dtp4_date` | date |  |  |
+| `vaccine_opv4_date` | date |  |  |
+| `vaccine_je1_date` | date |  |  |
+| `vaccine_je2_date` | date |  |  |
+| `vaccine_je3_date` | date |  |  |
+| `vaccine_dtp5_date` | date |  |  |
+| `vaccine_opv5_date` | date |  |  |
+| `last_update` | datetime | MUL |  |
+| `vaccine_summary_list` | varchar(150) |  |  |
+| `vaccine_mmr2_date` | date |  |  |
+| `vaccine_je1_lived_date` | date |  |  |
+| `vaccine_je2_lived_date` | date |  |  |
+| `vaccine_ipv_date` | date |  |  |
+
+---
+
 ### person_vaccine
 
 * แถว ~140 · 🫏 hosxp
@@ -4868,6 +6598,92 @@
 
 ---
 
+### person_vaccine_list
+
+* แถว ~23,307 · ข้อมูลล่าสุด (vaccine_date) 18 ธ.ค. 2569
+* Index: (hos_guid) · (person_id) · (person_vaccine_id) · UNIQUE (person_id, person_vaccine_id) · UNIQUE (person_id, person_vaccine_id) · (vaccine_date)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `person_vaccine_list_id` | int(11) NOT NULL | PRI |  |
+| `person_vaccine_id` | int(11) | MUL |  |
+| `person_id` | int(11) | MUL |  |
+| `vaccine_date` | date | MUL |  |
+| `vaccine_note` | varchar(50) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `flag` | char(1) |  |  |
+
+---
+
+### person_wbc
+
+* แถว ~2,337 · ข้อมูลล่าสุด (last_update) 23 ธ.ค. 2569
+* Index: (baby_service3_date) · (discharge) · (force_complete_export) · (hos_guid) · (last_update) · (out_region)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `person_wbc_id` | int(11) NOT NULL | PRI |  |
+| `person_id` | int(11) |  |  |
+| `person_wbc_no` | varchar(20) |  |  |
+| `birth_weight` | double(15,3) |  |  |
+| `baby_service1_date` | date |  |  |
+| `baby_service2_date` | date |  |  |
+| `breast_feed_status_id` | int(11) |  |  |
+| `period1_bw` | int(11) |  |  |
+| `period1_grade` | int(11) |  |  |
+| `period2_bw` | int(11) |  |  |
+| `period2_grade` | int(11) |  |  |
+| `period3_bw` | int(11) |  |  |
+| `period3_grade` | int(11) |  |  |
+| `period4_bw` | int(11) |  |  |
+| `period4_grade` | int(11) |  |  |
+| `period5_bw` | int(11) |  |  |
+| `period5_grade` | int(11) |  |  |
+| `vaccine_bcg_date` | date |  |  |
+| `vaccine_hbv1_date` | date |  |  |
+| `vaccine_hbv2_date` | date |  |  |
+| `vaccine_hbv3_date` | date |  |  |
+| `vaccine_dtp1_date` | date |  |  |
+| `vaccine_dtp2_date` | date |  |  |
+| `vaccine_dtp3_date` | date |  |  |
+| `vaccine_opv1_date` | date |  |  |
+| `vaccine_opv2_date` | date |  |  |
+| `vaccine_opv3_date` | date |  |  |
+| `vaccine_mmr_date` | date |  |  |
+| `baby_status_id` | int(11) |  |  |
+| `ba_status_id` | int(11) |  |  |
+| `person_wbc_regdate` | date |  |  |
+| `baby_service3_date` | date | MUL |  |
+| `last_update` | datetime | MUL |  |
+| `vaccine_percent` | int(11) |  |  |
+| `age_m` | int(11) |  |  |
+| `discharge` | char(1) | MUL |  |
+| `discharge_date` | date |  |  |
+| `baby_service4_date` | date |  |  |
+| `out_region` | char(1) | MUL |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `post_labor_service_percent` | double(15,3) |  |  |
+| `vaccine_dtphb1_date` | date |  |  |
+| `vaccine_dtphb2_date` | date |  |  |
+| `vaccine_dtphb3_date` | date |  |  |
+| `force_complete_export` | char(1) | MUL |  |
+| `force_complete_date` | date |  |  |
+| `send_nhso` | char(1) |  |  |
+| `nhso_send_date` | date |  |  |
+| `nhso_send_time` | time |  |  |
+| `nhso_send_staff` | varchar(20) |  |  |
+| `nhso_data_ok` | char(1) |  |  |
+| `nhso_reply_error` | char(1) |  |  |
+| `nhso_reply_update_datetime` | datetime |  |  |
+| `nhso_error_code` | varchar(50) |  |  |
+| `vaccine_measles_date` | date |  |  |
+| `height_level` | int(11) |  |  |
+| `bmi_level` | int(11) |  |  |
+| `nutrition_level` | int(11) |  |  |
+| `vaccine_ipv_date` | date |  |  |
+
+---
+
 ### physic_list
 
 * แถว ~244,139 · 🫏 hosxp
@@ -4890,6 +6706,171 @@
 | `end_datetime` | datetime |  |  |
 | `at_device_code` | varchar(10) |  |  |
 | `at_device_qty` | int(11) |  |  |
+
+---
+
+### physic_main_regist
+
+* แถว ~5,571 · ข้อมูลล่าสุด (physic_main_regist_date) 28 ธ.ค. 2569
+* Index: (hn) · (physic_main_dch_status_id) · (physic_main_regist_date) · (physic_main_regist_treatment)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_main_regist_id` | int(11) NOT NULL | PRI |  |
+| `physic_main_regist_date` | date | MUL |  |
+| `physic_main_dch_status_id` | int(11) | MUL |  |
+| `physic_main_regist_treatment` | varchar(255) | MUL |  |
+| `hn` | varchar(9) | MUL |  |
+| `physic_main_regist_staff` | varchar(255) |  |  |
+| `physic_main_regist_lastupdate` | datetime |  |  |
+| `physic_main_regist_hospital_id` | int(11) |  |  |
+| `physic_main_regist_note` | varchar(255) |  |  |
+| `physic_main_regist_pt_no` | int(11) |  |  |
+| `physic_main_regist_ot_no` | int(11) |  |  |
+| `physic_main_regist_po_no` | int(11) |  |  |
+
+---
+
+### physic_plan
+
+* แถว ~58,241 · ข้อมูลล่าสุด (physic_plan_date) 28 ธ.ค. 2569
+* Index: (an) · (hn) · (physic_planing_id) · (physic_plan_date) · (physic_plan_lastupdate) · (physic_plan_request_date) · (physic_register_id) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_plan_id` | int(11) NOT NULL | PRI |  |
+| `physic_register_id` | int(11) | MUL |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `physic_plan_date` | date | MUL |  |
+| `physic_plan_treatment_type1` | char(1) |  |  |
+| `physic_plan_treatment_type2` | char(1) |  |  |
+| `physic_plan_treatment_type3` | char(1) |  |  |
+| `physic_plan_progress_text` | text |  |  |
+| `physic_plan_staff` | varchar(255) |  |  |
+| `physic_plan_lastupdate` | datetime | MUL |  |
+| `physic_planing_id` | int(11) | MUL |  |
+| `physic_plan_status` | char(1) |  |  |
+| `physic_plan_items_list` | text |  |  |
+| `physic_plan_request_date` | date | MUL |  |
+| `physic_plan_request_time` | time |  |  |
+| `physic_plan_request_ward` | varchar(7) |  |  |
+| `physic_plan_request_staff` | varchar(6) |  |  |
+| `physic_plan_request_note` | text |  |  |
+| `hn` | varchar(9) | MUL |  |
+| `physic_plan_s_text` | text |  |  |
+| `physic_plan_o_text` | text |  |  |
+| `physic_plan_a_text` | text |  |  |
+| `physic_plan_p_text` | text |  |  |
+| `physic_plan_vas` | int(11) |  |  |
+
+---
+
+### physic_plan_detail
+
+* แถว ~101,659 · ข้อมูลล่าสุด (physic_plan_detail_ser_date) 28 ธ.ค. 2569
+* Index: (an) · (physic_diagnosis_type_id) · (physic_items_id) · (physic_plan_detail_day) · (physic_plan_detail_lastupdate) · (physic_plan_detail_price) · (physic_plan_detail_qty) · (physic_plan_detail_ser_date) · (physic_stamp_order_ipd_id) · (physic_plan_id) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_plan_detail_id` | int(11) NOT NULL | PRI |  |
+| `physic_plan_id` | int(11) | MUL |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `physic_items_id` | int(11) | MUL |  |
+| `physic_plan_detail_qty` | int(11) | MUL |  |
+| `physic_plan_detail_day` | int(11) | MUL |  |
+| `physic_plan_detail_ser_date` | date | MUL |  |
+| `physic_plan_detail_begin_time` | time |  |  |
+| `physic_plan_detail_end_time` | time |  |  |
+| `physic_plan_detail_staff` | varchar(255) |  |  |
+| `physic_plan_detail_lastupdate` | datetime | MUL |  |
+| `hos_guid` | varchar(38) |  |  |
+| `physic_plan_detail_price` | double(15,3) | MUL |  |
+| `icd9` | varchar(9) |  |  |
+| `icd10` | varchar(9) |  |  |
+| `physic_plan_detail_chk_pmt` | char(1) |  |  |
+| `physic_plan_detail_chk_ptt` | char(1) |  |  |
+| `physic_plan_detail_chk_tm` | char(1) |  |  |
+| `physic_stamp_order_ipd_id` | int(11) | MUL |  |
+| `dx_guid` | varchar(38) |  |  |
+| `physic_plan_detail_chk_rec` | char(1) |  |  |
+| `physic_diagnosis_type_id` | int(11) | MUL |  |
+| `doctor` | varchar(15) |  |  |
+| `tool_start_date` | date |  |  |
+| `tool_end_date` | date |  |  |
+| `tool_count` | int(11) |  |  |
+| `tool_doctor` | char(6) |  |  |
+| `spclty` | varchar(150) |  |  |
+| `physic_plan_detail_begin_date` | date |  |  |
+| `physic_plan_detail_end_date` | date |  |  |
+| `physic_plan_detail_num` | int(11) |  |  |
+| `physic_plan_doctor_list_text` | text |  |  |
+| `physic_plan_detail_chk_price` | char(1) |  |  |
+| `physic_plan_detail_note` | varchar(250) |  |  |
+| `physic_disease_code` | varchar(10) |  |  |
+
+---
+
+### physic_plan_doctor
+
+* แถว ~104,630 · ข้อมูลล่าสุด (physic_plan_doctor_lastupdate) 28 ธ.ค. 2569
+* Index: (physic_plan_detail_id) · (physic_doctor_position_id) · (physic_plan_doctor_lastupdate)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_plan_doctor_id` | int(11) NOT NULL | PRI |  |
+| `physic_plan_detail_id` | int(11) | MUL |  |
+| `physic_plan_doctor_code` | varchar(6) |  |  |
+| `physic_plan_doctor_staff` | varchar(255) |  |  |
+| `physic_plan_doctor_lastupdate` | datetime | MUL |  |
+| `physic_doctor_position_id` | int(11) | MUL |  |
+
+---
+
+### physic_plan_ipd_detail
+
+* แถว ~1,015 · ข้อมูลล่าสุด (physic_plan_ipd_detail_begin) 23 ธ.ค. 2569
+* Index: (physic_plan_id) · (physic_consult_for_id) · (physic_items_id) · (physic_plan_ipd_detail_begin) · (physic_plan_ipd_detail_end) · (physic_plan_ipd_detail_qty)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_plan_ipd_detail_id` | int(11) NOT NULL | PRI |  |
+| `physic_plan_id` | int(11) | MUL |  |
+| `physic_items_id` | int(11) | MUL |  |
+| `physic_plan_ipd_detail_qty` | int(11) | MUL |  |
+| `physic_plan_ipd_detail_begin` | date | MUL |  |
+| `physic_plan_ipd_detail_end` | date | MUL |  |
+| `physic_consult_for_id` | int(11) | MUL |  |
+| `note` | text |  |  |
+| `activity_time` | int(11) |  |  |
+| `physic_body_position_id` | int(11) |  |  |
+
+---
+
+### physic_planing
+
+* แถว ~6,627 · ข้อมูลล่าสุด (physic_planing_begin_date) 28 ธ.ค. 2569
+* Index: (physic_planing_begin_date) · (physic_planing_count) · (physic_planing_end_date) · (physic_planing_items_id) · (physic_planing_items_name) · (physic_planing_lastupdate) · (physic_planing_last_date) · (physic_planing_status_id) · (physic_planing_stop_date) · (physic_planing_use_count) · (physic_register_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `physic_planing_id` | int(11) NOT NULL | PRI |  |
+| `physic_register_id` | int(11) | MUL |  |
+| `physic_planing_items_id` | int(11) | MUL |  |
+| `physic_planing_items_name` | varchar(255) | MUL |  |
+| `physic_planing_detail` | varchar(255) |  |  |
+| `physic_planing_begin_date` | date | MUL |  |
+| `physic_planing_end_date` | date | MUL |  |
+| `physic_planing_status` | char(1) |  |  |
+| `physic_planing_last_date` | date | MUL |  |
+| `physic_planing_staff` | varchar(255) |  |  |
+| `physic_planing_lastupdate` | datetime | MUL |  |
+| `physic_planing_count` | int(11) | MUL |  |
+| `physic_planing_use_count` | int(11) | MUL |  |
+| `physic_planing_status_id` | int(11) | MUL |  |
+| `physic_planing_stop_date` | date | MUL |  |
+| `physic_planing_stop_comment` | varchar(255) |  |  |
 
 ---
 
@@ -5095,6 +7076,27 @@
 
 ---
 
+### rad_doctor_confirm
+
+* แถว ~64 · ข้อมูลล่าสุด (confirm_datetime) 27 ธ.ค. 2569
+* Index: (an) · (confirm_datetime) · (hn) · UNIQUE (opi_guid) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `rad_doctor_confirm_id` | int(11) NOT NULL | PRI |  |
+| `opi_guid` | varchar(38) | UNI |  |
+| `icode` | char(7) |  |  |
+| `hn` | varchar(9) | MUL |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `doctor_code` | varchar(15) |  |  |
+| `confirm_datetime` | datetime | MUL |  |
+| `confirm_status` | char(1) |  |  |
+| `order_source` | varchar(20) |  |  |
+| `rad_request_list_id` | int(11) |  |  |
+
+---
+
 ### rcpt_arrear
 
 * แถว ~3,847 · ข้อมูลล่าสุด (arrear_date) 2 ก.ย. 2563 · 🫏 hosxp
@@ -5170,6 +7172,36 @@
 | `balance_amount` | decimal(15,2) |  |  |
 | `last_txn_datetime` | datetime |  |  |
 | `due_date` | date |  |  |
+
+---
+
+### rcpt_debt_edc_void
+
+* แถว ~27 · ข้อมูลล่าสุด (defer_datetime) 25 ธ.ค. 2569
+* Index: (debt_id) · (defer_datetime) · UNIQUE (hos_guid) · (vn) · (void_status)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `rcpt_debt_edc_void_id` | int(11) NOT NULL | PRI |  |
+| `debt_id` | int(11) NOT NULL | MUL |  |
+| `vn` | varchar(13) | MUL |  |
+| `hn` | varchar(9) |  |  |
+| `approval_code` | varchar(50) |  |  |
+| `inv_no` | varchar(10) |  |  |
+| `edc_amount` | double(15,3) |  |  |
+| `void_status` | char(1) | MUL |  |
+| `defer_why` | varchar(10) |  |  |
+| `defer_staff` | varchar(50) |  |  |
+| `defer_datetime` | datetime | MUL |  |
+| `defer_computer` | varchar(100) |  |  |
+| `defer_reason` | varchar(250) |  |  |
+| `close_staff` | varchar(50) |  |  |
+| `close_datetime` | datetime |  |  |
+| `close_computer` | varchar(100) |  |  |
+| `void_ref` | varchar(40) |  |  |
+| `void_approval_code` | varchar(50) |  |  |
+| `close_note` | varchar(250) |  |  |
+| `hos_guid` | varchar(38) | UNI |  |
 
 ---
 
@@ -5252,6 +7284,108 @@
 | `hos_guid` | varchar(38) | MUL |  |
 | `hos_guid_ext` | varchar(64) | MUL |  |
 | `special_discount` | double(15,3) |  |  |
+
+---
+
+### rdu_alert_log
+
+* แถว ~1,262 · ข้อมูลล่าสุด (alert_datetime) 28 ธ.ค. 2569
+* Index: (alert_datetime) · (an) · (hn, alert_datetime) · UNIQUE (hos_guid) · (opi_guid) · (rule_code) · (vn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `rdu_alert_log_id` | int(11) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `vn` | varchar(13) | MUL |  |
+| `an` | varchar(9) | MUL |  |
+| `icode` | varchar(7) |  |  |
+| `drug_name` | varchar(250) |  |  |
+| `atc_code` | varchar(10) |  |  |
+| `atc_source` | varchar(10) |  |  |
+| `opi_guid` | varchar(38) | MUL |  |
+| `rule_code` | varchar(30) | MUL |  |
+| `rule_kind` | varchar(20) |  |  |
+| `rule_group` | varchar(20) |  |  |
+| `alert_level` | varchar(10) |  |  |
+| `care_setting` | varchar(10) |  |  |
+| `order_source` | varchar(20) |  |  |
+| `other_icode` | varchar(7) |  |  |
+| `other_name` | varchar(250) |  |  |
+| `other_atc_code` | varchar(10) |  |  |
+| `evidence_text` | varchar(500) |  |  |
+| `message_text` | text |  |  |
+| `trigger_value` | varchar(50) |  |  |
+| `action` | varchar(10) |  |  |
+| `reason_code` | varchar(10) |  |  |
+| `reason_text` | varchar(250) |  |  |
+| `doctor` | varchar(10) |  |  |
+| `staff` | varchar(25) |  |  |
+| `depcode` | char(3) |  |  |
+| `spclty` | char(2) |  |  |
+| `ward` | varchar(4) |  |  |
+| `alert_datetime` | datetime | MUL |  |
+| `answer_datetime` | datetime |  |  |
+| `response_ms` | int(11) |  |  |
+| `verify_staff` | varchar(25) |  |  |
+| `verify_datetime` | datetime |  |  |
+| `verify_result` | varchar(20) |  |  |
+| `verify_note` | varchar(250) |  |  |
+| `hos_guid` | varchar(38) | UNI |  |
+
+---
+
+### rdu_medrec_task
+
+* แถว ~133 · ข้อมูลล่าสุด (created_datetime) 28 ธ.ค. 2569
+* Index: UNIQUE (an) · (created_datetime) · UNIQUE (hos_guid) · (task_status)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `rdu_medrec_task_id` | int(11) NOT NULL | PRI |  |
+| `an` | varchar(9) NOT NULL | UNI |  |
+| `hn` | varchar(9) |  |  |
+| `ward` | varchar(4) |  |  |
+| `trigger_kind` | varchar(10) |  |  |
+| `drug_count` | int(11) |  |  |
+| `patient_age` | int(11) |  |  |
+| `task_status` | varchar(10) | MUL |  |
+| `created_datetime` | datetime | MUL |  |
+| `created_by` | varchar(25) |  |  |
+| `done_datetime` | datetime |  |  |
+| `done_by` | varchar(25) |  |  |
+| `med_recon_id` | int(11) |  |  |
+| `note` | varchar(250) |  |  |
+| `hos_guid` | varchar(38) | UNI |  |
+
+---
+
+### refer_interhosp_event
+
+* แถว ~97 · ข้อมูลล่าสุด (received_datetime) 28 ธ.ค. 2569
+* Index: (dedupe_key) · (received_datetime) · (event_direction, send_state)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `refer_interhosp_event_id` | int(11) NOT NULL | PRI |  |
+| `received_datetime` | datetime | MUL |  |
+| `from_hospcode` | varchar(9) |  |  |
+| `from_hospital_name` | varchar(120) |  |  |
+| `to_hospcode` | varchar(9) |  |  |
+| `event_code` | varchar(15) |  |  |
+| `urgency_level` | int(11) |  |  |
+| `event_datetime` | datetime |  |  |
+| `refer_key` | varchar(60) |  |  |
+| `refer_key_type` | varchar(10) |  |  |
+| `owner_hospcode` | varchar(9) |  |  |
+| `match_kind` | char(1) |  |  |
+| `match_ref` | varchar(20) |  |  |
+| `read_flag` | char(1) |  |  |
+| `read_datetime` | datetime |  |  |
+| `dedupe_key` | varchar(100) | MUL |  |
+| `event_direction` | char(1) | MUL |  |
+| `send_state` | char(1) |  |  |
+| `send_claim` | varchar(60) |  |  |
+| `send_datetime` | datetime |  |  |
 
 ---
 
@@ -5584,6 +7718,64 @@
 
 ---
 
+### service_time
+
+* แถว ~1,772,013 · ข้อมูลล่าสุด (vstdate) 28 ธ.ค. 2569
+* Index: (hn) · (hos_guid) · (rx_time_type) · (vstdate)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `vn` | varchar(13) NOT NULL | PRI |  |
+| `hn` | varchar(9) | MUL |  |
+| `vstdate` | date | MUL |  |
+| `vsttime` | time |  |  |
+| `service1` | time |  |  |
+| `service2` | time |  |  |
+| `service3` | time |  |  |
+| `service4` | time |  |  |
+| `service5` | time |  |  |
+| `service6` | time |  |  |
+| `service7` | time |  |  |
+| `service8` | time |  |  |
+| `staff` | varchar(20) |  |  |
+| `service9` | time |  |  |
+| `service10` | time |  |  |
+| `rx_time_type` | char(2) | MUL |  |
+| `service11` | time |  |  |
+| `service12` | time |  |  |
+| `service13` | time |  |  |
+| `service14` | time |  |  |
+| `service15` | time |  |  |
+| `service16` | time |  |  |
+| `service17` | time |  |  |
+| `service18` | time |  |  |
+| `service19` | time |  |  |
+| `last_send_time` | datetime |  |  |
+| `service1_dep` | char(3) |  |  |
+| `service2_dep` | char(3) |  |  |
+| `service3_dep` | char(3) |  |  |
+| `service4_dep` | char(3) |  |  |
+| `service5_dep` | char(3) |  |  |
+| `service6_dep` | char(3) |  |  |
+| `service7_dep` | char(3) |  |  |
+| `service8_dep` | char(3) |  |  |
+| `service9_dep` | char(3) |  |  |
+| `service10_dep` | char(3) |  |  |
+| `service11_dep` | char(3) |  |  |
+| `service12_dep` | char(3) |  |  |
+| `service13_dep` | char(3) |  |  |
+| `service14_dep` | char(3) |  |  |
+| `service15_dep` | char(3) |  |  |
+| `service16_dep` | char(3) |  |  |
+| `service17_dep` | char(3) |  |  |
+| `service18_dep` | char(3) |  |  |
+| `service19_dep` | char(3) |  |  |
+| `service20` | time |  |  |
+| `service20_dep` | char(3) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+
+---
+
 ### sex
 
 * แถว ~2 · 🫏 hosxp
@@ -5859,6 +8051,30 @@
 
 ---
 
+### village_student
+
+* แถว ~7,433 · ข้อมูลล่าสุด (last_update) 28 ธ.ค. 2569
+* Index: (hos_guid) · (last_update) · (village_school_id) · UNIQUE (person_id)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `village_student_id` | int(11) NOT NULL | PRI |  |
+| `village_school_id` | int(11) | MUL |  |
+| `person_id` | int(11) | UNI |  |
+| `village_school_class_id` | int(11) |  |  |
+| `discharge` | char(1) |  |  |
+| `discharge_date` | date |  |  |
+| `village_school_room_id` | int(11) |  |  |
+| `school_room_no` | int(11) |  |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `out_region` | char(1) |  |  |
+| `last_update` | datetime | MUL |  |
+| `nutrition_level` | int(11) |  |  |
+| `bmi_level` | int(11) |  |  |
+| `education_year` | int(11) |  |  |
+
+---
+
 ### visit_pttype
 
 * แถว ~2,291,137 · 🫏 hosxp
@@ -6039,6 +8255,21 @@
 | `is_homeward` | char(1) |  |  |
 | `is_icu` | char(1) |  |  |
 | `bed_dirty_on_discharge` | char(1) |  |  |
+
+---
+
+### ward_admit_snapshot
+
+* แถว ~274,183 · ข้อมูลล่าสุด (snap_date) 31 ธ.ค. 2569
+* Index: (hos_guid) · (snap_date) · (ward) · (ward, snap_date) · (snap_date, ward)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `ward_admit_snapshot_id` | int(11) NOT NULL | PRI |  |
+| `ward` | varchar(4) | MUL |  |
+| `an` | varchar(9) |  |  |
+| `snap_date` | date | MUL |  |
+| `hos_guid` | char(38) | MUL |  |
 
 ---
 
@@ -6234,3 +8465,19 @@
 | `confirm_read_staff` | varchar(25) |  |  |
 | `confirm_read_doctor` | varchar(15) |  |  |
 | `confirm_radiology_staff` | varchar(25) |  |  |
+
+---
+
+### xrayxn
+
+* แถว ~93,998 · ข้อมูลล่าสุด (regdate) 28 ธ.ค. 2569
+* Index: (hn) · (hos_guid) · (hos_guid_ext) · (regdate) · (xn)
+
+| คอลัมน์ | ชนิด | คีย์ | คำอธิบาย |
+|---|---|---|---|
+| `hn` | varchar(9) NOT NULL | PRI |  |
+| `regdate` | date NOT NULL | PRI |  |
+| `xn` | int(11) NOT NULL | PRI |  |
+| `hos_guid` | varchar(38) | MUL |  |
+| `xrayxn_id` | int(11) |  |  |
+| `hos_guid_ext` | varchar(64) | MUL |  |

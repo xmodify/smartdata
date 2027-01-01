@@ -219,6 +219,86 @@ class LicenseAiKnowledgeService
         return array_slice($ranked, 0, $topK);
     }
 
+    /**
+     * ค้นหา Schema HOSxP กลางจากตาราง ai_knowledge_vectors (เฉพาะ module_code = 'hosxp' เท่านั้น!)
+     * แยกขาดจากโมดูลภายในของ SmartData (hr_payroll, incident, mra ฯลฯ) เพื่อความปลอดภัย
+     */
+    public function searchHosxpSchema(string $query, int $topK = 4, float $minScore = 0.32): array
+    {
+        $topK = max(1, min($topK, 10));
+        if (!\Illuminate\Support\Facades\Schema::hasTable('ai_knowledge_vectors')) {
+            return [];
+        }
+
+        $blockedKeys = ['table_hosxp_opduser', 'table_hosxp_nhso_token', 'table_hosxp_db_credential_client_status', 'table_hosxp_computer_hardware'];
+        $rows = DB::table('ai_knowledge_vectors')
+            ->where('module_code', 'hosxp')
+            ->whereNotIn('source_key', $blockedKeys)
+            ->get(['id', 'source_key', 'title', 'content', 'embedding', 'embed_model']);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $qVec = [];
+        $activeEmbed = '';
+        try {
+            $llmCfg = $this->go->buildLlmConfig();
+            $activeEmbed = trim((string) ($llmCfg['embed_model'] ?? ''));
+            $hasEmbedded = $activeEmbed !== '' && $rows->contains(fn ($r) => $r->embed_model === $activeEmbed && !empty($r->embedding));
+            if ($hasEmbedded) {
+                $qVec = $this->go->embed($query);
+            }
+        } catch (\Throwable) {
+            $qVec = [];
+        }
+
+        $terms = $this->extractTerms($query);
+        $ranked = [];
+        foreach ($rows as $row) {
+            $hay = mb_strtolower($row->source_key . ' ' . $row->title . ' ' . $row->content, 'UTF-8');
+            $kw = $this->keywordScore($terms, $hay);
+            $cos = 0.0;
+            $usedVector = false;
+
+            if (!empty($qVec) && !empty($row->embedding) && $row->embed_model === $activeEmbed) {
+                $vec = is_string($row->embedding) ? json_decode($row->embedding, true) : $row->embedding;
+                if (is_array($vec) && count($vec) === count($qVec)) {
+                    $cos = $this->rag->cosineSimilarity($qVec, $vec);
+                    $usedVector = true;
+                }
+            }
+
+            if ($usedVector) {
+                $score = !empty($terms) && $kw > 0 ? (0.78 * $cos + 0.22 * $kw) : $cos;
+                if ($cos < $minScore && !($kw >= 0.4 && $score >= $minScore * 0.75)) {
+                    continue;
+                }
+            } else {
+                if ($kw <= 0) {
+                    continue;
+                }
+                $score = $kw;
+            }
+
+            $ranked[] = [
+                'doc_id' => (int) $row->id,
+                'source_key' => (string) $row->source_key,
+                'title' => (string) $row->title,
+                'chunk_index' => 0,
+                'page_number' => null,
+                'score' => round($score, 4),
+                'snippet' => mb_substr((string) $row->content, 0, 180) . (mb_strlen((string) $row->content) > 180 ? '...' : ''),
+                'content' => (string) $row->content,
+                'mode' => $usedVector ? 'hybrid_vector' : 'keyword',
+            ];
+        }
+
+        usort($ranked, fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        return array_slice($ranked, 0, $topK);
+    }
+
     protected function extractTerms(string $q): array
     {
         $q = mb_strtolower(trim($q), 'UTF-8');

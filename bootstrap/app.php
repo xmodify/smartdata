@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             '/moph-notify/*',
             '/license/verify',
             '/license/request',
+            '/license/ai/search',
             '/api/*',
             '/api/v1/moph-f5/*',
             '/api/moph-f5/*',

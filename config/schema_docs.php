@@ -24,7 +24,30 @@ return [
 
     // ตารางที่จะใช้ในอนาคต (ยังไม่มีในโค้ด) — ใส่ชื่อตารางตาม connection
     'extra_tables' => [
-        'hosxp' => [],
+        // ตารางงานบริการ/คลินิก HOSxP ที่ใช้งานจริง (เพิ่ม 1 ม.ค. 2570 จากการสแกนฐาน hosxe)
+        'hosxp' => [
+            // การเงิน / ค่าใช้จ่าย
+            'incoth', 'inc_opd_stat', 'incith', 'ipt_income_auto_charge', 'inc_ipd_stat',
+            'patient_finance_deposit', 'opitemrece_discount', 'patient_arrear', 'rcpt_debt_edc_void',
+            // OPD / IPD / ผ่าตัด / เอกสารบริการ
+            'ovst_doctor_sign', 'ovst_seq', 'service_time', 'ovst_queue_check', 'ipd_doctor_order_detail',
+            'ward_admit_snapshot', 'ipt_bed_stat', 'opdscan', 'doctor_cert', 'ipt_chart_add',
+            'eye_organ_donate', 'doctor_consult', 'opd_observe', 'operation_set', 'refer_interhosp_event',
+            'ipd_nurse_note_classify', 'ipt_blood_glu_test_list', 'operation_cancel',
+            // ยา / เภสัชกรรม / RDU
+            'medpay_ipd', 'medplan_ipd', 'ddi_alert_log', 'ipd_presc_machine_batch', 'rdu_alert_log',
+            'allergy_confirm', 'antimicrobial_order', 'had_idc_event', 'drp_problem_list',
+            'rdu_medrec_task', 'drp_problem_list_cloud', 'antimicrobial_review',
+            // โภชนาการ
+            'nutrition_food_pf_detail', 'nutrition_food_ord_detail', 'nutrition_food_ord', 'nutrition_food_notification',
+            // กายภาพบำบัด
+            'physic_plan_doctor', 'physic_plan_detail', 'physic_plan', 'physic_planing',
+            'physic_main_regist', 'physic_plan_ipd_detail',
+            // Lab / X-Ray / ทันตกรรม / PCU-วัคซีน
+            'lab_lis_track', 'xrayxn', 'dtdn', 'lab_app_head', 'person_vaccine_list',
+            'village_student', 'person_death', 'person_anc_other_precare', 'person_anc',
+            'person_wbc', 'person_epi', 'rad_doctor_confirm',
+        ],
         'backoffice' => [],
     ],
 
