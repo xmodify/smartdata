@@ -66,29 +66,93 @@ class LicenseAiController extends Controller
             ->with('success', "บันทึกค่ากลาง AI สำหรับโปรแกรม {$program->name} เรียบร้อยแล้ว");
     }
 
-    /** ทดสอบการเชื่อมต่อ Fast & Deep ของโปรแกรมที่เลือก */
+    /** ดึงรายชื่อโมเดล Chat (Fast / Deep) จาก URL + Key (ใช้คีย์จากฟอร์มก่อน ถ้าว่างใช้คีย์ที่บันทึกไว้) */
+    public function listProgramModels(Request $request, $id)
+    {
+        $this->denyIfNotSuperAdmin();
+        $program = LicenseProgram::findOrFail($id);
+
+        $url = rtrim(trim((string) ($request->input('ai_api_url') ?: $program->ai_api_url)), '/');
+        $key = trim((string) $request->input('ai_api_key', ''));
+        if ($key === '') {
+            try {
+                $key = trim((string) ($program->ai_api_key ?? ''));
+            } catch (\Throwable) {
+                $key = '';
+            }
+        }
+
+        if ($url === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'กรุณากรอก AI Base URL ก่อนกดดึงโมเดล',
+            ], 422);
+        }
+
+        try {
+            $res = $this->go->listModels([
+                'active_provider' => 'gb10',
+                'gb10_base_url' => $url,
+                'gb10_api_key' => $key,
+            ]);
+            $chatModels = array_values(array_map(fn ($m) => [
+                'id' => (string) ($m['id'] ?? $m['name'] ?? ''),
+                'name' => (string) ($m['name'] ?? $m['id'] ?? ''),
+            ], (array) ($res['chat_models'] ?? [])));
+            $chatModels = array_values(array_filter($chatModels, fn ($m) => $m['id'] !== ''));
+
+            if (empty($chatModels)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ไม่พบโมเดล Chat จาก endpoint นี้',
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'models' => $chatModels,
+                'message' => 'พบ ' . count($chatModels) . ' โมเดล (เลือก Fast / Deep แล้วกดบันทึกได้เลย)',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ดึงรายชื่อโมเดลไม่สำเร็จ: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** ทดสอบการเชื่อมต่อ Fast & Deep ของโปรแกรมที่เลือก (รองรับค่าจากฟอร์มหรือค่าที่บันทึกไว้) */
     public function testProgramAi(Request $request, $id)
     {
         $this->denyIfNotSuperAdmin();
         $program = LicenseProgram::findOrFail($id);
 
-        $url = trim((string) $program->ai_api_url);
-        $fast = trim((string) $program->ai_model_fast);
+        $url = rtrim(trim((string) ($request->input('ai_api_url') ?: $program->ai_api_url)), '/');
+        $fast = trim((string) ($request->input('ai_model_fast') ?: $program->ai_model_fast));
+        $deep = trim((string) ($request->input('ai_model_deep') ?: $program->ai_model_deep ?: $fast));
+        $key = trim((string) $request->input('ai_api_key', ''));
+        if ($key === '') {
+            try {
+                $key = trim((string) ($program->ai_api_key ?? ''));
+            } catch (\Throwable) {
+                $key = '';
+            }
+        }
+
         if ($url === '' || $fast === '') {
             return response()->json([
                 'success' => false,
-                'message' => 'กรุณากรอก AI Base URL และ Fast Model ของโปรแกรมนี้ก่อนทดสอบ',
+                'message' => 'กรุณากรอก AI Base URL และเลือก Fast Model ของโปรแกรมนี้ก่อนทดสอบ',
             ]);
         }
 
         try {
-            $key = (string) ($program->ai_api_key ?? '');
             $res = $this->go->testConnection([
                 'active_provider' => 'gb10',
-                'gb10_api_url' => $url,
+                'gb10_base_url' => $url,
                 'gb10_api_key' => $key,
                 'gb10_model_fast' => $fast,
-                'gb10_model_deep' => trim((string) ($program->ai_model_deep ?: $fast)),
+                'gb10_model_deep' => $deep,
             ], true, false);
 
             return response()->json($res);

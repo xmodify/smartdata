@@ -1425,6 +1425,50 @@
     const licCsrf = document.querySelector('meta[name="csrf-token"]')?.content || @json(csrf_token());
     const escLic = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+    async function fetchProgramModels(programId, btn) {
+        const box = document.getElementById('testProgAiResult');
+        const url = document.getElementById('progAiUrl')?.value.trim() || '';
+        const key = document.getElementById('progAiKey')?.value.trim() || '';
+        const fastSel = document.getElementById('progAiFast');
+        const deepSel = document.getElementById('progAiDeep');
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังดึง...';
+        try {
+            const r = await fetch(`{{ url('admin/licenses/ai/programs') }}/${programId}/models`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': licCsrf },
+                body: JSON.stringify({ ai_api_url: url, ai_api_key: key })
+            });
+            const d = await r.json();
+            if (!d.success || !d.models || !d.models.length) {
+                box.className = 'mt-3 alert alert-warning py-2 px-3 small mb-0';
+                box.textContent = d.message || 'ไม่พบโมเดลจาก endpoint นี้';
+                return;
+            }
+            const curFast = fastSel.value;
+            const curDeep = deepSel.value;
+            const pickFast = curFast && d.models.some(m => m.id === curFast)
+                ? curFast
+                : (d.models.find(m => /fast/i.test(m.id))?.id || d.models[0].id);
+            const pickDeep = curDeep && d.models.some(m => m.id === curDeep)
+                ? curDeep
+                : (d.models.find(m => /deep/i.test(m.id))?.id || pickFast);
+
+            fastSel.innerHTML = d.models.map(m => `<option value="${escLic(m.id)}" ${m.id === pickFast ? 'selected' : ''}>${escLic(m.name || m.id)}</option>`).join('');
+            deepSel.innerHTML = `<option value="">-- ใช้โมเดลเดียวกับ Fast --</option>` + d.models.map(m => `<option value="${escLic(m.id)}" ${m.id === pickDeep ? 'selected' : ''}>${escLic(m.name || m.id)}</option>`).join('');
+
+            box.className = 'mt-3 alert alert-success py-2 px-3 small mb-0';
+            box.textContent = d.message || `ดึงรายชื่อสำเร็จ ${d.models.length} โมเดล`;
+        } catch (e) {
+            box.className = 'mt-3 alert alert-danger py-2 px-3 small mb-0';
+            box.textContent = 'ดึงโมเดลไม่สำเร็จ: ' + e.message;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = old;
+        }
+    }
+
     async function testProgramAi(programId, btn) {
         const box = document.getElementById('testProgAiResult');
         const old = btn.innerHTML;
@@ -1433,7 +1477,13 @@
         try {
             const r = await fetch(`{{ url('admin/licenses/ai/programs') }}/${programId}/test`, {
                 method: 'POST',
-                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': licCsrf }
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': licCsrf },
+                body: JSON.stringify({
+                    ai_api_url: document.getElementById('progAiUrl')?.value.trim() || '',
+                    ai_api_key: document.getElementById('progAiKey')?.value.trim() || '',
+                    ai_model_fast: document.getElementById('progAiFast')?.value || '',
+                    ai_model_deep: document.getElementById('progAiDeep')?.value || '',
+                })
             });
             const d = await r.json();
             box.className = 'mt-3 alert py-2 px-3 small mb-0 ' + (d.success ? 'alert-success' : 'alert-danger');

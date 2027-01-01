@@ -38,38 +38,51 @@
             </button>
         </div>
         <div class="card-body p-4">
-            <form method="POST" action="{{ route('license.ai.program.save', $selectedAiProgram->id) }}" autocomplete="off">
+            <form method="POST" action="{{ route('license.ai.program.save', $selectedAiProgram->id) }}" autocomplete="off" id="progAiForm{{ $selectedAiProgram->id }}">
                 @csrf
                 <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold">AI Base URL</label>
-                        <input type="text" name="ai_api_url" class="form-control font-monospace small" autocomplete="off"
+                    <div class="col-md-5">
+                        <label class="form-label small fw-bold">1. AI Base URL</label>
+                        <input type="text" name="ai_api_url" id="progAiUrl" class="form-control font-monospace small" autocomplete="off"
                                value="{{ $selectedAiProgram->ai_api_url }}"
                                placeholder="https://huataphanhospital.go.th/llm/v1">
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Fast Model</label>
-                        <input type="text" name="ai_model_fast" class="form-control font-monospace small" autocomplete="off"
-                               value="{{ $selectedAiProgram->ai_model_fast }}"
-                               placeholder="qwen3.6-35b-a3b-fast">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Deep Model</label>
-                        <input type="text" name="ai_model_deep" class="form-control font-monospace small" autocomplete="off"
-                               value="{{ $selectedAiProgram->ai_model_deep }}"
-                               placeholder="qwen3.6-35b-a3b-deep">
-                    </div>
-                    <div class="col-md-8">
+                    <div class="col-md-5">
                         <label class="form-label small fw-bold">
-                            AI API Key กลาง (Fast / Deep เท่านั้น)
+                            2. AI API Key กลาง (Fast / Deep เท่านั้น)
                             @if($selectedAiProgram->masked_ai_key)
                                 <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">ตั้งค่าแล้ว ({{ $selectedAiProgram->masked_ai_key }})</span>
                             @else
                                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">ยังไม่ได้ตั้งค่า</span>
                             @endif
                         </label>
-                        <input type="password" name="ai_api_key" class="form-control font-monospace small" autocomplete="new-password"
+                        <input type="password" name="ai_api_key" id="progAiKey" class="form-control font-monospace small" autocomplete="new-password"
                                placeholder="เว้นว่าง = คงคีย์เดิมไว้ · กรอกใหม่เพื่อเปลี่ยนคีย์กลาง">
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="button" class="btn btn-outline-primary rounded-pill w-100 fw-bold" id="btnFetchProgModels" onclick="fetchProgramModels({{ $selectedAiProgram->id }}, this)">
+                            <i class="fas fa-sync-alt me-1"></i> ดึงโมเดล
+                        </button>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">3. Fast Model (SQL / สรุปไว)</label>
+                        <select name="ai_model_fast" id="progAiFast" class="form-select font-monospace small">
+                            @if($selectedAiProgram->ai_model_fast)
+                                <option value="{{ $selectedAiProgram->ai_model_fast }}" selected>{{ $selectedAiProgram->ai_model_fast }}</option>
+                            @else
+                                <option value="">-- กดปุ่ม "ดึงโมเดล" ด้านบน --</option>
+                            @endif
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">4. Deep Model (วิเคราะห์เชิงลึก)</label>
+                        <select name="ai_model_deep" id="progAiDeep" class="form-select font-monospace small">
+                            @if($selectedAiProgram->ai_model_deep)
+                                <option value="{{ $selectedAiProgram->ai_model_deep }}" selected>{{ $selectedAiProgram->ai_model_deep }}</option>
+                            @else
+                                <option value="">-- กดปุ่ม "ดึงโมเดล" หรือเว้นว่างใช้ Fast --</option>
+                            @endif
+                        </select>
                     </div>
                     <div class="col-md-4 d-flex flex-wrap align-items-end justify-content-end gap-2">
                         @if($selectedAiProgram->masked_ai_key)

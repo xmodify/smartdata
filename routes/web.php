@@ -881,6 +881,7 @@ Route::post('/line-link/unlink', [App\Http\Controllers\Ai\LineLinkController::cl
 
                 // Central AI & Key + Vector Docs per Program (Phase 1 + Phase 2)
                 Route::post('/ai/programs/{id}', [App\Http\Controllers\Admin\LicenseAiController::class, 'saveProgramAi'])->name('license.ai.program.save');
+                Route::post('/ai/programs/{id}/models', [App\Http\Controllers\Admin\LicenseAiController::class, 'listProgramModels'])->name('license.ai.program.models');
                 Route::post('/ai/programs/{id}/test', [App\Http\Controllers\Admin\LicenseAiController::class, 'testProgramAi'])->name('license.ai.program.test');
                 Route::post('/ai/programs/{id}/docs', [App\Http\Controllers\Admin\LicenseAiController::class, 'uploadDoc'])->name('license.ai.docs.upload');
                 Route::post('/ai/programs/{id}/test-search', [App\Http\Controllers\Admin\LicenseAiController::class, 'testSearch'])->name('license.ai.docs.test_search');
